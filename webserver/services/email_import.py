@@ -50,6 +50,10 @@ class EmailImportParseError(Exception):
     """只表示邮件内容解析失败；网络/磁盘/数据库异常必须走瞬态分支。"""
 
 
+class EmailImportFetchError(Exception):
+    """单封邮件的 FETCH 返回 NO/BAD：按 UID 重试有限次，避免永久卡住队列。"""
+
+
 def _like_escape(value):
     """转义 LIKE 通配符；附件名由发件方控制，不能让它把查询退化成全表扫。"""
     return (value or "").replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
@@ -81,7 +85,10 @@ def _imap_astring(value):
     if contains_control_chars(value):
         raise ValueError("IMAP 名称包含控制字符")
     if any(ord(ch) > 0x7E for ch in value):
-        # ASCII-only 名称原样传给 imaplib，兼容已手工写成 modified UTF-7 的旧配置。
+        value = _imap_utf7(value)
+    elif "&" in value and not re.search(r"&[A-Za-z0-9+,]*-", value):
+        # 纯 ASCII 里的字面 & 需要写成 &-；已经是 modified UTF-7 的
+        # &....- 段（旧配置手工写法）原样保留，避免二次编码。
         value = _imap_utf7(value)
     specials = set('(){%*"\\] ')
     if value and not any(ch in specials for ch in value):
@@ -89,9 +96,32 @@ def _imap_astring(value):
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
+def _root_overlaps(real):
+    for key in ("scan_upload_path", "upload_path"):
+        base = CONF.get(key)
+        if not base:
+            continue
+        root = os.path.realpath(str(base))
+        if is_within_dir(root, real) or is_within_dir(real, root):
+            return key, root
+    return None
+
+
 def _default_quarantine_root():
     base = CONF.get("upload_path") or "/data/books/upload/"
-    return os.path.join(os.path.dirname(os.path.normpath(base)), "email_quarantine")
+    candidates = [
+        os.path.join(os.path.dirname(os.path.normpath(base)), "email_quarantine"),
+        os.path.join(
+            os.path.dirname(os.path.dirname(os.path.normpath(base))),
+            "email_quarantine",
+        ),
+    ]
+    for candidate in candidates:
+        real = os.path.realpath(candidate)
+        if _root_overlaps(real) is None:
+            return real
+    logging.error("[EMAIL_IMPORT] cannot find a quarantine root outside upload/scan paths")
+    return os.path.realpath(candidates[0])
 
 
 def quarantine_root():
@@ -101,19 +131,15 @@ def quarantine_root():
     if not path:
         return _default_quarantine_root()
     real = os.path.realpath(path)
-    for key in ("scan_upload_path", "upload_path"):
-        base = CONF.get(key)
-        if not base:
-            continue
-        root = os.path.realpath(str(base))
-        if is_within_dir(root, real) or is_within_dir(real, root):
-            logging.error(
-                "[EMAIL_IMPORT] unsafe quarantine path %s overlaps %s=%s, fallback",
-                real,
-                key,
-                root,
-            )
-            return _default_quarantine_root()
+    overlap = _root_overlaps(real)
+    if overlap is not None:
+        logging.error(
+            "[EMAIL_IMPORT] unsafe quarantine path %s overlaps %s=%s, fallback",
+            real,
+            overlap[0],
+            overlap[1],
+        )
+        return _default_quarantine_root()
     return real
 
 
@@ -125,9 +151,34 @@ class _TrackedIMAP4(imaplib.IMAP4):
         imaplib.IMAP4.__init__(self, *args, **kwargs)
 
     def _create_socket(self, timeout):
-        sock = imaplib.IMAP4._create_socket(self, timeout)
-        self._holder["sock"] = sock
-        return sock
+        # 自己管理地址遍历和 connect：每个 socket 先登记到 holder，abort 才能
+        # 在 DNS 多地址/N 次 connect 的重试过程中打断。
+        limit = timeout or 30
+        deadline = time.monotonic() + limit
+        infos = socket.getaddrinfo(self.host, self.port, 0, socket.SOCK_STREAM)
+        last_error = None
+        for family, socktype, proto, _canonname, sockaddr in infos:
+            if self._holder.get("aborted"):
+                raise OSError("IMAP connect aborted")
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("IMAP connect deadline exceeded")
+            sock = socket.socket(family, socktype, proto)
+            sock.settimeout(remaining)
+            self._holder["sock"] = sock
+            try:
+                sock.connect(sockaddr)
+                sock.settimeout(limit)
+                return sock
+            except OSError as err:
+                last_error = err
+                try:
+                    sock.close()
+                except OSError:
+                    pass
+                if self._holder.get("aborted"):
+                    raise
+        raise last_error or OSError("IMAP connect failed")
 
 
 class _TrackedIMAP4SSL(imaplib.IMAP4_SSL):
@@ -136,12 +187,22 @@ class _TrackedIMAP4SSL(imaplib.IMAP4_SSL):
         imaplib.IMAP4_SSL.__init__(self, *args, **kwargs)
 
     def _create_socket(self, timeout):
-        # 先建裸 socket 并登记，再 TLS 握手；握手/欢迎语阶段也能被 abort 打断。
-        sock = imaplib.IMAP4._create_socket(self, timeout)
-        self._holder["sock"] = sock
-        wrapped = self.ssl_context.wrap_socket(sock, server_hostname=self.host)
+        # 先建裸 socket 并登记，再显式握手；握手期间 abort 能关闭真正的 fd。
+        sock = _TrackedIMAP4._create_socket(self, timeout)
+        wrapped = self.ssl_context.wrap_socket(
+            sock, server_hostname=self.host, do_handshake_on_connect=False
+        )
         self._holder["sock"] = wrapped
-        return wrapped
+        try:
+            wrapped.do_handshake()
+            wrapped.settimeout(timeout or 30)
+            return wrapped
+        except Exception:
+            try:
+                wrapped.close()
+            except OSError:
+                pass
+            raise
 
 
 class ImapClient:
@@ -184,6 +245,7 @@ class ImapClient:
 
     def abort(self):
         """从其它线程强制中断阻塞中的 IMAP 读取。"""
+        self._holder["aborted"] = True
         sock = getattr(self.conn, "sock", None) or self._holder.get("sock")
         if sock is None:
             return
@@ -231,8 +293,8 @@ class ImapClient:
     def fetch_size(self, uid):
         typ, data = self.conn.uid("fetch", str(uid), "(RFC822.SIZE)")
         if typ != "OK":
-            # FETCH 失败通常是连接/邮箱锁等瞬时问题，不能当成“服务器不给 SIZE”。
-            raise RuntimeError("fetch size uid=%s failed: %s" % (uid, typ))
+            # 单封邮件的 NO/BAD 按 UID 有限重试；连接级异常仍走瞬态分支。
+            raise EmailImportFetchError("fetch size uid=%s failed: %s" % (uid, typ))
         if not data:
             return 0
         for item in data:
@@ -249,7 +311,7 @@ class ImapClient:
     def fetch_message(self, uid):
         typ, data = self.conn.uid("fetch", str(uid), "(BODY.PEEK[])")
         if typ != "OK" or not data:
-            raise RuntimeError("fetch uid=%s failed: %s" % (uid, typ))
+            raise EmailImportFetchError("fetch uid=%s failed: %s" % (uid, typ))
         chunks = []
         for item in data:
             if isinstance(item, tuple) and len(item) >= 2 and isinstance(item[1], bytes):
@@ -258,7 +320,7 @@ class ImapClient:
                 chunks.append(item)
         if chunks:
             return b"".join(chunks)
-        raise RuntimeError("fetch uid=%s returned no body" % uid)
+        raise EmailImportFetchError("fetch uid=%s returned no body" % uid)
 
     def mark_seen(self, uid):
         typ, _data = self.conn.uid("store", str(uid), "+FLAGS", "(\\Seen)")
@@ -317,6 +379,8 @@ class EmailImportService(AsyncService):
     _queue_full_notified_at = 0.0
     _force_poll = False
     _force_lock = threading.Lock()
+    # 因容量被拒的 UID -> 当时的用量；空间未释放前不重复下载同一封大邮件。
+    _capacity_blocked = {}
 
     @classmethod
     def wake(cls, force_poll=False):
@@ -489,6 +553,9 @@ class EmailImportService(AsyncService):
                     len(key) == 4 and key[1] == mailbox
                 ):
                     EmailImportService._fail_counts.pop(key, None)
+            for key in list(EmailImportService._capacity_blocked):
+                if key[0] == mailbox:
+                    EmailImportService._capacity_blocked.pop(key, None)
             self.session.commit()
 
         last_uid = int(state.last_uid or 0)
@@ -528,6 +595,29 @@ class EmailImportService(AsyncService):
                         EmailImportService._fail_counts.pop(action_key, None)
                     else:
                         blocked = True
+            except EmailImportFetchError as err:
+                key = ("fetch", mailbox, int(uidvalidity or 0), uid)
+                failures = EmailImportService._fail_counts.get(key, 0) + 1
+                EmailImportService._fail_counts[key] = failures
+                if failures >= 3:
+                    logging.warning(
+                        "[EMAIL_IMPORT] fetch kept failing uid=%s, skip message", uid
+                    )
+                    self._record_message_error(
+                        mailbox, uidvalidity, uid, "fetch_failed: %s" % err
+                    )
+                    last_contiguous = max(last_contiguous, uid)
+                    EmailImportService._fail_counts.pop(key, None)
+                else:
+                    logging.warning("[EMAIL_IMPORT] fetch failed uid=%s: %s", uid, err)
+                    if last_contiguous > last_uid:
+                        try:
+                            state.last_uid = last_contiguous
+                            state.updated_at = datetime.datetime.now()
+                            self.session.commit()
+                        except Exception:
+                            self.session.rollback()
+                    raise
             except EmailImportParseError as err:
                 logging.exception("[EMAIL_IMPORT] message uid=%s parse failed", uid)
                 key = (mailbox, int(uidvalidity or 0), uid)
@@ -563,6 +653,18 @@ class EmailImportService(AsyncService):
             logging.warning("[EMAIL_IMPORT] pending queue full, pause before fetching uid=%s", uid)
             self._notify_queue_full()
             return None
+
+        capacity_key = (mailbox, int(uidvalidity or 0), uid)
+        blocked_info = EmailImportService._capacity_blocked.get(capacity_key)
+        if blocked_info is not None:
+            blocked_usage, blocked_limit = blocked_info
+            usage = self._quarantine_usage()
+            limit = cfg["max_quarantine_mb"] * MEGA_BYTES
+            if usage >= blocked_usage and limit <= blocked_limit:
+                # 空间没释放、上限也没调大前直接跳过，不重复下载同一封大邮件。
+                self._notify_queue_full()
+                return None
+            EmailImportService._capacity_blocked.pop(capacity_key, None)
 
         max_message_bytes = cfg["max_size_mb"] * MEGA_BYTES * max(1, cfg["max_per_message"]) * 1.5
         max_message_bytes = int(min(max_message_bytes, HARD_MAX_MESSAGE_BYTES))
@@ -623,6 +725,10 @@ class EmailImportService(AsyncService):
                 continue
             if self._queue_full(cfg, extra_bytes=attachment["size"]):
                 logging.warning("[EMAIL_IMPORT] pending queue full, skip attachment: %s", attachment["name"])
+                EmailImportService._capacity_blocked[capacity_key] = (
+                    self._quarantine_usage(),
+                    cfg["max_quarantine_mb"] * MEGA_BYTES,
+                )
                 self._notify_queue_full()
                 return None
             path = self._save_attachment(attachment)
@@ -644,6 +750,7 @@ class EmailImportService(AsyncService):
                 raise
             added += 1
 
+        EmailImportService._capacity_blocked.pop(capacity_key, None)
         action_ok = self._apply_after_process(client, cfg, uid)
         return added, action_ok
 
@@ -656,8 +763,10 @@ class EmailImportService(AsyncService):
             EmailImportItem.STATUS_IMPORTING,
             EmailImportItem.STATUS_IMPORTED,
             EmailImportItem.STATUS_EXIST,
+            EmailImportItem.STATUS_INVALID,
             EmailImportItem.STATUS_REJECTED,
             EmailImportItem.STATUS_EXPIRED,
+            EmailImportItem.STATUS_ERROR,
         )
         row = (
             self.session.query(EmailImportItem.id)

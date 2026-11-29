@@ -3056,6 +3056,7 @@ export default {
     saveConfirmDialog: false,
     saveSeq: 0,
     saving: false,
+    saveQueued: false,
     restartConfirmDialog: false,
     unsavedLeaveDialog: false,
     pendingLeave: null,
@@ -3852,6 +3853,8 @@ export default {
     },
     saveSettings: function () {
       if (this.saving) {
+        // 保存期间的新修改不能静默丢弃：当前请求结束后用最新状态再保存一次。
+        this.saveQueued = true;
         return;
       }
       const ignoreProblems = this.scanIgnoreDirProblems;
@@ -3916,6 +3919,12 @@ export default {
       // 快照取提交时刻的值：保存期间的新编辑不会被视为已持久化
       const savedSnapshot = JSON.parse(JSON.stringify(payload));
       const savedNav = JSON.parse(JSON.stringify(this.bookNavList));
+      const pendingLive = {
+        BOOK_NAV: JSON.stringify(this.settings["BOOK_NAV"]),
+        SCAN_IGNORE_DIRS: JSON.stringify(this.settings["SCAN_IGNORE_DIRS"]),
+        READER_MYDICTS: JSON.stringify(this.settings["READER_MYDICTS"]),
+        site_language: JSON.stringify(this.settings["site_language"]),
+      };
       const saveSeq = ++this.saveSeq;
       this.saving = true;
       this.$backend("/admin/settings", {
@@ -3943,39 +3952,63 @@ export default {
         const serverSettings = rsp.rsp || {};
         effectKeys.forEach((key) => {
           if (key in serverSettings) {
-            this.$set(this.settings, key, serverSettings[key]);
+            // 请求期间被改过的键保留用户新值；快照始终记录服务器确认值。
+            if (JSON.stringify(this.settings[key]) === JSON.stringify(payload[key])) {
+              this.$set(this.settings, key, serverSettings[key]);
+            }
             savedSnapshot[key] = serverSettings[key];
           }
         });
         this.$store.commit("refresh_sys");
-        // 服务端确认后才把规范化结果落到本地状态与 localStorage
-        this.settings["BOOK_NAV"] = payload["BOOK_NAV"];
-        this.settings["SCAN_IGNORE_DIRS"] = payload["SCAN_IGNORE_DIRS"];
-        this.settings["READER_MYDICTS"] = payload["READER_MYDICTS"];
-        this.settings["site_language"] = payload["site_language"];
-        if (this.settings["site_language"] !== "") {
-          this.$i18n.locale = this.settings["site_language"];
+        // 服务端确认后才把规范化结果落到本地状态与 localStorage；
+        // 请求期间的新编辑不覆盖，留给 saveQueued 的下一轮保存。
+        if (
+          JSON.stringify(this.settings["BOOK_NAV"]) === pendingLive.BOOK_NAV
+        ) {
+          this.settings["BOOK_NAV"] = payload["BOOK_NAV"];
+        }
+        if (
+          JSON.stringify(this.settings["SCAN_IGNORE_DIRS"]) ===
+          pendingLive.SCAN_IGNORE_DIRS
+        ) {
+          this.settings["SCAN_IGNORE_DIRS"] = payload["SCAN_IGNORE_DIRS"];
+        }
+        if (
+          JSON.stringify(this.settings["READER_MYDICTS"]) ===
+          pendingLive.READER_MYDICTS
+        ) {
+          this.settings["READER_MYDICTS"] = payload["READER_MYDICTS"];
+        }
+        if (
+          JSON.stringify(this.settings["site_language"]) ===
+          pendingLive.site_language
+        ) {
+          this.settings["site_language"] = payload["site_language"];
+          if (this.settings["site_language"] !== "") {
+            this.$i18n.locale = this.settings["site_language"];
+          }
         }
         if (process.client) {
-          if (this.settings["MAX_UPLOAD_SIZE"] !== "") {
+          // localStorage 只写服务器已确认的提交值，避免把未保存编辑写进去。
+          if (savedSnapshot["MAX_UPLOAD_SIZE"] !== "") {
             localStorage.setItem(
               "max_upload_size",
-              this.settings["MAX_UPLOAD_SIZE"]
+              savedSnapshot["MAX_UPLOAD_SIZE"]
             );
           }
 
-          if (this.settings["CHUNK_UPLOAD_SIZE"] !== "") {
+          if (savedSnapshot["CHUNK_UPLOAD_SIZE"] !== "") {
             localStorage.setItem(
               "chunk_upload_size",
-              this.settings["CHUNK_UPLOAD_SIZE"]
+              savedSnapshot["CHUNK_UPLOAD_SIZE"]
             );
           }
 
-          localStorage.setItem("indexPage", this.settings["INDEX_PAGE_TYPE"]);
-          localStorage.setItem("aiEnabled", this.settings["AI_ENABLED"]);
+          localStorage.setItem("indexPage", savedSnapshot["INDEX_PAGE_TYPE"]);
+          localStorage.setItem("aiEnabled", savedSnapshot["AI_ENABLED"]);
           localStorage.setItem(
             "defaultPageSize",
-            this.settings["DEFAULT_PAGE_SIZE"]
+            savedSnapshot["DEFAULT_PAGE_SIZE"]
           );
         }
         // 白名单在 payload 里是数组、页面里是逗号字符串；保存后两边都归一到字符串，
@@ -4008,6 +4041,10 @@ export default {
         this.$alert("error", text || this.$t("settings.save_error"));
       }).finally(() => {
         this.saving = false;
+        if (this.saveQueued) {
+          this.saveQueued = false;
+          this.$nextTick(() => this.saveSettings());
+        }
       });
     },
     restartServer: function () {

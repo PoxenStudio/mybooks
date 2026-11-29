@@ -265,6 +265,16 @@ class EmailImportHandlerPermissionTest(unittest.TestCase):
         handler.request.headers = HTTPHeaders({"Origin": "https://books.example.com"})
         self.assertTrue(handler_module._same_origin(handler))
 
+    def test_null_origin_or_malformed_site_url_is_rejected(self):
+        handler = FakeHandler(login=True, admin=True)
+        handler.request.headers = HTTPHeaders({"Origin": "null"})
+        self.assertFalse(handler_module._same_origin(handler))
+
+        handler = FakeHandler(login=True, admin=True)
+        handler.site_url = "books.example.com"
+        handler.request.headers = HTTPHeaders({"Origin": "books.example.com"})
+        self.assertFalse(handler_module._same_origin(handler))
+
     def test_configured_site_url_is_accepted_when_proxy_headers_missing(self):
         handler = FakeHandler(login=True, admin=True)
         handler.site_url = "http://127.0.0.1:8080"
