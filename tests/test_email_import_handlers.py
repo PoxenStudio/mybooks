@@ -173,9 +173,8 @@ class EmailImportHandlerPermissionTest(unittest.TestCase):
                 "imap_server": "imap.example.com",
                 "imap_port": 993,
                 "imap_ssl": True,
-                "use_smtp_account": False,
-                "username": "user@example.com",
-                "password": "secret",
+                "smtp_username": "user@example.com",
+                "smtp_password": "secret",
                 "folder": "INBOX",
             },
         )
@@ -197,31 +196,19 @@ class EmailImportHandlerPermissionTest(unittest.TestCase):
         self.assertEqual(rsp["err"], "params.invalid")
         client_cls.assert_not_called()
 
-    def test_test_endpoint_rejects_new_smtp_host_without_credentials(self):
-        handler = FakeHandler(
-            login=True,
-            admin=False,
-            body={"smtp_server": "attacker.example.com:465"},
-        )
-        with mock.patch.object(handler_module, "ImapClient") as client_cls:
-            rsp = run(handler, handler_module.EmailImportTest.post)
-        self.assertEqual(rsp["err"], "params.invalid")
-        client_cls.assert_not_called()
-
     def test_test_endpoint_rejects_imap_command_injection(self):
         for field, value in (
             ("folder", "INBOX\r\nA1 DELETE Archive"),
-            ("username", "user\r\nA1 DELETE Archive"),
-            ("password", "secret\r\nA1 DELETE Archive"),
+            ("smtp_username", "user\r\nA1 DELETE Archive"),
+            ("smtp_password", "secret\r\nA1 DELETE Archive"),
             ("imap_server", "imap.example.com\r\nA1 DELETE Archive"),
         ):
             body = {
                 "imap_server": "imap.example.com",
                 "imap_port": 993,
                 "imap_ssl": True,
-                "use_smtp_account": False,
-                "username": "user@example.com",
-                "password": "secret",
+                "smtp_username": "user@example.com",
+                "smtp_password": "secret",
                 "folder": "INBOX",
             }
             body[field] = value
@@ -332,9 +319,8 @@ class EmailImportHandlerPermissionTest(unittest.TestCase):
                 "imap_server": "93.184.216.34",
                 "imap_port": 993,
                 "imap_ssl": True,
-                "use_smtp_account": False,
-                "username": "user@example.com",
-                "password": "secret",
+                "smtp_username": "user@example.com",
+                "smtp_password": "secret",
             },
         )
         PrivatePeerImapClient.peer_calls = 0
@@ -354,9 +340,8 @@ class EmailImportHandlerPermissionTest(unittest.TestCase):
                 "imap_server": "127.0.0.1",
                 "imap_port": 993,
                 "imap_ssl": True,
-                "use_smtp_account": False,
-                "username": "user@example.com",
-                "password": "secret",
+                "smtp_username": "user@example.com",
+                "smtp_password": "secret",
             },
         )
         with mock.patch.object(handler_module, "ImapClient") as client_cls:
@@ -372,9 +357,8 @@ class EmailImportHandlerPermissionTest(unittest.TestCase):
                 "imap_server": "127.0.0.1",
                 "imap_port": 993,
                 "imap_ssl": True,
-                "use_smtp_account": False,
-                "username": "user@example.com",
-                "password": "secret",
+                "smtp_username": "user@example.com",
+                "smtp_password": "secret",
             },
         )
         with mock.patch.object(handler_module, "ImapClient", FakeImapClient):
@@ -386,7 +370,6 @@ class EmailImportHandlerPermissionTest(unittest.TestCase):
             "EMAIL_IMPORT_IMAP_SERVER": "imap.example.com",
             "EMAIL_IMPORT_IMAP_PORT": 993,
             "EMAIL_IMPORT_IMAP_SSL": True,
-            "EMAIL_IMPORT_USE_SMTP_ACCOUNT": True,
             "smtp_username": "saved@example.com",
             "smtp_password": "saved-secret",
         }
@@ -412,7 +395,6 @@ class EmailImportHandlerPermissionTest(unittest.TestCase):
             "EMAIL_IMPORT_IMAP_SERVER": "imap.example.com",
             "EMAIL_IMPORT_IMAP_PORT": 993,
             "EMAIL_IMPORT_IMAP_SSL": True,
-            "EMAIL_IMPORT_USE_SMTP_ACCOUNT": True,
             "smtp_username": "saved@example.com",
             "smtp_password": "saved-secret",
         }
@@ -429,12 +411,11 @@ class EmailImportHandlerPermissionTest(unittest.TestCase):
         self.assertEqual(rsp["err"], "params.invalid")
         client_cls.assert_not_called()
 
-    def test_test_endpoint_explicit_credentials_override_saved(self):
+    def test_test_endpoint_explicit_smtp_credentials_override_saved(self):
         saved = {
             "EMAIL_IMPORT_IMAP_SERVER": "imap.example.com",
             "EMAIL_IMPORT_IMAP_PORT": 993,
             "EMAIL_IMPORT_IMAP_SSL": True,
-            "EMAIL_IMPORT_USE_SMTP_ACCOUNT": True,
             "smtp_username": "saved@example.com",
             "smtp_password": "saved-secret",
         }
@@ -443,9 +424,8 @@ class EmailImportHandlerPermissionTest(unittest.TestCase):
             admin=False,
             body={
                 "imap_server": "imap.example.com",
-                "use_smtp_account": False,
-                "username": "explicit@example.com",
-                "password": "explicit-secret",
+                "smtp_username": "explicit@example.com",
+                "smtp_password": "explicit-secret",
             },
         )
         RecordingImapClient.instances = []
@@ -460,47 +440,18 @@ class EmailImportHandlerPermissionTest(unittest.TestCase):
             ("explicit@example.com", "explicit-secret"),
         )
 
-    def test_test_endpoint_falls_back_to_saved_imap_credentials(self):
+    def test_test_endpoint_requires_credentials_when_saved_smtp_empty(self):
         saved = {
             "EMAIL_IMPORT_IMAP_SERVER": "imap.example.com",
             "EMAIL_IMPORT_IMAP_PORT": 993,
             "EMAIL_IMPORT_IMAP_SSL": True,
-            "EMAIL_IMPORT_USE_SMTP_ACCOUNT": False,
-            "EMAIL_IMPORT_USERNAME": "imap@example.com",
-            "EMAIL_IMPORT_PASSWORD": "imap-secret",
+            "smtp_username": "",
+            "smtp_password": "",
         }
         handler = FakeHandler(
             login=True,
             admin=False,
             body={"imap_server": "imap.example.com"},
-        )
-        RecordingImapClient.instances = []
-        with mock.patch.dict(handler_module.CONF, saved), mock.patch.object(
-            handler_module, "ImapClient", RecordingImapClient
-        ):
-            rsp = run(handler, handler_module.EmailImportTest.post)
-
-        self.assertEqual(rsp["err"], "ok")
-        self.assertEqual(
-            RecordingImapClient.instances[0].login_args,
-            ("imap@example.com", "imap-secret"),
-        )
-
-    def test_test_endpoint_rejects_flipped_credential_source(self):
-        saved = {
-            "EMAIL_IMPORT_IMAP_SERVER": "imap.example.com",
-            "EMAIL_IMPORT_IMAP_PORT": 993,
-            "EMAIL_IMPORT_IMAP_SSL": True,
-            "EMAIL_IMPORT_USE_SMTP_ACCOUNT": True,
-            "smtp_username": "saved@example.com",
-            "smtp_password": "saved-secret",
-            "EMAIL_IMPORT_USERNAME": "imap@example.com",
-            "EMAIL_IMPORT_PASSWORD": "imap-secret",
-        }
-        handler = FakeHandler(
-            login=True,
-            admin=False,
-            body={"imap_server": "imap.example.com", "use_smtp_account": False},
         )
         with mock.patch.dict(handler_module.CONF, saved), mock.patch.object(
             handler_module, "ImapClient"
@@ -508,7 +459,6 @@ class EmailImportHandlerPermissionTest(unittest.TestCase):
             rsp = run(handler, handler_module.EmailImportTest.post)
 
         self.assertEqual(rsp["err"], "params.invalid")
-        self.assertIn("凭据来源", rsp["msg"])
         client_cls.assert_not_called()
 
     def test_test_endpoint_rejects_saved_host_with_different_port(self):
@@ -516,7 +466,6 @@ class EmailImportHandlerPermissionTest(unittest.TestCase):
             "EMAIL_IMPORT_IMAP_SERVER": "imap.example.com",
             "EMAIL_IMPORT_IMAP_PORT": 993,
             "EMAIL_IMPORT_IMAP_SSL": True,
-            "EMAIL_IMPORT_USE_SMTP_ACCOUNT": True,
             "smtp_username": "saved@example.com",
             "smtp_password": "saved-secret",
         }
@@ -538,7 +487,6 @@ class EmailImportHandlerPermissionTest(unittest.TestCase):
             "EMAIL_IMPORT_IMAP_SERVER": "imap.example.com",
             "EMAIL_IMPORT_IMAP_PORT": 993,
             "EMAIL_IMPORT_IMAP_SSL": True,
-            "EMAIL_IMPORT_USE_SMTP_ACCOUNT": True,
             "smtp_username": "saved@example.com",
             "smtp_password": "saved-secret",
         }
@@ -654,9 +602,8 @@ class EmailImportHandlerAdminTest(unittest.TestCase):
                     "imap_server": "127.0.0.1",
                     "imap_port": 993,
                     "imap_ssl": True,
-                    "use_smtp_account": False,
-                    "username": "user@example.com",
-                    "password": "secret",
+                    "smtp_username": "user@example.com",
+                    "smtp_password": "secret",
                 },
             )
 
@@ -703,7 +650,6 @@ class EmailImportHandlerAdminTest(unittest.TestCase):
             "ENABLE_EMAIL_IMPORT": "false",
             "EMAIL_IMPORT_IMAP_SERVER": "imap.example.com",
             "EMAIL_IMPORT_IMAP_PORT": 993,
-            "EMAIL_IMPORT_USE_SMTP_ACCOUNT": True,
             "smtp_username": "u@example.com",
             "smtp_password": "secret",
         }):
@@ -758,6 +704,34 @@ class EmailImportHandlerAdminTest(unittest.TestCase):
         wake.assert_called_once()
         self.session.expire_all()
         self.assertEqual(item.status, EmailImportItem.STATUS_APPROVED)
+
+    def test_approve_sole_defaults_false_and_can_be_enabled(self):
+        first = self.session.query(EmailImportItem).one()
+        second = EmailImportItem(first.mailbox, 3, 100, "hash-2")
+        self.session.add(second)
+        self.session.commit()
+
+        handler = FakeHandler(
+            login=True,
+            admin=True,
+            body={"action": "approve", "ids": [first.id]},
+        )
+        handler.sqlite_session = self.session
+        with mock.patch.object(handler_module.EmailImportService, "wake"):
+            run(handler, handler_module.EmailImportItems.post)
+
+        handler = FakeHandler(
+            login=True,
+            admin=True,
+            body={"action": "approve", "ids": [second.id], "sole": "true"},
+        )
+        handler.sqlite_session = self.session
+        with mock.patch.object(handler_module.EmailImportService, "wake"):
+            run(handler, handler_module.EmailImportItems.post)
+
+        self.session.expire_all()
+        self.assertFalse(first.sole)
+        self.assertTrue(second.sole)
 
     def test_approve_mixed_batch_only_counts_importable_rows(self):
         valid = self.session.query(EmailImportItem).one()
@@ -834,10 +808,12 @@ class EmailImportHandlerAdminTest(unittest.TestCase):
     def test_admin_reject_deletes_file(self):
         item = self.session.query(EmailImportItem).one()
         tmpdir = tempfile.mkdtemp(prefix="email-import-handler-")
-        original = handler_module.CONF.get("EMAIL_IMPORT_QUARANTINE_PATH")
-        handler_module.CONF["EMAIL_IMPORT_QUARANTINE_PATH"] = tmpdir
+        original = handler_module.CONF.get("upload_path")
+        handler_module.CONF["upload_path"] = os.path.join(tmpdir, "upload")
         try:
-            path = os.path.join(tmpdir, "x.epub")
+            inbox = os.path.join(tmpdir, "inbox")
+            os.makedirs(inbox, exist_ok=True)
+            path = os.path.join(inbox, "x.epub")
             with open(path, "wb") as stream:
                 stream.write(b"x")
             item.quarantine_path = path
@@ -856,7 +832,7 @@ class EmailImportHandlerAdminTest(unittest.TestCase):
             self.assertEqual(item.status, EmailImportItem.STATUS_REJECTED)
             self.assertFalse(os.path.exists(path))
         finally:
-            handler_module.CONF["EMAIL_IMPORT_QUARANTINE_PATH"] = original
+            handler_module.CONF["upload_path"] = original
             shutil.rmtree(tmpdir, ignore_errors=True)
 
     def test_reject_importing_is_not_allowed(self):

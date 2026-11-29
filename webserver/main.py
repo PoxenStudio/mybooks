@@ -662,6 +662,9 @@ def main():
         status_server = startup_status.StartupStatusServer(sockets)
         status_server.start()
 
+    # 只有真正的 server 启动路径允许做旧隔离区搬迁；make_app() 也会被测试/工具
+    # 调用并启动后台服务线程，不能在那种上下文里按被 patch 的路径动磁盘。
+    EmailImportService.enable_legacy_migration()
     try:
         try:
             app = make_app()

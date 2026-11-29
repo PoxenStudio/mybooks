@@ -144,6 +144,7 @@ def _serialize_item(item):
         "received_at": _fmt_time(item.received_at),
         "created_at": _fmt_time(item.created_at),
         "updated_at": _fmt_time(item.updated_at),
+        "sole": bool(item.sole),
     }
 
 
@@ -235,6 +236,9 @@ class EmailImportItems(BaseHandler):
 
         if action == "approve":
             now = datetime.datetime.now()
+            # 待审核页的勾选项：默认沿用旧行为（公开），管理员可勾选私藏；
+            # 逐条落库，后续导入 worker 按此值决定新书是否 sole。
+            sole = as_bool(data.get("sole"), False)
             approved = (
                 self.sqlite_session.query(EmailImportItem)
                 .filter(EmailImportItem.id.in_(clean_ids))
@@ -249,6 +253,7 @@ class EmailImportItems(BaseHandler):
                     EmailImportItem.reason: "",
                     EmailImportItem.attempts: 0,
                     EmailImportItem.import_id: 0,
+                    EmailImportItem.sole: sole,
                     EmailImportItem.updated_at: now,
                 }, synchronize_session=False)
             )
@@ -390,11 +395,7 @@ class EmailImportTest(BaseHandler):
             return {"err": "params.invalid", "msg": _("参数错误")}
 
         configured_host = derive_imap_server(CONF.get("EMAIL_IMPORT_IMAP_SERVER", ""))
-        if not configured_host:
-            configured_host = derive_imap_server(CONF.get("smtp_server", ""))
         requested_host = derive_imap_server(_text(data.get("imap_server")))
-        if not requested_host:
-            requested_host = derive_imap_server(_text(data.get("smtp_server")))
         host = requested_host or configured_host
         if not host:
             return {"err": "params.invalid", "msg": _("请先填写 IMAP 服务器")}
@@ -413,41 +414,34 @@ class EmailImportTest(BaseHandler):
         else:
             use_ssl = as_bool(explicit_ssl, saved_ssl)
 
-        saved_use_smtp = as_bool(CONF.get("EMAIL_IMPORT_USE_SMTP_ACCOUNT", True), True)
-        use_smtp = as_bool(data.get("use_smtp_account"), saved_use_smtp)
-        if use_smtp:
-            username = _text(data.get("smtp_username"))
-            password = _secret(data.get("smtp_password"))
-        else:
-            username = _text(data.get("username"))
-            password = _secret(data.get("password"))
-        # 回退凭据必须按“服务端配置的来源”取，不能由调用方翻转 use_smtp 决定。
-        if saved_use_smtp:
-            saved_user = _text(CONF.get("smtp_username", ""))
-            saved_password = _secret(CONF.get("smtp_password", ""))
-        else:
-            saved_user = _text(CONF.get("EMAIL_IMPORT_USERNAME", ""))
-            saved_password = _secret(CONF.get("EMAIL_IMPORT_PASSWORD", ""))
+        # 固定复用 SMTP 发件账号；只有目标与已保存 IMAP 配置一致时，
+        # 才允许回退到服务端保存的 SMTP 凭据，避免把密码发给任意主机。
+        username = _text(data.get("smtp_username"))
+        password = _secret(data.get("smtp_password"))
+        saved_user = _text(CONF.get("smtp_username", ""))
+        saved_password = _secret(CONF.get("smtp_password", ""))
 
         if contains_control_chars(host):
             return {"err": "params.invalid", "msg": _("服务器地址包含非法字符")}
-        target_is_saved = bool(configured_host and host == configured_host and port == saved_port and use_ssl == saved_ssl)
+        target_is_saved = bool(configured_host) and all((
+            host == configured_host,
+            port == saved_port,
+            use_ssl == saved_ssl,
+        ))
         if not username or not password:
             if not target_is_saved:
                 return {
                     "err": "params.invalid",
-                    "msg": _("指定其他服务器时，请同时填写 IMAP 账号和密码"),
-                }
-            if use_smtp != saved_use_smtp:
-                return {
-                    "err": "params.invalid",
-                    "msg": _("凭据来源与已保存配置不一致"),
+                    "msg": _("指定其他服务器时，请同时填写 SMTP 账号和密码"),
                 }
             username = saved_user
             password = saved_password
 
         if not username or not password:
-            return {"err": "params.invalid", "msg": _("请先填写 IMAP 用户名和密码")}
+            return {
+                "err": "params.invalid",
+                "msg": _("请先填写 SMTP 账号和密码（IMAP 将复用该账号）"),
+            }
         if contains_control_chars(username):
             return {"err": "params.invalid", "msg": _("用户名包含非法字符")}
         if contains_control_chars(password):

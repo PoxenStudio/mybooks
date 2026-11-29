@@ -198,20 +198,27 @@ class TestAdminSettingsPost(unittest.TestCase):
     def test_email_import_bool_and_move_folder_are_normalized(self):
         rsp, saved = self.post({
             "ENABLE_EMAIL_IMPORT": "false",
-            "EMAIL_IMPORT_SOLE": "0",
             "EMAIL_IMPORT_AFTER_PROCESS": "move",
             "EMAIL_IMPORT_MOVE_FOLDER": "   ",
         })
         self.assertEqual("ok", rsp["err"])
         # 旧缓存页/脚本传字符串 "false" 时不能落成 True。
         self.assertFalse(saved["ENABLE_EMAIL_IMPORT"])
-        self.assertFalse(saved["EMAIL_IMPORT_SOLE"])
         self.assertEqual("MyBooks-Processed", saved["EMAIL_IMPORT_MOVE_FOLDER"])
 
-    def test_email_import_password_keeps_whitespace(self):
-        rsp, saved = self.post({"EMAIL_IMPORT_PASSWORD": "  secret  "})
+    def test_email_import_hidden_limits_are_not_persisted(self):
+        """单附件上限/单轮封数/待审条数只保留内部默认，设置页 API 不能改。"""
+        rsp, saved = self.post({
+            "EMAIL_IMPORT_MAX_SIZE_MB": 1,
+            "EMAIL_IMPORT_MAX_PER_CYCLE": 1,
+            "EMAIL_IMPORT_MAX_PENDING_ITEMS": 1,
+            "EMAIL_IMPORT_QUARANTINE_PATH": "/tmp/inbox",
+        })
         self.assertEqual("ok", rsp["err"])
-        self.assertEqual("  secret  ", saved["EMAIL_IMPORT_PASSWORD"])
+        self.assertNotIn("EMAIL_IMPORT_MAX_SIZE_MB", saved)
+        self.assertNotIn("EMAIL_IMPORT_MAX_PER_CYCLE", saved)
+        self.assertNotIn("EMAIL_IMPORT_MAX_PENDING_ITEMS", saved)
+        self.assertNotIn("EMAIL_IMPORT_QUARANTINE_PATH", saved)
 
 
 class TestAdminSettingsGet(unittest.TestCase):

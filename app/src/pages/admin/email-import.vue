@@ -40,6 +40,14 @@
           @change="onFilterChange"
         ></v-select>
         <v-spacer></v-spacer>
+        <v-checkbox
+          v-model="approvePrivate"
+          :label="$t('emailImport.approvePrivate')"
+          :disabled="actionLoading"
+          dense
+          hide-details
+          class="flex-grow-0 mr-2 mb-2"
+        ></v-checkbox>
         <v-btn
           small
           color="success"
@@ -170,6 +178,7 @@ export default {
       itemsError: '',
       rejectConfirmDialog: false,
       pendingRejectIds: [],
+      approvePrivate: false,
       approveLoading: false,
       rejectLoading: false,
     };
@@ -373,7 +382,11 @@ export default {
       this.approveLoading = true;
       this.$backend('/admin/email-import', {
         method: 'POST',
-        body: JSON.stringify({ action: 'approve', ids }),
+        body: JSON.stringify({
+          action: 'approve',
+          ids,
+          sole: this.approvePrivate,
+        }),
       })
         .then((rsp) => {
           if (this.reportPartial(requested, rsp)) {

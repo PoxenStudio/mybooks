@@ -10,7 +10,7 @@ import unittest
 from email.message import EmailMessage
 from unittest import mock
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import scoped_session, sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -125,7 +125,7 @@ class EmailImportServiceTest(unittest.TestCase):
         self.tmpdir = tempfile.mkdtemp(prefix="email-import-test-")
         self.scan_dir = tempfile.mkdtemp(prefix="email-import-scan-")
         self.outside_dir = tempfile.mkdtemp(prefix="email-import-outside-")
-        self.quarantine_dir = tempfile.mkdtemp(prefix="email-import-quarantine-")
+        self.data_dir = tempfile.mkdtemp(prefix="email-import-data-")
         conf_keys = [
             key for key in CONF.keys() if key.startswith("EMAIL_IMPORT_")
         ]
@@ -138,14 +138,13 @@ class EmailImportServiceTest(unittest.TestCase):
             self.original_conf[key] = (key in CONF, CONF.get(key))
 
         CONF["scan_upload_path"] = self.scan_dir
-        CONF["upload_path"] = self.tmpdir
-        CONF["EMAIL_IMPORT_QUARANTINE_PATH"] = self.quarantine_dir
+        CONF["upload_path"] = os.path.join(self.data_dir, "upload")
+        CONF["EMAIL_IMPORT_IMAP_SERVER"] = "imap.example.com"
         CONF["EMAIL_IMPORT_EXT_WHITELIST"] = ["epub"]
         CONF["EMAIL_IMPORT_MAX_PENDING_ITEMS"] = 200
         CONF["EMAIL_IMPORT_MAX_QUARANTINE_MB"] = 2048
         CONF["EMAIL_IMPORT_AFTER_PROCESS"] = "mark_read"
         CONF["EMAIL_IMPORT_RETENTION_DAYS"] = 7
-        CONF["EMAIL_IMPORT_NOTIFY_ADMIN"] = False
         CONF["ADMIN_ID"] = 1
         CONF["smtp_username"] = "sender@example.com"
         CONF["smtp_password"] = "secret"
@@ -161,6 +160,7 @@ class EmailImportServiceTest(unittest.TestCase):
         EmailImportService._fail_counts = {}
         EmailImportService._last_cleanup_at = 0.0
         EmailImportService._queue_full_notified_at = 0.0
+        EmailImportService._unnotified_pending = 0
         EmailImportService._capacity_blocked = {}
         EmailImportService._force_poll = False
         EmailImportService._wake_event.clear()
@@ -189,12 +189,13 @@ class EmailImportServiceTest(unittest.TestCase):
         for attr in (
             "_start_import", "_scan_is_busy", "_reconcile_imports",
             "_process_approved", "_cleanup_expired", "_poll_once",
+            "_build_client", "_poll_with_client",
         ):
             self.svc.__dict__.pop(attr, None)
         shutil.rmtree(self.tmpdir, ignore_errors=True)
         shutil.rmtree(self.scan_dir, ignore_errors=True)
         shutil.rmtree(self.outside_dir, ignore_errors=True)
-        shutil.rmtree(self.quarantine_dir, ignore_errors=True)
+        shutil.rmtree(self.data_dir, ignore_errors=True)
 
     def _poll(self, fake):
         return self.svc._poll_with_client(fake, self.svc._config())
@@ -203,21 +204,161 @@ class EmailImportServiceTest(unittest.TestCase):
         self.session.expire_all()
         return self.session.query(EmailImportItem).order_by(EmailImportItem.id).all()
 
-    def test_quarantine_root_rejects_upload_overlap(self):
-        original = CONF["EMAIL_IMPORT_QUARANTINE_PATH"]
-        CONF["EMAIL_IMPORT_QUARANTINE_PATH"] = os.path.join(self.tmpdir, "bad-quarantine")
-        try:
-            root = service_module.quarantine_root()
-        finally:
-            CONF["EMAIL_IMPORT_QUARANTINE_PATH"] = original
-        self.assertFalse(service_module.is_within_dir(self.tmpdir, root))
-
+    def test_quarantine_root_is_fixed_under_data_dir(self):
+        expected = os.path.realpath(os.path.join(self.data_dir, "inbox"))
+        self.assertEqual(expected, service_module.quarantine_root())
+        # 旧的自定义路径键必须被忽略，不能把文件写到任意位置。
         CONF["EMAIL_IMPORT_QUARANTINE_PATH"] = os.path.join(self.scan_dir, "bad-quarantine")
         try:
-            root = service_module.quarantine_root()
+            self.assertEqual(expected, service_module.quarantine_root())
         finally:
-            CONF["EMAIL_IMPORT_QUARANTINE_PATH"] = original
-        self.assertFalse(service_module.is_within_dir(self.scan_dir, root))
+            CONF.pop("EMAIL_IMPORT_QUARANTINE_PATH", None)
+
+    def test_config_uses_smtp_account_and_fixed_security_defaults(self):
+        CONF["EMAIL_IMPORT_IMAP_SERVER"] = "imap.example.com"
+        cfg = self.svc._config()
+        self.assertEqual(cfg["username"], "sender@example.com")
+        self.assertEqual(cfg["password"], "secret")
+        self.assertEqual(cfg["max_size_mb"], 100)
+        self.assertEqual(cfg["max_per_message"], 50)
+        self.assertEqual(cfg["max_per_cycle"], 20)
+        self.assertEqual(cfg["max_pending"], 200)
+
+    def test_config_does_not_fall_back_to_smtp_host(self):
+        CONF["EMAIL_IMPORT_IMAP_SERVER"] = ""
+        CONF["smtp_server"] = "smtp.example.com"
+        self.assertEqual(self.svc._config()["host"], "")
+
+    def test_migrate_legacy_quarantine_moves_files_and_paths(self):
+        legacy = os.path.join(self.data_dir, "legacy-quarantine")
+        item_dir = os.path.join(legacy, "abc")
+        os.makedirs(item_dir)
+        path = os.path.join(item_dir, "book.epub")
+        with open(path, "wb") as stream:
+            stream.write(b"book")
+        item = EmailImportItem("legacy", 1, 100, "hash-legacy")
+        item.quarantine_path = path
+        self.session.add(item)
+        self.session.commit()
+
+        CONF["EMAIL_IMPORT_QUARANTINE_PATH"] = legacy
+        try:
+            self.svc._migrate_legacy_quarantine()
+        finally:
+            CONF.pop("EMAIL_IMPORT_QUARANTINE_PATH", None)
+
+        self.session.expire_all()
+        expected = os.path.join(service_module.quarantine_root(), "abc", "book.epub")
+        self.assertEqual(item.quarantine_path, expected)
+        self.assertTrue(os.path.isfile(expected))
+        self.assertFalse(os.path.exists(legacy))
+
+        # 幂等：再次调用不能把路径改坏。
+        self.svc._migrate_legacy_quarantine()
+        self.session.expire_all()
+        self.assertEqual(item.quarantine_path, expected)
+
+    def test_migrate_legacy_finds_default_dir_without_old_config_key(self):
+        legacy = os.path.join(self.data_dir, "email_quarantine")
+        item_dir = os.path.join(legacy, "abc")
+        os.makedirs(item_dir)
+        old_path = os.path.join(item_dir, "book.epub")
+        with open(old_path, "wb") as stream:
+            stream.write(b"book")
+        item = EmailImportItem("legacy", 4, 100, "hash-legacy-4")
+        item.quarantine_path = old_path
+        self.session.add(item)
+        self.session.commit()
+
+        CONF.pop("EMAIL_IMPORT_QUARANTINE_PATH", None)
+        self.svc._migrate_legacy_quarantine()
+
+        self.session.expire_all()
+        expected = os.path.join(service_module.quarantine_root(), "abc", "book.epub")
+        self.assertEqual(item.quarantine_path, expected)
+        self.assertTrue(os.path.isfile(expected))
+        self.assertFalse(os.path.exists(legacy))
+
+    def test_migrate_legacy_repairs_db_when_legacy_dir_already_gone(self):
+        target_dir = os.path.join(service_module.quarantine_root(), "abc")
+        os.makedirs(target_dir, exist_ok=True)
+        path = os.path.join(target_dir, "book.epub")
+        with open(path, "wb") as stream:
+            stream.write(b"book")
+        legacy = os.path.join(self.data_dir, "already-moved")
+        item = EmailImportItem("legacy", 2, 100, "hash-legacy-2")
+        item.quarantine_path = os.path.join(legacy, "abc", "book.epub")
+        self.session.add(item)
+        self.session.commit()
+
+        CONF["EMAIL_IMPORT_QUARANTINE_PATH"] = legacy
+        try:
+            self.svc._migrate_legacy_quarantine()
+        finally:
+            CONF.pop("EMAIL_IMPORT_QUARANTINE_PATH", None)
+
+        self.session.expire_all()
+        self.assertEqual(item.quarantine_path, path)
+
+    def test_migrate_legacy_keeps_dir_until_db_commit_succeeds(self):
+        legacy = os.path.join(self.data_dir, "retry-legacy")
+        item_dir = os.path.join(legacy, "abc")
+        os.makedirs(item_dir)
+        old_path = os.path.join(item_dir, "book.epub")
+        with open(old_path, "wb") as stream:
+            stream.write(b"book")
+        item = EmailImportItem("legacy", 3, 100, "hash-legacy-3")
+        item.quarantine_path = old_path
+        self.session.add(item)
+        self.session.commit()
+
+        CONF["EMAIL_IMPORT_QUARANTINE_PATH"] = legacy
+        try:
+            with mock.patch.object(
+                self.svc.session, "commit", side_effect=SQLAlchemyError("locked")
+            ):
+                self.svc._migrate_legacy_quarantine()
+
+            self.session.rollback()
+            self.session.expire_all()
+            # 文件已搬走，但 DB 没修成功，旧目录必须保留给下次重试。
+            new_path = os.path.join(service_module.quarantine_root(), "abc", "book.epub")
+            self.assertTrue(os.path.isfile(new_path))
+            self.assertTrue(os.path.isdir(legacy))
+            self.assertNotEqual(item.quarantine_path, new_path)
+
+            self.svc._migrate_legacy_quarantine()
+        finally:
+            CONF.pop("EMAIL_IMPORT_QUARANTINE_PATH", None)
+
+        self.session.expire_all()
+        self.assertEqual(item.quarantine_path, new_path)
+        self.assertFalse(os.path.exists(legacy))
+
+    def test_poll_notifies_pending_even_when_later_uid_raises(self):
+        class FakeClient:
+            def connect(self):
+                pass
+
+            def login(self, _username, _password):
+                pass
+
+            def logout(self):
+                pass
+
+        def fail_after_adding(_client, _cfg):
+            EmailImportService._unnotified_pending = 2
+            raise RuntimeError("later uid failed")
+
+        self.svc._build_client = lambda _cfg: FakeClient()
+        self.svc._poll_with_client = fail_after_adding
+        with mock.patch.object(self.svc, "_notify_admins") as notify:
+            with self.assertRaises(RuntimeError):
+                self.svc._poll_once()
+
+        notify.assert_called_once()
+        self.assertIn("2", notify.call_args[0][0])
+        self.assertEqual(EmailImportService._unnotified_pending, 0)
 
     def test_poll_quarantines_and_records(self):
         fake = FakeImap({1: make_raw([("三体.epub", b"PK-book")])})
@@ -630,13 +771,14 @@ class EmailImportServiceTest(unittest.TestCase):
 
         started = []
         self.svc._scan_is_busy = lambda: False
-        self.svc._start_import = lambda paths, import_id: started.append((list(paths), import_id))
+        self.svc._start_import = lambda paths, import_id, sole: started.append((list(paths), import_id, sole))
 
         self.svc._process_approved()
         self.session.expire_all()
         self.assertEqual(len(started), 1)
         self.assertEqual(started[0][0], [item.quarantine_path])
         import_id = started[0][1]
+        self.assertFalse(started[0][2])
         self.assertGreater(import_id, 0)
         self.assertLess(import_id, 2 ** 31)
         self.assertEqual(item.status, EmailImportItem.STATUS_IMPORTING)
@@ -655,6 +797,30 @@ class EmailImportServiceTest(unittest.TestCase):
         self.assertEqual(item.status, EmailImportItem.STATUS_IMPORTED)
         self.assertEqual(item.book_id, 42)
         self.assertFalse(os.path.exists(item.quarantine_path))
+
+    def test_process_approved_imports_one_sole_group_per_cycle(self):
+        first = self._make_pending_item(name="public.epub")
+        second = self._make_pending_item(name="private.epub")
+        first.status = EmailImportItem.STATUS_APPROVED
+        second.status = EmailImportItem.STATUS_APPROVED
+        first.sole = False
+        second.sole = True
+        self.session.commit()
+
+        started = []
+        self.svc._scan_is_busy = lambda: False
+        self.svc._start_import = lambda paths, import_id, sole: started.append(
+            (list(paths), sole)
+        )
+
+        self.svc._process_approved()
+        self.session.expire_all()
+        # 按 id 先处理 public 组；private 行保持 approved 等下一轮。
+        self.assertEqual(len(started), 1)
+        self.assertEqual(started[0][0], [first.quarantine_path])
+        self.assertFalse(started[0][1])
+        self.assertEqual(first.status, EmailImportItem.STATUS_IMPORTING)
+        self.assertEqual(second.status, EmailImportItem.STATUS_APPROVED)
 
     def test_next_import_id_avoids_existing_and_fits_32bit(self):
         candidate = 1700000000
@@ -688,7 +854,7 @@ class EmailImportServiceTest(unittest.TestCase):
 
         started = []
         self.svc._scan_is_busy = lambda: False
-        self.svc._start_import = lambda paths, import_id: started.append(paths)
+        self.svc._start_import = lambda paths, import_id, sole: started.append(paths)
         self.svc._process_approved()
         self.session.expire_all()
         self.assertEqual(started, [])
@@ -877,7 +1043,7 @@ class EmailImportServiceTest(unittest.TestCase):
         item = self._make_pending_item()
         started = []
         self.svc._scan_is_busy = lambda: False
-        self.svc._start_import = lambda paths, import_id: started.append(paths)
+        self.svc._start_import = lambda paths, import_id, sole: started.append(paths)
         self.svc._process_approved()
         self.assertEqual(started, [])
         self.session.expire_all()
@@ -911,7 +1077,7 @@ class EmailImportServiceTest(unittest.TestCase):
 
         started = []
         self.svc._scan_is_busy = lambda: False
-        self.svc._start_import = lambda paths, import_id: started.append(paths)
+        self.svc._start_import = lambda paths, import_id, sole: started.append(paths)
         for _ in range(20):
             self.svc._process_approved()
         self.session.expire_all()
@@ -928,7 +1094,7 @@ class EmailImportServiceTest(unittest.TestCase):
 
         started = []
         self.svc._scan_is_busy = lambda: False
-        self.svc._start_import = lambda paths, import_id: started.append(paths)
+        self.svc._start_import = lambda paths, import_id, sole: started.append(paths)
         for _ in range(20):
             self.svc._process_approved()
         self.session.expire_all()
@@ -1023,12 +1189,17 @@ class EmailImportServiceTest(unittest.TestCase):
     def test_start_import_wires_scan_service(self):
         from webserver.services import scan_service
         with mock.patch.object(scan_service.ScanService, "do_import") as do_import:
-            self.svc._start_import(["/tmp/a.epub"], 12345)
+            self.svc._start_import(["/tmp/a.epub"], 12345, sole=True)
         self.assertTrue(do_import.called)
         args, _kwargs = do_import.call_args
         self.assertEqual(args[0], ["/tmp/a.epub"])
         self.assertEqual(args[1], 1)
         self.assertEqual(args[2].import_id, 12345)
+        self.assertTrue(args[2].sole)
+
+        with mock.patch.object(scan_service.ScanService, "do_import") as do_import:
+            self.svc._start_import(["/tmp/b.epub"], 12346, sole=False)
+        args, _kwargs = do_import.call_args
         self.assertFalse(args[2].sole)
 
     @unittest.skipUnless(HAS_SCAN_SERVICE, "scan_service/calibre unavailable")
@@ -1224,6 +1395,32 @@ class ImapClientProtocolTest(unittest.TestCase):
         commands = [call[0] for call in conn.calls]
         self.assertIn("copy", commands)
         self.assertIn("store", commands)
+
+
+class EmailImportSchemaMigrationTest(unittest.TestCase):
+
+    def test_ensure_new_tables_adds_sole_to_existing_table(self):
+        engine = create_engine("sqlite://")
+        with engine.begin() as conn:
+            conn.execute(text("CREATE TABLE email_import_items (id INTEGER PRIMARY KEY)"))
+        models.ensure_new_tables(engine)
+        with engine.connect() as conn:
+            columns = [
+                row[1]
+                for row in conn.execute(
+                    text("PRAGMA table_info(email_import_items)")
+                ).fetchall()
+            ]
+            # 旧行迁移后按旧行为默认公开。
+            conn.execute(text("INSERT INTO email_import_items (id) VALUES (1)"))
+            sole = conn.execute(
+                text("SELECT sole FROM email_import_items WHERE id=1")
+            ).scalar()
+        self.assertIn("sole", columns)
+        self.assertEqual(sole, 0)
+
+        # 幂等：列已存在时再次启动不能报错。
+        models.ensure_new_tables(engine)
 
 
 if __name__ == "__main__":
