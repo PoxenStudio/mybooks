@@ -880,7 +880,7 @@
     "confirmReject": "確定拒絕並刪除這些附件？",
     "loadFailed": "載入失敗",
     "actionFailed": "操作失敗，請重新整理後確認結果",
-    "partialAction": "部分記錄狀態已變化：已處理 %(done)d / %(total)d 筆",
+    "partialAction": "部分記錄狀態已變化：已處理 {done} / {total} 筆",
     "openBook": "查看書籍",
     "reason_rejected_by_admin": "管理員已拒絕",
     "reason_already_in_library": "書庫已存在",

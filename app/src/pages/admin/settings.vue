@@ -1233,7 +1233,7 @@
       <div class="settings-savebar-actions">
         <v-btn
           color="primary"
-          :disabled="dirtyCount === 0"
+          :disabled="dirtyCount === 0 || saving"
           @click="saveSettings"
         >
           <v-icon left>mdi-content-save</v-icon>{{ $t("settings.save") }}
@@ -3055,6 +3055,7 @@ export default {
     trashConfirmDialog: false,
     saveConfirmDialog: false,
     saveSeq: 0,
+    saving: false,
     restartConfirmDialog: false,
     unsavedLeaveDialog: false,
     pendingLeave: null,
@@ -3850,6 +3851,9 @@ export default {
       this.saveSettings();
     },
     saveSettings: function () {
+      if (this.saving) {
+        return;
+      }
       const ignoreProblems = this.scanIgnoreDirProblems;
       if (ignoreProblems.invalid.length > 0) {
         this.$alert(
@@ -3913,6 +3917,7 @@ export default {
       const savedSnapshot = JSON.parse(JSON.stringify(payload));
       const savedNav = JSON.parse(JSON.stringify(this.bookNavList));
       const saveSeq = ++this.saveSeq;
+      this.saving = true;
       this.$backend("/admin/settings", {
         method: "POST",
         body: JSON.stringify(payload),
@@ -3998,6 +4003,11 @@ export default {
         this.forceLiteGroups = false;
         this.forceCacheSize = false;
         this.$alert("success", rsp.msg || this.$t("settings.save_success"));
+      }).catch((err) => {
+        const text = typeof err === "string" ? err : (err && err.message);
+        this.$alert("error", text || this.$t("settings.save_error"));
+      }).finally(() => {
+        this.saving = false;
       });
     },
     restartServer: function () {

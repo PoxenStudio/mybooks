@@ -885,7 +885,7 @@
     "confirmReject": "确定拒绝并删除这些附件？",
     "loadFailed": "加载失败",
     "actionFailed": "操作失败，请刷新后确认结果",
-    "partialAction": "部分记录状态已变化：已处理 %(done)d / %(total)d 条",
+    "partialAction": "部分记录状态已变化：已处理 {done} / {total} 条",
     "openBook": "查看书籍",
     "reason_rejected_by_admin": "管理员已拒绝",
     "reason_already_in_library": "书库已存在",

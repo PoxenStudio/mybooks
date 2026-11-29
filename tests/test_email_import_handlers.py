@@ -74,7 +74,10 @@ class FakeImapClient(object):
 
 class PrivatePeerImapClient(FakeImapClient):
 
+    peer_calls = 0
+
     def peer_address(self):
+        PrivatePeerImapClient.peer_calls += 1
         return "127.0.0.1"
 
 
@@ -209,6 +212,7 @@ class EmailImportHandlerPermissionTest(unittest.TestCase):
         for field, value in (
             ("folder", "INBOX\r\nA1 DELETE Archive"),
             ("username", "user\r\nA1 DELETE Archive"),
+            ("password", "secret\r\nA1 DELETE Archive"),
             ("imap_server", "imap.example.com\r\nA1 DELETE Archive"),
         ):
             body = {
@@ -261,6 +265,15 @@ class EmailImportHandlerPermissionTest(unittest.TestCase):
         handler.request.headers = HTTPHeaders({"Origin": "https://books.example.com"})
         self.assertTrue(handler_module._same_origin(handler))
 
+    def test_configured_site_url_is_accepted_when_proxy_headers_missing(self):
+        handler = FakeHandler(login=True, admin=True)
+        handler.site_url = "http://127.0.0.1:8080"
+        handler.request.headers = HTTPHeaders({"Origin": "https://books.example.com"})
+        with mock.patch.dict(
+            handler_module.CONF, {"SITE_URL": "https://books.example.com"}
+        ):
+            self.assertTrue(handler_module._same_origin(handler))
+
     def test_cross_origin_post_is_rejected_without_side_effects(self):
         handler = FakeHandler(
             login=True,
@@ -305,7 +318,8 @@ class EmailImportHandlerPermissionTest(unittest.TestCase):
             login=True,
             admin=False,
             body={
-                "imap_server": "public.example.com",
+                # 字面公网 IP：只有 peer 复检会拒绝，host 本身是合法的。
+                "imap_server": "93.184.216.34",
                 "imap_port": 993,
                 "imap_ssl": True,
                 "use_smtp_account": False,
@@ -313,12 +327,14 @@ class EmailImportHandlerPermissionTest(unittest.TestCase):
                 "password": "secret",
             },
         )
+        PrivatePeerImapClient.peer_calls = 0
         with mock.patch.object(
             handler_module, "_is_public_host", mock.AsyncMock(return_value=True)
         ), mock.patch.object(handler_module, "ImapClient", PrivatePeerImapClient):
             rsp = run(handler, handler_module.EmailImportTest.post)
         self.assertEqual(rsp["err"], "email_import.test_failed")
         self.assertIn("非公网", rsp["msg"])
+        self.assertEqual(PrivatePeerImapClient.peer_calls, 1)
 
     def test_test_endpoint_rejects_private_host_for_normal_user(self):
         handler = FakeHandler(
@@ -559,7 +575,11 @@ class PublicHostTest(unittest.TestCase):
             "0.0.0.0",
             "::1",
             "::ffff:127.0.0.1",
+            "::ffff:0:a00:1",
+            "64:ff9b::a00:1",
+            "fec0::1",
             "fc00::1",
+            "2001:db8::1",
         ):
             self.check([self.info(address)], False)
 
@@ -571,6 +591,21 @@ class PublicHostTest(unittest.TestCase):
 
     def test_resolver_failure_is_rejected(self):
         self.check(OSError("dns failed"), False)
+        self.check(UnicodeEncodeError("ascii", "x", 0, 1, "bad"), False)
+
+    def test_empty_resolution_is_rejected(self):
+        self.check([], False)
+
+    def test_resolution_timeout_is_rejected(self):
+        async def slow(_host, _port):
+            await asyncio.sleep(1)
+            return [self.info("93.184.216.34")]
+
+        with mock.patch.object(handler_module, "PUBLIC_HOST_TIMEOUT_SECONDS", 0.05):
+            self.assertFalse(asyncio.run(handler_module._is_public_host("x", slow)))
+
+    def test_default_resolver_rejects_loopback(self):
+        self.assertFalse(asyncio.run(handler_module._is_public_host("127.0.0.1")))
 
 
 class EmailImportHandlerAdminTest(unittest.TestCase):
@@ -616,19 +651,31 @@ class EmailImportHandlerAdminTest(unittest.TestCase):
             )
 
         async def scenario():
-            with mock.patch.object(
-                handler_module, "_test_imap_connection", slow_test
-            ), mock.patch.object(handler_module, "TEST_TIMEOUT_SECONDS", 0.05):
-                # 信号量容量是 2：占满两个超时线程后，第三个请求必须 busy。
-                handlers = [make_handler(), make_handler(), make_handler()]
-                await handler_module.EmailImportTest.post(handlers[0])
-                await handler_module.EmailImportTest.post(handlers[1])
-                await handler_module.EmailImportTest.post(handlers[2])
+            try:
+                with mock.patch.object(
+                    handler_module, "_test_imap_connection", slow_test
+                ), mock.patch.object(
+                    handler_module, "TEST_TIMEOUT_SECONDS", 0.05
+                ), mock.patch.object(
+                    handler_module,
+                    "_TEST_SEMAPHORE",
+                    threading.BoundedSemaphore(2),
+                ):
+                    # 信号量容量是 2：占满两个超时线程后，第三个请求必须 busy。
+                    handlers = [make_handler(), make_handler(), make_handler()]
+                    await handler_module.EmailImportTest.post(handlers[0])
+                    await handler_module.EmailImportTest.post(handlers[1])
+                    await handler_module.EmailImportTest.post(handlers[2])
+                    gate.set()
+                    for _ in range(300):
+                        if handler_module._TEST_SEMAPHORE._value >= 2:
+                            break
+                        await asyncio.sleep(0.01)
+                    handlers.append(make_handler())
+                    await handler_module.EmailImportTest.post(handlers[3])
+                return [handler.written for handler in handlers]
+            finally:
                 gate.set()
-                await asyncio.sleep(0.2)
-                handlers.append(make_handler())
-                await handler_module.EmailImportTest.post(handlers[3])
-            return [handler.written for handler in handlers]
 
         first, second, third, fourth = asyncio.run(scenario())
         self.assertEqual(first["err"], "email_import.test_failed")
