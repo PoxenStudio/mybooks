@@ -208,6 +208,11 @@ class TestAdminSettingsPost(unittest.TestCase):
         self.assertFalse(saved["EMAIL_IMPORT_SOLE"])
         self.assertEqual("MyBooks-Processed", saved["EMAIL_IMPORT_MOVE_FOLDER"])
 
+    def test_email_import_password_keeps_whitespace(self):
+        rsp, saved = self.post({"EMAIL_IMPORT_PASSWORD": "  secret  "})
+        self.assertEqual("ok", rsp["err"])
+        self.assertEqual("  secret  ", saved["EMAIL_IMPORT_PASSWORD"])
+
 
 class TestAdminSettingsGet(unittest.TestCase):
     """GET /api/admin/settings 的首页配置必须与 /api/homepage 渲染口径一致。"""

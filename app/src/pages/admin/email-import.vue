@@ -23,6 +23,9 @@
       <span v-if="statusInfo.last_error" class="error--text">
         {{ $t('emailImport.lastError') }}: {{ statusInfo.last_error }}
       </span>
+      <span v-if="itemsError" class="error--text ml-4">
+        {{ $t('emailImport.loadFailed') }}: {{ itemsError }}
+      </span>
     </v-card-subtitle>
 
     <v-card-text>
@@ -41,7 +44,7 @@
           small
           color="success"
           class="white--text mr-2 mb-2"
-          :disabled="selected.length === 0"
+          :disabled="approvableSelected.length === 0 || approveLoading"
           @click="approveSelected"
         >
           <v-icon left>mdi-check</v-icon>{{ $t('emailImport.approveSelected') }}
@@ -50,7 +53,7 @@
           small
           color="error"
           class="white--text mb-2"
-          :disabled="selected.length === 0"
+          :disabled="rejectableSelected.length === 0 || rejectLoading"
           @click="rejectSelected"
         >
           <v-icon left>mdi-close</v-icon>{{ $t('emailImport.rejectSelected') }}
@@ -69,6 +72,13 @@
         show-select
         class="elevation-1"
       >
+        <template v-slot:item.data-table-select="{ item, isSelected, select }">
+          <v-simple-checkbox
+            :value="isSelected"
+            :disabled="!canReject(item.status)"
+            @input="select($event)"
+          ></v-simple-checkbox>
+        </template>
         <template v-slot:item.attachment_name="{ item }">
           <div class="font-weight-medium">{{ item.attachment_name || '-' }}</div>
           <div class="text-caption grey--text">{{ item.subject || '' }}</div>
@@ -120,6 +130,21 @@
         </template>
       </v-data-table>
     </v-card-text>
+
+    <AppDialog
+      v-model="rejectConfirmDialog"
+      type="confirm"
+      :title="$t('emailImport.reject')"
+      color="deep-orange"
+      confirm-dark
+      max-width="420"
+      :confirm-text="$t('emailImport.reject')"
+      :confirm-loading="rejectLoading"
+      @confirm="confirmReject"
+      @dismiss="pendingRejectIds = []"
+    >
+      {{ $t('emailImport.confirmReject') }}
+    </AppDialog>
   </v-card>
 </template>
 
@@ -136,6 +161,13 @@ export default {
       statusInfo: {},
       counts: {},
       refreshTimer: null,
+      itemsReqSeq: 0,
+      statusReqSeq: 0,
+      itemsError: '',
+      rejectConfirmDialog: false,
+      pendingRejectIds: [],
+      approveLoading: false,
+      rejectLoading: false,
     };
   },
   head() {
@@ -172,6 +204,16 @@ export default {
       }
       return new Date(this.statusInfo.last_poll_at * 1000).toLocaleString();
     },
+    approvableSelected() {
+      return this.selected.filter(
+        (item) =>
+          item.status === 'pending' ||
+          (item.status === 'error' && item.attachment_name)
+      );
+    },
+    rejectableSelected() {
+      return this.selected.filter((item) => this.canReject(item.status));
+    },
   },
   watch: {
     tableOptions: {
@@ -201,16 +243,33 @@ export default {
       this.fetchItems();
     },
     fetchStatus() {
-      this.$backend('/admin/email-import/status').then((rsp) => {
-        if (rsp.err !== 'ok') {
-          this.statusInfo = { last_error: rsp.msg || rsp.err };
-          return;
-        }
-        this.statusInfo = rsp;
-        this.counts = rsp.counts || {};
-      });
+      const seq = ++this.statusReqSeq;
+      this.$backend('/admin/email-import/status')
+        .then((rsp) => {
+          if (seq !== this.statusReqSeq) {
+            return;
+          }
+          if (rsp.err !== 'ok') {
+            this.statusInfo = Object.assign({}, this.statusInfo, {
+              last_error: rsp.msg || rsp.err,
+            });
+            return;
+          }
+          this.statusInfo = rsp;
+          this.counts = rsp.counts || {};
+        })
+        .catch((err) => {
+          if (seq !== this.statusReqSeq) {
+            return;
+          }
+          const text = typeof err === 'string' ? err : (err && err.message);
+          this.statusInfo = Object.assign({}, this.statusInfo, {
+            last_error: text || this.$t('emailImport.loadFailed'),
+          });
+        });
     },
     fetchItems() {
+      const seq = ++this.itemsReqSeq;
       this.loading = true;
       const page = this.tableOptions.page || 1;
       const pageSize = this.tableOptions.itemsPerPage || 20;
@@ -220,19 +279,43 @@ export default {
       }
       this.$backend(`/admin/email-import?${query}`)
         .then((rsp) => {
-          if (rsp.err !== 'ok') {
-            this.$alert('error', rsp.msg);
+          if (seq !== this.itemsReqSeq) {
             return;
           }
+          if (rsp.err !== 'ok') {
+            this.itemsError = rsp.msg || rsp.err;
+            return;
+          }
+          this.itemsError = '';
           this.items = rsp.items || [];
           this.total = rsp.total || 0;
           this.counts = rsp.counts || {};
-          // 自动刷新后丢掉已不在当前列表的选中项，避免批量提交到已变化的行。
-          const visibleIds = new Set(this.items.map((item) => item.id));
-          this.selected = this.selected.filter((item) => visibleIds.has(item.id));
+          // 自动刷新后按 id 映射到最新行；状态变化或已进入 importing/终态的行
+          // 直接取消选中，避免批量提交到管理员没在当前状态下选过的记录。
+          const byId = new Map(this.items.map((item) => [item.id, item]));
+          const previousStatus = new Map(
+            this.selected.map((item) => [item.id, item.status])
+          );
+          this.selected = this.selected
+            .map((item) => byId.get(item.id))
+            .filter(
+              (item) =>
+                item &&
+                previousStatus.get(item.id) === item.status &&
+                this.canReject(item.status)
+            );
+        })
+        .catch((err) => {
+          if (seq !== this.itemsReqSeq) {
+            return;
+          }
+          const text = typeof err === 'string' ? err : (err && err.message);
+          this.itemsError = text || this.$t('emailImport.loadFailed');
         })
         .finally(() => {
-          this.loading = false;
+          if (seq === this.itemsReqSeq) {
+            this.loading = false;
+          }
         });
     },
     onFilterChange() {
@@ -244,47 +327,90 @@ export default {
       this.tableOptions.page = 1;
     },
     approveSelected() {
-      this.approve(this.selected.map((item) => item.id));
+      this.approve(this.approvableSelected.map((item) => item.id));
     },
     rejectSelected() {
-      this.reject(this.selected.map((item) => item.id));
+      this.reject(this.rejectableSelected.map((item) => item.id));
+    },
+    actionErrorText(err) {
+      const text = typeof err === 'string' ? err : (err && err.message);
+      return text || this.$t('emailImport.actionFailed');
+    },
+    reportPartial(requested, rsp) {
+      if (rsp.err !== 'ok') {
+        this.$alert('error', rsp.msg || rsp.err);
+        return false;
+      }
+      if (Number(rsp.count || 0) < requested) {
+        this.$alert(
+          'warning',
+          this.$t('emailImport.partialAction', {
+            done: Number(rsp.count || 0),
+            total: requested,
+          })
+        );
+      } else {
+        this.$alert('success', rsp.msg);
+      }
+      return true;
     },
     approve(ids) {
-      if (!ids || ids.length === 0) {
+      if (!ids || ids.length === 0 || this.approveLoading) {
         return;
       }
+      const requested = ids.length;
+      this.approveLoading = true;
       this.$backend('/admin/email-import', {
         method: 'POST',
         body: JSON.stringify({ action: 'approve', ids }),
-      }).then((rsp) => {
-        if (rsp.err !== 'ok') {
-          this.$alert('error', rsp.msg);
-          return;
-        }
-        this.$alert('success', rsp.msg);
-        this.selected = [];
-        this.fetchAll();
-      });
+      })
+        .then((rsp) => {
+          if (this.reportPartial(requested, rsp)) {
+            this.selected = [];
+            this.fetchAll();
+          }
+        })
+        .catch((err) => {
+          this.$alert('error', this.actionErrorText(err));
+        })
+        .finally(() => {
+          this.approveLoading = false;
+        });
     },
     reject(ids) {
-      if (!ids || ids.length === 0) {
+      if (!ids || ids.length === 0 || this.rejectLoading) {
         return;
       }
-      if (!window.confirm(this.$t('emailImport.confirmReject'))) {
+      this.pendingRejectIds = ids.slice();
+      this.rejectConfirmDialog = true;
+    },
+    confirmReject() {
+      const ids = this.pendingRejectIds;
+      if (!ids || ids.length === 0 || this.rejectLoading) {
         return;
       }
+      const requested = ids.length;
+      this.rejectLoading = true;
       this.$backend('/admin/email-import', {
         method: 'POST',
         body: JSON.stringify({ action: 'reject', ids }),
-      }).then((rsp) => {
-        if (rsp.err !== 'ok') {
-          this.$alert('error', rsp.msg);
-          return;
-        }
-        this.$alert('success', rsp.msg);
-        this.selected = [];
-        this.fetchAll();
-      });
+      })
+        .then((rsp) => {
+          this.rejectConfirmDialog = false;
+          this.pendingRejectIds = [];
+          if (this.reportPartial(requested, rsp)) {
+            this.selected = [];
+            this.fetchAll();
+          }
+        })
+        .catch((err) => {
+          this.rejectConfirmDialog = false;
+          this.pendingRejectIds = [];
+          this.$alert('error', this.actionErrorText(err));
+        })
+        .finally(() => {
+          this.rejectLoading = false;
+        });
     },
     reasonText(reason) {
       if (!reason) {

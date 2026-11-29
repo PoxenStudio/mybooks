@@ -222,6 +222,11 @@ def derive_imap_server(value):
     return host
 
 
+def contains_control_chars(value):
+    """拒绝 CR/LF/NUL 等控制字符，避免拼进 IMAP 命令造成注入。"""
+    return any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in str(value or ""))
+
+
 def mailbox_key(server, username, folder):
     """轮询游标/去重的邮箱键：server 用 host:port，换服务器后不沿用旧游标。"""
     return "%s/%s/%s" % (server or "", username or "", folder or "INBOX")

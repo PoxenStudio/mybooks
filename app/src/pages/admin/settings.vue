@@ -3054,6 +3054,7 @@ export default {
     trashLoading: false,
     trashConfirmDialog: false,
     saveConfirmDialog: false,
+    saveSeq: 0,
     restartConfirmDialog: false,
     unsavedLeaveDialog: false,
     pendingLeave: null,
@@ -3879,6 +3880,10 @@ export default {
       }
       // 规范化只作用于提交副本：BOOK_NAV 的 parse→serialize 往返不恒等，
       // 若先改写 live settings，保存失败会留下用户没动过的假 diff 且无自愈出口
+      const pendingWhitelistText =
+        typeof this.settings["EMAIL_IMPORT_EXT_WHITELIST"] === "string"
+          ? this.settings["EMAIL_IMPORT_EXT_WHITELIST"]
+          : null;
       const payload = JSON.parse(JSON.stringify(this.settings));
       payload["BOOK_NAV"] = this.serializeBookNav(this.bookNavList);
       payload["SCAN_IGNORE_DIRS"] = (payload["SCAN_IGNORE_DIRS"] || [])
@@ -3907,10 +3912,15 @@ export default {
       // 快照取提交时刻的值：保存期间的新编辑不会被视为已持久化
       const savedSnapshot = JSON.parse(JSON.stringify(payload));
       const savedNav = JSON.parse(JSON.stringify(this.bookNavList));
+      const saveSeq = ++this.saveSeq;
       this.$backend("/admin/settings", {
         method: "POST",
         body: JSON.stringify(payload),
       }).then((rsp) => {
+        if (saveSeq !== this.saveSeq) {
+          // 连续保存时旧响应不能覆盖后来请求的 live/snapshot。
+          return;
+        }
         if (rsp.err != "ok") {
           this.$alert("error", rsp.msg || this.$t("settings.save_error"));
           return;
@@ -3965,9 +3975,20 @@ export default {
         }
         // 白名单在 payload 里是数组、页面里是逗号字符串；保存后两边都归一到字符串，
         // 否则 live settings 与 snapshot 类型不一致，会永久显示「有未保存修改」。
+        // 若请求期间用户又改了输入框，不能把新编辑覆盖回旧提交值，只更新快照。
         if (Array.isArray(payload["EMAIL_IMPORT_EXT_WHITELIST"])) {
-          const whitelistText = payload["EMAIL_IMPORT_EXT_WHITELIST"].join(", ");
-          this.$set(this.settings, "EMAIL_IMPORT_EXT_WHITELIST", whitelistText);
+          const serverWhitelist = Array.isArray(
+            serverSettings["EMAIL_IMPORT_EXT_WHITELIST"]
+          )
+            ? serverSettings["EMAIL_IMPORT_EXT_WHITELIST"]
+            : payload["EMAIL_IMPORT_EXT_WHITELIST"];
+          const whitelistText = serverWhitelist.join(", ");
+          if (
+            pendingWhitelistText !== null &&
+            this.settings["EMAIL_IMPORT_EXT_WHITELIST"] === pendingWhitelistText
+          ) {
+            this.$set(this.settings, "EMAIL_IMPORT_EXT_WHITELIST", whitelistText);
+          }
           savedSnapshot["EMAIL_IMPORT_EXT_WHITELIST"] = whitelistText;
         }
         this.snapshot = savedSnapshot;

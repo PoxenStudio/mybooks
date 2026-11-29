@@ -6,11 +6,13 @@ import json
 import os
 import shutil
 import tempfile
+import threading
 import unittest
 from unittest import mock
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import scoped_session, sessionmaker
+from tornado.httputil import HTTPHeaders
 
 from webserver import models
 from webserver.models import EmailImportItem
@@ -23,7 +25,9 @@ class FakeHandler(object):
         self.current_user = object() if login else None
         self.admin_user = object() if admin else None
         self.request = mock.Mock()
-        self.request.headers = {"origin": "http://localhost"}
+        self.request.host = "localhost:8888"
+        self.request.headers = HTTPHeaders({"Origin": "http://localhost:8888"})
+        self.site_url = "http://localhost:8888"
         self.request.body = json.dumps(body or {}).encode("utf-8")
         self.written = None
         self.arguments = dict(arguments or {})
@@ -55,11 +59,23 @@ class FakeImapClient(object):
     def login(self, username, password):
         pass
 
+    def peer_address(self):
+        return "93.184.216.34"
+
+    def abort(self):
+        pass
+
     def select(self, folder):
         return 123
 
     def logout(self):
         pass
+
+
+class PrivatePeerImapClient(FakeImapClient):
+
+    def peer_address(self):
+        return "127.0.0.1"
 
 
 class RecordingImapClient(FakeImapClient):
@@ -160,7 +176,9 @@ class EmailImportHandlerPermissionTest(unittest.TestCase):
                 "folder": "INBOX",
             },
         )
-        with mock.patch.object(handler_module, "ImapClient", FakeImapClient):
+        with mock.patch.object(
+            handler_module, "_is_public_host", mock.AsyncMock(return_value=True)
+        ), mock.patch.object(handler_module, "ImapClient", FakeImapClient):
             rsp = run(handler, handler_module.EmailImportTest.post)
         self.assertEqual(rsp["err"], "ok")
         self.assertEqual(rsp["uidvalidity"], 123)
@@ -187,10 +205,155 @@ class EmailImportHandlerPermissionTest(unittest.TestCase):
         self.assertEqual(rsp["err"], "params.invalid")
         client_cls.assert_not_called()
 
+    def test_test_endpoint_rejects_imap_command_injection(self):
+        for field, value in (
+            ("folder", "INBOX\r\nA1 DELETE Archive"),
+            ("username", "user\r\nA1 DELETE Archive"),
+            ("imap_server", "imap.example.com\r\nA1 DELETE Archive"),
+        ):
+            body = {
+                "imap_server": "imap.example.com",
+                "imap_port": 993,
+                "imap_ssl": True,
+                "use_smtp_account": False,
+                "username": "user@example.com",
+                "password": "secret",
+                "folder": "INBOX",
+            }
+            body[field] = value
+            handler = FakeHandler(login=True, admin=False, body=body)
+            with mock.patch.object(handler_module, "_is_public_host", mock.AsyncMock(return_value=True)), \
+                    mock.patch.object(handler_module, "ImapClient") as client_cls:
+                rsp = run(handler, handler_module.EmailImportTest.post)
+            self.assertEqual(rsp["err"], "params.invalid", field)
+            client_cls.assert_not_called()
+
     def test_test_endpoint_requires_login(self):
         handler = FakeHandler(login=False, body={})
         rsp = run(handler, handler_module.EmailImportTest.post)
         self.assertEqual(rsp["err"], "user.need_login")
+
+    def test_cross_origin_request_is_rejected(self):
+        handler = FakeHandler(login=True, admin=True)
+        handler.request.headers = HTTPHeaders({"Origin": "http://evil.example"})
+        rsp = run(handler, handler_module.EmailImportItems.get)
+        self.assertEqual(rsp["err"], "permission.cross_origin")
+
+    def test_same_host_different_port_or_scheme_is_rejected(self):
+        handler = FakeHandler(login=True, admin=True)
+        handler.request.headers = HTTPHeaders({"Origin": "http://localhost:9999"})
+        self.assertEqual(
+            run(handler, handler_module.EmailImportItems.get)["err"],
+            "permission.cross_origin",
+        )
+
+        handler = FakeHandler(login=True, admin=True)
+        handler.request.headers = HTTPHeaders({"Origin": "https://localhost:8888"})
+        self.assertEqual(
+            run(handler, handler_module.EmailImportItems.get)["err"],
+            "permission.cross_origin",
+        )
+
+    def test_site_url_from_forwarded_headers_is_used_for_origin_check(self):
+        handler = FakeHandler(login=True, admin=True)
+        # 反代场景：请求 Host 是内网地址，但 set_hosts() 用 X-Forwarded-* 得到公网 origin。
+        handler.site_url = "https://books.example.com"
+        handler.request.headers = HTTPHeaders({"Origin": "https://books.example.com"})
+        self.assertTrue(handler_module._same_origin(handler))
+
+    def test_cross_origin_post_is_rejected_without_side_effects(self):
+        handler = FakeHandler(
+            login=True,
+            admin=True,
+            body={"action": "approve", "ids": [1]},
+        )
+        handler.request.headers = HTTPHeaders({"Origin": "http://evil.example"})
+        with mock.patch.object(handler_module.EmailImportService, "wake") as wake:
+            rsp = run(handler, handler_module.EmailImportItems.post)
+        self.assertEqual(rsp["err"], "permission.cross_origin")
+        wake.assert_not_called()
+
+    def test_cross_origin_status_and_check_are_rejected(self):
+        handler = FakeHandler(login=True, admin=True)
+        handler.request.headers = HTTPHeaders({"Origin": "http://evil.example"})
+        self.assertEqual(
+            run(handler, handler_module.EmailImportStatus.get)["err"],
+            "permission.cross_origin",
+        )
+
+        handler = FakeHandler(login=True, admin=True)
+        handler.request.headers = HTTPHeaders({"Origin": "http://evil.example"})
+        with mock.patch.object(handler_module.EmailImportService, "wake") as wake:
+            rsp = run(handler, handler_module.EmailImportCheck.post)
+        self.assertEqual(rsp["err"], "permission.cross_origin")
+        wake.assert_not_called()
+
+    def test_cross_origin_test_endpoint_is_rejected(self):
+        handler = FakeHandler(
+            login=True,
+            admin=False,
+            body={"imap_server": "imap.example.com"},
+        )
+        handler.request.headers = HTTPHeaders({"Origin": "http://evil.example"})
+        with mock.patch.object(handler_module, "ImapClient") as client_cls:
+            rsp = run(handler, handler_module.EmailImportTest.post)
+        self.assertEqual(rsp["err"], "permission.cross_origin")
+        client_cls.assert_not_called()
+
+    def test_test_endpoint_rejects_dns_rebinding_to_private_peer(self):
+        handler = FakeHandler(
+            login=True,
+            admin=False,
+            body={
+                "imap_server": "public.example.com",
+                "imap_port": 993,
+                "imap_ssl": True,
+                "use_smtp_account": False,
+                "username": "user@example.com",
+                "password": "secret",
+            },
+        )
+        with mock.patch.object(
+            handler_module, "_is_public_host", mock.AsyncMock(return_value=True)
+        ), mock.patch.object(handler_module, "ImapClient", PrivatePeerImapClient):
+            rsp = run(handler, handler_module.EmailImportTest.post)
+        self.assertEqual(rsp["err"], "email_import.test_failed")
+        self.assertIn("非公网", rsp["msg"])
+
+    def test_test_endpoint_rejects_private_host_for_normal_user(self):
+        handler = FakeHandler(
+            login=True,
+            admin=False,
+            body={
+                "imap_server": "127.0.0.1",
+                "imap_port": 993,
+                "imap_ssl": True,
+                "use_smtp_account": False,
+                "username": "user@example.com",
+                "password": "secret",
+            },
+        )
+        with mock.patch.object(handler_module, "ImapClient") as client_cls:
+            rsp = run(handler, handler_module.EmailImportTest.post)
+        self.assertEqual(rsp["err"], "email_import.private_host")
+        client_cls.assert_not_called()
+
+    def test_test_endpoint_allows_private_host_for_admin(self):
+        handler = FakeHandler(
+            login=True,
+            admin=True,
+            body={
+                "imap_server": "127.0.0.1",
+                "imap_port": 993,
+                "imap_ssl": True,
+                "use_smtp_account": False,
+                "username": "user@example.com",
+                "password": "secret",
+            },
+        )
+        with mock.patch.object(handler_module, "ImapClient", FakeImapClient):
+            rsp = run(handler, handler_module.EmailImportTest.post)
+        self.assertEqual(rsp["err"], "ok")
 
     def test_test_endpoint_uses_saved_credentials_only_for_saved_target(self):
         saved = {
@@ -217,6 +380,110 @@ class EmailImportHandlerPermissionTest(unittest.TestCase):
         client = RecordingImapClient.instances[0]
         self.assertEqual((client.host, client.port, client.use_ssl), ("imap.example.com", 993, True))
         self.assertEqual(client.login_args, ("saved@example.com", "saved-secret"))
+
+    def test_test_endpoint_rejects_saved_credentials_for_other_host(self):
+        saved = {
+            "EMAIL_IMPORT_IMAP_SERVER": "imap.example.com",
+            "EMAIL_IMPORT_IMAP_PORT": 993,
+            "EMAIL_IMPORT_IMAP_SSL": True,
+            "EMAIL_IMPORT_USE_SMTP_ACCOUNT": True,
+            "smtp_username": "saved@example.com",
+            "smtp_password": "saved-secret",
+        }
+        handler = FakeHandler(
+            login=True,
+            admin=False,
+            body={"imap_server": "attacker.example.com"},
+        )
+        with mock.patch.dict(handler_module.CONF, saved), mock.patch.object(
+            handler_module, "ImapClient"
+        ) as client_cls:
+            rsp = run(handler, handler_module.EmailImportTest.post)
+
+        self.assertEqual(rsp["err"], "params.invalid")
+        client_cls.assert_not_called()
+
+    def test_test_endpoint_explicit_credentials_override_saved(self):
+        saved = {
+            "EMAIL_IMPORT_IMAP_SERVER": "imap.example.com",
+            "EMAIL_IMPORT_IMAP_PORT": 993,
+            "EMAIL_IMPORT_IMAP_SSL": True,
+            "EMAIL_IMPORT_USE_SMTP_ACCOUNT": True,
+            "smtp_username": "saved@example.com",
+            "smtp_password": "saved-secret",
+        }
+        handler = FakeHandler(
+            login=True,
+            admin=False,
+            body={
+                "imap_server": "imap.example.com",
+                "use_smtp_account": False,
+                "username": "explicit@example.com",
+                "password": "explicit-secret",
+            },
+        )
+        RecordingImapClient.instances = []
+        with mock.patch.dict(handler_module.CONF, saved), mock.patch.object(
+            handler_module, "ImapClient", RecordingImapClient
+        ):
+            rsp = run(handler, handler_module.EmailImportTest.post)
+
+        self.assertEqual(rsp["err"], "ok")
+        self.assertEqual(
+            RecordingImapClient.instances[0].login_args,
+            ("explicit@example.com", "explicit-secret"),
+        )
+
+    def test_test_endpoint_falls_back_to_saved_imap_credentials(self):
+        saved = {
+            "EMAIL_IMPORT_IMAP_SERVER": "imap.example.com",
+            "EMAIL_IMPORT_IMAP_PORT": 993,
+            "EMAIL_IMPORT_IMAP_SSL": True,
+            "EMAIL_IMPORT_USE_SMTP_ACCOUNT": False,
+            "EMAIL_IMPORT_USERNAME": "imap@example.com",
+            "EMAIL_IMPORT_PASSWORD": "imap-secret",
+        }
+        handler = FakeHandler(
+            login=True,
+            admin=False,
+            body={"imap_server": "imap.example.com"},
+        )
+        RecordingImapClient.instances = []
+        with mock.patch.dict(handler_module.CONF, saved), mock.patch.object(
+            handler_module, "ImapClient", RecordingImapClient
+        ):
+            rsp = run(handler, handler_module.EmailImportTest.post)
+
+        self.assertEqual(rsp["err"], "ok")
+        self.assertEqual(
+            RecordingImapClient.instances[0].login_args,
+            ("imap@example.com", "imap-secret"),
+        )
+
+    def test_test_endpoint_rejects_flipped_credential_source(self):
+        saved = {
+            "EMAIL_IMPORT_IMAP_SERVER": "imap.example.com",
+            "EMAIL_IMPORT_IMAP_PORT": 993,
+            "EMAIL_IMPORT_IMAP_SSL": True,
+            "EMAIL_IMPORT_USE_SMTP_ACCOUNT": True,
+            "smtp_username": "saved@example.com",
+            "smtp_password": "saved-secret",
+            "EMAIL_IMPORT_USERNAME": "imap@example.com",
+            "EMAIL_IMPORT_PASSWORD": "imap-secret",
+        }
+        handler = FakeHandler(
+            login=True,
+            admin=False,
+            body={"imap_server": "imap.example.com", "use_smtp_account": False},
+        )
+        with mock.patch.dict(handler_module.CONF, saved), mock.patch.object(
+            handler_module, "ImapClient"
+        ) as client_cls:
+            rsp = run(handler, handler_module.EmailImportTest.post)
+
+        self.assertEqual(rsp["err"], "params.invalid")
+        self.assertIn("凭据来源", rsp["msg"])
+        client_cls.assert_not_called()
 
     def test_test_endpoint_rejects_saved_host_with_different_port(self):
         saved = {
@@ -263,6 +530,49 @@ class EmailImportHandlerPermissionTest(unittest.TestCase):
         client_cls.assert_not_called()
 
 
+class PublicHostTest(unittest.TestCase):
+
+    def check(self, infos, expected):
+        async def resolver(_host, _port):
+            if isinstance(infos, Exception):
+                raise infos
+            return infos
+
+        result = asyncio.run(handler_module._is_public_host("target", resolver))
+        self.assertEqual(result, expected)
+
+    @staticmethod
+    def info(address):
+        return (2, 1, 6, "", (address, 0))
+
+    def test_public_ipv4_and_ipv6_are_allowed(self):
+        self.check([self.info("93.184.216.34")], True)
+        self.check([self.info("2606:2800:220:1:248:1893:25c8:1946")], True)
+
+    def test_private_and_special_ranges_are_rejected(self):
+        for address in (
+            "127.0.0.1",
+            "10.0.0.1",
+            "192.168.1.1",
+            "169.254.1.1",
+            "224.0.0.1",
+            "0.0.0.0",
+            "::1",
+            "::ffff:127.0.0.1",
+            "fc00::1",
+        ):
+            self.check([self.info(address)], False)
+
+    def test_mixed_public_and_private_is_rejected(self):
+        self.check(
+            [self.info("93.184.216.34"), self.info("10.0.0.1")],
+            False,
+        )
+
+    def test_resolver_failure_is_rejected(self):
+        self.check(OSError("dns failed"), False)
+
+
 class EmailImportHandlerAdminTest(unittest.TestCase):
 
     def setUp(self):
@@ -283,6 +593,48 @@ class EmailImportHandlerAdminTest(unittest.TestCase):
         self.assertEqual(rsp["total"], 1)
         self.assertEqual(rsp["items"][0]["status"], EmailImportItem.STATUS_PENDING)
         self.assertEqual(rsp["counts"][EmailImportItem.STATUS_PENDING], 1)
+
+    def test_test_endpoint_semaphore_holds_until_timeout_worker_exits(self):
+        gate = threading.Event()
+
+        def slow_test(*_args):
+            gate.wait(5)
+            return {"err": "ok"}
+
+        def make_handler():
+            return FakeHandler(
+                login=True,
+                admin=True,
+                body={
+                    "imap_server": "127.0.0.1",
+                    "imap_port": 993,
+                    "imap_ssl": True,
+                    "use_smtp_account": False,
+                    "username": "user@example.com",
+                    "password": "secret",
+                },
+            )
+
+        async def scenario():
+            with mock.patch.object(
+                handler_module, "_test_imap_connection", slow_test
+            ), mock.patch.object(handler_module, "TEST_TIMEOUT_SECONDS", 0.05):
+                # 信号量容量是 2：占满两个超时线程后，第三个请求必须 busy。
+                handlers = [make_handler(), make_handler(), make_handler()]
+                await handler_module.EmailImportTest.post(handlers[0])
+                await handler_module.EmailImportTest.post(handlers[1])
+                await handler_module.EmailImportTest.post(handlers[2])
+                gate.set()
+                await asyncio.sleep(0.2)
+                handlers.append(make_handler())
+                await handler_module.EmailImportTest.post(handlers[3])
+            return [handler.written for handler in handlers]
+
+        first, second, third, fourth = asyncio.run(scenario())
+        self.assertEqual(first["err"], "email_import.test_failed")
+        self.assertEqual(second["err"], "email_import.test_failed")
+        self.assertEqual(third["err"], "email_import.test_busy")
+        self.assertEqual(fourth["err"], "ok")
 
     def test_admin_status_success(self):
         item = self.session.query(EmailImportItem).one()
@@ -349,6 +701,46 @@ class EmailImportHandlerAdminTest(unittest.TestCase):
         wake.assert_called_once()
         self.session.expire_all()
         self.assertEqual(item.status, EmailImportItem.STATUS_APPROVED)
+
+    def test_approve_mixed_batch_only_counts_importable_rows(self):
+        valid = self.session.query(EmailImportItem).one()
+        broken = EmailImportItem(valid.mailbox, 2, 100, "", EmailImportItem.STATUS_ERROR)
+        self.session.add(broken)
+        self.session.commit()
+        handler = FakeHandler(
+            login=True,
+            admin=True,
+            body={"action": "approve", "ids": [valid.id, broken.id]},
+        )
+        handler.sqlite_session = self.session
+        with mock.patch.object(handler_module.EmailImportService, "wake") as wake:
+            rsp = run(handler, handler_module.EmailImportItems.post)
+
+        self.assertEqual(rsp["err"], "ok")
+        self.assertEqual(rsp["count"], 1)
+        wake.assert_called_once()
+        self.session.expire_all()
+        self.assertEqual(valid.status, EmailImportItem.STATUS_APPROVED)
+        self.assertEqual(broken.status, EmailImportItem.STATUS_ERROR)
+
+    def test_approve_message_error_without_file_is_no_action(self):
+        item = self.session.query(EmailImportItem).one()
+        item.status = EmailImportItem.STATUS_ERROR
+        item.attachment_hash = ""
+        item.quarantine_path = ""
+        self.session.commit()
+        handler = FakeHandler(
+            login=True,
+            admin=True,
+            body={"action": "approve", "ids": [item.id]},
+        )
+        handler.sqlite_session = self.session
+        with mock.patch.object(handler_module.EmailImportService, "wake") as wake:
+            rsp = run(handler, handler_module.EmailImportItems.post)
+        self.assertEqual(rsp["err"], "email_import.no_action")
+        wake.assert_not_called()
+        self.session.expire_all()
+        self.assertEqual(item.status, EmailImportItem.STATUS_ERROR)
 
     def test_admin_can_retry_error(self):
         item = self.session.query(EmailImportItem).one()

@@ -576,6 +576,9 @@
     "approveSelected": "Import selected",
     "rejectSelected": "Reject selected",
     "confirmReject": "Reject and delete these attachments?",
+    "loadFailed": "Failed to load",
+    "actionFailed": "Action failed; refresh to verify the result",
+    "partialAction": "Some records changed state: processed %(done)d of %(total)d",
     "openBook": "Open book",
     "reason_rejected_by_admin": "Rejected by admin",
     "reason_already_in_library": "Already in library",
@@ -591,7 +594,8 @@
     "reason_file_missing_retry": "File temporarily unreadable; will retry",
     "reason_import_retry_exhausted": "Import failed to start repeatedly",
     "reason_book_id_missing": "No book ID returned; file kept",
-    "reason_message_too_large": "Message exceeds the size limit"
+    "reason_message_too_large": "Message exceeds the size limit",
+    "reason_message_size_unknown": "Server did not report the message size; skipped safely"
   },
   "settings": {
     "group_site": "Site & Appearance",

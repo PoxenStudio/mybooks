@@ -883,6 +883,9 @@
     "approveSelected": "批量入库",
     "rejectSelected": "批量拒绝",
     "confirmReject": "确定拒绝并删除这些附件？",
+    "loadFailed": "加载失败",
+    "actionFailed": "操作失败，请刷新后确认结果",
+    "partialAction": "部分记录状态已变化：已处理 %(done)d / %(total)d 条",
     "openBook": "查看书籍",
     "reason_rejected_by_admin": "管理员已拒绝",
     "reason_already_in_library": "书库已存在",
@@ -898,7 +901,8 @@
     "reason_file_missing_retry": "文件暂不可读，稍后重试",
     "reason_import_retry_exhausted": "多次启动导入失败",
     "reason_book_id_missing": "未返回书籍 ID，已保留文件",
-    "reason_message_too_large": "邮件超过大小上限"
+    "reason_message_too_large": "邮件超过大小上限",
+    "reason_message_size_unknown": "服务器未返回邮件大小，已安全跳过"
   },
   "settings": {
     "group_site": "站点与外观",

@@ -638,12 +638,14 @@ class AdminSettings(BaseHandler):
             "EMAIL_IMPORT_QUARANTINE_PATH",
             "EMAIL_IMPORT_IMAP_SERVER",
             "EMAIL_IMPORT_USERNAME",
-            "EMAIL_IMPORT_PASSWORD",
             "EMAIL_IMPORT_FOLDER",
             "EMAIL_IMPORT_MOVE_FOLDER",
         ):
             if _email_key in args:
                 args[_email_key] = str(args[_email_key] or "").strip()
+        if "EMAIL_IMPORT_PASSWORD" in args:
+            # IMAP 密码可能合法地以空格开头/结尾，不能套用普通字符串的 strip。
+            args["EMAIL_IMPORT_PASSWORD"] = str(args["EMAIL_IMPORT_PASSWORD"] or "")[:4096]
         if args.get("EMAIL_IMPORT_AFTER_PROCESS") == "move" and not args.get("EMAIL_IMPORT_MOVE_FOLDER"):
             # 空目录会让 move 必然失败并静默退化成 mark_read，保存时补回默认值。
             args["EMAIL_IMPORT_MOVE_FOLDER"] = "MyBooks-Processed"

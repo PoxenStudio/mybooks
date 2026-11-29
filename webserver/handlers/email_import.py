@@ -11,8 +11,10 @@
 import asyncio
 import datetime
 import html
+import ipaddress
 import logging
 import threading
+from urllib.parse import urlsplit
 
 import tornado.escape
 from sqlalchemy import func
@@ -25,12 +27,76 @@ from webserver.services.email_import import EmailImportService, ImapClient
 from webserver.services.email_import_lib import (
     as_bool,
     clamp_int,
+    contains_control_chars,
     derive_imap_server,
 )
 
 CONF = loader.get_settings()
 MAX_ACTION_IDS = 100
+TEST_TIMEOUT_SECONDS = 35
 _TEST_SEMAPHORE = threading.BoundedSemaphore(2)
+
+
+def _origin_parts(value):
+    parsed = urlsplit(value)
+    scheme = (parsed.scheme or "").lower()
+    host = parsed.hostname.lower() if parsed.hostname else ""
+    port = parsed.port
+    if port is None and scheme == "https":
+        port = 443
+    elif port is None and scheme == "http":
+        port = 80
+    return scheme, host, port
+
+
+def _same_origin(handler):
+    """按完整 origin（scheme/host/port）拒绝浏览器跨站请求。
+
+    非浏览器（无 Origin）不拦，保持 API 可用；请求侧 origin 用 set_hosts()
+    算好的 site_url，兼容反向代理改写 Host。
+    """
+    headers = handler.request.headers
+    origin = headers.get("Origin") or headers.get("origin")
+    if not origin:
+        return True
+    expected = getattr(handler, "site_url", "") or ""
+    if not expected:
+        protocol = getattr(handler.request, "protocol", "http")
+        expected = "%s://%s" % (protocol, handler.request.host)
+    try:
+        return _origin_parts(origin) == _origin_parts(expected)
+    except ValueError:
+        return False
+
+
+def _is_admin_request(handler):
+    if getattr(handler, "admin_user", None):
+        return True
+    return bool(getattr(getattr(handler, "current_user", None), "admin", False))
+
+
+def _is_public_address(address):
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return False
+    # is_global 覆盖私网/回环/链路本地/保留/未指定/CGNAT；
+    # 组播地址的 is_global 为真，但绝不能作为连接目标。
+    return ip.is_global and not ip.is_multicast
+
+
+async def _is_public_host(host, resolver=None):
+    """解析目标主机，任何解析结果落在内网/回环/保留段就拒绝。"""
+    if resolver is None:
+        resolver = asyncio.get_running_loop().getaddrinfo
+    try:
+        infos = await asyncio.wait_for(resolver(host, None), timeout=5)
+    except Exception:
+        # DNS 解析的 UnicodeEncodeError 等也必须 fail closed，不能冒成 500。
+        return False
+    if not infos:
+        return False
+    return all(_is_public_address(info[4][0]) for info in infos)
 
 
 def _fmt_time(value):
@@ -88,6 +154,8 @@ class EmailImportItems(BaseHandler):
     @js
     @is_admin
     def get(self):
+        if not _same_origin(self):
+            return {"err": "permission.cross_origin", "msg": _("跨域请求被拒绝")}
         status = (self.get_argument("status", "") or "").strip()
         if status and status not in EmailImportItem.ALL_STATUSES:
             return {"err": "params.invalid", "msg": _("非法的 status 参数")}
@@ -119,6 +187,8 @@ class EmailImportItems(BaseHandler):
     @js
     @is_admin
     def post(self):
+        if not _same_origin(self):
+            return {"err": "permission.cross_origin", "msg": _("跨域请求被拒绝")}
         try:
             data = tornado.escape.json_decode(self.request.body or b"{}")
         except ValueError:
@@ -151,6 +221,8 @@ class EmailImportItems(BaseHandler):
                     EmailImportItem.STATUS_PENDING,
                     EmailImportItem.STATUS_ERROR,
                 ]))
+                # message 级 error 行没有隔离文件，批准只会反复 file_missing。
+                .filter(EmailImportItem.attachment_hash != "")
                 .update({
                     EmailImportItem.status: EmailImportItem.STATUS_APPROVED,
                     EmailImportItem.reason: "",
@@ -201,6 +273,8 @@ class EmailImportStatus(BaseHandler):
     @js
     @is_admin
     def get(self):
+        if not _same_origin(self):
+            return {"err": "permission.cross_origin", "msg": _("跨域请求被拒绝")}
         return {
             "err": "ok",
             "enabled": as_bool(CONF.get("ENABLE_EMAIL_IMPORT", False), False),
@@ -218,6 +292,8 @@ class EmailImportCheck(BaseHandler):
     @js
     @is_admin
     def post(self):
+        if not _same_origin(self):
+            return {"err": "permission.cross_origin", "msg": _("跨域请求被拒绝")}
         if not as_bool(CONF.get("ENABLE_EMAIL_IMPORT", False), False):
             return {"err": "email_import.disabled", "msg": _("请先启用邮箱收书")}
         EmailImportService.wake(force_poll=True)
@@ -244,10 +320,18 @@ def _secret(value, limit=4096):
     return str(value)[:limit]
 
 
-def _test_imap_connection(host, port, use_ssl, username, password, folder):
+def _test_imap_connection(host, port, use_ssl, username, password, folder, require_public=False):
     client = ImapClient(host, port, use_ssl, timeout=15)
+    # imaplib 的 socket timeout 是单次 recv 超时，慢速滴流服务器可以拖住线程；
+    # 用看门狗在墙钟上限处强制断 socket，保证信号量最终能释放。
+    watchdog = threading.Timer(40, client.abort)
+    watchdog.daemon = True
+    watchdog.start()
     try:
         client.connect()
+        if require_public and not _is_public_address(client.peer_address()):
+            # 防 DNS rebinding：连接建立后按真实 peer 再验一次。
+            raise RuntimeError("目标解析到非公网地址")
         client.login(username, password)
         uidvalidity = client.select(folder)
         return {
@@ -260,6 +344,7 @@ def _test_imap_connection(host, port, use_ssl, username, password, folder):
         message = html.escape(str(err)[:300]) or _("连接失败")
         return {"err": "email_import.test_failed", "msg": message}
     finally:
+        watchdog.cancel()
         client.logout()
 
 
@@ -274,6 +359,8 @@ class EmailImportTest(BaseHandler):
     @js
     @auth
     async def post(self):
+        if not _same_origin(self):
+            return {"err": "permission.cross_origin", "msg": _("跨域请求被拒绝")}
         try:
             data = tornado.escape.json_decode(self.request.body or b"{}")
         except (TypeError, ValueError):
@@ -305,21 +392,24 @@ class EmailImportTest(BaseHandler):
         else:
             use_ssl = as_bool(explicit_ssl, saved_ssl)
 
-        use_smtp = as_bool(
-            data.get("use_smtp_account"),
-            as_bool(CONF.get("EMAIL_IMPORT_USE_SMTP_ACCOUNT", True), True),
-        )
+        saved_use_smtp = as_bool(CONF.get("EMAIL_IMPORT_USE_SMTP_ACCOUNT", True), True)
+        use_smtp = as_bool(data.get("use_smtp_account"), saved_use_smtp)
         if use_smtp:
             username = _text(data.get("smtp_username"))
             password = _secret(data.get("smtp_password"))
-            saved_user = _text(CONF.get("smtp_username", ""))
-            saved_password = _secret(CONF.get("smtp_password", ""))
         else:
             username = _text(data.get("username"))
             password = _secret(data.get("password"))
+        # 回退凭据必须按“服务端配置的来源”取，不能由调用方翻转 use_smtp 决定。
+        if saved_use_smtp:
+            saved_user = _text(CONF.get("smtp_username", ""))
+            saved_password = _secret(CONF.get("smtp_password", ""))
+        else:
             saved_user = _text(CONF.get("EMAIL_IMPORT_USERNAME", ""))
             saved_password = _secret(CONF.get("EMAIL_IMPORT_PASSWORD", ""))
 
+        if contains_control_chars(host):
+            return {"err": "params.invalid", "msg": _("服务器地址包含非法字符")}
         target_is_saved = bool(configured_host and host == configured_host and port == saved_port and use_ssl == saved_ssl)
         if not username or not password:
             if not target_is_saved:
@@ -327,40 +417,63 @@ class EmailImportTest(BaseHandler):
                     "err": "params.invalid",
                     "msg": _("指定其他服务器时，请同时填写 IMAP 账号和密码"),
                 }
+            if use_smtp != saved_use_smtp:
+                return {
+                    "err": "params.invalid",
+                    "msg": _("凭据来源与已保存配置不一致"),
+                }
             username = saved_user
             password = saved_password
 
         if not username or not password:
             return {"err": "params.invalid", "msg": _("请先填写 IMAP 用户名和密码")}
+        if contains_control_chars(username):
+            return {"err": "params.invalid", "msg": _("用户名包含非法字符")}
+
+        # 已保存目标是管理员配置过的，允许内网；其他目标只允许非管理员测公网地址，
+        # 防止任意登录用户把服务端当内网端口探针。
+        require_public = not target_is_saved and not _is_admin_request(self)
+        if require_public and not await _is_public_host(host):
+            return {
+                "err": "email_import.private_host",
+                "msg": _("测试连接仅允许已保存的服务器或公网地址"),
+            }
 
         folder = _text(data.get("folder"))
         if not folder:
             folder = _text(CONF.get("EMAIL_IMPORT_FOLDER", "INBOX")) or "INBOX"
+        if contains_control_chars(folder):
+            return {"err": "params.invalid", "msg": _("邮箱文件夹包含非法字符")}
 
         if not _TEST_SEMAPHORE.acquire(blocking=False):
             return {
                 "err": "email_import.test_busy",
                 "msg": _("已有连接测试在进行，请稍后再试"),
             }
+        loop = asyncio.get_running_loop()
         try:
-            loop = asyncio.get_running_loop()
+            future = loop.run_in_executor(
+                None,
+                _test_imap_connection,
+                host,
+                port,
+                use_ssl,
+                username,
+                password,
+                folder,
+                require_public,
+            )
+        except Exception:
+            _TEST_SEMAPHORE.release()
+            raise
+        # 超时只结束等待，不结束 executor 线程；信号量必须等线程真正退出再释放。
+        future.add_done_callback(lambda _future: _TEST_SEMAPHORE.release())
+        try:
             return await asyncio.wait_for(
-                loop.run_in_executor(
-                    None,
-                    _test_imap_connection,
-                    host,
-                    port,
-                    use_ssl,
-                    username,
-                    password,
-                    folder,
-                ),
-                timeout=35,
+                asyncio.shield(future), timeout=TEST_TIMEOUT_SECONDS
             )
         except asyncio.TimeoutError:
             return {"err": "email_import.test_failed", "msg": _("连接超时")}
-        finally:
-            _TEST_SEMAPHORE.release()
 
 
 def routes():
