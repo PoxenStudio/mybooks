@@ -878,6 +878,9 @@
     "approveSelected": "批次入庫",
     "rejectSelected": "批次拒絕",
     "confirmReject": "確定拒絕並刪除這些附件？",
+    "loadFailed": "載入失敗",
+    "actionFailed": "操作失敗，請重新整理後確認結果",
+    "partialAction": "部分記錄狀態已變化：已處理 %(done)d / %(total)d 筆",
     "openBook": "查看書籍",
     "reason_rejected_by_admin": "管理員已拒絕",
     "reason_already_in_library": "書庫已存在",
@@ -893,7 +896,8 @@
     "reason_file_missing_retry": "檔案暫不可讀，稍後重試",
     "reason_import_retry_exhausted": "多次啟動匯入失敗",
     "reason_book_id_missing": "未回傳書籍 ID，已保留檔案",
-    "reason_message_too_large": "郵件超過大小上限"
+    "reason_message_too_large": "郵件超過大小上限",
+    "reason_message_size_unknown": "伺服器未回傳郵件大小，已安全跳過"
   },
   "settings": {
     "group_site": "網站與外觀",
