@@ -42,6 +42,8 @@ def _origin_parts(value):
     parsed = urlsplit(value)
     scheme = (parsed.scheme or "").lower()
     host = parsed.hostname.lower() if parsed.hostname else ""
+    if not scheme or not host:
+        raise ValueError("origin requires scheme and host")
     port = parsed.port
     if port is None and scheme == "https":
         port = 443
@@ -60,6 +62,8 @@ def _same_origin(handler):
     origin = headers.get("Origin") or headers.get("origin")
     if not origin:
         return True
+    if str(origin).strip().lower() == "null":
+        return False
     expected = getattr(handler, "site_url", "") or ""
     if not expected:
         protocol = getattr(handler.request, "protocol", "http")

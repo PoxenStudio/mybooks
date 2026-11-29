@@ -47,6 +47,7 @@ class FakeImap(object):
         self.fetched = []
         self.fail_mark_seen = False
         self.fail_move = False
+        self.fail_size = False
 
     def select(self, folder):
         return self.uidvalidity
@@ -57,6 +58,8 @@ class FakeImap(object):
         return matched[:limit]
 
     def fetch_size(self, uid):
+        if self.fail_size:
+            raise service_module.EmailImportFetchError("size NO")
         if uid in self.size_overrides:
             return self.size_overrides[uid]
         return len(self.messages.get(uid, b""))
@@ -158,6 +161,7 @@ class EmailImportServiceTest(unittest.TestCase):
         EmailImportService._fail_counts = {}
         EmailImportService._last_cleanup_at = 0.0
         EmailImportService._queue_full_notified_at = 0.0
+        EmailImportService._capacity_blocked = {}
         EmailImportService._force_poll = False
         EmailImportService._wake_event.clear()
 
@@ -271,6 +275,22 @@ class EmailImportServiceTest(unittest.TestCase):
         state = self.session.query(EmailImportState).one()
         self.assertEqual(state.last_uid, 2)
 
+    def test_error_and_invalid_hashes_stay_deduped(self):
+        raw = make_raw([("a.epub", b"same-book")])
+        self._poll(FakeImap({1: raw}, uidvalidity=100))
+        item = self._items()[0]
+        for status in (
+            EmailImportItem.STATUS_ERROR,
+            EmailImportItem.STATUS_INVALID,
+        ):
+            item.status = status
+            self.session.commit()
+            fake = FakeImap({2: raw}, uidvalidity=100)
+            added = self._poll(fake)
+            self.assertEqual(added, 0)
+            self.assertEqual(len(self._items()), 1)
+            self.assertEqual(self.session.query(EmailImportState).one().last_uid, 2)
+
     def test_rejected_and_expired_hashes_stay_deduped(self):
         raw = make_raw([("a.epub", b"same-book")])
         self._poll(FakeImap({1: raw}, uidvalidity=100))
@@ -349,10 +369,12 @@ class EmailImportServiceTest(unittest.TestCase):
         self.session.commit()
         self.assertEqual(self._poll(fake_two), 0)
         self.assertEqual(len(self._items()), 1)
+        self.assertEqual(fake_two.fetched, [2])
 
         # 真正删掉文件后容量恢复，第二封继续落库。
         os.remove(first.quarantine_path)
         self.assertEqual(self._poll(fake_two), 1)
+        self.assertEqual(fake_two.fetched, [2, 2])
         state = self.session.query(EmailImportState).one()
         self.assertEqual(state.last_uid, 2)
         self.assertEqual(len(self._items()), 2)
@@ -366,6 +388,21 @@ class EmailImportServiceTest(unittest.TestCase):
         self.assertEqual(self._items(), [])
         self.assertEqual(self.session.query(EmailImportState).one().last_uid, 0)
         self.assertEqual(EmailImportService._fail_counts, {})
+
+    def test_fetch_size_failure_is_skipped_after_three_attempts(self):
+        fake = FakeImap({1: make_raw([("a.epub", b"book")])})
+        fake.fail_size = True
+        for _ in range(2):
+            with self.assertRaises(service_module.EmailImportFetchError):
+                self._poll(fake)
+            self.assertEqual(self.session.query(EmailImportState).one().last_uid, 0)
+        self.assertEqual(self._poll(fake), 0)
+        items = self._items()
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0].status, EmailImportItem.STATUS_ERROR)
+        self.assertIn("fetch_failed", items[0].reason)
+        self.assertEqual(self.session.query(EmailImportState).one().last_uid, 1)
+        self.assertEqual(fake.seen, [])
 
     def test_transient_storage_error_does_not_advance_cursor(self):
         fake = FakeImap({1: make_raw([("a.epub", b"book")])})
@@ -1093,7 +1130,10 @@ class ImapClientProtocolTest(unittest.TestCase):
         self.assertEqual(service_module._imap_astring("Archive"), "Archive")
         self.assertEqual(service_module._imap_astring('a"b\\c'), '"a\\"b\\\\c"')
         self.assertEqual(service_module._imap_astring("收件箱"), "&ZTZO9nux-")
-        self.assertEqual(service_module._imap_astring("A&B"), "A&B")
+        self.assertEqual(service_module._imap_astring("A&B"), "A&-B")
+        self.assertEqual(
+            service_module._imap_astring("&V4NXPpCuTvY-"), "&V4NXPpCuTvY-"
+        )
         with self.assertRaises(ValueError):
             service_module._imap_astring("INBOX\r\nA1 DELETE Archive")
 
