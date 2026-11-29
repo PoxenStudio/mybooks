@@ -1,0 +1,812 @@
+#!/usr/bin/env python3
+# -*- coding: UTF-8 -*-
+
+import datetime
+import os
+import shutil
+import tempfile
+import time
+import unittest
+from email.message import EmailMessage
+from unittest import mock
+
+from sqlalchemy import create_engine
+from sqlalchemy.orm import scoped_session, sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from webserver import models
+from webserver.models import EmailImportItem, EmailImportState, ScanFile
+from webserver.services import email_import as service_module
+from webserver.services.email_import import EmailImportService, ImapClient
+
+CONF = service_module.CONF
+
+HAS_SCAN_SERVICE = False
+if os.name == "posix":
+    try:
+        from webserver.services.scan_service import ImportOptions  # noqa: F401
+        HAS_SCAN_SERVICE = True
+    except Exception:
+        HAS_SCAN_SERVICE = False
+
+
+class FakeImap(object):
+
+    def __init__(self, messages=None, uidvalidity=100):
+        self.messages = dict(messages or {})
+        self.uidvalidity = uidvalidity
+        self.seen = []
+        self.moved = []
+        self.fail_fetch = set()
+        self.search_calls = []
+        self.size_overrides = {}
+        self.fetched = []
+
+    def select(self, folder):
+        return self.uidvalidity
+
+    def search_uids(self, last_uid, limit):
+        self.search_calls.append(last_uid)
+        matched = [uid for uid in sorted(self.messages) if uid > last_uid]
+        return matched[:limit]
+
+    def fetch_size(self, uid):
+        if uid in self.size_overrides:
+            return self.size_overrides[uid]
+        return len(self.messages.get(uid, b""))
+
+    def fetch_message(self, uid):
+        self.fetched.append(uid)
+        if uid in self.fail_fetch:
+            raise RuntimeError("boom")
+        return self.messages[uid]
+
+    def mark_seen(self, uid):
+        self.seen.append(uid)
+
+    def move(self, uid, folder):
+        self.moved.append((uid, folder))
+        return True
+
+    def logout(self):
+        pass
+
+
+def make_raw(attachments, subject="测试邮件", message_id="<m1@example.com>"):
+    msg = EmailMessage()
+    msg["From"] = "sender@example.com"
+    msg["To"] = "books@example.com"
+    msg["Subject"] = subject
+    msg["Date"] = "Mon, 01 Jan 2024 10:00:00 +0800"
+    msg["Message-ID"] = message_id
+    msg.set_content("hello")
+    for name, data in attachments:
+        msg.add_attachment(
+            data,
+            maintype="application",
+            subtype="octet-stream",
+            filename=name,
+        )
+    return msg.as_bytes()
+
+
+class EmailImportServiceTest(unittest.TestCase):
+
+    def setUp(self):
+        # StaticPool + check_same_thread=False：真实 do_import 的 Phase2 worker 在
+        # 另起线程里写同一个内存库。
+        self.engine = create_engine(
+            "sqlite://",
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+        )
+        models.Base.metadata.create_all(self.engine)
+        self.session = scoped_session(sessionmaker(bind=self.engine))
+        self._orig_base_session = models.Base.__dict__.get("_session")
+        self._orig_mixin_session = models.SQLAlchemyMixin.__dict__.get("_session")
+        models.bind_session(self.session)
+
+        self.svc = EmailImportService()
+        self.svc.session = self.session
+        self._reset_service_state()
+
+        self.tmpdir = tempfile.mkdtemp(prefix="email-import-test-")
+        self.scan_dir = tempfile.mkdtemp(prefix="email-import-scan-")
+        self.outside_dir = tempfile.mkdtemp(prefix="email-import-outside-")
+        conf_keys = [
+            key for key in CONF.keys() if key.startswith("EMAIL_IMPORT_")
+        ]
+        conf_keys.extend([
+            "scan_upload_path", "upload_path", "smtp_username",
+            "smtp_password", "smtp_server", "ADMIN_ID",
+        ])
+        self.original_conf = {}
+        for key in conf_keys:
+            self.original_conf[key] = (key in CONF, CONF.get(key))
+
+        CONF["scan_upload_path"] = self.scan_dir
+        CONF["upload_path"] = self.tmpdir
+        CONF["EMAIL_IMPORT_QUARANTINE_PATH"] = os.path.join(self.tmpdir, "quarantine")
+        CONF["EMAIL_IMPORT_EXT_WHITELIST"] = ["epub"]
+        CONF["EMAIL_IMPORT_MAX_PENDING_ITEMS"] = 200
+        CONF["EMAIL_IMPORT_MAX_QUARANTINE_MB"] = 2048
+        CONF["EMAIL_IMPORT_AFTER_PROCESS"] = "mark_read"
+        CONF["EMAIL_IMPORT_RETENTION_DAYS"] = 7
+        CONF["EMAIL_IMPORT_NOTIFY_ADMIN"] = False
+        CONF["ADMIN_ID"] = 1
+        CONF["smtp_username"] = "sender@example.com"
+        CONF["smtp_password"] = "secret"
+        CONF["smtp_server"] = "smtp.example.com"
+
+    def _reset_service_state(self):
+        EmailImportService._last_attempt_at = 0.0
+        EmailImportService._last_poll_at = 0.0
+        EmailImportService._last_error = ""
+        EmailImportService._last_cycle = {}
+        EmailImportService._next_poll_at = 0.0
+        EmailImportService._poll_failures = 0
+        EmailImportService._fail_counts = {}
+        EmailImportService._last_cleanup_at = 0.0
+        EmailImportService._queue_full_notified_at = 0.0
+        EmailImportService._force_poll = False
+        EmailImportService._wake_event.clear()
+
+    def tearDown(self):
+        for key, (existed, value) in self.original_conf.items():
+            if existed:
+                CONF[key] = value
+            else:
+                CONF.pop(key, None)
+        self.session.remove()
+        if self._orig_base_session is None:
+            try:
+                del models.Base._session
+            except AttributeError:
+                pass
+            try:
+                del models.SQLAlchemyMixin._session
+            except AttributeError:
+                pass
+        else:
+            models.Base._session = self._orig_base_session
+            models.SQLAlchemyMixin._session = self._orig_mixin_session
+        self._reset_service_state()
+        self.svc.session = None
+        for attr in (
+            "_start_import", "_scan_is_busy", "_reconcile_imports",
+            "_process_approved", "_cleanup_expired", "_poll_once",
+        ):
+            self.svc.__dict__.pop(attr, None)
+        shutil.rmtree(self.tmpdir, ignore_errors=True)
+        shutil.rmtree(self.scan_dir, ignore_errors=True)
+        shutil.rmtree(self.outside_dir, ignore_errors=True)
+
+    def _poll(self, fake):
+        return self.svc._poll_with_client(fake, self.svc._config())
+
+    def _items(self):
+        self.session.expire_all()
+        return self.session.query(EmailImportItem).order_by(EmailImportItem.id).all()
+
+    def test_poll_quarantines_and_records(self):
+        fake = FakeImap({1: make_raw([("三体.epub", b"PK-book")])})
+        added = self._poll(fake)
+        self.assertEqual(added, 1)
+
+        items = self._items()
+        self.assertEqual(len(items), 1)
+        item = items[0]
+        self.assertEqual(item.status, EmailImportItem.STATUS_PENDING)
+        self.assertEqual(item.format, "epub")
+        self.assertEqual(item.attachment_name, "三体.epub")
+        self.assertTrue(os.path.isfile(item.quarantine_path))
+        self.assertTrue(
+            service_module.is_within_dir(
+                service_module.quarantine_root(), item.quarantine_path
+            )
+        )
+        self.assertEqual(fake.seen, [1])
+
+        state = self.session.query(EmailImportState).one()
+        self.assertEqual(state.last_uid, 1)
+        self.assertEqual(state.uidvalidity, 100)
+
+    def test_attachment_saved_as_part_outside_scan_path(self):
+        fake = FakeImap({1: make_raw([("a.epub", b"book")])})
+        self._poll(fake)
+        item = self._items()[0]
+        self.assertTrue(item.quarantine_path.endswith(".part"))
+        self.assertFalse(
+            service_module.is_within_dir(
+                CONF["scan_upload_path"], item.quarantine_path
+            )
+        )
+        self.assertTrue(
+            service_module.is_within_dir(
+                service_module.quarantine_root(), item.quarantine_path
+            )
+        )
+
+    def test_duplicate_hash_is_skipped(self):
+        raw = make_raw([("a.epub", b"same-book")])
+        self._poll(FakeImap({1: raw}))
+        fake = FakeImap({2: raw})
+        added = self._poll(fake)
+        self.assertEqual(added, 0)
+        self.assertEqual(len(self._items()), 1)
+        state = self.session.query(EmailImportState).one()
+        self.assertEqual(state.last_uid, 2)
+
+    def test_rejected_and_expired_hashes_stay_deduped(self):
+        raw = make_raw([("a.epub", b"same-book")])
+        self._poll(FakeImap({1: raw}, uidvalidity=100))
+        item = self._items()[0]
+        for status in (
+            EmailImportItem.STATUS_REJECTED,
+            EmailImportItem.STATUS_EXPIRED,
+        ):
+            item.status = status
+            self.session.commit()
+            fake = FakeImap({2: raw}, uidvalidity=100)
+            added = self._poll(fake)
+            self.assertEqual(added, 0)
+            self.assertEqual(len(self._items()), 1)
+
+    def test_oversized_message_records_zero_size_error(self):
+        CONF["EMAIL_IMPORT_MAX_SIZE_MB"] = 1
+        CONF["EMAIL_IMPORT_MAX_PER_MESSAGE"] = 1
+        fake = FakeImap({1: make_raw([("a.epub", b"tiny")])})
+        fake.size_overrides[1] = 10 * 1024 * 1024
+        added = self._poll(fake)
+
+        self.assertEqual(added, 0)
+        items = self._items()
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0].status, EmailImportItem.STATUS_ERROR)
+        self.assertIn("message_too_large", items[0].reason)
+        # message 级错误没有隔离文件，size 不能计入容量/展示。
+        self.assertEqual(items[0].size, 0)
+        self.assertEqual(fake.seen, [1])
+        state = self.session.query(EmailImportState).one()
+        self.assertEqual(state.last_uid, 1)
+
+    def test_unsupported_extension_is_ignored(self):
+        fake = FakeImap({1: make_raw([("tool.exe", b"MZ")])})
+        added = self._poll(fake)
+        self.assertEqual(added, 0)
+        self.assertEqual(self._items(), [])
+        self.assertEqual(fake.seen, [1])
+
+    def test_dsn_is_skipped(self):
+        raw = make_raw([])
+        msg = EmailMessage()
+        msg["From"] = "mailer-daemon@example.com"
+        msg["Subject"] = "Undelivered"
+        msg["Auto-Submitted"] = "auto-replied"
+        msg.set_content("failed")
+        fake = FakeImap({1: msg.as_bytes(), 2: raw})
+        self._poll(fake)
+        self.assertEqual(self._items(), [])
+        self.assertEqual(fake.seen, [1, 2])
+
+    def test_queue_full_blocks_cursor_until_space(self):
+        CONF["EMAIL_IMPORT_MAX_PENDING_ITEMS"] = 1
+        self._poll(FakeImap({1: make_raw([("a.epub", b"one")])}))
+        state = self.session.query(EmailImportState).one()
+        self.assertEqual(state.last_uid, 1)
+
+        fake = FakeImap({2: make_raw([("b.epub", b"two")])})
+        added = self._poll(fake)
+        self.assertEqual(added, 0)
+        self.assertEqual(fake.seen, [])
+        state = self.session.query(EmailImportState).one()
+        self.assertEqual(state.last_uid, 1)
+
+        for item in self._items():
+            item.status = EmailImportItem.STATUS_REJECTED
+        self.session.commit()
+        added = self._poll(fake)
+        self.assertEqual(added, 1)
+        state = self.session.query(EmailImportState).one()
+        self.assertEqual(state.last_uid, 2)
+        self.assertEqual(fake.seen, [2])
+
+    def test_uidvalidity_reset_refetches_from_zero(self):
+        self._poll(
+            FakeImap({1: make_raw([("a.epub", b"book-a")])}, uidvalidity=100)
+        )
+        fake = FakeImap({
+            1: make_raw([("a.epub", b"book-a")]),
+            2: make_raw([("b.epub", b"book-b")]),
+        }, uidvalidity=200)
+        added = self._poll(fake)
+        self.assertEqual(fake.search_calls, [0])
+        self.assertEqual(added, 1)
+        self.assertEqual(len(self._items()), 2)
+        state = self.session.query(EmailImportState).one()
+        self.assertEqual(state.uidvalidity, 200)
+        self.assertEqual(state.last_uid, 2)
+
+    def test_parse_failure_becomes_error_row_after_retries(self):
+        fake = FakeImap({1: make_raw([("a.epub", b"book")])})
+        fake.fail_fetch.add(1)
+        for _ in range(3):
+            self._poll(fake)
+        items = self._items()
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0].status, EmailImportItem.STATUS_ERROR)
+        self.assertIn("parse_failed", items[0].reason)
+        state = self.session.query(EmailImportState).one()
+        self.assertEqual(state.last_uid, 1)
+
+    def _make_pending_item(self, content=b"book", name="manual.epub"):
+        root = service_module.quarantine_root()
+        os.makedirs(root, exist_ok=True)
+        item_dir = tempfile.mkdtemp(dir=root)
+        path = os.path.join(item_dir, name + ".part")
+        with open(path, "wb") as stream:
+            stream.write(content)
+        item = EmailImportItem(
+            "imap.example.com:993/u@example.com/INBOX",
+            1,
+            100,
+            "hash-%s" % os.path.basename(item_dir),
+        )
+        item.attachment_name = name
+        item.size = len(content)
+        item.format = "epub"
+        item.quarantine_path = path
+        self.session.add(item)
+        self.session.commit()
+        return item
+
+    def test_approve_then_reconcile_imported(self):
+        item = self._make_pending_item()
+        item.status = EmailImportItem.STATUS_APPROVED
+        self.session.commit()
+
+        started = []
+        self.svc._scan_is_busy = lambda: False
+        self.svc._start_import = lambda paths, import_id: started.append((list(paths), import_id))
+
+        self.svc._process_approved()
+        self.session.expire_all()
+        self.assertEqual(len(started), 1)
+        self.assertEqual(started[0][0], [item.quarantine_path])
+        import_id = started[0][1]
+        self.assertEqual(item.status, EmailImportItem.STATUS_IMPORTING)
+        self.assertEqual(item.import_id, import_id)
+        self.assertFalse(item.quarantine_path.endswith(".part"))
+        self.assertTrue(item.quarantine_path.endswith(".epub"))
+
+        scan_row = ScanFile(item.quarantine_path, "hash-1", import_id)
+        scan_row.status = ScanFile.IMPORTED
+        scan_row.book_id = 42
+        self.session.add(scan_row)
+        self.session.commit()
+
+        self.svc._reconcile_imports()
+        self.session.expire_all()
+        self.assertEqual(item.status, EmailImportItem.STATUS_IMPORTED)
+        self.assertEqual(item.book_id, 42)
+        self.assertFalse(os.path.exists(item.quarantine_path))
+
+    def test_process_approved_adopts_existing_scan_result(self):
+        item = self._make_pending_item()
+        final_path = item.quarantine_path[:-len(".part")] + ".epub"
+        scan_row = ScanFile(final_path, "hash-existing", 999)
+        scan_row.status = ScanFile.IMPORTED
+        scan_row.book_id = 55
+        self.session.add(scan_row)
+        item.status = EmailImportItem.STATUS_APPROVED
+        self.session.commit()
+
+        started = []
+        self.svc._scan_is_busy = lambda: False
+        self.svc._start_import = lambda paths, import_id: started.append(paths)
+        self.svc._process_approved()
+        self.session.expire_all()
+        self.assertEqual(started, [])
+        self.assertEqual(item.status, EmailImportItem.STATUS_IMPORTED)
+        self.assertEqual(item.book_id, 55)
+        self.assertFalse(os.path.exists(final_path))
+
+    def test_reconcile_retry_exhausted(self):
+        item = self._make_pending_item()
+        item.status = EmailImportItem.STATUS_IMPORTING
+        item.import_id = 12345
+        item.attempts = 5
+        item.updated_at = datetime.datetime.now() - datetime.timedelta(seconds=200)
+        self.session.commit()
+
+        self.svc._scan_is_busy = lambda: False
+        self.svc._reconcile_imports()
+        self.session.expire_all()
+        self.assertEqual(item.status, EmailImportItem.STATUS_ERROR)
+        self.assertEqual(item.reason, "import_retry_exhausted")
+
+    def test_book_id_missing_keeps_file(self):
+        item = self._make_pending_item()
+        item.status = EmailImportItem.STATUS_IMPORTING
+        item.import_id = 12345
+        self.session.commit()
+        scan_row = ScanFile(item.quarantine_path, "hash-1", 12345)
+        scan_row.status = ScanFile.IMPORTED
+        scan_row.book_id = 0
+        self.session.add(scan_row)
+        self.session.commit()
+
+        self.svc._scan_is_busy = lambda: False
+        self.svc._reconcile_imports()
+        self.session.expire_all()
+        self.assertEqual(item.status, EmailImportItem.STATUS_ERROR)
+        self.assertEqual(item.reason, "book_id_missing")
+        self.assertTrue(os.path.exists(item.quarantine_path))
+
+    def test_byte_capacity_uses_actual_file_size(self):
+        CONF["EMAIL_IMPORT_MAX_QUARANTINE_MB"] = 1
+        item = self._make_pending_item(content=b"x" * (2 * 1024 * 1024))
+        self.session.commit()
+        fake = FakeImap({1: make_raw([("b.epub", b"small")])})
+        added = self._poll(fake)
+        self.assertEqual(added, 0)
+        self.assertEqual(fake.seen, [])
+        state = self.session.query(EmailImportState).one()
+        self.assertEqual(state.last_uid, 0)
+
+        os.remove(item.quarantine_path)
+        added = self._poll(fake)
+        self.assertEqual(added, 1)
+        state = self.session.query(EmailImportState).one()
+        self.assertEqual(state.last_uid, 1)
+
+    def test_cleanup_orphans_keeps_referenced_files(self):
+        referenced = self._make_pending_item(name="referenced.epub")
+        orphan_dir = tempfile.mkdtemp(dir=service_module.quarantine_root())
+        orphan = os.path.join(orphan_dir, "orphan.part")
+        with open(orphan, "wb") as stream:
+            stream.write(b"orphan")
+        old = time.time() - 2 * 24 * 3600
+        os.utime(orphan, (old, old))
+        os.utime(referenced.quarantine_path, (old, old))
+
+        self.svc._cleanup_orphans()
+        self.assertFalse(os.path.exists(orphan))
+        self.assertTrue(os.path.exists(referenced.quarantine_path))
+
+    def test_reconcile_reverts_when_import_not_started(self):
+        item = self._make_pending_item()
+        item.status = EmailImportItem.STATUS_IMPORTING
+        item.import_id = 12345
+        item.updated_at = datetime.datetime.now() - datetime.timedelta(seconds=200)
+        self.session.commit()
+
+        self.svc._scan_is_busy = lambda: False
+        self.svc._reconcile_imports()
+        self.session.expire_all()
+        self.assertEqual(item.status, EmailImportItem.STATUS_APPROVED)
+        self.assertEqual(item.import_id, 0)
+
+    def test_reconcile_keeps_recent_importing(self):
+        item = self._make_pending_item()
+        item.status = EmailImportItem.STATUS_IMPORTING
+        item.import_id = 12345
+        self.session.commit()
+
+        self.svc._scan_is_busy = lambda: False
+        self.svc._reconcile_imports()
+        self.session.expire_all()
+        self.assertEqual(item.status, EmailImportItem.STATUS_IMPORTING)
+
+    def test_cleanup_expired_deletes_file(self):
+        item = self._make_pending_item()
+        item.updated_at = datetime.datetime.now() - datetime.timedelta(days=8)
+        self.session.commit()
+        path = item.quarantine_path
+        self.assertTrue(os.path.isfile(path))
+
+        self.svc._cleanup_expired()
+        self.session.expire_all()
+        self.assertEqual(item.status, EmailImportItem.STATUS_EXPIRED)
+        self.assertFalse(os.path.exists(path))
+
+    def test_delete_quarantine_file_rejects_outside_path(self):
+        outside = os.path.join(tempfile.gettempdir(), "outside-email-import.epub")
+        with open(outside, "wb") as stream:
+            stream.write(b"x")
+        try:
+            self.assertFalse(EmailImportService.delete_quarantine_file(outside))
+            self.assertTrue(os.path.isfile(outside))
+        finally:
+            os.remove(outside)
+
+    def test_move_strategy_moves_message(self):
+        CONF["EMAIL_IMPORT_AFTER_PROCESS"] = "move"
+        fake = FakeImap({1: make_raw([("a.epub", b"book")])})
+        self._poll(fake)
+        self.assertEqual(fake.moved, [(1, "MyBooks-Processed")])
+        self.assertEqual(fake.seen, [])
+
+    def test_process_approved_ignores_pending(self):
+        item = self._make_pending_item()
+        started = []
+        self.svc._scan_is_busy = lambda: False
+        self.svc._start_import = lambda paths, import_id: started.append(paths)
+        self.svc._process_approved()
+        self.assertEqual(started, [])
+        self.session.expire_all()
+        self.assertEqual(item.status, EmailImportItem.STATUS_PENDING)
+
+    def test_tick_force_poll_overrides_backoff(self):
+        calls = []
+        self.svc._reconcile_imports = lambda: None
+        self.svc._process_approved = lambda: None
+        self.svc._cleanup_expired = lambda: None
+        self.svc._poll_once = lambda: calls.append(1)
+        CONF["ENABLE_EMAIL_IMPORT"] = True
+        EmailImportService._next_poll_at = time.time() + 3600
+
+        self.svc._tick()
+        self.assertEqual(calls, [])
+
+        EmailImportService.wake(force_poll=True)
+        self.svc._tick()
+        self.assertEqual(calls, [1])
+
+    def test_approved_outside_quarantine_not_imported(self):
+        outside = os.path.join(self.outside_dir, "evil.epub")
+        with open(outside, "wb") as stream:
+            stream.write(b"evil")
+        item = EmailImportItem("u@example.com/INBOX", 2, 100, "outside-hash")
+        item.status = EmailImportItem.STATUS_APPROVED
+        item.quarantine_path = outside
+        self.session.add(item)
+        self.session.commit()
+
+        started = []
+        self.svc._scan_is_busy = lambda: False
+        self.svc._start_import = lambda paths, import_id: started.append(paths)
+        for _ in range(20):
+            self.svc._process_approved()
+        self.session.expire_all()
+        self.assertEqual(started, [])
+        self.assertEqual(item.status, EmailImportItem.STATUS_ERROR)
+        self.assertEqual(item.reason, "file_missing")
+        self.assertTrue(os.path.isfile(outside))
+
+    def test_approved_missing_file_not_imported(self):
+        item = self._make_pending_item()
+        os.remove(item.quarantine_path)
+        item.status = EmailImportItem.STATUS_APPROVED
+        self.session.commit()
+
+        started = []
+        self.svc._scan_is_busy = lambda: False
+        self.svc._start_import = lambda paths, import_id: started.append(paths)
+        for _ in range(20):
+            self.svc._process_approved()
+        self.session.expire_all()
+        self.assertEqual(started, [])
+        self.assertEqual(item.status, EmailImportItem.STATUS_ERROR)
+        self.assertEqual(item.reason, "file_missing")
+
+    def test_reconcile_maps_exist_and_invalid(self):
+        item_exist = self._make_pending_item(name="exist.epub")
+        item_invalid = self._make_pending_item(name="invalid.epub")
+        import_id = 777
+        for item in (item_exist, item_invalid):
+            item.status = EmailImportItem.STATUS_IMPORTING
+            item.import_id = import_id
+        self.session.commit()
+
+        row_exist = ScanFile(item_exist.quarantine_path, "h1", import_id)
+        row_exist.status = ScanFile.EXIST
+        row_exist.book_id = 9
+        row_invalid = ScanFile(item_invalid.quarantine_path, "h2", import_id)
+        row_invalid.status = ScanFile.INVALID
+        self.session.add(row_exist)
+        self.session.add(row_invalid)
+        self.session.commit()
+
+        self.svc._scan_is_busy = lambda: False
+        self.svc._reconcile_imports()
+        self.session.expire_all()
+        self.assertEqual(item_exist.status, EmailImportItem.STATUS_EXIST)
+        self.assertEqual(item_exist.book_id, 9)
+        self.assertFalse(os.path.exists(item_exist.quarantine_path))
+        self.assertEqual(item_invalid.status, EmailImportItem.STATUS_INVALID)
+        self.assertTrue(os.path.exists(item_invalid.quarantine_path))
+
+    def test_reconcile_reports_no_scanfile_for_other_paths(self):
+        item = self._make_pending_item(name="no-scanfile.epub")
+        item.status = EmailImportItem.STATUS_IMPORTING
+        item.import_id = 777
+        item.updated_at = datetime.datetime.now() - datetime.timedelta(minutes=10)
+        other = ScanFile(os.path.join(self.tmpdir, "other.epub"), "hash-other", 777)
+        other.status = ScanFile.IMPORTED
+        other.book_id = 5
+        self.session.add(other)
+        self.session.commit()
+
+        self.svc._scan_is_busy = lambda: False
+        self.svc._reconcile_imports()
+        self.session.expire_all()
+
+        self.assertEqual(item.status, EmailImportItem.STATUS_ERROR)
+        self.assertEqual(item.reason, "no_scanfile")
+        self.assertTrue(os.path.exists(item.quarantine_path))
+
+    def test_cleanup_expired_skips_terminal_statuses(self):
+        statuses = (
+            EmailImportItem.STATUS_IMPORTED,
+            EmailImportItem.STATUS_EXIST,
+            EmailImportItem.STATUS_REJECTED,
+            EmailImportItem.STATUS_EXPIRED,
+        )
+        old = datetime.datetime.now() - datetime.timedelta(days=8)
+        for status in statuses:
+            item = self._make_pending_item(name=status + ".epub")
+            item.status = status
+            item.updated_at = old
+        self.session.commit()
+
+        self.svc._cleanup_expired()
+        self.session.expire_all()
+        for item in self._items():
+            self.assertIn(item.status, statuses)
+
+    @unittest.skipUnless(HAS_SCAN_SERVICE, "scan_service/calibre unavailable")
+    def test_scan_service_collects_upload_path_file(self):
+        from webserver.services.scan_service import ScanService
+        path = os.path.join(self.tmpdir, "outside-scan-root.epub")
+        with open(path, "wb") as stream:
+            stream.write(b"book")
+        scan = ScanService()
+        scan.session = self.session
+        files, _visited, _dirs = scan._collect_files([path], use_snapshot=False)
+        self.assertIn(path, files)
+
+    @unittest.skipUnless(HAS_SCAN_SERVICE, "scan_service/calibre unavailable")
+    def test_start_import_wires_scan_service(self):
+        from webserver.services import scan_service
+        with mock.patch.object(scan_service.ScanService, "do_import") as do_import:
+            self.svc._start_import(["/tmp/a.epub"], 12345)
+        self.assertTrue(do_import.called)
+        args, _kwargs = do_import.call_args
+        self.assertEqual(args[0], ["/tmp/a.epub"])
+        self.assertEqual(args[1], 1)
+        self.assertEqual(args[2].import_id, 12345)
+        self.assertFalse(args[2].sole)
+
+    @unittest.skipUnless(HAS_SCAN_SERVICE, "scan_service/calibre unavailable")
+    def test_real_do_import_closes_approval_loop(self):
+        """approved → 真 do_import → ScanFile.import_id → 回写 imported → 删隔离文件。
+
+        `_import_one_file` 打桩只替换 calibre 元数据/入库那一步（那部分由
+        scan 套件覆盖），Phase1/Phase2、import_id 传递和邮件侧对账都跑真实实现。
+        """
+        from webserver.services import scan_service
+        from webserver.services.async_service import AsyncService
+        from webserver.services.scan_service import ScanService
+
+        item = self._make_pending_item(content=b"fake-epub", name="loop.epub")
+        item.status = EmailImportItem.STATUS_APPROVED
+        self.session.commit()
+
+        scan = ScanService()
+        asc = AsyncService()
+        original_scoped = asc.scoped_session
+        original_db = getattr(asc, "db", None)
+        original_import = scan.__dict__.get("_import_one_file")
+        ScanService.static_is_importing = False
+        ScanService.static_bulk_delete["running"] = False
+
+        def fake_import_one_file(row, session, staged_ops=None, opts=None):
+            row.status = ScanFile.IMPORTED
+            row.book_id = 77
+            if staged_ops is None:
+                scan.save_or_rollback(row, session)
+            else:
+                staged_ops.append(("save_row", row))
+            return 77, ScanFile.IMPORTED
+
+        scan._import_one_file = fake_import_one_file
+        asc.db = mock.MagicMock()
+        asc.scoped_session = self.session
+        try:
+            with mock.patch.object(
+                scan_service.AsyncService, "async_mode", lambda self: False
+            ), mock.patch.object(
+                scan_service, "AutoFillService", mock.MagicMock()
+            ), mock.patch.object(
+                scan_service, "CatalogExtractService", mock.MagicMock()
+            ), mock.patch.object(
+                scan_service, "BackgroundService", mock.MagicMock()
+            ):
+                self.svc._process_approved()
+                self.session.rollback()
+                self.svc._reconcile_imports()
+        finally:
+            asc.scoped_session = original_scoped
+            asc.db = original_db
+            if original_import is None:
+                scan.__dict__.pop("_import_one_file", None)
+            else:
+                scan._import_one_file = original_import
+            ScanService.static_is_importing = False
+
+        self.session.expire_all()
+        rows = self.session.query(ScanFile).all()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0].import_id, item.import_id)
+        self.assertEqual(rows[0].status, ScanFile.IMPORTED)
+        self.assertEqual(item.status, EmailImportItem.STATUS_IMPORTED)
+        self.assertEqual(item.book_id, 77)
+        self.assertFalse(os.path.exists(item.quarantine_path))
+
+
+class FakeImapConn(object):
+
+    def __init__(self, move_raises=False):
+        self.calls = []
+        self.move_raises = move_raises
+
+    def response(self, key):
+        return ("UIDVALIDITY", [b"42"])
+
+    def select(self, folder, readonly=False):
+        return ("OK", [b"1"])
+
+    def create(self, folder):
+        self.calls.append(("create", folder))
+        return ("OK", [])
+
+    def uid(self, command, *args):
+        self.calls.append((command, args))
+        if command == "search":
+            return ("OK", [b"1 5 9"])
+        if command == "fetch":
+            if args[-1] == "(RFC822.SIZE)":
+                return ("OK", [b"5 (RFC822.SIZE 123)"])
+            return ("OK", [(b"5 (BODY[] {4}", b"body")])
+        if command == "move":
+            if self.move_raises:
+                import imaplib
+                raise imaplib.IMAP4.error("MOVE unsupported")
+            return ("OK", [])
+        if command in ("copy", "store"):
+            return ("OK", [])
+        return ("OK", [])
+
+    def logout(self):
+        pass
+
+
+class ImapClientProtocolTest(unittest.TestCase):
+
+    def test_protocol_adapter(self):
+        client = ImapClient("imap.example.com", 993, True)
+        conn = FakeImapConn()
+        client.conn = conn
+
+        self.assertEqual(client._uidvalidity(), 42)
+        self.assertEqual(client.search_uids(4, 10), [5, 9])
+        self.assertEqual(conn.calls[-1][0], "search")
+        self.assertEqual(client.fetch_size(5), 123)
+        self.assertEqual(client.fetch_message(5), b"body")
+        self.assertTrue(client.move(5, "Archive"))
+        self.assertIn(("create", "Archive"), conn.calls)
+
+    def test_move_fallback_to_copy(self):
+        client = ImapClient("imap.example.com", 993, True)
+        conn = FakeImapConn(move_raises=True)
+        client.conn = conn
+
+        self.assertTrue(client.move(5, "Archive"))
+        commands = [call[0] for call in conn.calls]
+        self.assertIn("copy", commands)
+        self.assertIn("store", commands)
+
+
+if __name__ == "__main__":
+    unittest.main()

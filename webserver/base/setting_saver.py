@@ -11,6 +11,30 @@ from webserver.version import VERSION
 
 CONF = loader.get_settings()
 
+EMAIL_IMPORT_SETTING_KEYS = (
+    "ENABLE_EMAIL_IMPORT",
+    "EMAIL_IMPORT_QUARANTINE_PATH",
+    "EMAIL_IMPORT_IMAP_SERVER",
+    "EMAIL_IMPORT_IMAP_PORT",
+    "EMAIL_IMPORT_IMAP_SSL",
+    "EMAIL_IMPORT_USE_SMTP_ACCOUNT",
+    "EMAIL_IMPORT_USERNAME",
+    "EMAIL_IMPORT_PASSWORD",
+    "EMAIL_IMPORT_FOLDER",
+    "EMAIL_IMPORT_POLL_INTERVAL",
+    "EMAIL_IMPORT_EXT_WHITELIST",
+    "EMAIL_IMPORT_MAX_SIZE_MB",
+    "EMAIL_IMPORT_MAX_PER_MESSAGE",
+    "EMAIL_IMPORT_MAX_PER_CYCLE",
+    "EMAIL_IMPORT_MAX_PENDING_ITEMS",
+    "EMAIL_IMPORT_MAX_QUARANTINE_MB",
+    "EMAIL_IMPORT_RETENTION_DAYS",
+    "EMAIL_IMPORT_AFTER_PROCESS",
+    "EMAIL_IMPORT_MOVE_FOLDER",
+    "EMAIL_IMPORT_SOLE",
+    "EMAIL_IMPORT_NOTIFY_ADMIN",
+)
+
 # Keys that AdminSettings (app/src/pages/admin/settings.vue) persists to auto.py.
 # Kept in sync with the `KEYS` whitelist in webserver.handlers.admin.AdminSettings.post —
 # anything outside this set (e.g. computed path settings) must never be written to auto.py.
@@ -161,6 +185,7 @@ ADMIN_SETTING_KEYS = (
     "READER_MYDICTS",
     "MYNEXUS_TOKEN",
     "MYNEXUS_URL",
+    *EMAIL_IMPORT_SETTING_KEYS,
     *perf.setting_keys(),
 )
 
