@@ -12,6 +12,7 @@ import imaplib
 import logging
 import os
 import re
+import shutil
 import socket
 import threading
 import time
@@ -96,51 +97,20 @@ def _imap_astring(value):
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def _root_overlaps(real):
-    for key in ("scan_upload_path", "upload_path"):
-        base = CONF.get(key)
-        if not base:
-            continue
-        root = os.path.realpath(str(base))
-        if is_within_dir(root, real) or is_within_dir(real, root):
-            return key, root
-    return None
-
-
-def _default_quarantine_root():
-    base = CONF.get("upload_path") or "/data/books/upload/"
-    candidates = [
-        os.path.join(os.path.dirname(os.path.normpath(base)), "email_quarantine"),
-        os.path.join(
-            os.path.dirname(os.path.dirname(os.path.normpath(base))),
-            "email_quarantine",
-        ),
-    ]
-    for candidate in candidates:
-        real = os.path.realpath(candidate)
-        if _root_overlaps(real) is None:
-            return real
-    logging.error("[EMAIL_IMPORT] cannot find a quarantine root outside upload/scan paths")
-    return os.path.realpath(candidates[0])
+def _data_root():
+    # /data/books/upload/ -> /data/books；上传目录可配置，取其父目录作为数据根。
+    base = str(CONF.get("upload_path") or "").strip()
+    if not base or not os.path.isabs(base):
+        if base:
+            logging.error("[EMAIL_IMPORT] upload_path is not absolute: %r", base)
+        base = "/data/books/upload/"
+    return os.path.dirname(os.path.normpath(base))
 
 
 def quarantine_root():
-    # 独立持久目录：既不在 scan_upload_path（会被 inotify/全量扫描），
-    # 也不在 upload_path（会被管理页「清理文件」整目录删除）。
-    path = (CONF.get("EMAIL_IMPORT_QUARANTINE_PATH", "") or "").strip()
-    if not path:
-        return _default_quarantine_root()
-    real = os.path.realpath(path)
-    overlap = _root_overlaps(real)
-    if overlap is not None:
-        logging.error(
-            "[EMAIL_IMPORT] unsafe quarantine path %s overlaps %s=%s, fallback",
-            real,
-            overlap[0],
-            overlap[1],
-        )
-        return _default_quarantine_root()
-    return real
+    # 固定为数据目录下的 inbox，不开放自定义；默认配置下与 upload/scan
+    # 目录同级（启动时会检查并告警异常重叠）。附件先落 .part，避免被扫描。
+    return os.path.realpath(os.path.join(_data_root(), "inbox"))
 
 
 class _TrackedIMAP4(imaplib.IMAP4):
@@ -377,10 +347,18 @@ class EmailImportService(AsyncService):
     _fail_counts = {}
     _last_cleanup_at = 0.0
     _queue_full_notified_at = 0.0
+    _unnotified_pending = 0
     _force_poll = False
     _force_lock = threading.Lock()
     # 因容量被拒的 UID -> 当时的用量；空间未释放前不重复下载同一封大邮件。
     _capacity_blocked = {}
+    # 只允许真正的 server 启动路径执行旧隔离区搬迁；make_app() 也会被测试/工具
+    # 调用并启动后台线程，不能在那种上下文里按被 patch 的路径动磁盘。
+    _legacy_migration_enabled = False
+
+    @classmethod
+    def enable_legacy_migration(cls):
+        cls._legacy_migration_enabled = True
 
     @classmethod
     def wake(cls, force_poll=False):
@@ -392,6 +370,25 @@ class EmailImportService(AsyncService):
     @AsyncService.register_service(heavy=False)
     def run_forever(self):
         logging.info("[EMAIL_IMPORT] service started")
+        try:
+            root = quarantine_root()
+            os.makedirs(root, mode=0o700, exist_ok=True)
+            os.chmod(root, 0o700)
+            logging.info("[EMAIL_IMPORT] quarantine root: %s", root)
+            for key in ("scan_upload_path", "upload_path"):
+                base = str(CONF.get(key) or "").strip()
+                if base and is_within_dir(base, root):
+                    logging.warning(
+                        "[EMAIL_IMPORT] inbox %s is inside %s=%s; "
+                        "directory cleanup/scan may affect it",
+                        root,
+                        key,
+                        base,
+                    )
+        except OSError as err:
+            logging.warning("[EMAIL_IMPORT] create inbox dir failed: %s", err)
+        if EmailImportService._legacy_migration_enabled:
+            self._migrate_legacy_quarantine()
         while True:
             try:
                 self._tick()
@@ -406,6 +403,122 @@ class EmailImportService(AsyncService):
                     pass
             EmailImportService._wake_event.wait(30)
             EmailImportService._wake_event.clear()
+
+    def _legacy_quarantine_candidates(self):
+        """旧隔离区候选：显式旧配置 + 旧版 upload_path 推导的两个位置。"""
+        candidates = []
+        configured = str(CONF.get("EMAIL_IMPORT_QUARANTINE_PATH") or "").strip()
+        if configured:
+            candidates.append(os.path.realpath(configured))
+        data_root = _data_root()
+        candidates.extend([
+            os.path.realpath(os.path.join(data_root, "email_quarantine")),
+            os.path.realpath(os.path.join(os.path.dirname(data_root), "email_quarantine")),
+        ])
+        return candidates
+
+    def _migrate_legacy_quarantine(self):
+        """把旧版可配置隔离区（默认 email_quarantine）并入固定 inbox。
+
+        功能尚未发布，但本分支的预览/测试实例可能已有 pending 行。旧路径不在
+        新 root 内会导致批准 file_missing、拒绝删不掉文件；启动时搬一次并改
+        DB 路径，失败只告警，不阻断服务启动。DB 路径修复与旧目录是否存在解耦：
+        即使文件已搬走、上次 commit 失败，只要 target 文件存在就继续修路径。
+        """
+        if self.session is None:
+            return
+        try:
+            rows = self.session.query(EmailImportItem).all()
+        except Exception as err:
+            self.session.rollback()
+            logging.warning("[EMAIL_IMPORT] load rows for legacy migration failed: %s", err)
+            return
+        target = quarantine_root()
+        configured_value = str(CONF.get("EMAIL_IMPORT_QUARANTINE_PATH") or "").strip()
+        configured = os.path.realpath(configured_value) if configured_value else ""
+
+        candidates = []
+        seen = set()
+        for legacy in self._legacy_quarantine_candidates():
+            if legacy in seen or legacy == target:
+                continue
+            seen.add(legacy)
+            if is_within_dir(target, legacy) or is_within_dir(legacy, target):
+                logging.warning(
+                    "[EMAIL_IMPORT] skip legacy quarantine migration (overlap): %s -> %s",
+                    legacy,
+                    target,
+                )
+                continue
+
+            def under_legacy(path):
+                return path == legacy or path.startswith(legacy + os.sep)
+
+            has_rows = any(under_legacy(row.quarantine_path or "") for row in rows)
+            if legacy != configured and not has_rows:
+                # 推导出来的旧目录没有对应记录时不动，避免误搬同名目录。
+                continue
+            candidates.append(legacy)
+
+        moved = 0
+        existing = []
+        try:
+            os.makedirs(target, mode=0o700, exist_ok=True)
+            for legacy in candidates:
+                if not os.path.isdir(legacy):
+                    continue
+                existing.append(legacy)
+                for name in os.listdir(legacy):
+                    src = os.path.join(legacy, name)
+                    dst = os.path.join(target, name)
+                    if os.path.exists(dst):
+                        continue
+                    try:
+                        shutil.move(src, dst)
+                        moved += 1
+                    except OSError as err:
+                        logging.warning(
+                            "[EMAIL_IMPORT] migrate legacy file failed: %s -> %s: %s",
+                            src,
+                            dst,
+                            err,
+                        )
+        except OSError as err:
+            logging.warning("[EMAIL_IMPORT] migrate legacy quarantine failed: %s", err)
+
+        updated = 0
+        commit_ok = True
+        try:
+            for row in rows:
+                path = row.quarantine_path or ""
+                for legacy in candidates:
+                    if path != legacy and not path.startswith(legacy + os.sep):
+                        continue
+                    new_path = target + path[len(legacy):]
+                    if os.path.exists(new_path):
+                        row.quarantine_path = new_path
+                        updated += 1
+                    break
+            if updated:
+                self.session.commit()
+        except Exception as err:
+            self.session.rollback()
+            commit_ok = False
+            logging.warning("[EMAIL_IMPORT] migrate legacy DB paths failed: %s", err)
+
+        if moved or (updated and commit_ok):
+            logging.info(
+                "[EMAIL_IMPORT] migrated legacy quarantine: files=%d rows=%d target=%s",
+                moved,
+                updated if commit_ok else 0,
+                target,
+            )
+        if commit_ok:
+            for legacy in existing:
+                try:
+                    os.rmdir(legacy)
+                except OSError:
+                    pass
 
     def _tick(self):
         # 常驻 session 长期不释放；每轮先结束读事务，否则可能看不到
@@ -431,16 +544,10 @@ class EmailImportService(AsyncService):
         self._poll_once()
 
     def _config(self):
-        use_smtp = as_bool(CONF.get("EMAIL_IMPORT_USE_SMTP_ACCOUNT", True), True)
-        if use_smtp:
-            username = CONF.get("smtp_username", "") or ""
-            password = CONF.get("smtp_password", "") or ""
-        else:
-            username = CONF.get("EMAIL_IMPORT_USERNAME", "") or ""
-            password = CONF.get("EMAIL_IMPORT_PASSWORD", "") or ""
+        # 固定复用 SMTP 发件账号，不再提供独立 IMAP 账号开关。
+        username = CONF.get("smtp_username", "") or ""
+        password = CONF.get("smtp_password", "") or ""
         host = derive_imap_server(CONF.get("EMAIL_IMPORT_IMAP_SERVER", ""))
-        if not host:
-            host = derive_imap_server(CONF.get("smtp_server", ""))
         return {
             "host": host,
             "port": clamp_int(CONF.get("EMAIL_IMPORT_IMAP_PORT", 993), 993, 1, 65535),
@@ -449,8 +556,8 @@ class EmailImportService(AsyncService):
             "password": str(password),
             "folder": str(CONF.get("EMAIL_IMPORT_FOLDER", "INBOX") or "INBOX").strip() or "INBOX",
             "ext": normalize_ext_whitelist(CONF.get("EMAIL_IMPORT_EXT_WHITELIST", [])),
-            "max_size_mb": clamp_int(CONF.get("EMAIL_IMPORT_MAX_SIZE_MB", 50), 50, 1, 4096),
-            "max_per_message": clamp_int(CONF.get("EMAIL_IMPORT_MAX_PER_MESSAGE", 3), 3, 1, 100),
+            "max_size_mb": clamp_int(CONF.get("EMAIL_IMPORT_MAX_SIZE_MB", 100), 100, 1, 4096),
+            "max_per_message": clamp_int(CONF.get("EMAIL_IMPORT_MAX_PER_MESSAGE", 50), 50, 1, 100),
             "max_per_cycle": clamp_int(CONF.get("EMAIL_IMPORT_MAX_PER_CYCLE", 20), 20, 1, 500),
             "max_pending": clamp_int(CONF.get("EMAIL_IMPORT_MAX_PENDING_ITEMS", 200), 200, 1, 10000),
             "max_quarantine_mb": clamp_int(CONF.get("EMAIL_IMPORT_MAX_QUARANTINE_MB", 2048), 2048, 1, 1048576),
@@ -479,13 +586,18 @@ class EmailImportService(AsyncService):
     def _poll_once(self):
         cfg = self._config()
         EmailImportService._last_attempt_at = time.time()
+        # 本轮新落库的待审附件计数：即使后续 UID 抛瞬态异常，也要在 finally
+        # 里补发通知，避免“附件已入库但管理员没收到提醒”。
+        EmailImportService._unnotified_pending = 0
         if not cfg["host"]:
             EmailImportService._last_error = _("未配置 IMAP 服务器")
             EmailImportService._poll_failures += 1
             self._schedule_next_poll(cfg, failed=True)
             return
         if not cfg["username"] or not cfg["password"]:
-            EmailImportService._last_error = _("未配置 IMAP 用户名或密码")
+            EmailImportService._last_error = _(
+                "请先在邮件服务中配置 SMTP 账号（IMAP 将复用该账号）"
+            )
             EmailImportService._poll_failures += 1
             self._schedule_next_poll(cfg, failed=True)
             return
@@ -503,17 +615,18 @@ class EmailImportService(AsyncService):
             }
             EmailImportService._poll_failures = 0
             self._schedule_next_poll(cfg, failed=False)
-            if new_count > 0:
-                if as_bool(CONF.get("EMAIL_IMPORT_NOTIFY_ADMIN", True), True):
-                    self._notify_admins(
-                        _("邮箱收书：新增 %(count)d 个附件待审核") % {"count": new_count}
-                    )
         except Exception as err:
             EmailImportService._last_error = str(err)[:500]
             EmailImportService._poll_failures += 1
             self._schedule_next_poll(cfg, failed=True)
             raise
         finally:
+            pending = EmailImportService._unnotified_pending
+            EmailImportService._unnotified_pending = 0
+            if pending > 0:
+                self._notify_admins(
+                    _("邮箱收书：新增 %(count)d 个附件待审核") % {"count": pending}
+                )
             client.logout()
 
     def _schedule_next_poll(self, cfg, failed):
@@ -768,6 +881,7 @@ class EmailImportService(AsyncService):
                 self.delete_quarantine_file(path)
                 raise
             added += 1
+            EmailImportService._unnotified_pending += 1
 
         EmailImportService._capacity_blocked.pop(capacity_key, None)
         action_ok = self._apply_after_process(client, cfg, uid)
@@ -953,6 +1067,11 @@ class EmailImportService(AsyncService):
         if not valid_rows:
             return
 
+        # 一个 do_import 批次只能带一个 sole 选项；管理员可能分批用不同勾选状态
+        # 批准，这里先导入最早一个可导入分组，其余保留 approved 下一轮再处理。
+        group_sole = bool(valid_rows[0].sole)
+        valid_rows = [row for row in valid_rows if bool(row.sole) == group_sole]
+
         import_id = self._next_import_id()
         now = datetime.datetime.now()
         # 条件更新：admin 可能在查询与领取之间把 approved 改成 rejected，
@@ -1018,7 +1137,7 @@ class EmailImportService(AsyncService):
         if not paths:
             return
         try:
-            self._start_import(paths, import_id)
+            self._start_import(paths, import_id, sole=group_sole)
         except Exception as err:
             logging.exception("[EMAIL_IMPORT] start import failed: %s", err)
             self.session.query(EmailImportItem).filter(
@@ -1102,11 +1221,11 @@ class EmailImportService(AsyncService):
             return int(row[0])
         return clamp_int(CONF.get("ADMIN_ID", 1), 1, 1, 2147483647)
 
-    def _start_import(self, paths, import_id):
+    def _start_import(self, paths, import_id, *, sole):
         from webserver.services.scan_service import ImportOptions, ScanService
         options = ImportOptions(
             import_id=import_id,
-            sole=as_bool(CONF.get("EMAIL_IMPORT_SOLE", False), False),
+            sole=bool(sole),
         )
         ScanService().do_import(paths, self._admin_user_id(), options)
 
@@ -1397,14 +1516,14 @@ class EmailImportService(AsyncService):
             admins = self.session.query(Reader).filter(Reader.admin).all()
             for admin in admins:
                 self.add_msg(admin.id, "info", message)
+            return True
         except Exception as err:
             logging.warning("[EMAIL_IMPORT] notify admins failed: %s", err)
+            return False
 
     def _notify_queue_full(self):
-        if not as_bool(CONF.get("EMAIL_IMPORT_NOTIFY_ADMIN", True), True):
-            return
         now = time.time()
         if now - EmailImportService._queue_full_notified_at < 1800:
             return
-        EmailImportService._queue_full_notified_at = now
-        self._notify_admins(_("邮箱收书：待审队列已满，请及时处理或调大上限"))
+        if self._notify_admins(_("邮箱收书：待审队列已满，请及时处理")):
+            EmailImportService._queue_full_notified_at = now

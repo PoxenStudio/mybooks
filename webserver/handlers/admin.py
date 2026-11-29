@@ -612,10 +612,7 @@ class AdminSettings(BaseHandler):
         for _email_key, _email_default, _email_min, _email_max in (
             ("EMAIL_IMPORT_IMAP_PORT", 993, 1, 65535),
             ("EMAIL_IMPORT_POLL_INTERVAL", 300, 60, 86400),
-            ("EMAIL_IMPORT_MAX_SIZE_MB", 50, 1, 4096),
-            ("EMAIL_IMPORT_MAX_PER_MESSAGE", 3, 1, 100),
-            ("EMAIL_IMPORT_MAX_PER_CYCLE", 20, 1, 500),
-            ("EMAIL_IMPORT_MAX_PENDING_ITEMS", 200, 1, 10000),
+            ("EMAIL_IMPORT_MAX_PER_MESSAGE", 50, 1, 100),
             ("EMAIL_IMPORT_MAX_QUARANTINE_MB", 2048, 1, 1048576),
             ("EMAIL_IMPORT_RETENTION_DAYS", 7, 1, 365),
         ):
@@ -623,29 +620,18 @@ class AdminSettings(BaseHandler):
                 args[_email_key] = clamp_int(
                     args[_email_key], _email_default, _email_min, _email_max
                 )
-        for _email_key in (
-            "ENABLE_EMAIL_IMPORT",
-            "EMAIL_IMPORT_IMAP_SSL",
-            "EMAIL_IMPORT_USE_SMTP_ACCOUNT",
-            "EMAIL_IMPORT_SOLE",
-            "EMAIL_IMPORT_NOTIFY_ADMIN",
-        ):
+        for _email_key in ("ENABLE_EMAIL_IMPORT", "EMAIL_IMPORT_IMAP_SSL"):
             if _email_key in args:
                 args[_email_key] = as_bool(args[_email_key])
         if args.get("EMAIL_IMPORT_AFTER_PROCESS") not in ("mark_read", "move", "keep"):
             args["EMAIL_IMPORT_AFTER_PROCESS"] = "mark_read"
         for _email_key in (
-            "EMAIL_IMPORT_QUARANTINE_PATH",
             "EMAIL_IMPORT_IMAP_SERVER",
-            "EMAIL_IMPORT_USERNAME",
             "EMAIL_IMPORT_FOLDER",
             "EMAIL_IMPORT_MOVE_FOLDER",
         ):
             if _email_key in args:
                 args[_email_key] = str(args[_email_key] or "").strip()
-        if "EMAIL_IMPORT_PASSWORD" in args:
-            # IMAP 密码可能合法地以空格开头/结尾，不能套用普通字符串的 strip。
-            args["EMAIL_IMPORT_PASSWORD"] = str(args["EMAIL_IMPORT_PASSWORD"] or "")[:4096]
         if args.get("EMAIL_IMPORT_AFTER_PROCESS") == "move" and not args.get("EMAIL_IMPORT_MOVE_FOLDER"):
             # 空目录会让 move 必然失败并静默退化成 mark_read，保存时补回默认值。
             args["EMAIL_IMPORT_MOVE_FOLDER"] = "MyBooks-Processed"

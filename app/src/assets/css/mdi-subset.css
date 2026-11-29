@@ -266,6 +266,10 @@
   content: "\F0679";
 }
 
+.mdi-calendar-remove::before {
+  content: "\F00F4";
+}
+
 .mdi-calendar-week-begin::before {
   content: "\F0A34";
 }
@@ -546,6 +550,18 @@
   content: "\F01EE";
 }
 
+.mdi-email-check::before {
+  content: "\F0AB1";
+}
+
+.mdi-email-search::before {
+  content: "\F0961";
+}
+
+.mdi-email-search-outline::before {
+  content: "\F0962";
+}
+
 .mdi-email-send::before {
   content: "\F10DC";
 }
@@ -568,6 +584,10 @@
 
 .mdi-face-man-outline::before {
   content: "\F0B96";
+}
+
+.mdi-file::before {
+  content: "\F0214";
 }
 
 .mdi-file-code-outline::before {
@@ -634,6 +654,10 @@
   content: "\F0DCE";
 }
 
+.mdi-folder-move::before {
+  content: "\F0252";
+}
+
 .mdi-folder-multiple-outline::before {
   content: "\F0255";
 }
@@ -684,6 +708,10 @@
 
 .mdi-github::before {
   content: "\F02A4";
+}
+
+.mdi-harddisk::before {
+  content: "\F02CA";
 }
 
 .mdi-headphones::before {
@@ -872,6 +900,10 @@
 
 .mdi-notebook::before {
   content: "\F082E";
+}
+
+.mdi-numeric::before {
+  content: "\F03A0";
 }
 
 .mdi-open-in-new::before {
@@ -1208,6 +1240,10 @@
 
 .mdi-timer-sand::before {
   content: "\F051F";
+}
+
+.mdi-toggle-switch::before {
+  content: "\F0521";
 }
 
 .mdi-toolbox-outline::before {

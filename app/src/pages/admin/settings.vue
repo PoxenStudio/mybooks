@@ -398,7 +398,12 @@
             </div>
 
             <template v-for="b in (s.actions || [])">
-              <v-btn :key="b.label" @click="run(b.action)" color="primary"
+              <v-btn
+                :key="b.label"
+                color="primary"
+                :loading="b.action === 'testMailService' && mailTestLoading"
+                :disabled="b.action === 'testMailService' && mailTestLoading"
+                @click="run(b.action)"
                 ><v-icon>{{ b.icon }}</v-icon
                 >{{ $t(b.label) }}</v-btn
               >
@@ -1340,6 +1345,19 @@ function settingsValueForCompare(key, value) {
     delete e.showToken;
     return e;
   });
+}
+
+// 与后端 as_bool 同口径：旧 auto.py 可能把手填的 "false" 原样带到前端，
+// 测试连接时不能把它当成 true。
+function settingBool(value, fallback = true) {
+  if (typeof value === "boolean") return value;
+  if (typeof value === "number") return !!value;
+  if (typeof value === "string") {
+    const text = value.trim().toLowerCase();
+    if (["1", "true", "yes", "on"].includes(text)) return true;
+    if (["0", "false", "no", "off", ""].includes(text)) return false;
+  }
+  return fallback;
 }
 
 // 由子组件统一渲染、没有各自独立 DOM 锚点的 key，跳转时落到同一个块
@@ -2687,11 +2705,12 @@ export default {
         sections: [
           {
             id: "push-smtp",
-            icon: "mdi-email",
+            icon: "mdi-email-search",
             title: "settings.email_service",
             desc: "settings.email_service_description",
             fields: [
               { icon: "mdi-email", key: "smtp_server", label: "settings.smtp_server" },
+              { icon: "mdi-server", key: "EMAIL_IMPORT_IMAP_SERVER", label: "settings.email_import_imap_server" },
               {
                 icon: "mdi-account",
                 key: "smtp_username",
@@ -2712,24 +2731,19 @@ export default {
                   { text: "TLS", value: "TLS" },
                 ],
               },
-            ],
-            actions: [
-              { icon: "mdi-email", label: "settings.test_email", action: "testEmail" },
-            ],
-          },
-          {
-            id: "push-email-import",
-            icon: "mdi-email-search",
-            title: "settings.email_import",
-            desc: "settings.email_import_description",
-            fields: [
+              {
+                type: "subtitle",
+                key: "email_import_subtitle",
+                icon: "mdi-email-search",
+                color: "primary",
+                label: "settings.email_import",
+              },
               {
                 icon: "mdi-toggle-switch",
                 key: "ENABLE_EMAIL_IMPORT",
                 label: "settings.enable_email_import",
                 type: "checkbox",
               },
-              { icon: "mdi-server", key: "EMAIL_IMPORT_IMAP_SERVER", label: "settings.email_import_imap_server" },
               { icon: "mdi-numeric", key: "EMAIL_IMPORT_IMAP_PORT", label: "settings.email_import_imap_port", type: "number" },
               {
                 icon: "mdi-lock",
@@ -2737,14 +2751,6 @@ export default {
                 label: "settings.email_import_imap_ssl",
                 type: "checkbox",
               },
-              {
-                icon: "mdi-account",
-                key: "EMAIL_IMPORT_USE_SMTP_ACCOUNT",
-                label: "settings.email_import_use_smtp",
-                type: "checkbox",
-              },
-              { icon: "mdi-account", key: "EMAIL_IMPORT_USERNAME", label: "settings.email_import_username" },
-              { icon: "mdi-lock", key: "EMAIL_IMPORT_PASSWORD", label: "settings.email_import_password" },
               { icon: "mdi-folder", key: "EMAIL_IMPORT_FOLDER", label: "settings.email_import_folder" },
               { icon: "mdi-timer-sand", key: "EMAIL_IMPORT_POLL_INTERVAL", label: "settings.email_import_poll_interval", type: "number" },
               {
@@ -2753,10 +2759,7 @@ export default {
                 label: "settings.email_import_ext_whitelist",
                 type: "textarea",
               },
-              { icon: "mdi-database", key: "EMAIL_IMPORT_MAX_SIZE_MB", label: "settings.email_import_max_size", type: "number" },
               { icon: "mdi-paperclip", key: "EMAIL_IMPORT_MAX_PER_MESSAGE", label: "settings.email_import_max_per_message", type: "number" },
-              { icon: "mdi-email-multiple", key: "EMAIL_IMPORT_MAX_PER_CYCLE", label: "settings.email_import_max_per_cycle", type: "number" },
-              { icon: "mdi-format-list-numbered", key: "EMAIL_IMPORT_MAX_PENDING_ITEMS", label: "settings.email_import_max_pending", type: "number" },
               { icon: "mdi-harddisk", key: "EMAIL_IMPORT_MAX_QUARANTINE_MB", label: "settings.email_import_max_quarantine", type: "number" },
               { icon: "mdi-calendar-remove", key: "EMAIL_IMPORT_RETENTION_DAYS", label: "settings.email_import_retention_days", type: "number" },
               {
@@ -2771,21 +2774,9 @@ export default {
                 ],
               },
               { icon: "mdi-folder-move", key: "EMAIL_IMPORT_MOVE_FOLDER", label: "settings.email_import_move_folder" },
-              {
-                icon: "mdi-eye-off",
-                key: "EMAIL_IMPORT_SOLE",
-                label: "settings.email_import_sole",
-                type: "checkbox",
-              },
-              {
-                icon: "mdi-bell",
-                key: "EMAIL_IMPORT_NOTIFY_ADMIN",
-                label: "settings.email_import_notify",
-                type: "checkbox",
-              },
             ],
             actions: [
-              { icon: "mdi-connection", label: "settings.email_import_test", action: "testEmailImport" },
+              { icon: "mdi-email-send", label: "settings.test_mail_service", action: "testMailService" },
               { icon: "mdi-sync", label: "settings.email_import_check", action: "checkEmailImport" },
             ],
           },
@@ -3057,6 +3048,7 @@ export default {
     saveSeq: 0,
     saving: false,
     saveQueued: false,
+    mailTestLoading: false,
     restartConfirmDialog: false,
     unsavedLeaveDialog: false,
     pendingLeave: null,
@@ -4095,59 +4087,112 @@ export default {
         }
       });
     },
-    testEmail: function () {
-      var data = new URLSearchParams();
-      data.append("smtp_server", this.settings["smtp_server"]);
-      data.append("smtp_username", this.settings["smtp_username"]);
-      data.append("smtp_password", this.settings["smtp_password"]);
-      data.append("smtp_encryption", this.settings["smtp_encryption"]);
-      this.$backend("/admin/testmail", {
+    requestTestEmail() {
+      const data = new URLSearchParams();
+      data.append("smtp_server", this.settings["smtp_server"] || "");
+      data.append("smtp_username", this.settings["smtp_username"] || "");
+      data.append("smtp_password", this.settings["smtp_password"] || "");
+      data.append("smtp_encryption", this.settings["smtp_encryption"] || "");
+      return this.$backend("/admin/testmail", {
         method: "POST",
         body: data,
-      }).then((rsp) => {
-        if (rsp.err != "ok") {
-          this.$alert("error", rsp.msg);
-        } else {
-          this.$alert("success", rsp.msg);
-        }
       });
     },
-    testEmailImport: function () {
+    requestTestImap() {
       const s = this.settings || {};
-      const payload = {
-        imap_server: s["EMAIL_IMPORT_IMAP_SERVER"] || "",
-        imap_port: s["EMAIL_IMPORT_IMAP_PORT"] || 993,
-        imap_ssl: !!s["EMAIL_IMPORT_IMAP_SSL"],
-        use_smtp_account: !!s["EMAIL_IMPORT_USE_SMTP_ACCOUNT"],
-        username: s["EMAIL_IMPORT_USERNAME"] || "",
-        password: s["EMAIL_IMPORT_PASSWORD"] || "",
-        folder: s["EMAIL_IMPORT_FOLDER"] || "INBOX",
-        smtp_server: s["smtp_server"] || "",
-        smtp_username: s["smtp_username"] || "",
-        smtp_password: s["smtp_password"] || "",
-      };
-      this.$backend("/email-import/test", {
+      return this.$backend("/email-import/test", {
         method: "POST",
-        body: JSON.stringify(payload),
-      }).then((rsp) => {
-        if (rsp.err != "ok") {
-          this.$alert("error", rsp.msg);
-        } else {
-          this.$alert("success", rsp.msg);
-        }
+        body: JSON.stringify({
+          imap_server: s["EMAIL_IMPORT_IMAP_SERVER"] || "",
+          imap_port: s["EMAIL_IMPORT_IMAP_PORT"] || 993,
+          imap_ssl: settingBool(s["EMAIL_IMPORT_IMAP_SSL"], true),
+          folder: s["EMAIL_IMPORT_FOLDER"] || "INBOX",
+          smtp_username: s["smtp_username"] || "",
+          smtp_password: s["smtp_password"] || "",
+        }),
       });
+    },
+    testMailService: function () {
+      if (this.mailTestLoading) {
+        return;
+      }
+      this.mailTestLoading = true;
+      const s = this.settings || {};
+      const smtpServer = (s["smtp_server"] || "").trim();
+      const imapServer = (s["EMAIL_IMPORT_IMAP_SERVER"] || "").trim();
+      const imapEnabled = settingBool(s["ENABLE_EMAIL_IMPORT"], false);
+
+      const smtpTask = smtpServer
+        ? this.requestTestEmail()
+            .then((rsp) => ({
+              ok: rsp.err === "ok",
+              msg: rsp.msg || rsp.err,
+            }))
+            .catch((err) => ({
+              ok: false,
+              msg:
+                (typeof err === "string" ? err : err && err.message) ||
+                this.$t("settings.test_mail_failed"),
+            }))
+        : Promise.resolve({
+            ok: false,
+            msg: this.$t("settings.test_mail_smtp_missing"),
+          });
+
+      const imapTask = imapServer
+        ? this.requestTestImap()
+            .then((rsp) => ({
+              ok: rsp.err === "ok",
+              msg: rsp.msg || rsp.err,
+            }))
+            .catch((err) => ({
+              ok: false,
+              msg:
+                (typeof err === "string" ? err : err && err.message) ||
+                this.$t("settings.test_mail_failed"),
+            }))
+        : Promise.resolve({
+            // 已启用邮箱收书却没有 IMAP 服务器：这不算测试通过。
+            ok: !imapEnabled,
+            skipped: true,
+            msg: this.$t("settings.test_mail_imap_missing"),
+          });
+
+      Promise.all([smtpTask, imapTask])
+        .then(([smtp, imap]) => {
+          const text = this.$t("settings.test_mail_result", {
+            smtp: smtp.msg,
+            imap: imap.msg,
+          });
+          const failed = !smtp.ok || !imap.ok;
+          this.$alert(failed ? "error" : "success", text);
+        })
+        .catch((err) => {
+          const text =
+            (typeof err === "string" ? err : err && err.message) ||
+            this.$t("settings.test_mail_failed");
+          this.$alert("error", text);
+        })
+        .finally(() => {
+          this.mailTestLoading = false;
+        });
     },
     checkEmailImport: function () {
       this.$backend("/admin/email-import/check", {
         method: "POST",
         body: "{}",
-      }).then((rsp) => {
-        if (rsp.err != "ok") {
-          this.$alert("error", rsp.msg);
-        } else {
-          this.$alert("success", rsp.msg);
-        }
-      });
+      })
+        .then((rsp) => {
+          if (rsp.err != "ok") {
+            this.$alert("error", rsp.msg);
+          } else {
+            this.$alert("success", rsp.msg);
+          }
+        })
+        .catch((err) => {
+          const text = typeof err === "string" ? err : err && err.message;
+          this.$alert("error", text || this.$t("settings.test_mail_failed"));
+        });
     },
     run: function (func) {
       this[func]();

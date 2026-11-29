@@ -14,7 +14,7 @@ from webserver import site_time
 from webserver.i18n import _
 
 from social_sqlalchemy.storage import JSONType, SQLAlchemyMixin
-from sqlalchemy import BigInteger, Boolean, Column, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func, or_
+from sqlalchemy import BigInteger, Boolean, Column, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func, inspect, or_, text
 from sqlalchemy.ext.mutable import Mutable
 from sqlalchemy.orm import object_session, relationship, declarative_base
 from webserver.constants import BOOK_TYPE_EBOOK
@@ -1381,6 +1381,8 @@ class EmailImportItem(Base, SQLAlchemyMixin):
     book_id = Column(Integer, nullable=False, default=0)
     attempts = Column(Integer, nullable=False, default=0)
     reason = Column(String(1024), nullable=False, default="")
+    # 管理员本次批准是否按私藏入库；逐条保存，避免批量审批时混用同一个全局开关。
+    sole = Column(Boolean, nullable=False, default=False, server_default=text("0"))
     created_at = Column(DateTime, nullable=False)
     updated_at = Column(DateTime, nullable=False)
 
@@ -1436,6 +1438,7 @@ class EmailImportItem(Base, SQLAlchemyMixin):
         self.book_id = 0
         self.attempts = 0
         self.reason = ""
+        self.sole = False
         self.created_at = now
         self.updated_at = now
 
@@ -1452,3 +1455,19 @@ _NEW_TABLES_AUTO_ENSURE = (ReadingRecord, BookReview, InstalledTool, BookReading
 
 def ensure_new_tables(engine):
     Base.metadata.create_all(engine, tables=[m.__table__ for m in _NEW_TABLES_AUTO_ENSURE], checkfirst=True)
+    # create_all 只建缺失的表，不会给已存在的表补列。email_import_items.sole 是
+    # 后加列（旧行为默认公开，迁移列默认 0），每次启动做一次幂等检查。
+    # 用 inspector 而不是写死 PRAGMA，非 SQLite 部署也能判断；失败只告警，
+    # 不阻断整站启动（与 async_service 的 alter 约定一致）。
+    try:
+        inspector = inspect(engine)
+        if "email_import_items" not in inspector.get_table_names():
+            return
+        columns = {col["name"] for col in inspector.get_columns("email_import_items")}
+        if "sole" not in columns:
+            with engine.begin() as conn:
+                conn.execute(text(
+                    "ALTER TABLE email_import_items ADD COLUMN sole BOOLEAN NOT NULL DEFAULT 0"
+                ))
+    except Exception as err:
+        logging.warning("Failed to ensure email_import_items.sole column: %s", err)
