@@ -46,6 +46,7 @@ class FakeImap(object):
         self.size_overrides = {}
         self.fetched = []
         self.fail_mark_seen = False
+        self.fail_move = False
 
     def select(self, folder):
         return self.uidvalidity
@@ -74,7 +75,7 @@ class FakeImap(object):
 
     def move(self, uid, folder):
         self.moved.append((uid, folder))
-        return True
+        return not self.fail_move
 
     def logout(self):
         pass
@@ -207,6 +208,13 @@ class EmailImportServiceTest(unittest.TestCase):
             CONF["EMAIL_IMPORT_QUARANTINE_PATH"] = original
         self.assertFalse(service_module.is_within_dir(self.tmpdir, root))
 
+        CONF["EMAIL_IMPORT_QUARANTINE_PATH"] = os.path.join(self.scan_dir, "bad-quarantine")
+        try:
+            root = service_module.quarantine_root()
+        finally:
+            CONF["EMAIL_IMPORT_QUARANTINE_PATH"] = original
+        self.assertFalse(service_module.is_within_dir(self.scan_dir, root))
+
     def test_poll_quarantines_and_records(self):
         fake = FakeImap({1: make_raw([("三体.epub", b"PK-book")])})
         added = self._poll(fake)
@@ -313,6 +321,15 @@ class EmailImportServiceTest(unittest.TestCase):
         state = self.session.query(EmailImportState).one()
         self.assertEqual(state.last_uid, 1)
 
+    def test_queue_full_counts_incoming_attachment_bytes(self):
+        CONF["EMAIL_IMPORT_MAX_QUARANTINE_MB"] = 1
+        item = self._make_pending_item(content=b"x" * (700 * 1024), name="held.epub")
+        self.assertTrue(
+            self.svc._queue_full(
+                self.svc._config(), extra_bytes=int(item.size or 700 * 1024)
+            )
+        )
+
     def test_incoming_attachment_counts_against_quarantine_limit(self):
         CONF["EMAIL_IMPORT_MAX_QUARANTINE_MB"] = 1
         big = b"x" * (700 * 1024)
@@ -322,20 +339,33 @@ class EmailImportServiceTest(unittest.TestCase):
         fake_two = FakeImap({2: make_raw([("b.epub", b"y" * (700 * 1024))])})
         self.assertEqual(self._poll(fake_two), 0)
         self.assertEqual(len(self._items()), 1)
-        # 容量不足时在 fetch 正文之前就暂停，避免反复下载大邮件。
-        self.assertEqual(fake_two.fetched, [])
+        self.assertEqual(fake_two.fetched, [2])
         state = self.session.query(EmailImportState).one()
         self.assertEqual(state.last_uid, 1)
 
-        # 清掉第一条后容量恢复，第二封可以继续落库。
+        # 终态行删除失败时文件仍要占容量，不能立刻放行第二封。
         first = self._items()[0]
         first.status = EmailImportItem.STATUS_REJECTED
-        os.remove(first.quarantine_path)
         self.session.commit()
+        self.assertEqual(self._poll(fake_two), 0)
+        self.assertEqual(len(self._items()), 1)
+
+        # 真正删掉文件后容量恢复，第二封继续落库。
+        os.remove(first.quarantine_path)
         self.assertEqual(self._poll(fake_two), 1)
         state = self.session.query(EmailImportState).one()
         self.assertEqual(state.last_uid, 2)
         self.assertEqual(len(self._items()), 2)
+
+    def test_fetch_error_is_transient_and_not_counted_as_parse_failure(self):
+        fake = FakeImap({1: make_raw([("a.epub", b"book")])})
+        fake.fail_fetch.add(1)
+        for _ in range(3):
+            with self.assertRaises(RuntimeError):
+                self._poll(fake)
+        self.assertEqual(self._items(), [])
+        self.assertEqual(self.session.query(EmailImportState).one().last_uid, 0)
+        self.assertEqual(EmailImportService._fail_counts, {})
 
     def test_transient_storage_error_does_not_advance_cursor(self):
         fake = FakeImap({1: make_raw([("a.epub", b"book")])})
@@ -375,6 +405,35 @@ class EmailImportServiceTest(unittest.TestCase):
         self.assertEqual(len(self._items()), 0)
         state = self.session.query(EmailImportState).one()
         self.assertEqual(state.last_uid, 0)
+
+    def test_state_commit_failure_keeps_attachment_and_replays_safely(self):
+        mailbox = "imap.example.com:993/sender@example.com/INBOX"
+        state = EmailImportState(mailbox, 100)
+        self.session.add(state)
+        self.session.commit()
+
+        fake = FakeImap({1: make_raw([("a.epub", b"book")])})
+        real_commit = self.svc.session.commit
+        calls = {"n": 0}
+
+        def flaky_commit():
+            calls["n"] += 1
+            if calls["n"] >= 2:
+                raise SQLAlchemyError("cursor commit failed")
+            return real_commit()
+
+        with mock.patch.object(self.svc.session, "commit", side_effect=flaky_commit):
+            with self.assertRaises(SQLAlchemyError):
+                self._poll(fake)
+
+        self.session.rollback()
+        self.session.expire_all()
+        self.assertEqual(len(self._items()), 1)
+        self.assertEqual(self.session.query(EmailImportState).one().last_uid, 0)
+
+        self.assertEqual(self._poll(fake), 0)
+        self.assertEqual(len(self._items()), 1)
+        self.assertEqual(self.session.query(EmailImportState).one().last_uid, 1)
 
     def test_after_process_failure_retries_before_advancing(self):
         fake = FakeImap({1: make_raw([("a.epub", b"book")])})
@@ -453,8 +512,17 @@ class EmailImportServiceTest(unittest.TestCase):
         with mock.patch.object(
             service_module, "parse_mail_bytes", side_effect=ValueError("bad mime")
         ):
-            for _ in range(3):
-                self._poll(fake)
+            self.assertEqual(self._poll(fake), 0)
+            self.assertEqual(self._items(), [])
+            self.assertEqual(
+                self.session.query(EmailImportState).one().last_uid, 0
+            )
+            self.assertEqual(self._poll(fake), 0)
+            self.assertEqual(self._items(), [])
+            self.assertEqual(
+                self.session.query(EmailImportState).one().last_uid, 0
+            )
+            self.assertEqual(self._poll(fake), 0)
         items = self._items()
         self.assertEqual(len(items), 1)
         self.assertEqual(items[0].status, EmailImportItem.STATUS_ERROR)
@@ -709,6 +777,23 @@ class EmailImportServiceTest(unittest.TestCase):
         finally:
             os.remove(outside)
 
+    def test_move_failure_falls_back_to_mark_seen(self):
+        CONF["EMAIL_IMPORT_AFTER_PROCESS"] = "move"
+        fake = FakeImap({1: make_raw([("a.epub", b"book")])})
+        fake.fail_move = True
+        self.assertEqual(self._poll(fake), 1)
+        self.assertEqual(fake.moved[0][0], 1)
+        self.assertEqual(fake.seen, [1])
+        self.assertEqual(self.session.query(EmailImportState).one().last_uid, 1)
+
+    def test_keep_strategy_does_not_touch_mail(self):
+        CONF["EMAIL_IMPORT_AFTER_PROCESS"] = "keep"
+        fake = FakeImap({1: make_raw([("a.epub", b"book")])})
+        self.assertEqual(self._poll(fake), 1)
+        self.assertEqual(fake.seen, [])
+        self.assertEqual(fake.moved, [])
+        self.assertEqual(self.session.query(EmailImportState).one().last_uid, 1)
+
     def test_move_strategy_moves_message(self):
         CONF["EMAIL_IMPORT_AFTER_PROCESS"] = "move"
         fake = FakeImap({1: make_raw([("a.epub", b"book")])})
@@ -851,8 +936,15 @@ class EmailImportServiceTest(unittest.TestCase):
         with open(path, "wb") as stream:
             stream.write(b"book")
         scan = ScanService()
+        original = scan.__dict__.get("session", _MISSING)
         scan.session = self.session
-        files, _visited, _dirs = scan._collect_files([path], use_snapshot=False)
+        try:
+            files, _visited, _dirs = scan._collect_files([path], use_snapshot=False)
+        finally:
+            if original is _MISSING:
+                scan.__dict__.pop("session", None)
+            else:
+                scan.session = original
         self.assertIn(path, files)
 
     @unittest.skipUnless(HAS_SCAN_SERVICE, "scan_service/calibre unavailable")
@@ -892,6 +984,11 @@ class EmailImportServiceTest(unittest.TestCase):
             for key in ("session", "scoped_session", "db")
         }
         original_bulk_running = ScanService.static_bulk_delete.get("running")
+        original_is_importing = ScanService.static_is_importing
+        original_import_id = ScanService.static_import_id
+        original_import_user_id = ScanService.static_import_user_id
+        original_status_cnt = dict(ScanService.static_status_cnt)
+        original_invalid_folder = set(ScanService.invalid_folder)
         ScanService.static_is_importing = False
         ScanService.static_bulk_delete["running"] = False
 
@@ -932,7 +1029,13 @@ class EmailImportServiceTest(unittest.TestCase):
                     scan.__dict__.pop(key, None)
                 else:
                     setattr(scan, key, value)
-            ScanService.static_is_importing = False
+            ScanService.static_is_importing = original_is_importing
+            ScanService.static_import_id = original_import_id
+            ScanService.static_import_user_id = original_import_user_id
+            ScanService.static_status_cnt.clear()
+            ScanService.static_status_cnt.update(original_status_cnt)
+            ScanService.invalid_folder.clear()
+            ScanService.invalid_folder.update(original_invalid_folder)
             ScanService.static_bulk_delete["running"] = original_bulk_running
 
         self.session.expire_all()
@@ -989,9 +1092,8 @@ class ImapClientProtocolTest(unittest.TestCase):
         self.assertEqual(service_module._imap_astring("My Books"), '"My Books"')
         self.assertEqual(service_module._imap_astring("Archive"), "Archive")
         self.assertEqual(service_module._imap_astring('a"b\\c'), '"a\\"b\\\\c"')
-        encoded = service_module._imap_astring("收件箱")
-        self.assertTrue(encoded.startswith("&") and encoded.endswith("-"))
-        self.assertTrue(encoded.isascii())
+        self.assertEqual(service_module._imap_astring("收件箱"), "&ZTZO9nux-")
+        self.assertEqual(service_module._imap_astring("A&B"), "A&B")
         with self.assertRaises(ValueError):
             service_module._imap_astring("INBOX\r\nA1 DELETE Archive")
 
@@ -1002,9 +1104,28 @@ class ImapClientProtocolTest(unittest.TestCase):
 
         client.select("My Books")
         self.assertIn(("select", '"My Books"'), conn.calls)
+        client.select("收件箱")
+        self.assertIn(("select", "&ZTZO9nux-"), conn.calls)
         self.assertTrue(client.move(5, "My Books"))
         self.assertIn(("create", '"My Books"'), conn.calls)
         self.assertIn(("move", ("5", '"My Books"')), conn.calls)
+
+    def test_peer_address_reads_socket_peer(self):
+        client = ImapClient("imap.example.com", 993, True)
+        self.assertEqual(client.peer_address(), "")
+
+        class Sock:
+            def getpeername(self):
+                return ("10.0.0.1", 993)
+
+        client.conn = type("Conn", (), {"sock": Sock()})()
+        self.assertEqual(client.peer_address(), "10.0.0.1")
+
+    def test_login_rejects_control_chars_in_username(self):
+        client = ImapClient("imap.example.com", 993, True)
+        client.conn = FakeImapConn()
+        with self.assertRaises(ValueError):
+            client.login("user\r\nA1 DELETE Archive", "secret")
 
     def test_protocol_adapter(self):
         client = ImapClient("imap.example.com", 993, True)

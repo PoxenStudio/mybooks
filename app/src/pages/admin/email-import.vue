@@ -44,7 +44,7 @@
           small
           color="success"
           class="white--text mr-2 mb-2"
-          :disabled="approvableSelected.length === 0 || approveLoading"
+          :disabled="approvableSelected.length === 0 || actionLoading"
           @click="approveSelected"
         >
           <v-icon left>mdi-check</v-icon>{{ $t('emailImport.approveSelected') }}
@@ -53,7 +53,7 @@
           small
           color="error"
           class="white--text mb-2"
-          :disabled="rejectableSelected.length === 0 || rejectLoading"
+          :disabled="rejectableSelected.length === 0 || actionLoading"
           @click="rejectSelected"
         >
           <v-icon left>mdi-close</v-icon>{{ $t('emailImport.rejectSelected') }}
@@ -96,6 +96,7 @@
             small
             text
             color="success"
+            :disabled="actionLoading"
             @click="approve([item.id])"
           >
             {{ $t('emailImport.approve') }}
@@ -105,6 +106,7 @@
             small
             text
             color="warning"
+            :disabled="actionLoading"
             @click="approve([item.id])"
           >
             {{ $t('emailImport.retry') }}
@@ -114,6 +116,7 @@
             small
             text
             color="error"
+            :disabled="actionLoading"
             @click="reject([item.id])"
           >
             {{ $t('emailImport.reject') }}
@@ -140,6 +143,7 @@
       max-width="420"
       :confirm-text="$t('emailImport.reject')"
       :confirm-loading="rejectLoading"
+      :dismiss-disabled="rejectLoading"
       @confirm="confirmReject"
       @dismiss="pendingRejectIds = []"
     >
@@ -214,6 +218,9 @@ export default {
     rejectableSelected() {
       return this.selected.filter((item) => this.canReject(item.status));
     },
+    actionLoading() {
+      return this.approveLoading || this.rejectLoading;
+    },
   },
   watch: {
     tableOptions: {
@@ -287,7 +294,11 @@ export default {
             return;
           }
           this.itemsError = '';
-          this.items = rsp.items || [];
+          this.items = (rsp.items || []).map((item) => ({
+            ...item,
+            // Vuetify 默认按 isSelectable 过滤表头全选/Shift 连选。
+            isSelectable: this.canReject(item.status),
+          }));
           this.total = rsp.total || 0;
           this.counts = rsp.counts || {};
           // 自动刷新后按 id 映射到最新行；状态变化或已进入 importing/终态的行
@@ -355,7 +366,7 @@ export default {
       return true;
     },
     approve(ids) {
-      if (!ids || ids.length === 0 || this.approveLoading) {
+      if (!ids || ids.length === 0 || this.actionLoading) {
         return;
       }
       const requested = ids.length;
@@ -378,7 +389,7 @@ export default {
         });
     },
     reject(ids) {
-      if (!ids || ids.length === 0 || this.rejectLoading) {
+      if (!ids || ids.length === 0 || this.actionLoading) {
         return;
       }
       this.pendingRejectIds = ids.slice();

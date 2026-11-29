@@ -33,6 +33,7 @@ from webserver.services.email_import_lib import (
 
 CONF = loader.get_settings()
 MAX_ACTION_IDS = 100
+PUBLIC_HOST_TIMEOUT_SECONDS = 5
 TEST_TIMEOUT_SECONDS = 35
 _TEST_SEMAPHORE = threading.BoundedSemaphore(2)
 
@@ -63,8 +64,13 @@ def _same_origin(handler):
     if not expected:
         protocol = getattr(handler.request, "protocol", "http")
         expected = "%s://%s" % (protocol, handler.request.host)
+    candidates = [expected]
+    configured = (CONF.get("SITE_URL", "") or "").strip()
+    if configured:
+        candidates.append(configured)
     try:
-        return _origin_parts(origin) == _origin_parts(expected)
+        origin_parts = _origin_parts(origin)
+        return any(origin_parts == _origin_parts(value) for value in candidates)
     except ValueError:
         return False
 
@@ -75,6 +81,9 @@ def _is_admin_request(handler):
     return bool(getattr(getattr(handler, "current_user", None), "admin", False))
 
 
+_IPV6_GLOBAL_UNICAST = ipaddress.ip_network("2000::/3")
+
+
 def _is_public_address(address):
     try:
         ip = ipaddress.ip_address(address)
@@ -82,7 +91,13 @@ def _is_public_address(address):
         return False
     # is_global 覆盖私网/回环/链路本地/保留/未指定/CGNAT；
     # 组播地址的 is_global 为真，但绝不能作为连接目标。
-    return ip.is_global and not ip.is_multicast
+    if ip.is_multicast or ip.is_reserved or not ip.is_global:
+        return False
+    # NAT64/SIIT/IPv4-compatible/site-local 的 is_global 可能为真，
+    # 只信任 IPv6 全球单播 2000::/3。
+    if ip.version == 6 and ip not in _IPV6_GLOBAL_UNICAST:
+        return False
+    return True
 
 
 async def _is_public_host(host, resolver=None):
@@ -90,7 +105,9 @@ async def _is_public_host(host, resolver=None):
     if resolver is None:
         resolver = asyncio.get_running_loop().getaddrinfo
     try:
-        infos = await asyncio.wait_for(resolver(host, None), timeout=5)
+        infos = await asyncio.wait_for(
+            resolver(host, None), timeout=PUBLIC_HOST_TIMEOUT_SECONDS
+        )
     except Exception:
         # DNS 解析的 UnicodeEncodeError 等也必须 fail closed，不能冒成 500。
         return False
@@ -429,6 +446,8 @@ class EmailImportTest(BaseHandler):
             return {"err": "params.invalid", "msg": _("请先填写 IMAP 用户名和密码")}
         if contains_control_chars(username):
             return {"err": "params.invalid", "msg": _("用户名包含非法字符")}
+        if contains_control_chars(password):
+            return {"err": "params.invalid", "msg": _("密码包含非法字符")}
 
         # 已保存目标是管理员配置过的，允许内网；其他目标只允许非管理员测公网地址，
         # 防止任意登录用户把服务端当内网端口探针。
@@ -445,7 +464,8 @@ class EmailImportTest(BaseHandler):
         if contains_control_chars(folder):
             return {"err": "params.invalid", "msg": _("邮箱文件夹包含非法字符")}
 
-        if not _TEST_SEMAPHORE.acquire(blocking=False):
+        semaphore = _TEST_SEMAPHORE
+        if not semaphore.acquire(blocking=False):
             return {
                 "err": "email_import.test_busy",
                 "msg": _("已有连接测试在进行，请稍后再试"),
@@ -464,10 +484,10 @@ class EmailImportTest(BaseHandler):
                 require_public,
             )
         except Exception:
-            _TEST_SEMAPHORE.release()
+            semaphore.release()
             raise
         # 超时只结束等待，不结束 executor 线程；信号量必须等线程真正退出再释放。
-        future.add_done_callback(lambda _future: _TEST_SEMAPHORE.release())
+        future.add_done_callback(lambda _future: semaphore.release())
         try:
             return await asyncio.wait_for(
                 asyncio.shield(future), timeout=TEST_TIMEOUT_SECONDS

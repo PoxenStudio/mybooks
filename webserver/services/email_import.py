@@ -80,7 +80,9 @@ def _imap_astring(value):
     value = str(value or "")
     if contains_control_chars(value):
         raise ValueError("IMAP 名称包含控制字符")
-    value = _imap_utf7(value)
+    if any(ord(ch) > 0x7E for ch in value):
+        # ASCII-only 名称原样传给 imaplib，兼容已手工写成 modified UTF-7 的旧配置。
+        value = _imap_utf7(value)
     specials = set('(){%*"\\] ')
     if value and not any(ch in specials for ch in value):
         return value
@@ -115,6 +117,33 @@ def quarantine_root():
     return real
 
 
+class _TrackedIMAP4(imaplib.IMAP4):
+    """在 imaplib 建立连接/读欢迎语之前就把 socket 暴露给 abort()。"""
+
+    def __init__(self, *args, holder=None, **kwargs):
+        self._holder = holder if holder is not None else {}
+        imaplib.IMAP4.__init__(self, *args, **kwargs)
+
+    def _create_socket(self, timeout):
+        sock = imaplib.IMAP4._create_socket(self, timeout)
+        self._holder["sock"] = sock
+        return sock
+
+
+class _TrackedIMAP4SSL(imaplib.IMAP4_SSL):
+    def __init__(self, *args, holder=None, **kwargs):
+        self._holder = holder if holder is not None else {}
+        imaplib.IMAP4_SSL.__init__(self, *args, **kwargs)
+
+    def _create_socket(self, timeout):
+        # 先建裸 socket 并登记，再 TLS 握手；握手/欢迎语阶段也能被 abort 打断。
+        sock = imaplib.IMAP4._create_socket(self, timeout)
+        self._holder["sock"] = sock
+        wrapped = self.ssl_context.wrap_socket(sock, server_hostname=self.host)
+        self._holder["sock"] = wrapped
+        return wrapped
+
+
 class ImapClient:
     """imaplib 的薄封装，方便单测注入 Fake。"""
 
@@ -124,16 +153,23 @@ class ImapClient:
         self.use_ssl = bool(use_ssl)
         self.timeout = timeout
         self.conn = None
+        self._holder = {"sock": None}
 
     def connect(self):
         if self.use_ssl:
-            self.conn = imaplib.IMAP4_SSL(self.host, self.port, timeout=self.timeout)
+            self.conn = _TrackedIMAP4SSL(
+                self.host, self.port, timeout=self.timeout, holder=self._holder
+            )
         else:
-            self.conn = imaplib.IMAP4(self.host, self.port, timeout=self.timeout)
+            self.conn = _TrackedIMAP4(
+                self.host, self.port, timeout=self.timeout, holder=self._holder
+            )
 
     def login(self, username, password):
         if contains_control_chars(username):
             raise ValueError("IMAP 用户名包含控制字符")
+        if contains_control_chars(password):
+            raise ValueError("IMAP 密码包含控制字符")
         self.conn.login(username, password)
 
     def peer_address(self):
@@ -148,7 +184,7 @@ class ImapClient:
 
     def abort(self):
         """从其它线程强制中断阻塞中的 IMAP 读取。"""
-        sock = getattr(self.conn, "sock", None)
+        sock = getattr(self.conn, "sock", None) or self._holder.get("sock")
         if sock is None:
             return
         try:
@@ -194,7 +230,10 @@ class ImapClient:
 
     def fetch_size(self, uid):
         typ, data = self.conn.uid("fetch", str(uid), "(RFC822.SIZE)")
-        if typ != "OK" or not data:
+        if typ != "OK":
+            # FETCH 失败通常是连接/邮箱锁等瞬时问题，不能当成“服务器不给 SIZE”。
+            raise RuntimeError("fetch size uid=%s failed: %s" % (uid, typ))
+        if not data:
             return 0
         for item in data:
             if isinstance(item, bytes):
@@ -501,8 +540,16 @@ class EmailImportService(AsyncService):
                 else:
                     blocked = True
             except Exception:
-                # 网络/磁盘/数据库错误：中止本轮、不推进游标，由外层退避重试。
+                # 网络/磁盘/数据库错误：先保存本轮已成功的连续游标，再中止本轮。
+                # 当前失败 UID 不在 last_contiguous 内，下轮会重试它。
                 logging.exception("[EMAIL_IMPORT] message uid=%s failed transiently", uid)
+                if last_contiguous > last_uid:
+                    try:
+                        state.last_uid = last_contiguous
+                        state.updated_at = datetime.datetime.now()
+                        self.session.commit()
+                    except Exception:
+                        self.session.rollback()
                 raise
 
         if last_contiguous > last_uid:
@@ -527,12 +574,6 @@ class EmailImportService(AsyncService):
             self._record_message_error(mailbox, uidvalidity, uid, "message_size_unknown")
             action_ok = self._apply_after_process(client, cfg, uid)
             return 0, action_ok
-        remaining = cfg["max_quarantine_mb"] * MEGA_BYTES - self._quarantine_usage()
-        if message_size > max(0, remaining):
-            # 容量不足时连正文都不取，避免每 30 秒重新下载同一封大邮件。
-            logging.warning("[EMAIL_IMPORT] quarantine full before fetch uid=%s", uid)
-            self._notify_queue_full()
-            return None
         if message_size > max_message_bytes + 2 * MEGA_BYTES:
             logging.warning("[EMAIL_IMPORT] skip oversized message uid=%s size=%s", uid, message_size)
             self._record_message_error(
