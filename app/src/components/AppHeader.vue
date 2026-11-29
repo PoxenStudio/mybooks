@@ -621,6 +621,7 @@ export default {
                         { icon: "mdi-cog", href: "/admin/settings", text: "appHeader.systemSettings", color: "blue darken-1"},
                         ...(this.moduleOn("multiuser") ? [{ icon: "mdi-account", href: "/admin/users", text: "appHeader.userManagement", color: "deep-orange"}] : []),
                         { icon: "mdi-import", href: "/admin/imports", text: "appHeader.importBooks", color: "green"},
+                        { icon: "mdi-email-search-outline", href: "/admin/email-import", text: "appHeader.emailImportReview", color: "teal"},
                         { icon: "mdi-library-shelves", href: "/admin/books", text: "appHeader.bookManagement", color: "blue darken-2"},
                         ...(this.sys.allow.share_link ? [{ icon: "mdi-cloud-outline", href: "/admin/shares", text: "appHeader.shareManagement", color: "teal" }] : []),
                         ...(this.moduleOn("community") ? [{ icon: "mdi-notebook", href: "/admin/all-expected", text: "expected.allPageTitle", color: "green"}] : []),

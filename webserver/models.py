@@ -1336,6 +1336,110 @@ class MyNexusChatSession(Base, SQLAlchemyMixin):
         self.update_time = datetime.datetime.now()
 
 
+class EmailImportState(Base, SQLAlchemyMixin):
+    """邮箱收书：每个 IMAP 文件夹的 UID 拉取游标。"""
+
+    __tablename__ = "email_import_state"
+
+    mailbox = Column(String(512), primary_key=True)
+    uidvalidity = Column(BigInteger, nullable=False, default=0)
+    last_uid = Column(BigInteger, nullable=False, default=0)
+    updated_at = Column(DateTime, nullable=False)
+
+    def __init__(self, mailbox, uidvalidity=0, last_uid=0):
+        self.mailbox = mailbox
+        self.uidvalidity = int(uidvalidity or 0)
+        self.last_uid = int(last_uid or 0)
+        self.updated_at = datetime.datetime.now()
+
+
+class EmailImportItem(Base, SQLAlchemyMixin):
+    """邮箱收书：每个附件一条待审核/导入记录。
+
+    收信阶段只落文件与元数据，不解析附件内容；管理员 approve 后才进入
+    ScanService 导入。attachment_hash 用完整文件 sha256，作为同一封信
+    重复投递/重复拉取的幂等键。
+    """
+
+    __tablename__ = "email_import_items"
+
+    id = Column(Integer, primary_key=True)
+    mailbox = Column(String(512), nullable=False, default="")
+    uid = Column(BigInteger, nullable=False, default=0)
+    uidvalidity = Column(BigInteger, nullable=False, default=0)
+    message_id = Column(String(512), nullable=False, default="")
+    sender = Column(String(512), nullable=False, default="")
+    subject = Column(String(1024), nullable=False, default="")
+    received_at = Column(DateTime)
+    attachment_name = Column(String(512), nullable=False, default="")
+    attachment_hash = Column(String(128), nullable=False, default="")
+    size = Column(BigInteger, nullable=False, default=0)
+    format = Column(String(32), nullable=False, default="")
+    quarantine_path = Column(String(1024), nullable=False, default="")
+    status = Column(String(24), nullable=False, default="pending")
+    import_id = Column(BigInteger, nullable=False, default=0)
+    book_id = Column(Integer, nullable=False, default=0)
+    attempts = Column(Integer, nullable=False, default=0)
+    reason = Column(String(1024), nullable=False, default="")
+    created_at = Column(DateTime, nullable=False)
+    updated_at = Column(DateTime, nullable=False)
+
+    STATUS_PENDING = "pending"
+    STATUS_APPROVED = "approved"
+    STATUS_IMPORTING = "importing"
+    STATUS_IMPORTED = "imported"
+    STATUS_EXIST = "exist"
+    STATUS_INVALID = "invalid"
+    STATUS_REJECTED = "rejected"
+    STATUS_EXPIRED = "expired"
+    STATUS_ERROR = "error"
+
+    ALL_STATUSES = (
+        STATUS_PENDING, STATUS_APPROVED, STATUS_IMPORTING, STATUS_IMPORTED,
+        STATUS_EXIST, STATUS_INVALID, STATUS_REJECTED, STATUS_EXPIRED, STATUS_ERROR,
+    )
+    # 仍占用隔离区文件、需要参与容量统计的状态
+    ACTIVE_STATUSES = (
+        STATUS_PENDING, STATUS_APPROVED, STATUS_IMPORTING, STATUS_INVALID, STATUS_ERROR,
+    )
+    # 管理员可以拒绝的状态（importing 不允许，避免删掉正在导入的源文件）
+    REJECTABLE_STATUSES = (
+        STATUS_PENDING, STATUS_APPROVED, STATUS_INVALID, STATUS_ERROR,
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "mailbox", "uidvalidity", "uid", "attachment_hash",
+            name="uq_email_import_item_uid",
+        ),
+        Index("ix_email_import_items_status", "status", "created_at"),
+        Index("ix_email_import_items_import_id", "import_id"),
+        Index("ix_email_import_items_hash", "attachment_hash"),
+    )
+
+    def __init__(self, mailbox, uid, uidvalidity, attachment_hash="", status=STATUS_PENDING):
+        now = datetime.datetime.now()
+        self.mailbox = mailbox or ""
+        self.uid = int(uid or 0)
+        self.uidvalidity = int(uidvalidity or 0)
+        self.attachment_hash = attachment_hash or ""
+        self.status = status
+        self.message_id = ""
+        self.sender = ""
+        self.subject = ""
+        self.received_at = None
+        self.attachment_name = ""
+        self.size = 0
+        self.format = ""
+        self.quarantine_path = ""
+        self.import_id = 0
+        self.book_id = 0
+        self.attempts = 0
+        self.reason = ""
+        self.created_at = now
+        self.updated_at = now
+
+
 def user_syncdb(engine):
     Base.metadata.create_all(engine)
 
@@ -1343,7 +1447,7 @@ def user_syncdb(engine):
 # 表结构随功能迭代新增的表，不希望依赖运维方手动重新执行 `--syncdb` 才能用上
 # （`docker/start.sh` 每次启动都会跑 --syncdb，但手工部署/测试环境不一定会），
 # 在正常的 make_app() 启动路径里也顺带补建一次，checkfirst=True 天然幂等。
-_NEW_TABLES_AUTO_ENSURE = (ReadingRecord, BookReview, InstalledTool, BookReadingStats, BookList, BookListBook, BookListLike, ManualReadingLog, BookVisit, GuestDownloadDaily, BookShare, ScanDirSnapshot, MyNexusBookAnalysis, MyNexusChatSession, KoreaderPosition)
+_NEW_TABLES_AUTO_ENSURE = (ReadingRecord, BookReview, InstalledTool, BookReadingStats, BookList, BookListBook, BookListLike, ManualReadingLog, BookVisit, GuestDownloadDaily, BookShare, ScanDirSnapshot, MyNexusBookAnalysis, MyNexusChatSession, KoreaderPosition, EmailImportState, EmailImportItem)
 
 
 def ensure_new_tables(engine):

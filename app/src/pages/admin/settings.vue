@@ -2718,6 +2718,78 @@ export default {
             ],
           },
           {
+            id: "push-email-import",
+            icon: "mdi-email-search",
+            title: "settings.email_import",
+            desc: "settings.email_import_description",
+            fields: [
+              {
+                icon: "mdi-toggle-switch",
+                key: "ENABLE_EMAIL_IMPORT",
+                label: "settings.enable_email_import",
+                type: "checkbox",
+              },
+              { icon: "mdi-server", key: "EMAIL_IMPORT_IMAP_SERVER", label: "settings.email_import_imap_server" },
+              { icon: "mdi-numeric", key: "EMAIL_IMPORT_IMAP_PORT", label: "settings.email_import_imap_port", type: "number" },
+              {
+                icon: "mdi-lock",
+                key: "EMAIL_IMPORT_IMAP_SSL",
+                label: "settings.email_import_imap_ssl",
+                type: "checkbox",
+              },
+              {
+                icon: "mdi-account",
+                key: "EMAIL_IMPORT_USE_SMTP_ACCOUNT",
+                label: "settings.email_import_use_smtp",
+                type: "checkbox",
+              },
+              { icon: "mdi-account", key: "EMAIL_IMPORT_USERNAME", label: "settings.email_import_username" },
+              { icon: "mdi-lock", key: "EMAIL_IMPORT_PASSWORD", label: "settings.email_import_password" },
+              { icon: "mdi-folder", key: "EMAIL_IMPORT_FOLDER", label: "settings.email_import_folder" },
+              { icon: "mdi-timer-sand", key: "EMAIL_IMPORT_POLL_INTERVAL", label: "settings.email_import_poll_interval", type: "number" },
+              {
+                icon: "mdi-file",
+                key: "EMAIL_IMPORT_EXT_WHITELIST",
+                label: "settings.email_import_ext_whitelist",
+                type: "textarea",
+              },
+              { icon: "mdi-database", key: "EMAIL_IMPORT_MAX_SIZE_MB", label: "settings.email_import_max_size", type: "number" },
+              { icon: "mdi-paperclip", key: "EMAIL_IMPORT_MAX_PER_MESSAGE", label: "settings.email_import_max_per_message", type: "number" },
+              { icon: "mdi-email-multiple", key: "EMAIL_IMPORT_MAX_PER_CYCLE", label: "settings.email_import_max_per_cycle", type: "number" },
+              { icon: "mdi-format-list-numbered", key: "EMAIL_IMPORT_MAX_PENDING_ITEMS", label: "settings.email_import_max_pending", type: "number" },
+              { icon: "mdi-harddisk", key: "EMAIL_IMPORT_MAX_QUARANTINE_MB", label: "settings.email_import_max_quarantine", type: "number" },
+              { icon: "mdi-calendar-remove", key: "EMAIL_IMPORT_RETENTION_DAYS", label: "settings.email_import_retention_days", type: "number" },
+              {
+                icon: "mdi-email-check",
+                key: "EMAIL_IMPORT_AFTER_PROCESS",
+                label: "settings.email_import_after_process",
+                type: "select",
+                items: [
+                  { text: this.$t("settings.email_import_after_mark_read"), value: "mark_read" },
+                  { text: this.$t("settings.email_import_after_move"), value: "move" },
+                  { text: this.$t("settings.email_import_after_keep"), value: "keep" },
+                ],
+              },
+              { icon: "mdi-folder-move", key: "EMAIL_IMPORT_MOVE_FOLDER", label: "settings.email_import_move_folder" },
+              {
+                icon: "mdi-eye-off",
+                key: "EMAIL_IMPORT_SOLE",
+                label: "settings.email_import_sole",
+                type: "checkbox",
+              },
+              {
+                icon: "mdi-bell",
+                key: "EMAIL_IMPORT_NOTIFY_ADMIN",
+                label: "settings.email_import_notify",
+                type: "checkbox",
+              },
+            ],
+            actions: [
+              { icon: "mdi-connection", label: "settings.email_import_test", action: "testEmailImport" },
+              { icon: "mdi-sync", label: "settings.email_import_check", action: "checkEmailImport" },
+            ],
+          },
+          {
             id: "push-tpl",
             icon: "mdi-email-send",
             title: "settings.sec_push_tpl",
@@ -2837,6 +2909,13 @@ export default {
       this.siteIconStamp = Date.now();
 
       if (this.settings) {
+        if (Array.isArray(this.settings["EMAIL_IMPORT_EXT_WHITELIST"])) {
+          this.$set(
+            this.settings,
+            "EMAIL_IMPORT_EXT_WHITELIST",
+            this.settings["EMAIL_IMPORT_EXT_WHITELIST"].join(", ")
+          );
+        }
         if (!Object.prototype.hasOwnProperty.call(this.settings, "AI_FILL_PROMPT")) {
           this.$set(this.settings, "AI_FILL_PROMPT", "");
         }
@@ -3805,6 +3884,12 @@ export default {
       payload["SCAN_IGNORE_DIRS"] = (payload["SCAN_IGNORE_DIRS"] || [])
         .map((name) => (name || "").trim())
         .filter(Boolean);
+      if (typeof payload["EMAIL_IMPORT_EXT_WHITELIST"] === "string") {
+        payload["EMAIL_IMPORT_EXT_WHITELIST"] = payload["EMAIL_IMPORT_EXT_WHITELIST"]
+          .split(/[,;\s]+/)
+          .map((ext) => ext.trim().toLowerCase())
+          .filter(Boolean);
+      }
       // showToken is view state only; the server drops incomplete entries.
       payload["READER_MYDICTS"] = (payload["READER_MYDICTS"] || []).map((dict) => {
         const entry = { ...dict };
@@ -3878,6 +3963,13 @@ export default {
             this.settings["DEFAULT_PAGE_SIZE"]
           );
         }
+        // 白名单在 payload 里是数组、页面里是逗号字符串；保存后两边都归一到字符串，
+        // 否则 live settings 与 snapshot 类型不一致，会永久显示「有未保存修改」。
+        if (Array.isArray(payload["EMAIL_IMPORT_EXT_WHITELIST"])) {
+          const whitelistText = payload["EMAIL_IMPORT_EXT_WHITELIST"].join(", ");
+          this.$set(this.settings, "EMAIL_IMPORT_EXT_WHITELIST", whitelistText);
+          savedSnapshot["EMAIL_IMPORT_EXT_WHITELIST"] = whitelistText;
+        }
         this.snapshot = savedSnapshot;
         this.bookNavSnapshot = savedNav;
         // 全部保存后游标归零，下次产生未保存项时从第一项开始跳
@@ -3944,6 +4036,43 @@ export default {
       this.$backend("/admin/testmail", {
         method: "POST",
         body: data,
+      }).then((rsp) => {
+        if (rsp.err != "ok") {
+          this.$alert("error", rsp.msg);
+        } else {
+          this.$alert("success", rsp.msg);
+        }
+      });
+    },
+    testEmailImport: function () {
+      const s = this.settings || {};
+      const payload = {
+        imap_server: s["EMAIL_IMPORT_IMAP_SERVER"] || "",
+        imap_port: s["EMAIL_IMPORT_IMAP_PORT"] || 993,
+        imap_ssl: !!s["EMAIL_IMPORT_IMAP_SSL"],
+        use_smtp_account: !!s["EMAIL_IMPORT_USE_SMTP_ACCOUNT"],
+        username: s["EMAIL_IMPORT_USERNAME"] || "",
+        password: s["EMAIL_IMPORT_PASSWORD"] || "",
+        folder: s["EMAIL_IMPORT_FOLDER"] || "INBOX",
+        smtp_server: s["smtp_server"] || "",
+        smtp_username: s["smtp_username"] || "",
+        smtp_password: s["smtp_password"] || "",
+      };
+      this.$backend("/email-import/test", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }).then((rsp) => {
+        if (rsp.err != "ok") {
+          this.$alert("error", rsp.msg);
+        } else {
+          this.$alert("success", rsp.msg);
+        }
+      });
+    },
+    checkEmailImport: function () {
+      this.$backend("/admin/email-import/check", {
+        method: "POST",
+        body: "{}",
       }).then((rsp) => {
         if (rsp.err != "ok") {
           this.$alert("error", rsp.msg);

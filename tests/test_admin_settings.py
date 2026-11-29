@@ -178,6 +178,36 @@ class TestAdminSettingsPost(unittest.TestCase):
         self.assertEqual("ok", rsp["err"])
         self.assertIn("OPDS_ALLOW_ANONYMOUS", saved)
 
+    def test_email_import_settings_are_normalized(self):
+        rsp, saved = self.post({
+            "EMAIL_IMPORT_EXT_WHITELIST": "EPUB, pdf; bad*ext",
+            "EMAIL_IMPORT_IMAP_PORT": "100000",
+            "EMAIL_IMPORT_MAX_PER_MESSAGE": "0",
+            "EMAIL_IMPORT_AFTER_PROCESS": "bad",
+            "EMAIL_IMPORT_IMAP_SSL": "yes",
+            "EMAIL_IMPORT_IMAP_SERVER": "  imap.example.com  ",
+        })
+        self.assertEqual("ok", rsp["err"])
+        self.assertEqual(["epub", "pdf"], saved["EMAIL_IMPORT_EXT_WHITELIST"])
+        self.assertEqual(65535, saved["EMAIL_IMPORT_IMAP_PORT"])
+        self.assertEqual(1, saved["EMAIL_IMPORT_MAX_PER_MESSAGE"])
+        self.assertEqual("mark_read", saved["EMAIL_IMPORT_AFTER_PROCESS"])
+        self.assertTrue(saved["EMAIL_IMPORT_IMAP_SSL"])
+        self.assertEqual("imap.example.com", saved["EMAIL_IMPORT_IMAP_SERVER"])
+
+    def test_email_import_bool_and_move_folder_are_normalized(self):
+        rsp, saved = self.post({
+            "ENABLE_EMAIL_IMPORT": "false",
+            "EMAIL_IMPORT_SOLE": "0",
+            "EMAIL_IMPORT_AFTER_PROCESS": "move",
+            "EMAIL_IMPORT_MOVE_FOLDER": "   ",
+        })
+        self.assertEqual("ok", rsp["err"])
+        # 旧缓存页/脚本传字符串 "false" 时不能落成 True。
+        self.assertFalse(saved["ENABLE_EMAIL_IMPORT"])
+        self.assertFalse(saved["EMAIL_IMPORT_SOLE"])
+        self.assertEqual("MyBooks-Processed", saved["EMAIL_IMPORT_MOVE_FOLDER"])
+
 
 class TestAdminSettingsGet(unittest.TestCase):
     """GET /api/admin/settings 的首页配置必须与 /api/homepage 渲染口径一致。"""
