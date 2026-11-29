@@ -275,21 +275,43 @@ class EmailImportServiceTest(unittest.TestCase):
         state = self.session.query(EmailImportState).one()
         self.assertEqual(state.last_uid, 2)
 
-    def test_error_and_invalid_hashes_stay_deduped(self):
+    def test_error_hash_allows_resend_with_new_uid(self):
         raw = make_raw([("a.epub", b"same-book")])
         self._poll(FakeImap({1: raw}, uidvalidity=100))
         item = self._items()[0]
-        for status in (
-            EmailImportItem.STATUS_ERROR,
-            EmailImportItem.STATUS_INVALID,
-        ):
-            item.status = status
-            self.session.commit()
-            fake = FakeImap({2: raw}, uidvalidity=100)
-            added = self._poll(fake)
-            self.assertEqual(added, 0)
-            self.assertEqual(len(self._items()), 1)
-            self.assertEqual(self.session.query(EmailImportState).one().last_uid, 2)
+        item.status = EmailImportItem.STATUS_ERROR
+        self.session.commit()
+
+        added = self._poll(FakeImap({2: raw}, uidvalidity=100))
+        self.assertEqual(added, 1)
+        self.assertEqual(len(self._items()), 2)
+        self.assertEqual(self.session.query(EmailImportState).one().last_uid, 2)
+
+    def test_invalid_hash_allows_resend_with_new_uid(self):
+        raw = make_raw([("a.epub", b"same-book")])
+        self._poll(FakeImap({1: raw}, uidvalidity=100))
+        item = self._items()[0]
+        item.status = EmailImportItem.STATUS_INVALID
+        self.session.commit()
+
+        added = self._poll(FakeImap({2: raw}, uidvalidity=100))
+        self.assertEqual(added, 1)
+        self.assertEqual(len(self._items()), 2)
+        self.assertEqual(self.session.query(EmailImportState).one().last_uid, 2)
+
+    def test_error_hash_blocks_same_uid_retry(self):
+        raw = make_raw([("a.epub", b"same-book")])
+        self._poll(FakeImap({1: raw}, uidvalidity=100))
+        item = self._items()[0]
+        item.status = EmailImportItem.STATUS_ERROR
+        state = self.session.query(EmailImportState).one()
+        state.last_uid = 0
+        self.session.commit()
+
+        added = self._poll(FakeImap({1: raw}, uidvalidity=100))
+        self.assertEqual(added, 0)
+        self.assertEqual(len(self._items()), 1)
+        self.assertEqual(self.session.query(EmailImportState).one().last_uid, 1)
 
     def test_rejected_and_expired_hashes_stay_deduped(self):
         raw = make_raw([("a.epub", b"same-book")])
@@ -341,6 +363,18 @@ class EmailImportServiceTest(unittest.TestCase):
         state = self.session.query(EmailImportState).one()
         self.assertEqual(state.last_uid, 1)
 
+    def test_attachment_larger_than_quarantine_is_skipped(self):
+        CONF["EMAIL_IMPORT_MAX_QUARANTINE_MB"] = 1
+        fake = FakeImap({1: make_raw([("big.epub", b"x" * (2 * 1024 * 1024))])})
+        self.assertEqual(self._poll(fake), 0)
+
+        items = self._items()
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0].status, EmailImportItem.STATUS_ERROR)
+        self.assertIn("attachment_too_large_for_quarantine", items[0].reason)
+        self.assertEqual(fake.seen, [1])
+        self.assertEqual(self.session.query(EmailImportState).one().last_uid, 1)
+
     def test_queue_full_counts_incoming_attachment_bytes(self):
         CONF["EMAIL_IMPORT_MAX_QUARANTINE_MB"] = 1
         item = self._make_pending_item(content=b"x" * (700 * 1024), name="held.epub")
@@ -369,12 +403,13 @@ class EmailImportServiceTest(unittest.TestCase):
         self.session.commit()
         self.assertEqual(self._poll(fake_two), 0)
         self.assertEqual(len(self._items()), 1)
-        self.assertEqual(fake_two.fetched, [2])
+        # pending 数量释放会重试一次，但字节仍满会再次被挡。
+        self.assertEqual(fake_two.fetched, [2, 2])
 
         # 真正删掉文件后容量恢复，第二封继续落库。
         os.remove(first.quarantine_path)
         self.assertEqual(self._poll(fake_two), 1)
-        self.assertEqual(fake_two.fetched, [2, 2])
+        self.assertEqual(fake_two.fetched, [2, 2, 2])
         state = self.session.query(EmailImportState).one()
         self.assertEqual(state.last_uid, 2)
         self.assertEqual(len(self._items()), 2)

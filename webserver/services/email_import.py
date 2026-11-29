@@ -657,11 +657,17 @@ class EmailImportService(AsyncService):
         capacity_key = (mailbox, int(uidvalidity or 0), uid)
         blocked_info = EmailImportService._capacity_blocked.get(capacity_key)
         if blocked_info is not None:
-            blocked_usage, blocked_limit = blocked_info
+            blocked_usage, blocked_limit, blocked_pending = blocked_info
             usage = self._quarantine_usage()
             limit = cfg["max_quarantine_mb"] * MEGA_BYTES
-            if usage >= blocked_usage and limit <= blocked_limit:
-                # 空间没释放、上限也没调大前直接跳过，不重复下载同一封大邮件。
+            pending = self._pending_count()
+            still_blocked = all((
+                usage >= blocked_usage,
+                limit <= blocked_limit,
+                pending >= blocked_pending,
+            ))
+            if still_blocked:
+                # 空间/上限/待审数量都没释放前直接跳过，不重复下载同一封大邮件。
                 self._notify_queue_full()
                 return None
             EmailImportService._capacity_blocked.pop(capacity_key, None)
@@ -718,16 +724,29 @@ class EmailImportService(AsyncService):
             meta = parse_message_meta(msg)
         except Exception as err:
             raise EmailImportParseError(str(err)) from err
+        quarantine_limit = cfg["max_quarantine_mb"] * MEGA_BYTES
+        if any(attachment["size"] > quarantine_limit for attachment in attachments):
+            # 单个附件比隔离区总配额还大，等多久都放不下；落错误行并跳过整封，
+            # 避免水位永久阻塞游标。
+            self._record_message_error(
+                mailbox, uidvalidity, uid, "attachment_too_large_for_quarantine"
+            )
+            action_ok = self._apply_after_process(client, cfg, uid)
+            return 0, action_ok
+
         added = 0
         for attachment in attachments:
-            if self._attachment_duplicate(attachment["sha256"]):
+            if self._attachment_duplicate(
+                attachment["sha256"], mailbox, uidvalidity, uid
+            ):
                 logging.info("[EMAIL_IMPORT] duplicate attachment skipped: %s", attachment["name"])
                 continue
             if self._queue_full(cfg, extra_bytes=attachment["size"]):
                 logging.warning("[EMAIL_IMPORT] pending queue full, skip attachment: %s", attachment["name"])
                 EmailImportService._capacity_blocked[capacity_key] = (
                     self._quarantine_usage(),
-                    cfg["max_quarantine_mb"] * MEGA_BYTES,
+                    quarantine_limit,
+                    self._pending_count(),
                 )
                 self._notify_queue_full()
                 return None
@@ -754,19 +773,19 @@ class EmailImportService(AsyncService):
         action_ok = self._apply_after_process(client, cfg, uid)
         return added, action_ok
 
-    def _attachment_duplicate(self, attachment_hash):
+    def _attachment_duplicate(self, attachment_hash, mailbox, uidvalidity, uid):
         if not attachment_hash:
             return False
+        # 成功/已审核过的附件全局去重；ERROR/INVALID 只对同一封信去重，
+        # 这样管理员/发件人重发同一文件（新 UID）还能重新进入待审。
         statuses = (
             EmailImportItem.STATUS_PENDING,
             EmailImportItem.STATUS_APPROVED,
             EmailImportItem.STATUS_IMPORTING,
             EmailImportItem.STATUS_IMPORTED,
             EmailImportItem.STATUS_EXIST,
-            EmailImportItem.STATUS_INVALID,
             EmailImportItem.STATUS_REJECTED,
             EmailImportItem.STATUS_EXPIRED,
-            EmailImportItem.STATUS_ERROR,
         )
         row = (
             self.session.query(EmailImportItem.id)
@@ -774,7 +793,28 @@ class EmailImportService(AsyncService):
             .filter(EmailImportItem.status.in_(statuses))
             .first()
         )
+        if row is not None:
+            return True
+        row = (
+            self.session.query(EmailImportItem.id)
+            .filter(EmailImportItem.mailbox == mailbox)
+            .filter(EmailImportItem.uidvalidity == int(uidvalidity or 0))
+            .filter(EmailImportItem.uid == int(uid))
+            .filter(EmailImportItem.attachment_hash == attachment_hash)
+            .filter(EmailImportItem.status.in_((
+                EmailImportItem.STATUS_ERROR,
+                EmailImportItem.STATUS_INVALID,
+            )))
+            .first()
+        )
         return row is not None
+
+    def _pending_count(self):
+        return (
+            self.session.query(EmailImportItem.id)
+            .filter(EmailImportItem.status == EmailImportItem.STATUS_PENDING)
+            .count()
+        )
 
     def _quarantine_usage(self):
         # 统计所有仍存在的隔离文件：终态行删除失败时也要占容量，
@@ -792,11 +832,7 @@ class EmailImportService(AsyncService):
         return total
 
     def _queue_full(self, cfg, extra_bytes=0):
-        pending = (
-            self.session.query(EmailImportItem.id)
-            .filter(EmailImportItem.status == EmailImportItem.STATUS_PENDING)
-            .count()
-        )
+        pending = self._pending_count()
         if pending >= cfg["max_pending"]:
             return True
         total = self._quarantine_usage()
