@@ -32,6 +32,7 @@ from webserver.base import db_diagnosis
 from webserver.base import modules as feature_modules
 from webserver.services import AsyncService
 from webserver.services.book_barn import BookBarnService
+from webserver.services.email_import import EmailImportService
 from webserver.services.item_sync import ItemSyncService
 from webserver.services.resource_service import ResourceService
 from webserver.recommend import CalibreFeatureSource, RecommendConfig, RecommendService, SqlCrowdSource, SqlProfileSource
@@ -473,6 +474,9 @@ def make_app():
     app_routes += assistant.routes()
     app_routes += mcp.routes()
     app_routes += admin.routes()
+    with substep("import_handler:email_import"):
+        from webserver.handlers import email_import as email_import_handler
+    app_routes += email_import_handler.routes()
     app_routes += barcode.routes()
     app_routes += scan.routes()
     app_routes += opds.routes()
@@ -517,6 +521,8 @@ def make_app():
     # Start background service
     with substep("bookbarn_daily"):
         BookBarnService().get_daily_books()
+    with substep("email_import"):
+        EmailImportService().run_forever()
 
     # Init the resources
     with substep("resource_service"):
@@ -656,6 +662,9 @@ def main():
         status_server = startup_status.StartupStatusServer(sockets)
         status_server.start()
 
+    # 只有真正的 server 启动路径允许做旧隔离区搬迁；make_app() 也会被测试/工具
+    # 调用并启动后台服务线程，不能在那种上下文里按被 patch 的路径动磁盘。
+    EmailImportService.enable_legacy_migration()
     try:
         try:
             app = make_app()

@@ -11,6 +11,21 @@ from webserver.version import VERSION
 
 CONF = loader.get_settings()
 
+EMAIL_IMPORT_SETTING_KEYS = (
+    "ENABLE_EMAIL_IMPORT",
+    "EMAIL_IMPORT_IMAP_SERVER",
+    "EMAIL_IMPORT_IMAP_PORT",
+    "EMAIL_IMPORT_IMAP_SECURITY",
+    "EMAIL_IMPORT_POLL_INTERVAL",
+    "EMAIL_IMPORT_EXT_WHITELIST",
+    "EMAIL_IMPORT_MAX_SIZE_MB",
+    "EMAIL_IMPORT_MAX_PER_MESSAGE",
+    "EMAIL_IMPORT_MAX_QUARANTINE_MB",
+    "EMAIL_IMPORT_RETENTION_DAYS",
+    "EMAIL_IMPORT_AFTER_PROCESS",
+    "EMAIL_IMPORT_MOVE_FOLDER",
+)
+
 # Keys that AdminSettings (app/src/pages/admin/settings.vue) persists to auto.py.
 # Kept in sync with the `KEYS` whitelist in webserver.handlers.admin.AdminSettings.post —
 # anything outside this set (e.g. computed path settings) must never be written to auto.py.
@@ -67,6 +82,7 @@ ADMIN_SETTING_KEYS = (
     "SITE_URL",
     "smtp_password",
     "smtp_server",
+    "smtp_port",
     "smtp_username",
     "smtp_encryption",
     "static_host",
@@ -161,6 +177,7 @@ ADMIN_SETTING_KEYS = (
     "READER_MYDICTS",
     "MYNEXUS_TOKEN",
     "MYNEXUS_URL",
+    *EMAIL_IMPORT_SETTING_KEYS,
     *perf.setting_keys(),
 )
 
@@ -172,7 +189,7 @@ PERSISTABLE_KEYS = frozenset(ADMIN_SETTING_KEYS) | frozenset({
     "SIGNUP_MAIL_CONTENT", "SIGNUP_MAIL_TITLE", "SOCIALS", "autoreload", "cookie_secret",
     "scan_upload_path", "convert_timeout", "douban_apikey", "douban_baseurl", "douban_max_count",
     "auto_fill_meta", "push_title", "push_content", "site_title", "smtp_password", "smtp_server",
-    "smtp_username", "smtp_encryption", "static_host", "xsrf_cookies", "settings_path",
+    "smtp_port", "smtp_username", "smtp_encryption", "static_host", "xsrf_cookies", "settings_path",
     "avatar_service", "google_analytics_id", "site_language", "site_timezone", "site_theme", "site_icon",
     "ENABLE_BOOKBARN", "ENABLE_PHYSICAL_BOOKS", "BOOKBARN_COLLECTION_HOUR", "BOOKBARN_TOKEN",
     "ENABLE_MODULE_MULTIUSER",

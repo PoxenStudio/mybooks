@@ -178,6 +178,75 @@ class TestAdminSettingsPost(unittest.TestCase):
         self.assertEqual("ok", rsp["err"])
         self.assertIn("OPDS_ALLOW_ANONYMOUS", saved)
 
+    def test_email_import_settings_are_normalized(self):
+        rsp, saved = self.post({
+            "EMAIL_IMPORT_EXT_WHITELIST": "EPUB, pdf; bad*ext",
+            "EMAIL_IMPORT_MAX_SIZE_MB": "0",
+            "EMAIL_IMPORT_MAX_PER_MESSAGE": "0",
+            "EMAIL_IMPORT_AFTER_PROCESS": "bad",
+            "EMAIL_IMPORT_IMAP_SECURITY": "tls",
+            "EMAIL_IMPORT_IMAP_SERVER": "  imap.example.com:993  ",
+        })
+        self.assertEqual("ok", rsp["err"])
+        self.assertEqual(["epub", "pdf"], saved["EMAIL_IMPORT_EXT_WHITELIST"])
+        self.assertEqual(1, saved["EMAIL_IMPORT_MAX_SIZE_MB"])
+        self.assertEqual(1, saved["EMAIL_IMPORT_MAX_PER_MESSAGE"])
+        self.assertEqual("mark_read", saved["EMAIL_IMPORT_AFTER_PROCESS"])
+        self.assertEqual("TLS", saved["EMAIL_IMPORT_IMAP_SECURITY"])
+        self.assertEqual("imap.example.com", saved["EMAIL_IMPORT_IMAP_SERVER"])
+        self.assertEqual(993, saved["EMAIL_IMPORT_IMAP_PORT"])
+
+    def test_mail_server_ports_are_split_from_legacy_addresses(self):
+        rsp, saved = self.post({
+            "smtp_server": "smtp.126.com:2525",
+            "EMAIL_IMPORT_IMAP_SERVER": "imap.qq.com：143",
+        })
+        self.assertEqual("ok", rsp["err"])
+        self.assertEqual("smtp.126.com", saved["smtp_server"])
+        self.assertEqual(2525, saved["smtp_port"])
+        self.assertEqual("imap.qq.com", saved["EMAIL_IMPORT_IMAP_SERVER"])
+        self.assertEqual(143, saved["EMAIL_IMPORT_IMAP_PORT"])
+
+    def test_empty_or_invalid_ports_fall_back_instead_of_raising(self):
+        """number 输入框清空后 payload 是空串：保存必须成功并回退到默认端口。"""
+        rsp, saved = self.post({
+            "smtp_server": "smtp.126.com",
+            "smtp_port": "",
+            "EMAIL_IMPORT_IMAP_SERVER": "imap.126.com",
+            "EMAIL_IMPORT_IMAP_PORT": "abc",
+        })
+        self.assertEqual("ok", rsp["err"])
+        self.assertEqual(465, saved["smtp_port"])
+        self.assertEqual(993, saved["EMAIL_IMPORT_IMAP_PORT"])
+
+    def test_attachment_size_limit_is_capped_to_message_hard_limit(self):
+        rsp, saved = self.post({"EMAIL_IMPORT_MAX_SIZE_MB": 4096})
+        self.assertEqual("ok", rsp["err"])
+        self.assertEqual(185, saved["EMAIL_IMPORT_MAX_SIZE_MB"])
+
+    def test_email_import_bool_and_move_folder_are_normalized(self):
+        rsp, saved = self.post({
+            "ENABLE_EMAIL_IMPORT": "false",
+            "EMAIL_IMPORT_AFTER_PROCESS": "move",
+            "EMAIL_IMPORT_MOVE_FOLDER": "   ",
+        })
+        self.assertEqual("ok", rsp["err"])
+        # 旧缓存页/脚本传字符串 "false" 时不能落成 True。
+        self.assertFalse(saved["ENABLE_EMAIL_IMPORT"])
+        self.assertEqual("MyBooks-Processed", saved["EMAIL_IMPORT_MOVE_FOLDER"])
+
+    def test_email_import_hidden_limits_are_not_persisted(self):
+        """单轮封数/待审条数只保留内部默认，设置页 API 不能改。"""
+        rsp, saved = self.post({
+            "EMAIL_IMPORT_MAX_PER_CYCLE": 1,
+            "EMAIL_IMPORT_MAX_PENDING_ITEMS": 1,
+            "EMAIL_IMPORT_QUARANTINE_PATH": "/tmp/inbox",
+        })
+        self.assertEqual("ok", rsp["err"])
+        self.assertNotIn("EMAIL_IMPORT_MAX_PER_CYCLE", saved)
+        self.assertNotIn("EMAIL_IMPORT_MAX_PENDING_ITEMS", saved)
+        self.assertNotIn("EMAIL_IMPORT_QUARANTINE_PATH", saved)
+
 
 class TestAdminSettingsGet(unittest.TestCase):
     """GET /api/admin/settings 的首页配置必须与 /api/homepage 渲染口径一致。"""
@@ -190,6 +259,19 @@ class TestAdminSettingsGet(unittest.TestCase):
         ):
             asyncio.run(AdminSettings.get(handler))
         return handler.written
+
+    def test_legacy_mail_ports_are_split_for_the_settings_form(self):
+        rsp = self.get({
+            "smtp_server": "smtp.126.com:2525",
+            "smtp_port": 465,
+            "EMAIL_IMPORT_IMAP_SERVER": "imap.qq.com：143",
+            "EMAIL_IMPORT_IMAP_PORT": 993,
+        })
+        self.assertEqual("ok", rsp["err"])
+        self.assertEqual("smtp.126.com", rsp["settings"]["smtp_server"])
+        self.assertEqual(2525, rsp["settings"]["smtp_port"])
+        self.assertEqual("imap.qq.com", rsp["settings"]["EMAIL_IMPORT_IMAP_SERVER"])
+        self.assertEqual(143, rsp["settings"]["EMAIL_IMPORT_IMAP_PORT"])
 
     def test_corrupted_homepage_config_falls_back_like_rendering(self):
         """auto.py 手改成字符串时，设置页不能显示"全部可见"（否则保存一次就改写首页）。"""

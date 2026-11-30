@@ -246,6 +246,24 @@ settings = {
     "UPLOAD_IGNORE_TITLE_CHECKING": False,
     "BATCH_ADD_IN_FORCE": False,
 
+    # 邮箱收书：IMAP 轮询收附件，全部进「待审核入库」，管理员确认后才入库。
+    "ENABLE_EMAIL_IMPORT": False,
+    "EMAIL_IMPORT_IMAP_SERVER": "",
+    "EMAIL_IMPORT_IMAP_PORT": 993,
+    "EMAIL_IMPORT_IMAP_SECURITY": "SSL",
+    "EMAIL_IMPORT_POLL_INTERVAL": 300,
+    "EMAIL_IMPORT_EXT_WHITELIST": ["epub", "pdf", "mobi", "azw3", "azw", "txt"],
+    # 单附件 100MB、单轮 20 封、待审 200 条不在设置页开放；
+    # 单邮件附件数仍在设置页，默认 50。
+    "EMAIL_IMPORT_MAX_SIZE_MB": 100,
+    "EMAIL_IMPORT_MAX_PER_MESSAGE": 50,
+    "EMAIL_IMPORT_MAX_PER_CYCLE": 20,
+    "EMAIL_IMPORT_MAX_PENDING_ITEMS": 200,
+    "EMAIL_IMPORT_MAX_QUARANTINE_MB": 2048,
+    "EMAIL_IMPORT_RETENTION_DAYS": 7,
+    "EMAIL_IMPORT_AFTER_PROCESS": "mark_read",
+    "EMAIL_IMPORT_MOVE_FOLDER": "MyBooks-Processed",
+
     "PDF_TILE_WITH_FILE_NAME": False,
 
     "TOOL_ROOT": "/data/books/tools/",
@@ -277,6 +295,7 @@ settings = {
 
     # See: http://service.mail.qq.com/cgi-bin/help?subtype=1&&no=1001256&&id=28
     'smtp_server'       : "smtp.126.com",
+    'smtp_port'         : 465,
     'smtp_encryption'   : "TLS",
     'smtp_username'     : "sender@126.com",
     'smtp_password'     : "password",
