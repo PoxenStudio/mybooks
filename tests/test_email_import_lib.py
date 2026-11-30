@@ -128,6 +128,23 @@ class ImapHostTest(unittest.TestCase):
             "imap.qq.com:993/a@b.c/INBOX",
         )
 
+    def test_invalid_default_port_falls_back(self):
+        # 设置页 number 输入框清空后是空串：不能让 split_host_port 抛异常。
+        self.assertEqual(
+            lib.split_host_port("imap.example.com", ""), ("imap.example.com", 993)
+        )
+        self.assertEqual(
+            lib.split_host_port("imap.example.com", "abc"), ("imap.example.com", 993)
+        )
+        self.assertEqual(lib.split_host_port("", None), ("", 993))
+        self.assertEqual(
+            lib.split_host_port("imap.example.com", 70000), ("imap.example.com", 993)
+        )
+        # 地址里自带的合法端口仍然优先。
+        self.assertEqual(
+            lib.split_host_port("imap.example.com:143", ""), ("imap.example.com", 143)
+        )
+
 
 class MessageMetaTest(unittest.TestCase):
 
@@ -189,6 +206,38 @@ class ExtractAttachmentsTest(unittest.TestCase):
         msg.set_content("body only")
         parsed = lib.parse_mail_bytes(msg.as_bytes())
         self.assertEqual(lib.extract_attachments(parsed, ["epub"], 100, 5), [])
+
+    def test_skipped_reports_size_and_count(self):
+        msg = lib.parse_mail_bytes(make_message([
+            ("a.epub", b"x" * 10),
+            ("b.epub", b"y" * 10),
+            ("c.epub", b"z" * 10),
+            ("skip.exe", b"MZ"),
+        ]).as_bytes())
+
+        skipped = []
+        got = lib.extract_attachments(msg, ["epub"], 5, 10, skipped)
+        self.assertEqual(got, [])
+        self.assertEqual([entry["reason"] for entry in skipped], ["size"] * 3)
+
+        skipped = []
+        got = lib.extract_attachments(msg, ["epub"], 100, 2, skipped)
+        self.assertEqual(len(got), 2)
+        self.assertEqual(len(skipped), 1)
+        self.assertEqual(skipped[0]["reason"], "count")
+        self.assertEqual(skipped[0]["name"], "c.epub")
+
+        # 不传 skipped 时保持旧行为，后缀不在白名单的附件也不计入。
+        self.assertEqual(len(lib.extract_attachments(msg, ["epub"], 100, 2)), 2)
+
+    def test_part_truncation_is_reported(self):
+        attachments = [("f%03d.epub" % index, b"x") for index in range(120)]
+        msg = lib.parse_mail_bytes(make_message(attachments).as_bytes())
+        skipped = []
+        got = lib.extract_attachments(msg, ["epub"], 100, 1000, skipped)
+        # 部件数超过 MAX_MIME_PARTS 后不再遍历，但必须让服务层知道有截断。
+        self.assertLess(len(got), len(attachments))
+        self.assertIn("truncated", [entry["reason"] for entry in skipped])
 
     def test_hash_is_stable(self):
         msg = lib.parse_mail_bytes(make_message([("a.epub", b"same")]).as_bytes())

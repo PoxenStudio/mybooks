@@ -636,5 +636,10 @@
   "指定其他服务器时，请同时填写 SMTP/IMAP 账号和密码": "When specifying another server, fill in the SMTP/IMAP account and password explicitly",
   "已有连接测试在进行，请稍后再试": "A connection test is already running, please try again later",
   "连接超时": "Connection timed out",
-  "没有可处理的记录": "No records to process"
+  "没有可处理的记录": "No records to process",
+  "跨域请求被拒绝": "Cross-origin request rejected",
+  "服务器地址包含非法字符": "Server address contains illegal characters",
+  "用户名包含非法字符": "Username contains illegal characters",
+  "密码包含非法字符": "Password contains illegal characters",
+  "测试连接仅允许已保存的服务器或公网地址": "Connection test only allows the saved server or a public address"
 }

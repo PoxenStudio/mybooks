@@ -3,6 +3,16 @@
     <v-card-title>
       {{ $t('emailImport.title') }}
       <v-spacer></v-spacer>
+      <v-btn
+        small
+        text
+        class="mr-2"
+        :loading="checking"
+        :disabled="!statusInfo.enabled || checking"
+        @click="checkNow"
+      >
+        <v-icon left>mdi-email-search</v-icon>{{ $t('emailImport.checkNow') }}
+      </v-btn>
       <v-btn small text :loading="loading" @click="fetchAll">
         <v-icon left>mdi-refresh</v-icon>{{ $t('emailImport.refresh') }}
       </v-btn>
@@ -181,6 +191,7 @@ export default {
       approvePrivate: false,
       approveLoading: false,
       rejectLoading: false,
+      checking: false,
     };
   },
   head() {
@@ -257,6 +268,30 @@ export default {
     fetchAll() {
       this.fetchStatus();
       this.fetchItems();
+    },
+    checkNow() {
+      if (this.checking) {
+        return;
+      }
+      this.checking = true;
+      this.$backend('/admin/email-import/check', {
+        method: 'POST',
+        body: JSON.stringify({}),
+      })
+        .then((rsp) => {
+          if (rsp.err !== 'ok') {
+            this.$alert('error', rsp.msg || rsp.err);
+            return;
+          }
+          this.$alert('success', rsp.msg);
+          this.fetchAll();
+        })
+        .catch((err) => {
+          this.$alert('error', this.actionErrorText(err));
+        })
+        .finally(() => {
+          this.checking = false;
+        });
     },
     fetchStatus() {
       const seq = ++this.statusReqSeq;

@@ -23,6 +23,7 @@ from webserver.i18n import _
 from webserver.models import EmailImportItem, EmailImportState, Reader, ScanFile
 from webserver.services import AsyncService
 from webserver.services.email_import_lib import (
+    MAX_ATTACHMENT_SIZE_MB,
     as_bool,
     clamp_int,
     contains_control_chars,
@@ -567,7 +568,12 @@ class EmailImportService(AsyncService):
             "password": str(password),
             "folder": "INBOX",
             "ext": normalize_ext_whitelist(CONF.get("EMAIL_IMPORT_EXT_WHITELIST", [])),
-            "max_size_mb": clamp_int(CONF.get("EMAIL_IMPORT_MAX_SIZE_MB", 100), 100, 1, 4096),
+            "max_size_mb": clamp_int(
+                CONF.get("EMAIL_IMPORT_MAX_SIZE_MB", 100),
+                100,
+                1,
+                MAX_ATTACHMENT_SIZE_MB,
+            ),
             "max_per_message": clamp_int(CONF.get("EMAIL_IMPORT_MAX_PER_MESSAGE", 50), 50, 1, 100),
             "max_per_cycle": clamp_int(CONF.get("EMAIL_IMPORT_MAX_PER_CYCLE", 20), 20, 1, 500),
             "max_pending": clamp_int(CONF.get("EMAIL_IMPORT_MAX_PENDING_ITEMS", 200), 200, 1, 10000),
@@ -844,12 +850,14 @@ class EmailImportService(AsyncService):
             action_ok = self._apply_after_process(client, cfg, uid)
             return 0, action_ok
 
+        skipped = []
         try:
             attachments = extract_attachments(
                 msg,
                 cfg["ext"],
                 cfg["max_size_mb"] * MEGA_BYTES,
                 cfg["max_per_message"],
+                skipped,
             )
             meta = parse_message_meta(msg)
         except Exception as err:
@@ -857,12 +865,45 @@ class EmailImportService(AsyncService):
         quarantine_limit = cfg["max_quarantine_mb"] * MEGA_BYTES
         if any(attachment["size"] > quarantine_limit for attachment in attachments):
             # 单个附件比隔离区总配额还大，等多久都放不下；落错误行并跳过整封，
-            # 避免水位永久阻塞游标。
+            # 避免水位永久阻塞游标。整封丢弃优先于「部分附件被跳过」：每封信
+            # 只能有一条 message 级 error 行，先记更严重的整封原因。
             self._record_message_error(
-                mailbox, uidvalidity, uid, "attachment_too_large_for_quarantine"
+                mailbox,
+                uidvalidity,
+                uid,
+                "attachment_too_large_for_quarantine",
+                meta=meta,
             )
             action_ok = self._apply_after_process(client, cfg, uid)
             return 0, action_ok
+        if skipped:
+            # 合法后缀但超过单附件/单封数量上限、解码失败或 MIME 被截断：这些
+            # 附件不会入待审，但邮件仍会被标已读/移动归档。落一条 message 级
+            # 错误行，管理员至少能看到「有附件被跳过」，而不是以为附件凭空消失。
+            size_skipped = sum(1 for entry in skipped if entry["reason"] == "size")
+            count_skipped = sum(1 for entry in skipped if entry["reason"] == "count")
+            unreadable = sum(1 for entry in skipped if entry["reason"] == "unreadable")
+            truncated = any(entry["reason"] == "truncated" for entry in skipped)
+            details = []
+            if size_skipped:
+                details.append("%d over %dMB" % (size_skipped, cfg["max_size_mb"]))
+            if count_skipped:
+                details.append(
+                    "%d over %d per message" % (count_skipped, cfg["max_per_message"])
+                )
+            if unreadable:
+                details.append("%d unreadable" % unreadable)
+            if truncated:
+                details.append("MIME parts truncated")
+            if not details:
+                details.append("%d skipped" % len(skipped))
+            self._record_message_error(
+                mailbox,
+                uidvalidity,
+                uid,
+                "attachments_skipped: " + "; ".join(details),
+                meta=meta,
+            )
 
         added = 0
         for attachment in attachments:
@@ -947,19 +988,22 @@ class EmailImportService(AsyncService):
             .count()
         )
 
-    def _quarantine_usage(self):
-        # 统计所有仍存在的隔离文件：终态行删除失败时也要占容量，
-        # 否则实际磁盘会悄悄超过上限。
-        rows = self.session.query(EmailImportItem.quarantine_path).all()
+    @staticmethod
+    def _quarantine_usage():
+        # 直接统计磁盘上的实际占用：隔离区固定为 <data>/inbox，文件数受容量/
+        # 待审上限约束，walk 成本有界。不能按 DB 行逐条 stat——历史行永不删除，
+        # 同一个 check 每封邮件/每个附件都跑一次，会随表增长无限变慢；而且
+        # walk 天然包含「终态行删除失败但文件还在」的情况（那正是要占容量的）。
+        root = quarantine_root()
+        if not root or not os.path.isdir(root):
+            return 0
         total = 0
-        for (path,) in rows:
-            if not path:
-                continue
-            try:
-                if os.path.isfile(path):
-                    total += os.path.getsize(path)
-            except OSError:
-                continue
+        for dirpath, _dirnames, filenames in os.walk(root):
+            for name in filenames:
+                try:
+                    total += os.path.getsize(os.path.join(dirpath, name))
+                except OSError:
+                    continue
         return total
 
     def _queue_full(self, cfg, extra_bytes=0):
@@ -1014,7 +1058,7 @@ class EmailImportService(AsyncService):
             logging.warning("[EMAIL_IMPORT] after-process uid=%s failed: %s", uid, err)
             return False
 
-    def _record_message_error(self, mailbox, uidvalidity, uid, reason, size=0):
+    def _record_message_error(self, mailbox, uidvalidity, uid, reason, size=0, meta=None):
         existing = (
             self.session.query(EmailImportItem)
             .filter(EmailImportItem.mailbox == mailbox)
@@ -1029,6 +1073,13 @@ class EmailImportService(AsyncService):
         # message 级错误没有隔离文件，size 不参与容量统计；邮件原始大小已在 reason 里。
         item.size = 0
         item.reason = str(reason)[:1024]
+        if meta:
+            # 已经解析过邮件（超限/跳过附件）时把发件人/主题带上，否则待审页
+            # 只显示一条无标题、无发件人的错误行，管理员无法定位是哪封信。
+            item.message_id = str(meta.get("message_id") or "")[:512]
+            item.sender = str(meta.get("sender") or "")[:512]
+            item.subject = str(meta.get("subject") or "")[:1024]
+            item.received_at = meta.get("received_at")
         self.session.add(item)
         self.session.commit()
 
@@ -1157,6 +1208,7 @@ class EmailImportService(AsyncService):
             self._start_import(paths, import_id, sole=group_sole)
         except Exception as err:
             logging.exception("[EMAIL_IMPORT] start import failed: %s", err)
+            now = datetime.datetime.now()
             self.session.query(EmailImportItem).filter(
                 EmailImportItem.import_id == import_id
             ).filter(
@@ -1165,7 +1217,20 @@ class EmailImportService(AsyncService):
                 EmailImportItem.status: EmailImportItem.STATUS_APPROVED,
                 EmailImportItem.import_id: 0,
                 EmailImportItem.reason: "import_start_failed",
-                EmailImportItem.updated_at: datetime.datetime.now(),
+                EmailImportItem.updated_at: now,
+            }, synchronize_session=False)
+            # 服务起不来时不能无限 approved<->importing 翻烧饼：attempts 在
+            # claim 阶段已 +1，达到上限就转终态，让管理员看到明确失败。
+            self.session.query(EmailImportItem).filter(
+                EmailImportItem.id.in_([row.id for row in claimed_rows])
+            ).filter(
+                EmailImportItem.status == EmailImportItem.STATUS_APPROVED
+            ).filter(
+                EmailImportItem.attempts >= 5
+            ).update({
+                EmailImportItem.status: EmailImportItem.STATUS_ERROR,
+                EmailImportItem.reason: "import_start_failed",
+                EmailImportItem.updated_at: now,
             }, synchronize_session=False)
             self.session.commit()
             return
@@ -1432,7 +1497,10 @@ class EmailImportService(AsyncService):
                 except OSError:
                     continue
             try:
-                os.rmdir(dirpath)
+                # 根目录本身不删：它带 0700 权限、由 run_forever 建立，
+                # 删掉后下次 makedirs 只会按 umask 重建中间目录。
+                if os.path.realpath(dirpath) != os.path.realpath(root):
+                    os.rmdir(dirpath)
             except OSError:
                 pass
         if removed:

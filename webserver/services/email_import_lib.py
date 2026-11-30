@@ -15,6 +15,10 @@ import re
 MAX_MIME_DEPTH = 10
 MAX_MIME_PARTS = 100
 DEFAULT_EXT_WHITELIST = ["epub", "pdf", "mobi", "azw3", "azw", "txt"]
+# 服务端整封原始数据硬上限 256MB（email_import.HARD_MAX_MESSAGE_BYTES）。
+# base64 膨胀 4/3、常见邮件按 76 列 CRLF 换行再叠加约 2/76，单附件最多约
+# 256 / 1.37 ≈ 186MB；设置页/运行时上限必须与这个值对齐，否则配了也收不下。
+MAX_ATTACHMENT_SIZE_MB = 185
 
 _CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]+")
 _EXT_SPLIT = re.compile(r"[,;\s]+")
@@ -117,17 +121,25 @@ def is_auto_reply_or_dsn(msg):
     return False
 
 
-def iter_leaf_parts(msg, max_depth=MAX_MIME_DEPTH, max_parts=MAX_MIME_PARTS):
-    """带深度/部件数上限的深度优先遍历，避免恶意嵌套 MIME 拖垮解析。"""
+def iter_leaf_parts(msg, max_depth=MAX_MIME_DEPTH, max_parts=MAX_MIME_PARTS, stats=None):
+    """带深度/部件数上限的深度优先遍历，避免恶意嵌套 MIME 拖垮解析。
+
+    stats 传入 dict 时，被上限截断（部件数/深度超限）会置 stats["truncated"]=True；
+    调用方据此提示「还有附件没被看到」，而不是把截断当成正常的无附件邮件。
+    """
     stack = [(msg, 0)]
     seen = 0
     while stack:
         part, depth = stack.pop()
         seen += 1
         if seen > max_parts:
+            if stats is not None:
+                stats["truncated"] = True
             return
         if part.is_multipart():
             if depth >= max_depth:
+                if stats is not None:
+                    stats["truncated"] = True
                 continue
             payload = part.get_payload()
             if not isinstance(payload, list):
@@ -140,18 +152,22 @@ def iter_leaf_parts(msg, max_depth=MAX_MIME_DEPTH, max_parts=MAX_MIME_PARTS):
         yield part
 
 
-def extract_attachments(msg, allowed_exts, max_size_bytes, max_count):
+def extract_attachments(msg, allowed_exts, max_size_bytes, max_count, skipped=None):
     """提取符合后缀/大小/数量限制的附件。
 
     返回 [{"name": 展示名, "ext": 后缀, "data": bytes, "size": int, "sha256": hex}]。
     不看 Content-Type，只认文件名后缀——MyBooks 自己「分享到邮箱」就是用
     application/octet-stream 发附件的。
+
+    skipped 传入 list 时，把「后缀合法但被大小/数量上限丢弃」或「解码失败/空
+    payload」的附件也记进去：
+    [{"name": 展示名, "reason": "size"|"count"|"unreadable"|"truncated", "size": int}]。
+    服务层据此落 message 级错误行，否则这些附件会随着邮件被标已读/移动而静默消失。
     """
     allowed = set(allowed_exts or [])
     result = []
-    for part in iter_leaf_parts(msg):
-        if len(result) >= max_count:
-            break
+    stats = {}
+    for part in iter_leaf_parts(msg, stats=stats):
         filename = part.get_filename()
         if not filename:
             continue
@@ -159,13 +175,35 @@ def extract_attachments(msg, allowed_exts, max_size_bytes, max_count):
         ext = file_extension(display_name)
         if ext not in allowed:
             continue
+        if len(result) >= max_count:
+            if skipped is not None:
+                skipped.append({"name": display_name, "reason": "count", "size": 0})
+            continue
         try:
             data = part.get_payload(decode=True)
         except Exception:
+            if skipped is not None:
+                skipped.append({
+                    "name": display_name,
+                    "reason": "unreadable",
+                    "size": 0,
+                })
             continue
         if not data:
+            if skipped is not None:
+                skipped.append({
+                    "name": display_name,
+                    "reason": "unreadable",
+                    "size": 0,
+                })
             continue
         if len(data) > max_size_bytes:
+            if skipped is not None:
+                skipped.append({
+                    "name": display_name,
+                    "reason": "size",
+                    "size": len(data),
+                })
             continue
         result.append({
             "name": display_name,
@@ -174,6 +212,9 @@ def extract_attachments(msg, allowed_exts, max_size_bytes, max_count):
             "size": len(data),
             "sha256": sha256_hex(data),
         })
+    if stats.get("truncated") and skipped is not None:
+        # MIME 部件数/深度被截断：第 100 个之后的合法附件完全没被遍历到。
+        skipped.append({"name": "", "reason": "truncated", "size": 0})
     return result
 
 
@@ -200,11 +241,24 @@ def parse_message_meta(msg):
     }
 
 
+def _coerce_port(value, fallback):
+    try:
+        port = int(value)
+    except (TypeError, ValueError):
+        return int(fallback)
+    if 1 <= port <= 65535:
+        return port
+    return int(fallback)
+
+
 def split_host_port(value, default_port=993):
     """把地址拆成 (host, port)，兼容中英文冒号和 [IPv6]:port。
 
     旧配置可能把端口写在服务器地址里；设置页读取时用它迁移到独立端口栏。
+    default_port 来自前端/旧配置，可能是空串或非数字，这里统一兜底，
+    避免设置页保存时因一个空端口字段整个请求 500。
     """
+    default_port = _coerce_port(default_port, 993)
     value = str(value or "").strip().replace("：", ":")
     if not value:
         return "", int(default_port)

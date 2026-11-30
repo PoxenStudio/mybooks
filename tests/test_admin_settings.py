@@ -207,6 +207,23 @@ class TestAdminSettingsPost(unittest.TestCase):
         self.assertEqual("imap.qq.com", saved["EMAIL_IMPORT_IMAP_SERVER"])
         self.assertEqual(143, saved["EMAIL_IMPORT_IMAP_PORT"])
 
+    def test_empty_or_invalid_ports_fall_back_instead_of_raising(self):
+        """number 输入框清空后 payload 是空串：保存必须成功并回退到默认端口。"""
+        rsp, saved = self.post({
+            "smtp_server": "smtp.126.com",
+            "smtp_port": "",
+            "EMAIL_IMPORT_IMAP_SERVER": "imap.126.com",
+            "EMAIL_IMPORT_IMAP_PORT": "abc",
+        })
+        self.assertEqual("ok", rsp["err"])
+        self.assertEqual(465, saved["smtp_port"])
+        self.assertEqual(993, saved["EMAIL_IMPORT_IMAP_PORT"])
+
+    def test_attachment_size_limit_is_capped_to_message_hard_limit(self):
+        rsp, saved = self.post({"EMAIL_IMPORT_MAX_SIZE_MB": 4096})
+        self.assertEqual("ok", rsp["err"])
+        self.assertEqual(185, saved["EMAIL_IMPORT_MAX_SIZE_MB"])
+
     def test_email_import_bool_and_move_folder_are_normalized(self):
         rsp, saved = self.post({
             "ENABLE_EMAIL_IMPORT": "false",

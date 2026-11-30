@@ -666,21 +666,32 @@ class EmailImportHandlerAdminTest(unittest.TestCase):
         item = self.session.query(EmailImportItem).one()
         item.size = 123
         self.session.commit()
+        data_dir = tempfile.mkdtemp(prefix="email-import-handler-")
+        inbox = os.path.join(data_dir, "inbox")
+        item_dir = os.path.join(inbox, "abc")
+        os.makedirs(item_dir)
+        with open(os.path.join(item_dir, "book.part"), "wb") as stream:
+            stream.write(b"x" * 123)
         handler = FakeHandler(login=True, admin=True)
         handler.sqlite_session = self.session
-        with mock.patch.dict(handler_module.CONF, {
-            "ENABLE_EMAIL_IMPORT": "false",
-            "EMAIL_IMPORT_IMAP_SERVER": "imap.example.com",
-            "EMAIL_IMPORT_IMAP_PORT": 993,
-            "smtp_username": "u@example.com",
-            "smtp_password": "secret",
-        }):
-            rsp = run(handler, handler_module.EmailImportStatus.get)
+        try:
+            with mock.patch.dict(handler_module.CONF, {
+                "ENABLE_EMAIL_IMPORT": "false",
+                "EMAIL_IMPORT_IMAP_SERVER": "imap.example.com",
+                "EMAIL_IMPORT_IMAP_PORT": 993,
+                "smtp_username": "u@example.com",
+                "smtp_password": "secret",
+                "upload_path": os.path.join(data_dir, "upload"),
+            }):
+                rsp = run(handler, handler_module.EmailImportStatus.get)
+        finally:
+            shutil.rmtree(data_dir, ignore_errors=True)
 
         self.assertEqual(rsp["err"], "ok")
         # 字符串 "false" 必须按 as_bool 解释，不能 bool("false") == True。
         self.assertFalse(rsp["enabled"])
         self.assertEqual(rsp["counts"][EmailImportItem.STATUS_PENDING], 1)
+        # 状态页按隔离区目录实际占用统计，与容量拦截口径一致。
         self.assertEqual(rsp["quarantine_bytes"], 123)
         self.assertNotIn("password", rsp["config"])
 
