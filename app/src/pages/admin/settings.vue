@@ -398,6 +398,7 @@
                   </template>
                 </v-text-field>
                 <v-text-field
+                  :id="'f-' + f.portKey"
                   v-model.number="settings[f.portKey]"
                   :label="$t(f.portLabel)"
                   type="number"
@@ -3299,7 +3300,19 @@ export default {
       };
       this.visibleGroups.forEach((g) => {
         g.sections.forEach((s) => {
-          (s.fields || []).forEach((f) => push(f, g.id, s.id, ""));
+          (s.fields || []).forEach((f) => {
+            push(f, g.id, s.id, "");
+            // address_port 的端口是独立 v-model、独立 DOM 锚点（f-<portKey>）：
+            // 只改端口时也要能被未保存列表定位，否则计数涨了但跳不过去。
+            if (f.type === "address_port" && f.portKey) {
+              push(
+                { ...f, key: f.portKey, label: f.portLabel || f.label },
+                g.id,
+                s.id,
+                ""
+              );
+            }
+          });
           (s.groups || []).forEach((grp) => {
             push(grp, g.id, s.id, "");
             (grp.fields || []).forEach((f) =>

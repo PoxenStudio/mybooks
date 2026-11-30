@@ -849,6 +849,7 @@
     "title": "待審核入庫",
     "approvePrivate": "批准後新書設為私藏",
     "refresh": "重新整理",
+    "checkNow": "立即檢查",
     "statusEnabled": "郵箱收書已啟用",
     "statusDisabled": "郵箱收書未啟用",
     "pendingCount": "待審核",
@@ -898,7 +899,10 @@
     "reason_import_retry_exhausted": "多次啟動匯入失敗",
     "reason_book_id_missing": "未回傳書籍 ID，已保留檔案",
     "reason_message_too_large": "郵件超過大小上限",
-    "reason_message_size_unknown": "伺服器未回傳郵件大小，已安全跳過"
+    "reason_message_size_unknown": "伺服器未回傳郵件大小，已安全跳過",
+    "reason_attachment_too_large_for_quarantine": "單一附件超過隔離區總容量",
+    "reason_attachments_skipped": "部分附件超過單附件或單封郵件上限，已被跳過",
+    "reason_fetch_failed": "郵件伺服器拒絕回傳該郵件，重試後已跳過"
   },
   "settings": {
     "group_site": "網站與外觀",

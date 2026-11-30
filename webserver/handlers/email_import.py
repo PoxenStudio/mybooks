@@ -161,13 +161,11 @@ def _status_counts(session):
     return counts
 
 
-def _active_bytes(session):
-    rows = (
-        session.query(EmailImportItem.size)
-        .filter(EmailImportItem.status.in_(EmailImportItem.ACTIVE_STATUSES))
-        .all()
-    )
-    return sum(int(row[0] or 0) for row in rows)
+def _quarantine_bytes():
+    # 与容量拦截口径保持一致：按隔离区目录的实际占用统计（含终态行删除
+    # 失败的残留和无 DB 引用的孤儿文件），否则会出现「队列说满了，状态页
+    # 却显示 0B」的排查死角。
+    return int(EmailImportService._quarantine_usage())
 
 
 class EmailImportItems(BaseHandler):
@@ -309,7 +307,7 @@ class EmailImportStatus(BaseHandler):
             "last_error": EmailImportService._last_error or "",
             "last_cycle": EmailImportService._last_cycle or {},
             "counts": _status_counts(self.sqlite_session),
-            "quarantine_bytes": _active_bytes(self.sqlite_session),
+            "quarantine_bytes": _quarantine_bytes(),
             "config": EmailImportService.public_config(),
         }
 

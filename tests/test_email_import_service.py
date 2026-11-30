@@ -565,6 +565,42 @@ class EmailImportServiceTest(unittest.TestCase):
         self.assertEqual(state.last_uid, 2)
         self.assertEqual(len(self._items()), 2)
 
+    def test_oversized_attachment_records_message_error(self):
+        """合法后缀但超过单附件上限：即使邮件被标已读，也要留下可见记录。"""
+        CONF["EMAIL_IMPORT_MAX_SIZE_MB"] = 1
+        fake = FakeImap({1: make_raw([("big.epub", b"x" * (2 * 1024 * 1024))])})
+        self.assertEqual(self._poll(fake), 0)
+        items = self._items()
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0].status, EmailImportItem.STATUS_ERROR)
+        self.assertTrue(items[0].reason.startswith("attachments_skipped"))
+        # 错误行带上发件人/主题，管理员能定位是哪封信。
+        self.assertEqual(items[0].sender, "sender@example.com")
+        self.assertEqual(items[0].subject, "测试邮件")
+        self.assertEqual(fake.seen, [1])
+        state = self.session.query(EmailImportState).one()
+        self.assertEqual(state.last_uid, 1)
+
+    def test_attachment_count_limit_records_message_error(self):
+        CONF["EMAIL_IMPORT_MAX_PER_MESSAGE"] = 1
+        fake = FakeImap({1: make_raw([("a.epub", b"a"), ("b.epub", b"b")])})
+        self.assertEqual(self._poll(fake), 1)
+        items = self._items()
+        self.assertEqual(len(items), 2)
+        statuses = sorted(item.status for item in items)
+        self.assertEqual(statuses, [EmailImportItem.STATUS_ERROR, EmailImportItem.STATUS_PENDING])
+        error_row = next(item for item in items if item.status == EmailImportItem.STATUS_ERROR)
+        self.assertTrue(error_row.reason.startswith("attachments_skipped"))
+
+    def test_quarantine_quota_skip_reason_wins_over_skipped(self):
+        """整封因隔离区配额被丢时，reason 不能退化成「部分附件被跳过」。"""
+        CONF["EMAIL_IMPORT_MAX_QUARANTINE_MB"] = 1
+        fake = FakeImap({1: make_raw([("big.epub", b"x" * (2 * 1024 * 1024))])})
+        self.assertEqual(self._poll(fake), 0)
+        items = self._items()
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0].reason, "attachment_too_large_for_quarantine")
+
     def test_fetch_error_is_transient_and_not_counted_as_parse_failure(self):
         fake = FakeImap({1: make_raw([("a.epub", b"book")])})
         fake.fail_fetch.add(1)
@@ -921,6 +957,16 @@ class EmailImportServiceTest(unittest.TestCase):
         state = self.session.query(EmailImportState).one()
         self.assertEqual(state.last_uid, 1)
 
+    def test_quarantine_usage_counts_unreferenced_files(self):
+        """容量按目录实际占用算：没有 DB 引用的残留文件也要占额度。"""
+        root = service_module.quarantine_root()
+        os.makedirs(root, exist_ok=True)
+        stray_dir = tempfile.mkdtemp(dir=root)
+        stray = os.path.join(stray_dir, "stray.bin")
+        with open(stray, "wb") as stream:
+            stream.write(b"x" * 1024)
+        self.assertEqual(self.svc._quarantine_usage(), 1024)
+
     def test_cleanup_orphans_keeps_referenced_files(self):
         referenced = self._make_pending_item(name="referenced.epub")
         orphan_dir = tempfile.mkdtemp(dir=service_module.quarantine_root())
@@ -1211,6 +1257,39 @@ class EmailImportServiceTest(unittest.TestCase):
             self.svc._start_import(["/tmp/b.epub"], 12346, sole=False)
         args, _kwargs = do_import.call_args
         self.assertFalse(args[2].sole)
+
+    def test_import_start_failure_becomes_error_after_attempts(self):
+        """导服务起不来时不能永远 approved<->importing 循环。"""
+        item = self._make_pending_item()
+        item.status = EmailImportItem.STATUS_APPROVED
+        item.attempts = 4  # claim 时再 +1，达到 5 次上限
+        self.session.commit()
+
+        self.svc._scan_is_busy = lambda: False
+        self.svc._start_import = mock.Mock(side_effect=RuntimeError("boom"))
+        self.svc._process_approved()
+
+        self.session.expire_all()
+        item = self.session.query(EmailImportItem).one()
+        self.assertEqual(item.status, EmailImportItem.STATUS_ERROR)
+        self.assertEqual(item.reason, "import_start_failed")
+        self.assertEqual(item.import_id, 0)
+
+    def test_import_start_failure_keeps_retrying_below_attempt_limit(self):
+        item = self._make_pending_item()
+        item.status = EmailImportItem.STATUS_APPROVED
+        item.attempts = 0
+        self.session.commit()
+
+        self.svc._scan_is_busy = lambda: False
+        self.svc._start_import = mock.Mock(side_effect=RuntimeError("boom"))
+        self.svc._process_approved()
+
+        self.session.expire_all()
+        item = self.session.query(EmailImportItem).one()
+        self.assertEqual(item.status, EmailImportItem.STATUS_APPROVED)
+        self.assertEqual(item.reason, "import_start_failed")
+        self.assertEqual(item.import_id, 0)
 
     @unittest.skipUnless(HAS_SCAN_SERVICE, "scan_service/calibre unavailable")
     def test_real_do_import_closes_approval_loop(self):

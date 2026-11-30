@@ -45,6 +45,7 @@ from webserver.base.formatter import SimpleBookFormatter
 from webserver.base import modules as feature_modules
 from webserver.base.setting_saver import ADMIN_SETTING_KEYS, EMAIL_IMPORT_SETTING_KEYS, SettingsSaver
 from webserver.services.email_import_lib import (
+    MAX_ATTACHMENT_SIZE_MB,
     as_bool,
     clamp_int,
     normalize_ext_whitelist,
@@ -628,23 +629,34 @@ class AdminSettings(BaseHandler):
                 CONF.get("EMAIL_IMPORT_EXT_WHITELIST", []),
             )
         # SMTP/IMAP 端口从地址字段迁移到独立端口字段；旧值可能带中英文冒号。
+        # 端口先 clamp 成整型：前端 number 输入框被清空时 payload 是空串，
+        # split_host_port 的默认值必须是合法端口，否则保存请求直接 500。
         args.setdefault("smtp_port", CONF.get("smtp_port", 465))
+        args["smtp_port"] = clamp_int(args.get("smtp_port"), 465, 1, 65535)
         if "smtp_server" in args:
             _smtp_host, _smtp_port = split_host_port(
-                args.get("smtp_server"), args.get("smtp_port", 465)
+                args.get("smtp_server"), args["smtp_port"]
             )
             args["smtp_server"] = _smtp_host
             args["smtp_port"] = _smtp_port
-        args["smtp_port"] = clamp_int(args.get("smtp_port", 465), 465, 1, 65535)
+        args["smtp_port"] = clamp_int(args.get("smtp_port"), 465, 1, 65535)
+        args["EMAIL_IMPORT_IMAP_PORT"] = clamp_int(
+            args.get("EMAIL_IMPORT_IMAP_PORT", CONF.get("EMAIL_IMPORT_IMAP_PORT", 993)),
+            993,
+            1,
+            65535,
+        )
         _imap_host, _imap_port = split_host_port(
             args.get("EMAIL_IMPORT_IMAP_SERVER"),
-            args.get("EMAIL_IMPORT_IMAP_PORT", 993),
+            args["EMAIL_IMPORT_IMAP_PORT"],
         )
         args["EMAIL_IMPORT_IMAP_SERVER"] = _imap_host
         args["EMAIL_IMPORT_IMAP_PORT"] = clamp_int(_imap_port, 993, 1, 65535)
         for _email_key, _email_default, _email_min, _email_max in (
             ("EMAIL_IMPORT_POLL_INTERVAL", 300, 60, 86400),
-            ("EMAIL_IMPORT_MAX_SIZE_MB", 100, 1, 4096),
+            # 整封邮件硬上限 256MB（HARD_MAX_MESSAGE_BYTES）：base64 膨胀（含
+            # 76 列换行）后单附件实际最多约 186MB，设置页上限必须与之一致。
+            ("EMAIL_IMPORT_MAX_SIZE_MB", 100, 1, MAX_ATTACHMENT_SIZE_MB),
             ("EMAIL_IMPORT_MAX_PER_MESSAGE", 50, 1, 100),
             ("EMAIL_IMPORT_MAX_QUARANTINE_MB", 2048, 1, 1048576),
             ("EMAIL_IMPORT_RETENTION_DAYS", 7, 1, 365),

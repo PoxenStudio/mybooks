@@ -854,6 +854,7 @@
     "title": "待审核入库",
     "approvePrivate": "批准后新书设为私藏",
     "refresh": "刷新",
+    "checkNow": "立即检查",
     "statusEnabled": "邮箱收书已启用",
     "statusDisabled": "邮箱收书未启用",
     "pendingCount": "待审核",
@@ -903,7 +904,10 @@
     "reason_import_retry_exhausted": "多次启动导入失败",
     "reason_book_id_missing": "未返回书籍 ID，已保留文件",
     "reason_message_too_large": "邮件超过大小上限",
-    "reason_message_size_unknown": "服务器未返回邮件大小，已安全跳过"
+    "reason_message_size_unknown": "服务器未返回邮件大小，已安全跳过",
+    "reason_attachment_too_large_for_quarantine": "单个附件超过隔离区总容量",
+    "reason_attachments_skipped": "部分附件超过单附件或单封邮件上限，已被跳过",
+    "reason_fetch_failed": "邮件服务器拒绝返回该邮件，重试后已跳过"
   },
   "settings": {
     "group_site": "站点与外观",

@@ -547,6 +547,7 @@
     "title": "Pending Imports",
     "approvePrivate": "Make approved books private",
     "refresh": "Refresh",
+    "checkNow": "Check now",
     "statusEnabled": "Email import enabled",
     "statusDisabled": "Email import disabled",
     "pendingCount": "Pending",
@@ -596,7 +597,10 @@
     "reason_import_retry_exhausted": "Import failed to start repeatedly",
     "reason_book_id_missing": "No book ID returned; file kept",
     "reason_message_too_large": "Message exceeds the size limit",
-    "reason_message_size_unknown": "Server did not report the message size; skipped safely"
+    "reason_message_size_unknown": "Server did not report the message size; skipped safely",
+    "reason_attachment_too_large_for_quarantine": "Attachment is larger than the whole quarantine quota",
+    "reason_attachments_skipped": "Some attachments exceeded the per-file or per-message limit",
+    "reason_fetch_failed": "Mail server refused to return the message; skipped after retries"
   },
   "settings": {
     "group_site": "Site & Appearance",
