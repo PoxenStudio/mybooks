@@ -924,10 +924,13 @@
                     class="px-0 pt-4"
                     :class="$vuetify.breakpoint.smAndUp ? 'float-right' : ''"
                   >
-                    {{ s2.text }} (<a @click="showSNSConfig(s2)">{{
-                      $t("settings.description")
-                    }}</a
-                    >)
+                    {{ s2.text }}
+                    <template v-if="s2.link">
+                      (<a @click="showSNSConfig(s2)">{{
+                        $t("settings.description")
+                      }}</a
+                      >)
+                    </template>
                   </v-subheader>
                 </v-col>
                 <v-col class="py-0" cols="12" sm="3">
@@ -2917,9 +2920,13 @@ export default {
         rsp.sns.forEach(function (ele) {
           m[ele.value] = ele;
         });
-        this.settings.SOCIALS.forEach(function (ele) {
+        // SOCIALS 里可能残留不在内置列表中的 provider（例如从 Talebook 迁移来的
+        // value=wechat，MyBooks 已改名 weixin）。取不到 link 时清空旧值即可（模板里
+        // 无 link 也不显示「说明」入口），不能在这里抛错——否则会跳过下面的
+        // snapshot 与 settingsLoaded，脏值检查恒为 0，「保存设置」按钮永远不可用。
+        (this.settings.SOCIALS || []).forEach(function (ele) {
           ele.help = false;
-          ele.link = m[ele.value].link;
+          ele.link = m[ele.value] ? m[ele.value].link : "";
         });
 
         this.ensureSettingKeysReactive();
