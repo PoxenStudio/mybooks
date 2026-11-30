@@ -976,6 +976,33 @@ class MyBooksAPI:
         except Exception as e:
             return {"status": "error", "message": str(e)}
 
+    def book_delete(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Delete a book and its files from the library.
+
+        Two-step, enforced in code: without confirm=true nothing is deleted and a
+        preview of the target is returned instead.
+
+        Args:
+            book_id (int, required): Book ID
+            confirm (bool, optional): must be true to actually delete
+        """
+        book_id = args.get("book_id")
+        if not book_id:
+            return {"status": "error", "message": "book_id is required"}
+
+        if args.get("confirm") is not True:
+            preview = self._call_with_auto_relogin("GET", f"/api/book/{book_id}", params={"track": "0"})
+            info = preview.get("book") or {}
+            return {
+                "err": "confirm.required",
+                "msg": "Nothing deleted. Show this book to the user and, only after they explicitly agree, call again with \"confirm\": true.",
+                "book": {k: info.get(k) for k in ("id", "title", "authors", "available_formats")},
+                "preview_err": preview.get("err"),
+            }
+
+        return self._call_with_auto_relogin("POST", f"/api/book/{book_id}/delete", json={})
+
     def book_add_by_isbn(self, args: Dict[str, Any]) -> Dict[str, Any]:
         """
         Add physical book by ISBN.
@@ -2401,7 +2428,7 @@ class MyBooksAPI:
                 "set_folder", "rename_folder", "get_book", "edit_book",
                 "get_notes", "push_notes", "clear_imported_notes",
                 "book_fill", "book_refer_search", "book_refer_apply", "save_meta_to_file", "mailto", "send_to_device", "categories",
-                "list_authors", "get_author_books", "book_upload",
+                "list_authors", "get_author_books", "book_upload", "book_delete",
                 "book_add_by_isbn", "wants", "list_wants", "favorite",
                 "list_favorites", "reading", "list_reading", "read_done",
                 "list_read_done", "get_book_reading_stats", "update_book_reading_stats",

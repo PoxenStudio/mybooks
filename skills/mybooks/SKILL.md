@@ -3,7 +3,7 @@ name: mybooks
 homepage: https://www.mybooks.top
 allowed-tools: Bash(python3:*)
 metadata: {"clawdbot":{},"openclaw":{"requires":{"bins":["python3"],"env":["MYBOOKS_HOST","MYBOOKS_USER","MYBOOKS_PASSWORD"]},"permissions":{"network":{"required":true,"scope":"user-configured MYBOOKS_HOST, plus the public https://www.book345.com API used only by the wuming_* tools","protocols":["http","https"]},"filesystem":{"read":"only when uploading: ebook files (book_upload) and mp3/wav samples (tts_clone_upload) at paths the user gives","write":"only tts_clone_audio save_to (.wav, never overwrites)"}}}}
-description: "MyBooks是个人书库管理系统，提供电子书及实体书管理，包括存储、分类、搜索和元数据管理功能。你可以帮助用户：查询书库统计信息和阅读统计,搜索/浏览书籍,获取书籍详情,更新书籍元数据（书名、作者、标签、分类、简介等）,自动联网填充书籍信息,联网搜索元数据候选并按仅信息/仅封面/仅作者及简介等模式套用,调用 EPUB 修复工具精修书籍,发送书籍到邮箱或阅读器设备,上传电子书（可为已有书籍新增或替换格式文件）或通过ISBN添加实体书,管理阅读状态（想读/在读/已读/收藏）,查询/手动更新某本书分格式的阅读时长与进度,按日期补录/修改/删除阅读时间（v4.3.0+）,管理书单（创建/浏览/加书/移书/点赞，v4.3.0+）,查看作者信息和分类信息,导入第三方阅读App的划线与想法（如微信读书，需配合微信读书 skill 读取原始数据）,以及MiMo TTS有声书功能（配置TTS API、EPUB转有声书、查询转换进度、克隆音色与语音提示词管理，需管理员权限）,免凭据的外部元数据检索（无名图书 book345：搜书/榜单/详情/AI导读）,批量编辑多本书的元数据,整库体检与并发考证（缺 ISBN/出版社/出版日期等）,按计划合并写回并复读校验,以及作者名规范化（拆分/清洗/归一，只出计划）等"
+description: "MyBooks是个人书库管理系统，提供电子书及实体书管理，包括存储、分类、搜索和元数据管理功能。你可以帮助用户：查询书库统计信息和阅读统计,搜索/浏览书籍,获取书籍详情,更新书籍元数据（书名、作者、标签、分类、简介等）,自动联网填充书籍信息,联网搜索元数据候选并按仅信息/仅封面/仅作者及简介等模式套用,调用 EPUB 修复工具精修书籍,发送书籍到邮箱或阅读器设备,上传电子书（可为已有书籍新增或替换格式文件）或删除书籍（需二次确认），通过ISBN添加实体书,管理阅读状态（想读/在读/已读/收藏）,查询/手动更新某本书分格式的阅读时长与进度,按日期补录/修改/删除阅读时间（v4.3.0+）,管理书单（创建/浏览/加书/移书/点赞，v4.3.0+）,查看作者信息和分类信息,导入第三方阅读App的划线与想法（如微信读书，需配合微信读书 skill 读取原始数据）,以及MiMo TTS有声书功能（配置TTS API、EPUB转有声书、查询转换进度、克隆音色与语音提示词管理，需管理员权限）,免凭据的外部元数据检索（无名图书 book345：搜书/榜单/详情/AI导读）,批量编辑多本书的元数据,整库体检与并发考证（缺 ISBN/出版社/出版日期等）,按计划合并写回并复读校验,以及作者名规范化（拆分/清洗/归一，只出计划）等"
 ---
 
 # MyBooks
@@ -32,7 +32,7 @@ export MYBOOKS_SSL_VERIFY="false"   # 如服务器使用自签名证书，设为
 
 - **网络访问（必需）**：本 skill 是 MyBooks 服务器的 REST 客户端，除 `wuming_*` 外的所有工具都通过 HTTP(S) 访问**且仅访问**用户自己配置的 `MYBOOKS_HOST`，不连接任何其他地址，无遥测、无第三方回传。
 - **外部网络（仅 `wuming_*`）**：`wuming_search` / `wuming_toplist` / `wuming_recent_hot` / `wuming_detail` / `wuming_guide` / `wuming_tags` 会访问公开站点 `https://www.book345.com/api`；**不携带任何凭据、不上传任何本地数据**，只用于读取公开图书元数据。
-- **会修改数据的工具**：`edit_book`、`set_folder`、`rename_folder`、`push_notes`(`dry_run:false`)、`clear_imported_notes`、`book_fill`、`book_refer_apply`、`epub_fix`、`save_meta_to_file`、`book_upload`（含指定 `book_id` 的替换模式）、`book_add_by_isbn`、`wants`/`favorite`/`reading`/`read_done`、`set_reading_time`、`delete_reading_time`、书单的创建/修改/删除/增删书/点赞、以及全部 `tts_*` 写操作、`batch_edit`(`dry_run:false`)、`library_enrich_apply`(`dry_run:false`)、`library_enrich`(`dry_run:false`)、`book_add_from_wuming`(`auto_add:true`)。`authors_normalize` 与 `library_audit` / `library_research*` 为只读。删除类工具（`delete_booklist`、`delete_reading_time`）脚本内强制 `confirm:true` 两步确认。
+- **会修改数据的工具**：`edit_book`、`set_folder`、`rename_folder`、`push_notes`(`dry_run:false`)、`clear_imported_notes`、`book_fill`、`book_refer_apply`、`epub_fix`、`save_meta_to_file`、`book_upload`（含指定 `book_id` 的替换模式）、`book_delete`、`book_add_by_isbn`、`wants`/`favorite`/`reading`/`read_done`、`set_reading_time`、`delete_reading_time`、书单的创建/修改/删除/增删书/点赞、以及全部 `tts_*` 写操作、`batch_edit`(`dry_run:false`)、`library_enrich_apply`(`dry_run:false`)、`library_enrich`(`dry_run:false`)、`book_add_from_wuming`(`auto_add:true`)。`authors_normalize` 与 `library_audit` / `library_research*` 为只读。删除类工具（`delete_booklist`、`delete_reading_time`、`book_delete`）脚本内强制 `confirm:true` 两步确认。
 - **本地文件读取**：仅 `book_upload`（新建入库，或为已有书籍新增/替换格式文件；限电子书扩展名 epub/mobi/azw/azw3/pdf/txt/lrf/rtf/djvu/docx）和 `tts_clone_upload`（限 mp3/wav，≤7MB）会读取用户明确给出路径的文件并上传到 `MYBOOKS_HOST`；agent **不得**自行挑选文件上传。
 - **本地文件写入**：仅 `tts_clone_audio` 的 `save_to`（必须 `.wav` 结尾，且不覆盖已存在文件）。
 - **凭据**：见下方"认证方式"。
@@ -1158,6 +1158,53 @@ export MYBOOKS_SSL_VERIFY="false"   # 如服务器使用自签名证书，设为
 
 ---
 
+### `book_delete` — 删除书籍
+
+**使用场景**：把一本书连同其电子书文件从书库中删除（不可撤销）
+
+**权限**：需要登录，且账号需有删除权限（`can_delete`）；同时须为管理员或该书籍的所有者
+
+**参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|------|------|------|--------|------|
+| `book_id` | int | ✅ | — | 书籍 ID |
+| `confirm` | bool | ❌ | `false` | 必须为 `true` 才真正删除；不传时只返回该书信息作为确认预览 |
+
+**注意**：删除不可撤销，会一并清除该书的文件与关联数据；两步确认在脚本内强制执行，先向用户展示预览并取得明确同意，再带 `confirm:true` 重试。
+
+**执行脚本**：
+```bash
+# 1) 先看要删的书（不会删除）
+<skill-installation-path>/scripts/mybooks_api.py book_delete '{"book_id":42}'
+
+# 2) 用户明确确认后删除
+<skill-installation-path>/scripts/mybooks_api.py book_delete '{"book_id":42,"confirm":true}'
+```
+
+**响应示例**（确认预览）：
+```json
+{
+  "err": "confirm.required",
+  "msg": "Nothing deleted. Show this book to the user and, only after they explicitly agree, call again with \"confirm\": true.",
+  "book": { "id": 42, "title": "活着", "authors": ["余华"], "available_formats": ["epub"] }
+}
+```
+
+**响应示例**（删除成功）：
+```json
+{ "err": "ok", "msg": "删除成功" }
+```
+
+**常见错误**：
+| `err` 值 | 含义 |
+|----------|------|
+| `"not_found"` | `book_id` 对应的书籍不存在 |
+| `"permission"` | 无删除权限，或不是管理员也不是该书籍的所有者 |
+| `"fail"` | 删除失败，需查看服务端日志 |
+
+---
+
 ### `book_add_by_isbn` — 通过 ISBN 添加实体书
 
 **使用场景**：
@@ -2254,6 +2301,9 @@ export MYBOOKS_SSL_VERIFY="false"   # 如服务器使用自签名证书，设为
 │   → book_upload（电子书文件；带 book_id 可给已有书籍新增/替换格式文件）
 │   → book_add_by_isbn（实体书 ISBN）
 │
+├─ "把这本书从书库里删掉" / "删除这本书"
+│   → 先 search_books 确认 book_id → book_delete（先预览，用户明确同意后再传 confirm:true）
+│
 ├─ "这本书想读" / "加入待读清单"
 │   → wants
 │
@@ -2360,6 +2410,7 @@ MiMo TTS 类型（`api_type=chat_completions`）内置 9 个预置音色：
 | `"plugin.no_cover"` | 该候选没有封面（`only_cover` 模式） | 换有封面的候选，或改用 `full` |
 | `"plugin.fail"` | 拉取图书信息异常 | 稍后重试 |
 | `"format.already_exists"` | 该书已有该格式文件（`book_upload` 未带 `force`） | 先向用户确认是否替换，确认后带 `force:true` 重试 |
+| `"not_found"` | `book_delete` 找不到该书 | 用 `search_books` 重新确认 book_id |
 | `"task.not_found"` | 还没启动过 EPUB 修复任务 | 先调用 `epub_fix`，再查 `epub_fix_progress` |
 | `"connection.failed"` | 无法连接到设备 | 检查设备 IP 和 WiFi 接收功能是否开启 |
 | `"format.not_supported"` | 书籍没有 epub/azw3/pdf 格式 | 提示用户该书无法同步元数据到文件 |
@@ -2391,3 +2442,4 @@ MiMo TTS 类型（`api_type=chat_completions`）内置 9 个预置音色：
 16. **TTS 提示词存储**：提示词保存在服务端 `voice_prompts.json`，跨浏览器共享，不依赖本地存储。
 17. **TTS API Key 加密**：API Key 经 PBKDF2-SHA256 + 流加密保存，密钥文件权限 0o600。
 18. **TTS 模型锁定**：MiMo TTS 类型下模型 ID 固定为 `mimo-v2.5-tts`，不可修改；`audio_speech` 和 `custom` 类型可自由修改。
+19. **删除书籍不可撤销**：`book_delete` 会连同电子书文件与关联数据一起删除；先展示预览确认，取得用户明确同意后再带 `confirm:true` 执行。
