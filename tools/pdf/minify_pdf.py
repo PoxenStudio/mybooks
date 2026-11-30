@@ -64,6 +64,7 @@ PDF 页面渲染、图像处理与压缩工具。
 import argparse
 import io
 import math
+import re
 import shutil
 import struct
 import subprocess
@@ -464,6 +465,8 @@ def parse_args() -> argparse.Namespace:
         default=None,
         help="In --gray mode, pixels above this brightness (0-255) are set to white.",
     )
+    # 让 --skip-pages -1,-2 这类逗号分隔的负数页码被识别为取值而非选项。
+    parser._negative_number_matcher = re.compile(r"^-\d+(,\s*-?\d+)*$")
     return parser.parse_args()
 
 
