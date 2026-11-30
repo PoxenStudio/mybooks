@@ -12,6 +12,7 @@ from webserver.i18n import _
 
 from webserver import loader
 from webserver.services import AsyncService
+from webserver.services.email_import_lib import split_host_port
 
 CONF = loader.get_settings()
 MAIL_SENDING_INTERVAL = 15 * 60  # 15 minutes
@@ -175,13 +176,11 @@ class MailService(AsyncService):
     def do_send_mail(self, sender, to, subject, body, attachment_data=None, attachment_name=None, **kwargs):
         from calibre.utils.smtp import sendmail
 
-        smtp_port = 465
+        smtp_port = int(kwargs.get("port") or CONF.get("smtp_port", 465) or 465)
         relay = kwargs.get("relay", CONF.get("smtp_server", ""))
-        if relay and ":" in relay:
-            host, _, port = relay.rpartition(":")
-            if port.isdigit() and (not relay.startswith("[") or host.endswith("]")):
-                relay = host
-                smtp_port = int(port)
+        if relay:
+            # 兼容旧配置把端口写在 smtp_server 里；新设置页已拆成独立端口。
+            relay, smtp_port = split_host_port(relay, smtp_port)
         username = kwargs.get("username", CONF["smtp_username"])
         password = kwargs.get("password", CONF["smtp_password"])
         enc = kwargs.get("encryption", CONF["smtp_encryption"])

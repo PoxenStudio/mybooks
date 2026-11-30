@@ -250,8 +250,7 @@ settings = {
     "ENABLE_EMAIL_IMPORT": False,
     "EMAIL_IMPORT_IMAP_SERVER": "",
     "EMAIL_IMPORT_IMAP_PORT": 993,
-    "EMAIL_IMPORT_IMAP_SSL": True,
-    "EMAIL_IMPORT_FOLDER": "INBOX",
+    "EMAIL_IMPORT_IMAP_SECURITY": "SSL",
     "EMAIL_IMPORT_POLL_INTERVAL": 300,
     "EMAIL_IMPORT_EXT_WHITELIST": ["epub", "pdf", "mobi", "azw3", "azw", "txt"],
     # 单附件 100MB、单轮 20 封、待审 200 条不在设置页开放；
@@ -296,6 +295,7 @@ settings = {
 
     # See: http://service.mail.qq.com/cgi-bin/help?subtype=1&&no=1001256&&id=28
     'smtp_server'       : "smtp.126.com",
+    'smtp_port'         : 465,
     'smtp_encryption'   : "TLS",
     'smtp_username'     : "sender@126.com",
     'smtp_password'     : "password",

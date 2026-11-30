@@ -100,6 +100,28 @@ class ImapHostTest(unittest.TestCase):
         self.assertEqual(lib.derive_imap_server("imaps://imap.qq.com:993/INBOX"), "imap.qq.com")
         self.assertEqual(lib.derive_imap_server(""), "")
 
+    def test_parse_server_address(self):
+        self.assertEqual(
+            lib.parse_server_address("imap.qq.com:993"), ("imap.qq.com", 993)
+        )
+        self.assertEqual(
+            lib.parse_server_address("imaps://imap.qq.com:993/INBOX"),
+            ("imap.qq.com", 993),
+        )
+        self.assertEqual(
+            lib.parse_server_address("smtp.qq.com:465"), ("imap.qq.com", 465)
+        )
+        self.assertEqual(
+            lib.parse_server_address("imap.qq.com", 143), ("imap.qq.com", 143)
+        )
+        self.assertEqual(
+            lib.parse_server_address("[2001:db8::1]:993"), ("2001:db8::1", 993)
+        )
+        self.assertEqual(
+            lib.parse_server_address("imap.qq.com：993"), ("imap.qq.com", 993)
+        )
+        self.assertEqual(lib.parse_server_address(""), ("", 993))
+
     def test_mailbox_key(self):
         self.assertEqual(
             lib.mailbox_key("imap.qq.com:993", "a@b.c", "INBOX"),

@@ -223,6 +223,16 @@ class EmailImportServiceTest(unittest.TestCase):
         self.assertEqual(cfg["max_per_message"], 50)
         self.assertEqual(cfg["max_per_cycle"], 20)
         self.assertEqual(cfg["max_pending"], 200)
+        self.assertTrue(cfg["ssl"])
+        self.assertFalse(cfg["starttls"])
+
+    def test_config_imap_tls_uses_starttls_and_server_port(self):
+        CONF["EMAIL_IMPORT_IMAP_SERVER"] = "imap.example.com:143"
+        CONF["EMAIL_IMPORT_IMAP_SECURITY"] = "TLS"
+        cfg = self.svc._config()
+        self.assertEqual((cfg["host"], cfg["port"]), ("imap.example.com", 143))
+        self.assertFalse(cfg["ssl"])
+        self.assertTrue(cfg["starttls"])
 
     def test_config_does_not_fall_back_to_smtp_host(self):
         CONF["EMAIL_IMPORT_IMAP_SERVER"] = ""

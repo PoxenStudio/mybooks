@@ -28,7 +28,7 @@ from webserver.services.email_import_lib import (
     as_bool,
     clamp_int,
     contains_control_chars,
-    derive_imap_server,
+    parse_server_address,
 )
 
 CONF = loader.get_settings()
@@ -346,8 +346,13 @@ def _secret(value, limit=4096):
     return str(value)[:limit]
 
 
-def _test_imap_connection(host, port, use_ssl, username, password, folder, require_public=False):
-    client = ImapClient(host, port, use_ssl, timeout=15)
+def _test_imap_connection(
+    host, port, use_ssl, username, password, folder,
+    require_public=False, starttls=False,
+):
+    client = ImapClient(
+        host, port, use_ssl, timeout=15, starttls=starttls
+    )
     # imaplib 的 socket timeout 是单次 recv 超时，慢速滴流服务器可以拖住线程；
     # 用看门狗在墙钟上限处强制断 socket，保证信号量最终能释放。
     watchdog = threading.Timer(40, client.abort)
@@ -394,25 +399,46 @@ class EmailImportTest(BaseHandler):
         if not isinstance(data, dict):
             return {"err": "params.invalid", "msg": _("参数错误")}
 
-        configured_host = derive_imap_server(CONF.get("EMAIL_IMPORT_IMAP_SERVER", ""))
-        requested_host = derive_imap_server(_text(data.get("imap_server")))
+        fallback_port = clamp_int(CONF.get("EMAIL_IMPORT_IMAP_PORT", 993), 993, 1, 65535)
+        configured_host, configured_port = parse_server_address(
+            CONF.get("EMAIL_IMPORT_IMAP_SERVER", ""), fallback_port
+        )
+        requested_host, requested_port = parse_server_address(
+            _text(data.get("imap_server")), fallback_port
+        )
         host = requested_host or configured_host
         if not host:
             return {"err": "params.invalid", "msg": _("请先填写 IMAP 服务器")}
 
-        saved_port = clamp_int(CONF.get("EMAIL_IMPORT_IMAP_PORT", 993), 993, 1, 65535)
         explicit_port = data.get("imap_port") if "imap_port" in data else None
-        if explicit_port in (None, ""):
-            port = saved_port
+        if explicit_port not in (None, ""):
+            port = clamp_int(explicit_port, requested_port, 1, 65535)
         else:
-            port = clamp_int(explicit_port, saved_port, 1, 65535)
+            port = clamp_int(
+                requested_port if requested_host else configured_port,
+                fallback_port,
+                1,
+                65535,
+            )
 
-        saved_ssl = as_bool(CONF.get("EMAIL_IMPORT_IMAP_SSL", True), True)
-        explicit_ssl = data.get("imap_ssl") if "imap_ssl" in data else None
-        if explicit_ssl is None:
-            use_ssl = saved_ssl
+        saved_security = str(
+            CONF.get("EMAIL_IMPORT_IMAP_SECURITY", "SSL") or "SSL"
+        ).strip().upper()
+        saved_starttls = saved_security == "TLS"
+        saved_ssl = not saved_starttls
+        requested_security = _text(data.get("imap_security")).strip().upper()
+        if requested_security in ("SSL", "TLS"):
+            use_ssl = requested_security == "SSL"
+            starttls = requested_security == "TLS"
+        elif "imap_ssl" in data:
+            use_ssl = as_bool(data.get("imap_ssl"), saved_ssl)
+            starttls = False
+        elif "imap_starttls" in data:
+            starttls = as_bool(data.get("imap_starttls"), saved_starttls)
+            use_ssl = False if starttls else saved_ssl
         else:
-            use_ssl = as_bool(explicit_ssl, saved_ssl)
+            use_ssl = saved_ssl
+            starttls = saved_starttls
 
         # 固定复用 SMTP 发件账号；只有目标与已保存 IMAP 配置一致时，
         # 才允许回退到服务端保存的 SMTP 凭据，避免把密码发给任意主机。
@@ -425,14 +451,15 @@ class EmailImportTest(BaseHandler):
             return {"err": "params.invalid", "msg": _("服务器地址包含非法字符")}
         target_is_saved = bool(configured_host) and all((
             host == configured_host,
-            port == saved_port,
+            port == configured_port,
             use_ssl == saved_ssl,
+            starttls == saved_starttls,
         ))
         if not username or not password:
             if not target_is_saved:
                 return {
                     "err": "params.invalid",
-                    "msg": _("指定其他服务器时，请同时填写 SMTP 账号和密码"),
+                    "msg": _("指定其他服务器时，请同时填写 SMTP/IMAP 账号和密码"),
                 }
             username = saved_user
             password = saved_password
@@ -440,7 +467,7 @@ class EmailImportTest(BaseHandler):
         if not username or not password:
             return {
                 "err": "params.invalid",
-                "msg": _("请先填写 SMTP 账号和密码（IMAP 将复用该账号）"),
+                "msg": _("请先填写 SMTP/IMAP 账号和密码"),
             }
         if contains_control_chars(username):
             return {"err": "params.invalid", "msg": _("用户名包含非法字符")}
@@ -456,11 +483,7 @@ class EmailImportTest(BaseHandler):
                 "msg": _("测试连接仅允许已保存的服务器或公网地址"),
             }
 
-        folder = _text(data.get("folder"))
-        if not folder:
-            folder = _text(CONF.get("EMAIL_IMPORT_FOLDER", "INBOX")) or "INBOX"
-        if contains_control_chars(folder):
-            return {"err": "params.invalid", "msg": _("邮箱文件夹包含非法字符")}
+        folder = "INBOX"
 
         semaphore = _TEST_SEMAPHORE
         if not semaphore.acquire(blocking=False):
@@ -480,6 +503,7 @@ class EmailImportTest(BaseHandler):
                 password,
                 folder,
                 require_public,
+                starttls,
             )
         except Exception:
             semaphore.release()

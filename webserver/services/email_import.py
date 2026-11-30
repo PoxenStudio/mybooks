@@ -26,7 +26,6 @@ from webserver.services.email_import_lib import (
     as_bool,
     clamp_int,
     contains_control_chars,
-    derive_imap_server,
     extract_attachments,
     is_auto_reply_or_dsn,
     is_within_dir,
@@ -34,6 +33,7 @@ from webserver.services.email_import_lib import (
     normalize_ext_whitelist,
     parse_mail_bytes,
     parse_message_meta,
+    parse_server_address,
 )
 
 CONF = loader.get_settings()
@@ -178,10 +178,11 @@ class _TrackedIMAP4SSL(imaplib.IMAP4_SSL):
 class ImapClient:
     """imaplib 的薄封装，方便单测注入 Fake。"""
 
-    def __init__(self, host, port, use_ssl=True, timeout=30):
+    def __init__(self, host, port, use_ssl=True, timeout=30, starttls=False):
         self.host = host
         self.port = int(port)
         self.use_ssl = bool(use_ssl)
+        self.starttls = bool(starttls)
         self.timeout = timeout
         self.conn = None
         self._holder = {"sock": None}
@@ -195,6 +196,10 @@ class ImapClient:
             self.conn = _TrackedIMAP4(
                 self.host, self.port, timeout=self.timeout, holder=self._holder
             )
+            if self.starttls:
+                # IMAP 的 TLS 对应 STARTTLS：先明文连 143，再升级加密。
+                self.conn.starttls()
+                self._holder["sock"] = getattr(self.conn, "sock", None)
 
     def login(self, username, password):
         if contains_control_chars(username):
@@ -547,14 +552,20 @@ class EmailImportService(AsyncService):
         # 固定复用 SMTP 发件账号，不再提供独立 IMAP 账号开关。
         username = CONF.get("smtp_username", "") or ""
         password = CONF.get("smtp_password", "") or ""
-        host = derive_imap_server(CONF.get("EMAIL_IMPORT_IMAP_SERVER", ""))
+        fallback_port = clamp_int(CONF.get("EMAIL_IMPORT_IMAP_PORT", 993), 993, 1, 65535)
+        host, port = parse_server_address(
+            CONF.get("EMAIL_IMPORT_IMAP_SERVER", ""), fallback_port
+        )
+        security = str(CONF.get("EMAIL_IMPORT_IMAP_SECURITY", "SSL") or "SSL").strip().upper()
+        starttls = security == "TLS"
         return {
             "host": host,
-            "port": clamp_int(CONF.get("EMAIL_IMPORT_IMAP_PORT", 993), 993, 1, 65535),
-            "ssl": as_bool(CONF.get("EMAIL_IMPORT_IMAP_SSL", True), True),
+            "port": clamp_int(port, fallback_port, 1, 65535),
+            "ssl": not starttls,
+            "starttls": starttls,
             "username": str(username).strip(),
             "password": str(password),
-            "folder": str(CONF.get("EMAIL_IMPORT_FOLDER", "INBOX") or "INBOX").strip() or "INBOX",
+            "folder": "INBOX",
             "ext": normalize_ext_whitelist(CONF.get("EMAIL_IMPORT_EXT_WHITELIST", [])),
             "max_size_mb": clamp_int(CONF.get("EMAIL_IMPORT_MAX_SIZE_MB", 100), 100, 1, 4096),
             "max_per_message": clamp_int(CONF.get("EMAIL_IMPORT_MAX_PER_MESSAGE", 50), 50, 1, 100),
@@ -568,7 +579,12 @@ class EmailImportService(AsyncService):
         }
 
     def _build_client(self, cfg):
-        return ImapClient(cfg["host"], cfg["port"], cfg["ssl"])
+        return ImapClient(
+            cfg["host"],
+            cfg["port"],
+            cfg["ssl"],
+            starttls=cfg.get("starttls", False),
+        )
 
     @staticmethod
     def public_config():
@@ -578,6 +594,7 @@ class EmailImportService(AsyncService):
             "host": cfg["host"],
             "port": cfg["port"],
             "ssl": cfg["ssl"],
+            "starttls": cfg["starttls"],
             "folder": cfg["folder"],
             "interval": cfg["interval"],
             "after_process": cfg["after_process"],
@@ -596,7 +613,7 @@ class EmailImportService(AsyncService):
             return
         if not cfg["username"] or not cfg["password"]:
             EmailImportService._last_error = _(
-                "请先在邮件服务中配置 SMTP 账号（IMAP 将复用该账号）"
+                "请先在邮件服务中配置 SMTP/IMAP 账号"
             )
             EmailImportService._poll_failures += 1
             self._schedule_next_poll(cfg, failed=True)

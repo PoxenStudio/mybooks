@@ -48,10 +48,11 @@ class FakeHandler(object):
 
 class FakeImapClient(object):
 
-    def __init__(self, host, port, use_ssl=True, timeout=30):
+    def __init__(self, host, port, use_ssl=True, timeout=30, starttls=False):
         self.host = host
         self.port = port
         self.use_ssl = use_ssl
+        self.starttls = starttls
 
     def connect(self):
         pass
@@ -85,8 +86,8 @@ class RecordingImapClient(FakeImapClient):
 
     instances = []
 
-    def __init__(self, host, port, use_ssl=True, timeout=30):
-        FakeImapClient.__init__(self, host, port, use_ssl, timeout)
+    def __init__(self, host, port, use_ssl=True, timeout=30, starttls=False):
+        FakeImapClient.__init__(self, host, port, use_ssl, timeout, starttls)
         self.login_args = None
         RecordingImapClient.instances.append(self)
 
@@ -185,6 +186,29 @@ class EmailImportHandlerPermissionTest(unittest.TestCase):
         self.assertEqual(rsp["err"], "ok")
         self.assertEqual(rsp["uidvalidity"], 123)
 
+    def test_test_endpoint_imap_tls_uses_starttls_and_server_port(self):
+        handler = FakeHandler(
+            login=True,
+            admin=False,
+            body={
+                "imap_server": "imap.example.com:143",
+                "imap_security": "TLS",
+                "smtp_username": "user@example.com",
+                "smtp_password": "secret",
+            },
+        )
+        RecordingImapClient.instances = []
+        with mock.patch.object(
+            handler_module, "_is_public_host", mock.AsyncMock(return_value=True)
+        ), mock.patch.object(handler_module, "ImapClient", RecordingImapClient):
+            rsp = run(handler, handler_module.EmailImportTest.post)
+
+        self.assertEqual(rsp["err"], "ok")
+        client = RecordingImapClient.instances[0]
+        self.assertEqual((client.host, client.port), ("imap.example.com", 143))
+        self.assertFalse(client.use_ssl)
+        self.assertTrue(client.starttls)
+
     def test_test_endpoint_rejects_new_host_without_credentials(self):
         handler = FakeHandler(
             login=True,
@@ -198,7 +222,6 @@ class EmailImportHandlerPermissionTest(unittest.TestCase):
 
     def test_test_endpoint_rejects_imap_command_injection(self):
         for field, value in (
-            ("folder", "INBOX\r\nA1 DELETE Archive"),
             ("smtp_username", "user\r\nA1 DELETE Archive"),
             ("smtp_password", "secret\r\nA1 DELETE Archive"),
             ("imap_server", "imap.example.com\r\nA1 DELETE Archive"),
@@ -209,7 +232,6 @@ class EmailImportHandlerPermissionTest(unittest.TestCase):
                 "imap_ssl": True,
                 "smtp_username": "user@example.com",
                 "smtp_password": "secret",
-                "folder": "INBOX",
             }
             body[field] = value
             handler = FakeHandler(login=True, admin=False, body=body)
@@ -369,7 +391,7 @@ class EmailImportHandlerPermissionTest(unittest.TestCase):
         saved = {
             "EMAIL_IMPORT_IMAP_SERVER": "imap.example.com",
             "EMAIL_IMPORT_IMAP_PORT": 993,
-            "EMAIL_IMPORT_IMAP_SSL": True,
+            "EMAIL_IMPORT_IMAP_SECURITY": "SSL",
             "smtp_username": "saved@example.com",
             "smtp_password": "saved-secret",
         }
@@ -394,7 +416,7 @@ class EmailImportHandlerPermissionTest(unittest.TestCase):
         saved = {
             "EMAIL_IMPORT_IMAP_SERVER": "imap.example.com",
             "EMAIL_IMPORT_IMAP_PORT": 993,
-            "EMAIL_IMPORT_IMAP_SSL": True,
+            "EMAIL_IMPORT_IMAP_SECURITY": "SSL",
             "smtp_username": "saved@example.com",
             "smtp_password": "saved-secret",
         }
@@ -415,7 +437,7 @@ class EmailImportHandlerPermissionTest(unittest.TestCase):
         saved = {
             "EMAIL_IMPORT_IMAP_SERVER": "imap.example.com",
             "EMAIL_IMPORT_IMAP_PORT": 993,
-            "EMAIL_IMPORT_IMAP_SSL": True,
+            "EMAIL_IMPORT_IMAP_SECURITY": "SSL",
             "smtp_username": "saved@example.com",
             "smtp_password": "saved-secret",
         }
@@ -444,7 +466,7 @@ class EmailImportHandlerPermissionTest(unittest.TestCase):
         saved = {
             "EMAIL_IMPORT_IMAP_SERVER": "imap.example.com",
             "EMAIL_IMPORT_IMAP_PORT": 993,
-            "EMAIL_IMPORT_IMAP_SSL": True,
+            "EMAIL_IMPORT_IMAP_SECURITY": "SSL",
             "smtp_username": "",
             "smtp_password": "",
         }
@@ -465,7 +487,7 @@ class EmailImportHandlerPermissionTest(unittest.TestCase):
         saved = {
             "EMAIL_IMPORT_IMAP_SERVER": "imap.example.com",
             "EMAIL_IMPORT_IMAP_PORT": 993,
-            "EMAIL_IMPORT_IMAP_SSL": True,
+            "EMAIL_IMPORT_IMAP_SECURITY": "SSL",
             "smtp_username": "saved@example.com",
             "smtp_password": "saved-secret",
         }
@@ -486,7 +508,7 @@ class EmailImportHandlerPermissionTest(unittest.TestCase):
         saved = {
             "EMAIL_IMPORT_IMAP_SERVER": "imap.example.com",
             "EMAIL_IMPORT_IMAP_PORT": 993,
-            "EMAIL_IMPORT_IMAP_SSL": True,
+            "EMAIL_IMPORT_IMAP_SECURITY": "SSL",
             "smtp_username": "saved@example.com",
             "smtp_password": "saved-secret",
         }
