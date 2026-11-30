@@ -44,7 +44,12 @@ from webserver.services.book_review_service import BookReviewService
 from webserver.base.formatter import SimpleBookFormatter
 from webserver.base import modules as feature_modules
 from webserver.base.setting_saver import ADMIN_SETTING_KEYS, EMAIL_IMPORT_SETTING_KEYS, SettingsSaver
-from webserver.services.email_import_lib import as_bool, clamp_int, normalize_ext_whitelist
+from webserver.services.email_import_lib import (
+    as_bool,
+    clamp_int,
+    normalize_ext_whitelist,
+    split_host_port,
+)
 from webserver.base.homepage import get_homepage_config, normalize_homepage
 from webserver.base.sidebar import SIDEBAR_DEFAULT_ITEMS, SIDEBAR_ITEMS_MIGRATED_KEY, get_sidebar_items
 from webserver.base.trash_manager import TrashManager
@@ -403,6 +408,7 @@ class AdminTestMail(BaseHandler):
     def post(self):
         mail_enc = self.get_argument("smtp_encryption")
         mail_server = self.get_argument("smtp_server")
+        mail_port = self.get_argument("smtp_port", None)
         mail_username = self.get_argument("smtp_username")
         mail_password = self.get_argument("smtp_password")
 
@@ -418,6 +424,7 @@ class AdminTestMail(BaseHandler):
                 mail_subject,
                 mail_body,
                 relay=mail_server,
+                port=mail_port,
                 username=mail_username,
                 password=mail_password,
                 encryption=mail_enc,
@@ -523,6 +530,17 @@ class AdminSettings(BaseHandler):
             },
         ]
         settings = dict(CONF)
+        # 旧配置可能把端口写在服务器地址里（甚至用中文冒号）。设置页统一拆成
+        # 「地址 + 端口」两个输入框；这里只改返回副本，保存时再落盘。
+        for host_key, port_key, default_port in (
+            ("smtp_server", "smtp_port", 465),
+            ("EMAIL_IMPORT_IMAP_SERVER", "EMAIL_IMPORT_IMAP_PORT", 993),
+        ):
+            host, port = split_host_port(
+                settings.get(host_key), settings.get(port_key, default_port) or default_port
+            )
+            settings[host_key] = host
+            settings[port_key] = clamp_int(port, default_port, 1, 65535)
         settings["HOMEPAGE_CONFIG"] = homepage_config
         # 与 /user/info 同一套读取期归一化：迁移标记未置位时，升级前保存过的旧默认列表
         # 缺 authors/friends/booklists，设置页必须显示补齐后的结果，否则管理员一保存就把
@@ -609,9 +627,24 @@ class AdminSettings(BaseHandler):
                 args["EMAIL_IMPORT_EXT_WHITELIST"],
                 CONF.get("EMAIL_IMPORT_EXT_WHITELIST", []),
             )
+        # SMTP/IMAP 端口从地址字段迁移到独立端口字段；旧值可能带中英文冒号。
+        args.setdefault("smtp_port", CONF.get("smtp_port", 465))
+        if "smtp_server" in args:
+            _smtp_host, _smtp_port = split_host_port(
+                args.get("smtp_server"), args.get("smtp_port", 465)
+            )
+            args["smtp_server"] = _smtp_host
+            args["smtp_port"] = _smtp_port
+        args["smtp_port"] = clamp_int(args.get("smtp_port", 465), 465, 1, 65535)
+        _imap_host, _imap_port = split_host_port(
+            args.get("EMAIL_IMPORT_IMAP_SERVER"),
+            args.get("EMAIL_IMPORT_IMAP_PORT", 993),
+        )
+        args["EMAIL_IMPORT_IMAP_SERVER"] = _imap_host
+        args["EMAIL_IMPORT_IMAP_PORT"] = clamp_int(_imap_port, 993, 1, 65535)
         for _email_key, _email_default, _email_min, _email_max in (
-            ("EMAIL_IMPORT_IMAP_PORT", 993, 1, 65535),
             ("EMAIL_IMPORT_POLL_INTERVAL", 300, 60, 86400),
+            ("EMAIL_IMPORT_MAX_SIZE_MB", 100, 1, 4096),
             ("EMAIL_IMPORT_MAX_PER_MESSAGE", 50, 1, 100),
             ("EMAIL_IMPORT_MAX_QUARANTINE_MB", 2048, 1, 1048576),
             ("EMAIL_IMPORT_RETENTION_DAYS", 7, 1, 365),
@@ -620,14 +653,17 @@ class AdminSettings(BaseHandler):
                 args[_email_key] = clamp_int(
                     args[_email_key], _email_default, _email_min, _email_max
                 )
-        for _email_key in ("ENABLE_EMAIL_IMPORT", "EMAIL_IMPORT_IMAP_SSL"):
-            if _email_key in args:
-                args[_email_key] = as_bool(args[_email_key])
+        if "ENABLE_EMAIL_IMPORT" in args:
+            args["ENABLE_EMAIL_IMPORT"] = as_bool(args["ENABLE_EMAIL_IMPORT"])
+        if "EMAIL_IMPORT_IMAP_SECURITY" in args:
+            security = str(args["EMAIL_IMPORT_IMAP_SECURITY"] or "").strip().upper()
+            args["EMAIL_IMPORT_IMAP_SECURITY"] = (
+                "TLS" if security == "TLS" else "SSL"
+            )
         if args.get("EMAIL_IMPORT_AFTER_PROCESS") not in ("mark_read", "move", "keep"):
             args["EMAIL_IMPORT_AFTER_PROCESS"] = "mark_read"
         for _email_key in (
             "EMAIL_IMPORT_IMAP_SERVER",
-            "EMAIL_IMPORT_FOLDER",
             "EMAIL_IMPORT_MOVE_FOLDER",
         ):
             if _email_key in args:

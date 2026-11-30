@@ -478,6 +478,10 @@
   content: "\F01A4";
 }
 
+.mdi-database::before {
+  content: "\F01BC";
+}
+
 .mdi-database-outline::before {
   content: "\F1632";
 }
@@ -900,10 +904,6 @@
 
 .mdi-notebook::before {
   content: "\F082E";
-}
-
-.mdi-numeric::before {
-  content: "\F03A0";
 }
 
 .mdi-open-in-new::before {

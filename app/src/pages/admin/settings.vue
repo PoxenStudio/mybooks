@@ -243,6 +243,18 @@
                   </v-row>
                 </div>
               </div>
+              <v-btn
+                v-else-if="f.type === 'action'"
+                :key="f.key + '-action'"
+                color="primary"
+                rounded
+                class="settings-inline-action"
+                :loading="f.action === 'testMailService' && mailTestLoading"
+                :disabled="f.action === 'testMailService' && mailTestLoading"
+                @click="run(f.action)"
+              >
+                <v-icon left>{{ f.icon }}</v-icon>{{ $t(f.label) }}
+              </v-btn>
               <div
                 v-else-if="f.type === 'subtitle'"
                 :key="f.key + '-subtitle'"
@@ -368,6 +380,32 @@
                 v-model="settings[f.key]"
                 class="ml-12"
               ></scan-ignore-dirs-editor>
+              <div
+                v-else-if="f.type === 'address_port'"
+                :key="f.key + '-address-port'"
+                class="settings-address-port"
+              >
+                <v-text-field
+                  v-model="settings[f.key]"
+                  :label="$t(f.label)"
+                  type="text"
+                  :hint="f.hint ? $t(f.hint) : undefined"
+                  :persistent-hint="!!f.hint"
+                  class="settings-address-input"
+                >
+                  <template v-if="f.icon" v-slot:prepend>
+                    <v-icon :color="f.color">{{ f.icon }}</v-icon>
+                  </template>
+                </v-text-field>
+                <v-text-field
+                  v-model.number="settings[f.portKey]"
+                  :label="$t(f.portLabel)"
+                  type="number"
+                  min="1"
+                  max="65535"
+                  class="settings-port-input"
+                ></v-text-field>
+              </div>
               <v-text-field
                 v-else-if="f.type === 'number'"
                 v-model.number="settings[f.key]"
@@ -401,6 +439,7 @@
               <v-btn
                 :key="b.label"
                 color="primary"
+                rounded
                 :loading="b.action === 'testMailService' && mailTestLoading"
                 :disabled="b.action === 'testMailService' && mailTestLoading"
                 @click="run(b.action)"
@@ -2709,8 +2748,22 @@ export default {
             title: "settings.email_service",
             desc: "settings.email_service_description",
             fields: [
-              { icon: "mdi-email", key: "smtp_server", label: "settings.smtp_server" },
-              { icon: "mdi-server", key: "EMAIL_IMPORT_IMAP_SERVER", label: "settings.email_import_imap_server" },
+              {
+                icon: "mdi-email",
+                key: "smtp_server",
+                label: "settings.smtp_server",
+                type: "address_port",
+                portKey: "smtp_port",
+                portLabel: "settings.smtp_port",
+              },
+              {
+                icon: "mdi-server",
+                key: "EMAIL_IMPORT_IMAP_SERVER",
+                label: "settings.email_import_imap_server",
+                type: "address_port",
+                portKey: "EMAIL_IMPORT_IMAP_PORT",
+                portLabel: "settings.email_import_imap_port",
+              },
               {
                 icon: "mdi-account",
                 key: "smtp_username",
@@ -2726,10 +2779,29 @@ export default {
                 key: "smtp_encryption",
                 label: "settings.smtp_encryption",
                 type: "select",
+                half: true,
                 items: [
                   { text: "SSL", value: "SSL" },
                   { text: "TLS", value: "TLS" },
                 ],
+              },
+              {
+                icon: "mdi-information",
+                key: "EMAIL_IMPORT_IMAP_SECURITY",
+                label: "settings.email_import_imap_security",
+                type: "select",
+                half: true,
+                items: [
+                  { text: "SSL", value: "SSL" },
+                  { text: "TLS", value: "TLS" },
+                ],
+              },
+              {
+                type: "action",
+                key: "test_mail_action",
+                icon: "mdi-email",
+                label: "settings.test_mail_service",
+                action: "testMailService",
               },
               {
                 type: "subtitle",
@@ -2744,14 +2816,6 @@ export default {
                 label: "settings.enable_email_import",
                 type: "checkbox",
               },
-              { icon: "mdi-numeric", key: "EMAIL_IMPORT_IMAP_PORT", label: "settings.email_import_imap_port", type: "number" },
-              {
-                icon: "mdi-lock",
-                key: "EMAIL_IMPORT_IMAP_SSL",
-                label: "settings.email_import_imap_ssl",
-                type: "checkbox",
-              },
-              { icon: "mdi-folder", key: "EMAIL_IMPORT_FOLDER", label: "settings.email_import_folder" },
               { icon: "mdi-timer-sand", key: "EMAIL_IMPORT_POLL_INTERVAL", label: "settings.email_import_poll_interval", type: "number" },
               {
                 icon: "mdi-file",
@@ -2759,6 +2823,7 @@ export default {
                 label: "settings.email_import_ext_whitelist",
                 type: "textarea",
               },
+              { icon: "mdi-database", key: "EMAIL_IMPORT_MAX_SIZE_MB", label: "settings.email_import_max_size", type: "number" },
               { icon: "mdi-paperclip", key: "EMAIL_IMPORT_MAX_PER_MESSAGE", label: "settings.email_import_max_per_message", type: "number" },
               { icon: "mdi-harddisk", key: "EMAIL_IMPORT_MAX_QUARANTINE_MB", label: "settings.email_import_max_quarantine", type: "number" },
               { icon: "mdi-calendar-remove", key: "EMAIL_IMPORT_RETENTION_DAYS", label: "settings.email_import_retention_days", type: "number" },
@@ -2774,10 +2839,6 @@ export default {
                 ],
               },
               { icon: "mdi-folder-move", key: "EMAIL_IMPORT_MOVE_FOLDER", label: "settings.email_import_move_folder" },
-            ],
-            actions: [
-              { icon: "mdi-email-send", label: "settings.test_mail_service", action: "testMailService" },
-              { icon: "mdi-sync", label: "settings.email_import_check", action: "checkEmailImport" },
             ],
           },
           {
@@ -4090,6 +4151,7 @@ export default {
     requestTestEmail() {
       const data = new URLSearchParams();
       data.append("smtp_server", this.settings["smtp_server"] || "");
+      data.append("smtp_port", this.settings["smtp_port"] || 465);
       data.append("smtp_username", this.settings["smtp_username"] || "");
       data.append("smtp_password", this.settings["smtp_password"] || "");
       data.append("smtp_encryption", this.settings["smtp_encryption"] || "");
@@ -4105,8 +4167,7 @@ export default {
         body: JSON.stringify({
           imap_server: s["EMAIL_IMPORT_IMAP_SERVER"] || "",
           imap_port: s["EMAIL_IMPORT_IMAP_PORT"] || 993,
-          imap_ssl: settingBool(s["EMAIL_IMPORT_IMAP_SSL"], true),
-          folder: s["EMAIL_IMPORT_FOLDER"] || "INBOX",
+          imap_security: s["EMAIL_IMPORT_IMAP_SECURITY"] || "SSL",
           smtp_username: s["smtp_username"] || "",
           smtp_password: s["smtp_password"] || "",
         }),
@@ -4175,23 +4236,6 @@ export default {
         })
         .finally(() => {
           this.mailTestLoading = false;
-        });
-    },
-    checkEmailImport: function () {
-      this.$backend("/admin/email-import/check", {
-        method: "POST",
-        body: "{}",
-      })
-        .then((rsp) => {
-          if (rsp.err != "ok") {
-            this.$alert("error", rsp.msg);
-          } else {
-            this.$alert("success", rsp.msg);
-          }
-        })
-        .catch((err) => {
-          const text = typeof err === "string" ? err : err && err.message;
-          this.$alert("error", text || this.$t("settings.test_mail_failed"));
         });
     },
     run: function (func) {
@@ -4580,6 +4624,32 @@ export default {
   grid-template-columns: 1fr 1fr;
   column-gap: 16px;
   align-items: start;
+}
+.settings-inline-action {
+  margin: 4px 0 12px;
+}
+.settings-address-port {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+.settings-address-port .settings-address-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.settings-address-port .settings-port-input {
+  flex: 0 0 128px;
+  max-width: 128px;
+}
+@media (max-width: 599.98px) {
+  .settings-address-port {
+    flex-direction: column;
+    gap: 0;
+  }
+  .settings-address-port .settings-port-input {
+    flex-basis: auto;
+    max-width: none;
+  }
 }
 .settings-fields-2col > div:not(.settings-field-half) {
   grid-column: 1 / -1;

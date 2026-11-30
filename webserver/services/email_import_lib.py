@@ -200,25 +200,47 @@ def parse_message_meta(msg):
     }
 
 
-def derive_imap_server(value):
-    """从服务器地址推导 IMAP 主机。
+def split_host_port(value, default_port=993):
+    """把地址拆成 (host, port)，兼容中英文冒号和 [IPv6]:port。
 
-    容忍用户把 scheme / 端口 / 路径一起填进来（imaps://imap.qq.com:993/），
-    并保留 smtp.xxx -> imap.xxx 的推导。端口不在这里处理，仍由
-    EMAIL_IMPORT_IMAP_PORT 决定。
+    旧配置可能把端口写在服务器地址里；设置页读取时用它迁移到独立端口栏。
     """
-    value = (value or "").strip()
+    value = str(value or "").strip().replace("：", ":")
     if not value:
-        return ""
+        return "", int(default_port)
     if "://" in value:
         value = value.split("://", 1)[1]
     value = value.split("/", 1)[0].strip()
-    host = value
-    if ":" in host:
-        host = host.rsplit(":", 1)[0]
-    host = host.strip().strip("[]")
+    port = int(default_port)
+    if value.startswith("["):
+        end = value.find("]")
+        if end > 0:
+            host = value[1:end]
+            rest = value[end + 1:]
+            if rest.startswith(":") and rest[1:].isdigit():
+                port = int(rest[1:])
+        else:
+            host = value.strip("[]")
+    else:
+        host = value
+        candidate_host, sep, candidate_port = value.rpartition(":")
+        if sep and candidate_port.isdigit():
+            host = candidate_host
+            port = int(candidate_port)
+    return host.strip().strip("[]"), port
+
+
+def parse_server_address(value, default_port=993):
+    """在 split_host_port 基础上保留 smtp.xxx -> imap.xxx 的推导。"""
+    host, port = split_host_port(value, default_port)
     if host.startswith("smtp."):
         host = "imap." + host[len("smtp."):]
+    return host, port
+
+
+def derive_imap_server(value):
+    """从服务器地址推导 IMAP 主机（兼容旧调用方）。"""
+    host, _port = parse_server_address(value)
     return host
 
 
