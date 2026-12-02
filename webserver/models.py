@@ -1478,7 +1478,26 @@ def user_syncdb(engine):
 # 表结构随功能迭代新增的表，不希望依赖运维方手动重新执行 `--syncdb` 才能用上
 # （`docker/start.sh` 每次启动都会跑 --syncdb，但手工部署/测试环境不一定会），
 # 在正常的 make_app() 启动路径里也顺带补建一次，checkfirst=True 天然幂等。
-_NEW_TABLES_AUTO_ENSURE = (ReadingRecord, BookReview, InstalledTool, BookReadingStats, BookList, BookListBook, BookListLike, ManualReadingLog, BookVisit, GuestDownloadDaily, BookShare, BookAssociation, ScanDirSnapshot, MyNexusBookAnalysis, MyNexusChatSession, KoreaderPosition, EmailImportState, EmailImportItem)
+_NEW_TABLES_AUTO_ENSURE = (
+    ReadingRecord,
+    BookReview,
+    InstalledTool,
+    BookReadingStats,
+    BookList,
+    BookListBook,
+    BookListLike,
+    ManualReadingLog,
+    BookVisit,
+    GuestDownloadDaily,
+    BookShare,
+    BookAssociation,
+    ScanDirSnapshot,
+    MyNexusBookAnalysis,
+    MyNexusChatSession,
+    KoreaderPosition,
+    EmailImportState,
+    EmailImportItem,
+)
 
 
 def ensure_new_tables(engine):

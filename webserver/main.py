@@ -526,7 +526,7 @@ def make_app():
 
     # Init the resources
     with substep("resource_service"):
-        resources_service = ResourceService()
+        ResourceService()
 
     # Sync authors as needed
     if CONF.get("ENABLE_AUTHOR_INFO", False) and CONF.get("ENABLE_BOOKBARN", False):

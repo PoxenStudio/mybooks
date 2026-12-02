@@ -1996,7 +1996,6 @@ def beautify(
     # 数据时同样替换为生成的链接目录页；无数据源（toc_items 为空）则退回
     # 仅样式化，至少不炸页。两类目标按 spine 顺序合并，替换后目录页占
     # 原首个目标页的位置。
-    nav_semantic_paths = [t for t in text_entries if nav_semantic_flags.get(t)]
     toc_target_paths = [t for t in text_entries
                         if nav_semantic_flags.get(t) or linkless_flags.get(t)]
     replace_in_spine = bool(toc_target_paths)
