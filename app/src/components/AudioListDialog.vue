@@ -1,7 +1,7 @@
 <template>
     <v-dialog :value="open" @input="$emit('update:open', $event)" persistent width="480">
         <v-card class="dialog-border">
-            <v-toolbar flat dense dark color="#003153" class="dialog-toolbar">
+            <v-toolbar flat dense height="42" dark color="#003153" class="dialog-toolbar">
                 {{ $t('book.audioList') }}
                 <span v-if="audios.status === audioStatus.PROCESSING && audios.progress && audios.progress.converted_chapters !== undefined"
                       class="ml-2 text-caption">

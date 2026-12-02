@@ -139,6 +139,10 @@ html[data-appearance-dark="1"],
     letter-spacing: -0.01em !important;
 }
 
+.v-application .app-dialog-toolbar .v-toolbar__title {
+    font-size: 1.1rem !important;
+}
+
 .v-application .text--secondary {
     color: var(--ds-secondary) !important;
 }

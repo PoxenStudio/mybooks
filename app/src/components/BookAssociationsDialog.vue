@@ -5,7 +5,7 @@
             type="action"
             :title="$t('book.association.dialogTitle')"
             icon="mdi-book-multiple"
-            max-width="900"
+            max-width="720"
             :confirm-text="$t('book.association.save')"
             :confirm-loading="saving"
             :confirm-disabled="!canEdit || loading"
