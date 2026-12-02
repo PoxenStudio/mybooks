@@ -965,6 +965,13 @@ def _find_merged_leaf(merged: dict, part: str):
     return None
 
 
+def _source_key(source):
+    """输入的唯一定位键（路径按绝对路径归一，内存源按对象身份）。"""
+    if isinstance(source, str):
+        return ("path", os.path.normcase(os.path.abspath(source)))
+    return ("bytes", id(source))
+
+
 def _part_spine_count(summary: dict, leaf: dict) -> int:
     """子书卷的 spine 条目数（摘要未带 spine_files 时退回叶子自带列表）。"""
     prefix = leaf.get("prefix") or ""
@@ -981,23 +988,23 @@ def build_items_preview(books: list, items: list) -> dict:
     :return: {items, titles, description_items, expanded_count,
         partial_sources, merged_sources}。`items` 逐条对应请求条目；
         源书解析失败或 part 前缀失效时该条目标 `error`，不参与默认值。
+        注意：part=None 的合集条目在 items 视图里按 1 条处理（标题/简介
+        取合集自身），但 expanded_count 按叶子数计（与输出卷数一致）；
+        新前端会在自动展开后用 part 条目重算默认值。
     """
     by_id = {b.get("book_id"): b for b in books or []}
     titles = []
     description_items = []
     rows = []
     expanded_count = 0
-    selected_parts = {}
+    valid_parts = {}
     whole_ids = set()
     order = []
     for item in items or []:
         bid = item["book_id"]
         if bid not in order:
             order.append(bid)
-        part = item.get("part")
-        if part:
-            selected_parts.setdefault(bid, set()).add(part.lower())
-        else:
+        if not item.get("part"):
             whole_ids.add(bid)
 
     for item in items or []:
@@ -1024,6 +1031,7 @@ def build_items_preview(books: list, items: list) -> dict:
                 })
                 continue
             idx, leaf = found
+            valid_parts.setdefault(bid, set()).add(part.lower())
             blocks = (split_composed_description(
                 summary.get("comments") or "", leaf_titles)
                 if len(leaf_titles) >= 2 else None)
@@ -1070,7 +1078,8 @@ def build_items_preview(books: list, items: list) -> dict:
         total = len(leaves)
         if total < 2:
             continue
-        selected = total if bid in whole_ids else len(selected_parts.get(bid, ()))
+        selected = (total if bid in whole_ids
+                    else len(valid_parts.get(bid, ())))
         if selected <= 0:
             continue
         leaf_titles = [str(b.get("title") or "") for b in leaves]
@@ -1113,9 +1122,14 @@ def partial_merged_book_ids(merged_by_id: dict, items: list) -> list:
         bid = item.get("book_id")
         if bid not in selected and bid not in whole:
             order.append(bid)
-        if item.get("part"):
-            selected.setdefault(bid, set()).add(
-                str(item["part"]).lower())
+        part = item.get("part")
+        if part:
+            merged = (merged_by_id or {}).get(bid) or {}
+            prefixes = {(b.get("prefix") or "").lower()
+                        for b in merged.get("books") or []}
+            # 失效前缀不算“已选中的有效子书”，避免把部分保留误判为全选
+            if str(part).lower() in prefixes:
+                selected.setdefault(bid, set()).add(str(part).lower())
         else:
             whole.add(bid)
     out = []
@@ -1206,7 +1220,9 @@ def normalize_merge_items(items, min_books: int = 2, max_books: int = None) -> l
         if raw_part in (None, ""):
             part = None
         else:
-            part = str(raw_part).strip()
+            # 前缀比较全链路大小写不敏感（旧产物可能保留 B0/ 等大写），
+            # 归一化后统一存小写
+            part = str(raw_part).strip().lower()
             if not part:
                 part = None
             else:
@@ -1266,6 +1282,10 @@ _MERGE_MIN_BOOKS = 2
 # 仍在总量闸 2GB 与条目闸 6 万之内；引擎为流式合并、耗时随本数线性
 # （实测 200 本 285MB 用时 48s，Python 峰值内存 25MB）。
 MERGE_MAX_BOOKS = 200
+# preview 的条目上限：合集自动展开可能把已选列表推过合并上限，此时仍必须
+# 正常返回 expanded_overflow 让前端提示，不能在归一化阶段报参数错误；
+# 另设绝对上限防超长请求滥用（正常 UI 最多 MERGE_MAX_BOOKS + 一个合集）。
+MERGE_PREVIEW_MAX_ITEMS = 4 * MERGE_MAX_BOOKS
 # 输出条目闸：ZIP 非 ZIP64 的条目上限是 65535，超出后 zipfile 会自动切 ZIP64，
 # 而旧阅读器 / 老 WebView 对 ZIP64 支持参差。留 5000 余量给 mimetype/opf/ncx 等，
 # 超限时提前失败并提示分批，避免产出打不开的合集。
@@ -2396,12 +2416,11 @@ def _build_merge_job(item: dict, expand_merged: bool = True,
     if part:
         if not merged:
             raise ValueError("书籍不是可展开的合集，无法选择子书")
-        match = next(
-            (b for b in merged["books"]
-             if (b.get("prefix") or "").lower() == part.lower()), None)
-        if not match:
+        found = _find_merged_leaf(merged, part)
+        if found is None:
             raise ValueError("合集结构已变化，请重新预览后再合并")
-        segments.append(_segment_from_book(match, merged.get("ncx_base") or ""))
+        segments.append(_segment_from_book(
+            found[1], merged.get("ncx_base") or ""))
     elif merged:
         ncx_base = merged.get("ncx_base") or ""
         for book in merged["books"]:
@@ -2409,7 +2428,7 @@ def _build_merge_job(item: dict, expand_merged: bool = True,
     if not segments:
         segments.append({"title": title, "selector": None})
     return {"source": source, "size": size, "title": title,
-            "segments": segments}
+            "segments": segments, "is_part": bool(part)}
 
 
 def _same_source(left, right) -> bool:
@@ -2428,11 +2447,7 @@ def _unique_source_total(jobs: list) -> int:
     seen = set()
     total = 0
     for job in jobs:
-        source = job["source"]
-        if isinstance(source, str):
-            key = ("path", os.path.normcase(os.path.abspath(source)))
-        else:
-            key = ("bytes", id(source))
+        key = _source_key(job["source"])
         if key in seen:
             continue
         seen.add(key)
@@ -2447,7 +2462,8 @@ def expand_merge_inputs(inputs: list, expand_merged: bool = True,
     :return: [{"source", "size", "title", "segments": [...]}, ...]。
         同一源只保留一份 source（展开不复制字节），segment 共享该 source。
         相邻且同源的 part 条目合并进同一 job（同一个 ZIP 只打开一次）。
-    :raises ValueError: 展开后总卷数越界 / part 前缀在源里不存在。
+    :raises ValueError: 展开后总卷数越界 / part 前缀在源里不存在 /
+        同一源同时以整本和子书出现。
     :raises MergeCancelled: cancel_event 在预检阶段置位。
     """
     inspect_cache = {}
@@ -2457,18 +2473,30 @@ def expand_merge_inputs(inputs: list, expand_merged: bool = True,
             raise MergeCancelled("任务已取消")
         jobs.append(_build_merge_job(item, expand_merged, inspect_cache))
 
+    # 同一源不能既整本又按子书选择（HTTP 层 normalize_merge_items 已拒，
+    # lib 直接调用也必须在展开前拦住，否则会静默重复出卷）
+    whole_sources = set()
+    part_sources = set()
+    for job in jobs:
+        key = _source_key(job["source"])
+        if job.get("is_part"):
+            part_sources.add(key)
+        else:
+            whole_sources.add(key)
+    if whole_sources & part_sources:
+        raise ValueError("同一本书不能同时整本和子书混合选择")
+
     # 相邻同源 job 合并：part 条目通常连续排列，合并后 ZIP 只开一次。
-    # 仅合并两侧都是纯 part 的 job，避免整本项与 part 项混在同源 job 里重复出卷。
+    # 仅合并两侧都是 part job 的情况（整本合集 job 的 segment 也带
+    # selector，不能用 selector 推断）。
     coalesced = []
     for job in jobs:
-        is_part_job = all(seg["selector"] for seg in job["segments"])
         if not coalesced:
             coalesced.append(job)
             continue
         prev = coalesced[-1]
-        prev_is_part = all(seg["selector"] for seg in prev["segments"])
         same_source = _same_source(prev["source"], job["source"])
-        if same_source and prev_is_part and is_part_job:
+        if same_source and prev.get("is_part") and job.get("is_part"):
             prev["segments"].extend(job["segments"])
         else:
             coalesced.append(job)
@@ -2489,8 +2517,10 @@ def merge_epubs(inputs: list, meta: dict, options: dict | None = None):
     """按 `inputs` 顺序合并多本 EPUB；合集的叶子书自动展开为多卷。
 
     :param inputs: [{"data": bytes, "title": str} | {"path": str, "title": str},
-        ...]，顺序即拼接顺序。`path` 模式逐本按需读取：峰值内存只与
-        「单本最大条目 + 单本解压总量」相关，不再随源书总大小与输出大小增长。
+        ...]，顺序即拼接顺序；可选 `part`（`bN/` 前缀）表示只输出该合集
+        子书，同一源不得同时出现整本项与 part 项。`path` 模式逐本按需读取：
+        峰值内存只与「单本最大条目 + 单本解压总量」相关，不再随源书总大小
+        与输出大小增长。
     :param meta: {"title", "authors", "languages", "tags", "description",
         "publisher"}，缺失键用空值/缺省。
     :param options: {"divider": bool（默认 True）, "cover": {"data": bytes,

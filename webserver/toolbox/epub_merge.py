@@ -124,10 +124,11 @@ class EpubMergeTool(BaseTool):
             raise RuntimeError(_(str(err))) from None
 
     @staticmethod
-    def _normalize_items(items) -> list:
+    def _normalize_items(items, max_books=None) -> list:
         """校验并归一化有序条目 `[{book_id, part}]`（逻辑在 lib）。"""
         try:
-            return epub_merge_lib.normalize_merge_items(items)
+            return epub_merge_lib.normalize_merge_items(
+                items, max_books=max_books)
         except ValueError as err:
             raise RuntimeError(_(str(err))) from None
 
@@ -259,7 +260,8 @@ class EpubMergeTool(BaseTool):
         `items` 为 `[{book_id, part}]`：part 空=整本，非空=合集子书前缀。
         默认标题/简介按条目顺序生成；`partial_sources` 供前端禁用删源开关。
         """
-        norm = self._normalize_items(items)
+        norm = self._normalize_items(
+            items, max_books=epub_merge_lib.MERGE_PREVIEW_MAX_ITEMS)
         summaries = {}
         books = []
         seen = set()
@@ -324,13 +326,16 @@ class EpubMergeTool(BaseTool):
             "max_expanded_books": epub_merge_lib.MERGE_MAX_BOOKS,
         }
 
+    @AsyncService.register_function
     def validate_merge_items(self, items: list) -> tuple:
-        """同步预检 items，返回 (stale_error, partial_titles)。
+        """同步预检 items，返回 ((code, msg) | None, partial_titles)。
 
-        - `stale_error` 非空：part 前缀在源里找不到 / 源不是合集（结构变化）；
+        - 第一项非空：part 前缀在源里找不到 / 源不是合集（结构变化）；
         - `partial_titles`：只保留部分子书的合集标题（delete_source 守卫）。
         走 preview 的 analyze 缓存，正常流程零额外解压；任何读取/识别失败
         都返回 (None, [])，由后台 merge 阶段再按实际文件兜底校验。
+        装饰 register_function 以复用 AsyncService 的 db/session 注入
+        （handler 里的裸实例没有 setup 过，直接调 book_utils 会拿不到 db）。
         """
         try:
             norm = epub_merge_lib.normalize_merge_items(items)
@@ -364,11 +369,11 @@ class EpubMergeTool(BaseTool):
             name = titles.get(item["book_id"], "")
             if len(leaves) < 2:
                 msg = _("书籍 [%s] 不是可展开的合集，无法选择子书") % name
-                return msg, []
+                return ("epub_merge.part_invalid", msg), []
             want = item["part"].lower()
             if not any((b.get("prefix") or "").lower() == want for b in leaves):
                 msg = _("合集 [%s] 的结构已变化，请重新预览后再合并") % name
-                return msg, []
+                return ("epub_merge.part_stale", msg), []
         partial = [titles[bid] for bid in
                    epub_merge_lib.partial_merged_book_ids(merged_by_id, norm)]
         return None, partial

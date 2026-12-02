@@ -1335,7 +1335,9 @@ class AdminEpubMergePreview(BaseHandler):
         try:
             if items is not None:
                 try:
-                    items = epub_merge_lib.normalize_merge_items(items)
+                    items = epub_merge_lib.normalize_merge_items(
+                        items,
+                        max_books=epub_merge_lib.MERGE_PREVIEW_MAX_ITEMS)
                 except ValueError as err:
                     return {"err": "epub_merge.part_invalid", "msg": _(str(err))}
                 result = EpubMergeTool().preview_items(items)
@@ -1404,13 +1406,13 @@ class AdminEpubMergeRun(BaseHandler):
         tool = EpubMergeTool()
         if tool.is_running():
             return {"err": "task.running", "msg": _("已有 EPUB 合并任务正在执行，请稍后再试")}
-        # items 同步预检（preview 缓存命中时零额外解压）：part 前缀失效 /
-        # 非合集返回可读错误码；部分保留 + 删源在请求线程先拦。
-        # 后台 merge 仍会按实际文件再校验一次。
-        if items is not None:
+        # 只有含子书条目时才需要同步预检：整本项不可能 stale/partial，
+        # 避免常见路径为 200 本书做一轮无谓的 get_book_file + analyze。
+        if items is not None and any(it["part"] for it in items):
             stale, partial = tool.validate_merge_items(items)
             if stale:
-                return {"err": "epub_merge.part_stale", "msg": stale}
+                code, msg = stale
+                return {"err": code, "msg": msg}
             if delete_source and partial:
                 return {"err": "epub_merge.partial_delete_blocked",
                         "msg": _("以下合集只保留了部分子书，不能删除源合集：%s")
