@@ -105,7 +105,7 @@
             </AppDialog>
 
             <v-card v-if="dialog_refer">
-                <v-toolbar flat dense dark color="primary">
+                <v-toolbar flat dense height="42" dark color="primary" class="app-dialog-toolbar">
                     <v-toolbar-title>{{ $t('book.syncBookInfo') }}</v-toolbar-title>
                     <v-spacer></v-spacer>
                     <v-btn text :disabled="!!referSettingId" @click="dialog_refer = false">{{ $t('common.cancel') }}</v-btn>
