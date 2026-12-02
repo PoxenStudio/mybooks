@@ -118,19 +118,23 @@
                   </v-img>
                 </v-list-item-avatar>
                 <div class="em-selected-main">
-                  <div class="em-selected-title">{{ unit.title }}</div>
+                  <div v-if="unit.kind === 'group'" class="em-selected-title">
+                    {{ $t('epubMerge.groupSummary', { title: unit.title, count: unit.partCount }) }}
+                  </div>
+                  <div v-else class="em-selected-title">
+                    {{ unit.title }}
+                    <v-icon
+                      v-if="unit.kind === 'book' && (previewPending || previewLoading)"
+                      x-small
+                      :title="$t('epubMerge.expanding')"
+                    >mdi-loading mdi-spin</v-icon>
+                  </div>
                   <div v-if="unit.kind === 'part'" class="em-part-sub">
                     {{ $t('epubMerge.fromCollection', { title: unit.sourceTitle }) }}
                     · {{ $t('epubMerge.partIndex', { index: unit.partIndex + 1, total: unit.partCount }) }}
                   </div>
-                  <div v-else-if="unit.kind === 'group'" class="em-part-sub">
-                    {{ $t('epubMerge.groupSummary', { title: unit.title, count: unit.partCount }) }}
-                    <span v-if="unit.parts.length < unit.partCount">
-                      · {{ $t('epubMerge.groupPartial', { selected: unit.parts.length, total: unit.partCount }) }}
-                    </span>
-                  </div>
-                  <div v-else-if="previewPending || previewLoading" class="em-part-sub grey--text">
-                    {{ $t('epubMerge.expanding') }}
+                  <div v-else-if="unit.kind === 'group' && unit.parts.length < unit.partCount" class="em-part-sub">
+                    {{ $t('epubMerge.groupPartial', { selected: unit.parts.length, total: unit.partCount }) }}
                   </div>
                 </div>
                 <v-btn
@@ -619,6 +623,7 @@ export default {
         && !this.previewLoading
         && this.previewErrors.length === 0
         && !this.preview.expanded_overflow
+        && !(this.form.deleteSource && this.partialSources.length > 0)
         && this.flatCount >= 2
         && this.form.title.trim() !== '';
     },
@@ -1019,6 +1024,13 @@ export default {
       }
     },
     confirmDeleteSource() {
+      // 确认弹窗打开期间可能因删除子书变成「部分保留」，此时不得再删源
+      if (this.partialSources.length > 0) {
+        this.form.deleteSource = false;
+        this.deleteSourceDialog = false;
+        this.errorMsg = this.$t('epubMerge.partialDeleteBlocked');
+        return;
+      }
       this.form.deleteSource = true;
       this.deleteSourceDialog = false;
     },
