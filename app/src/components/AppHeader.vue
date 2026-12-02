@@ -1309,6 +1309,7 @@ html[data-appearance-dark="1"] .v-application .v-navigation-drawer.app-navigatio
 .app-navigation-drawer .v-list-group__header > .v-list-item {
     padding-left: 16px !important;
     padding-right: 0 !important;
+    background: transparent !important;
 }
 
 .app-navigation-drawer .v-list-group__header > .v-list-item > .v-list-item__prepend {
@@ -1364,7 +1365,7 @@ html[data-appearance-dark="1"] .v-application .v-navigation-drawer.app-navigatio
     border-radius: 0 12px 12px 0;
 }
 
-.app-navigation-drawer .v-list-item:not(.v-list-item--icon-only).v-list-item--active {
+.app-navigation-drawer .v-list-item:not(.v-list-item--icon-only):not(.v-list-group__header).v-list-item--active {
     background: color-mix(in srgb, var(--primary-color, #1976D2) 13%, transparent);
     border-radius: 0 12px 12px 0;
 }
@@ -1381,6 +1382,11 @@ html[data-appearance-dark="1"] .v-application .v-navigation-drawer.app-navigatio
 
 .app-navigation-drawer .v-list-item::before {
     border-radius: inherit;
+    opacity: 0 !important;
+}
+
+.app-navigation-drawer .v-list-item:focus-visible::before {
+    opacity: 0.12 !important;
 }
 
 .theme--light .app-navigation-drawer .v-list-group__items > .v-list-item--group-child.v-list-item--active {
