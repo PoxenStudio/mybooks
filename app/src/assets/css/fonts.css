@@ -1,6 +1,6 @@
 /* Notion Sans（DESIGN.md）在当前项目用 Inter 变量字体承载：
-   Inter 是 DESIGN.md 指定的回退字体，自托管避免外网请求；中文回退到系统字体。
-   latin / latin-ext 分开声明，中文等 CJK 字符会按 unicode-range 自动落到系统字体。 */
+   Inter 是 DESIGN.md 指定的回退字体，自托管避免外网请求；中文用 MiSans。
+   latin / latin-ext 分开声明，中文等 CJK 字符会按 unicode-range 落到 MiSans。 */
 @font-face {
   font-family: 'Inter';
   font-style: normal;
@@ -19,9 +19,42 @@
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
+/* MiSans - 中文；font-display: swap 保证字体下载期间先用回退字体渲染，不阻塞首屏 */
+@font-face {
+  font-family: 'MiSans';
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: url('/static/fonts/MiSans-Light.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'MiSans';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/static/fonts/MiSans-Regular.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'MiSans';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/static/fonts/MiSans-Medium.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'MiSans';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/static/fonts/MiSans-Bold.woff2') format('woff2');
+}
+
 /* 全局字体设置 */
 :root {
-  --font-family-sans-serif: 'Notion Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', Helvetica, sans-serif;
+  --font-family-sans-serif: 'Notion Sans', 'Inter', 'MiSans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', Helvetica, sans-serif;
   --font-family-base: var(--font-family-sans-serif);
 }
 
