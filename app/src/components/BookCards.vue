@@ -10,9 +10,10 @@
                             <!-- 角标只保留一个，按「有声书 > 实体书 > 分享」取最高优先级。
                                  原来是三个角标分别压在封面左右两个角上，其中「多选」单选框与
                                  「有声书」角标同坐标且 z-index 更高，音频页开多选时有声书标记直接被吃掉。 -->
-                            <div v-if="coverBadge(book)" class="cover-badge" :style="{ backgroundColor: coverBadge(book).color }">
+                            <div v-if="coverBadge(book)" class="cover-badge" :class="{ 'cover-badge--paired': hasCoverBadgeSlot }" :style="{ backgroundColor: coverBadge(book).color }">
                                 <v-icon small color="white">{{ coverBadge(book).icon }}</v-icon>
                             </div>
+                            <slot name="cover-badge" :book="book"></slot>
                             <!-- 实体书角标（模块关闭时隐藏，书本身仍在书库里） -->
                             <div v-if="physicalModuleOn && book.book_type === 1" class="physical-book-badge" :class="{ 'badge-shifted': book.shared }">
                                 <v-icon small color="white">mdi-bookshelf</v-icon>
@@ -103,6 +104,9 @@ export default {
                 }
                 return b;
             }).filter(Boolean); // 过滤掉空对象
+        },
+        hasCoverBadgeSlot() {
+            return !!this.$slots['cover-badge'];
         },
     },
     methods: {
@@ -376,6 +380,9 @@ export default {
     justify-content: center;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
     z-index: 3;
+}
+.cover-badge--paired {
+    left: 30px;
 }
 .col-book-info {
     padding: 0;

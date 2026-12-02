@@ -33,6 +33,7 @@ from webserver.base.meta_helper import guess_authors, guess_tags
 from webserver.base.homepage import get_homepage_config
 from webserver.base import modules as feature_modules
 from webserver.services.book_visit_service import BookVisitService
+from webserver.services import book_association_service
 from webserver.services.book_access_service import BookAccessService
 from webserver.services.autofill import AutoFillService
 from webserver.services.perf_monitor import PerfMonitor
@@ -1634,6 +1635,45 @@ class BookVisitsClear(BaseHandler):
     def post(self):
         BookVisitService.clear(self.user_id())
         return {"err": "ok", "msg": _("浏览记录已清空")}
+
+
+class BookAssociations(BaseHandler):
+    @js
+    def get(self, id):
+        book_id = int(id)
+        if not self.get_book(book_id, raise_exception=False):
+            return {"err": "params.book.invalid", "msg": _("书籍已不存在")}
+        entries = book_association_service.entries_for_book(self.sqlite_session, book_id)
+        ids = [other_id for other_id, _ in entries]
+        books = {b["id"]: b for b in self.get_books_for_list(ids=ids)} if ids else {}
+        result = []
+        for other_id, category in entries:
+            book = books.get(other_id)
+            if not book:
+                continue
+            data = BookFormatter(self, book).format()
+            data["association_category"] = category
+            result.append(data)
+        can_edit = bool(self.is_admin() or self.is_book_owner(book_id, self.user_id()))
+        return {"err": "ok", "title": _("关联书籍"), "books": result, "can_edit": can_edit}
+
+
+class BookAssociationsSave(BaseHandler):
+    @js
+    @auth
+    def post(self, id):
+        book_id = int(id)
+        if not (self.is_admin() or self.is_book_owner(book_id, self.user_id())):
+            return {"err": "params.book.no_permission", "msg": _("无权操作")}
+        data = tornado.escape.json_decode(self.request.body) if self.request.body else {}
+        link_id = book_association_service.save(
+            self.sqlite_session,
+            book_id,
+            additions=data.get("additions") or [],
+            updates=data.get("updates") or [],
+            deletions=data.get("deletions") or [],
+        )
+        return {"err": "ok", "link_id": link_id}
 
 
 class BookWantToRead(BaseHandler):
@@ -5168,6 +5208,8 @@ def routes():
         (r"/api/book/([0-9]+)/delete", BookDelete),
         (r"/api/book/([0-9]+)/delete_format", BookDeleteFormat),
         (r"/api/book/([0-9]+)/edit", BookEdit),
+        (r"/api/book/([0-9]+)/associations", BookAssociations),
+        (r"/api/book/([0-9]+)/associations/save", BookAssociationsSave),
         (r"/api/book/download_quota", BookDownloadQuota),
         (r"/api/book/([0-9]+)/download_sign", BookDownloadSign),
         (r"/api/book/([0-9]+\..+)", BookDownload),

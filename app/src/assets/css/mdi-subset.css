@@ -1266,6 +1266,10 @@
   content: "\F053A";
 }
 
+.mdi-undo::before {
+  content: "\F054C";
+}
+
 .mdi-unfold-more-horizontal::before {
   content: "\F054F";
 }

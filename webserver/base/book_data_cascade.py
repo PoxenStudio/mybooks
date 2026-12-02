@@ -8,7 +8,10 @@
 
 import datetime
 
+from sqlalchemy import or_
+
 from webserver.models import (
+    BookAssociation,
     BookList,
     BookListBook,
     BookReadingStats,
@@ -45,6 +48,9 @@ def cascade_delete_book_data(db, book_id: int, commit: bool = True) -> None:
     db.query(BookReadingStats).filter(BookReadingStats.book_id == book_id).delete(synchronize_session=False)
     db.query(BookVisit).filter(BookVisit.book_id == book_id).delete(synchronize_session=False)
     db.query(BookShare).filter(BookShare.book_id == book_id).delete(synchronize_session=False)
+    db.query(BookAssociation).filter(
+        or_(BookAssociation.book_id == book_id, BookAssociation.related_book_id == book_id)
+    ).delete(synchronize_session=False)
 
     # 书单：book_count 是计数器，删关联行时必须同步扣减，否则书单显示的数量比实际列出的多
     booklist_ids = [r[0] for r in db.query(BookListBook.booklist_id).filter(BookListBook.book_id == book_id).all()]
