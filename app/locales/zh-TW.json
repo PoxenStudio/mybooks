@@ -2264,7 +2264,19 @@
     "descTruncated": "簡介過長，預覽僅顯示前 20 萬字符，伺服器將截斷至 5 萬字符",
     "mergedExpandNotice": "偵測到 {sources} 本合集，將自動展開為 {total} 本合併",
     "mergedExpandOverflow": "展開後共 {total} 本，超過單次合併上限 {max} 本，請減少選擇",
-    "mergedExpandMetaNote": "作者 / ISBN / 標籤 / 封面仍按所選源書並集處理"
+    "mergedExpandMetaNote": "作者 / ISBN / 標籤 / 封面仍按所選源書並集處理",
+    "expanding": "展開中…",
+    "fromCollection": "來自合集《{title}》",
+    "partIndex": "第 {index} 部分 / 共 {total} 部分",
+    "partialDeleteBlocked": "已只保留部分子書，不能刪除源合集",
+    "partStale": "合集結構已變化，請重新預覽",
+    "expandedSummary": "已自動展開 {sources} 本合集，共 {total} 個部分",
+    "collapseGroup": "收起",
+    "expandGroup": "展開",
+    "groupSummary": "《{title}》· 共 {count} 部分（已收起）",
+    "groupPartial": "已選 {selected}/{total} 部分",
+    "collapseNeedsContiguous": "請先把同一合集的子書排在一起",
+    "removeGroup": "移除整組"
   },
   "textProcessor": {
     "title": "文字處理工具",
