@@ -1404,11 +1404,14 @@ class AdminEpubMergeRun(BaseHandler):
         tool = EpubMergeTool()
         if tool.is_running():
             return {"err": "task.running", "msg": _("已有 EPUB 合并任务正在执行，请稍后再试")}
-        # 部分保留 + 删源在请求线程先拦（preview 缓存命中时零额外解压）；
-        # 后台 merge 还会按实际文件再校验一次
-        if items is not None and delete_source:
-            partial = tool.partial_delete_source_titles(items)
-            if partial:
+        # items 同步预检（preview 缓存命中时零额外解压）：part 前缀失效 /
+        # 非合集返回可读错误码；部分保留 + 删源在请求线程先拦。
+        # 后台 merge 仍会按实际文件再校验一次。
+        if items is not None:
+            stale, partial = tool.validate_merge_items(items)
+            if stale:
+                return {"err": "epub_merge.part_stale", "msg": stale}
+            if delete_source and partial:
                 return {"err": "epub_merge.partial_delete_blocked",
                         "msg": _("以下合集只保留了部分子书，不能删除源合集：%s")
                                % "、".join(partial)}
