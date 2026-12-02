@@ -125,20 +125,27 @@ def entries_for_book(db, book_id):
     link_id = latest_link_id(db, book_id)
     if not link_id:
         return []
-    result = []
-    seen = set()
+    order = []
+    latest_rows = {}
+    direct_rows = {}
     for row in group_entries(db, link_id):
-        if row.book_id == book_id:
-            other_id = row.related_book_id
-        elif row.related_book_id == book_id:
-            other_id = row.book_id
-        else:
-            continue
-        if other_id == book_id or other_id in seen:
-            continue
-        seen.add(other_id)
-        result.append((other_id, effective_category(row, other_id)))
-    return result
+        pair = {row.book_id, row.related_book_id}
+        for other_id in (row.book_id, row.related_book_id):
+            if other_id == book_id:
+                continue
+            if other_id not in latest_rows:
+                order.append(other_id)
+            prev = latest_rows.get(other_id)
+            if prev is None or (row.update_time, row.id) >= (prev.update_time, prev.id):
+                latest_rows[other_id] = row
+            if pair == {book_id, other_id}:
+                prev = direct_rows.get(other_id)
+                if prev is None or (row.update_time, row.id) >= (prev.update_time, prev.id):
+                    direct_rows[other_id] = row
+    return [
+        (other_id, effective_category(direct_rows.get(other_id) or latest_rows[other_id], other_id))
+        for other_id in order
+    ]
 
 
 def save(db, current_id, additions=None, updates=None, deletions=None):

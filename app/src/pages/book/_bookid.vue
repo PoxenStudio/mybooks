@@ -299,10 +299,6 @@
                                     <v-icon>mdi-application-cog</v-icon>
                                     {{ $t('book.editBookInfo') }}
                                 </v-list-item>
-                                <v-list-item @click="dialog_send_to_device = true" :disabled="!hasCompatibleFormats">
-                                    <v-icon>mdi-devices</v-icon>
-                                    {{ $t('book.sendToDevice') }}
-                                </v-list-item>
                                 <v-list-item @click="getRefer">
                                     <v-icon>mdi-apps</v-icon>
                                     {{ $t('book.updateInfoFromInternet') }}
@@ -318,10 +314,6 @@
                                 <v-list-item @click="setSole">
                                     <v-icon>{{ book.sole ? 'mdi-earth-off' : 'mdi-earth' }}</v-icon>
                                     {{ book.sole ? $t('book.setPublic') : $t('book.setSole') }}
-                                </v-list-item>
-                                <v-list-item v-if="aiModuleOn" @click="aiFillBook">
-                                    <v-icon>mdi-robot</v-icon>
-                                    {{ $t('book.aiUpdate') }}
                                 </v-list-item>
                                 <v-list-item @click="extractCatalog" :disabled="!hasCatalogFormats || catalog_extracting">
                                     <v-icon>mdi-format-list-bulleted</v-icon>
@@ -815,7 +807,7 @@
 
     <!-- 评论：一人一条，当前用户置顶，管理员可隐藏，见 plan/Social_Reading_Plan.md §2.4c -->
     <book-review-list
-        v-if="canReview"
+        v-if="canReview && hasReviews"
         :book-id="book.id"
         :is-admin="isAdmin"
         :has-own-review="hasOwnReview"
@@ -830,6 +822,40 @@
         :book-id="book.id"
         @saved="onReviewSaved"
     ></book-review-dialog>
+
+    <!-- 关联书籍 -->
+    <v-row v-if="associationBooks.length > 0" class="mt-6">
+        <v-col cols="12">
+            <v-card>
+                <v-card-title class="subtitle-1">
+                    <v-icon left>mdi-book-multiple</v-icon>
+                    {{ $t('book.association.title') }}
+                </v-card-title>
+                <v-card-text>
+                    <v-progress-circular
+                        v-if="associationBooksLoading"
+                        indeterminate
+                        color="primary"
+                        class="d-block mx-auto my-4"
+                    ></v-progress-circular>
+                    <book-cards v-else :books="associationBooks">
+                        <template #cover-badge="{ book }">
+                            <div
+                                class="association-badge"
+                                :style="{ backgroundColor: associationBadge(book).color }"
+                                :title="associationBadge(book).label"
+                            >{{ associationBadge(book).char }}</div>
+                        </template>
+                        <template #introduce="{ book }">
+                            <div class="text-caption grey--text mt-1">
+                                {{ book.author }}
+                            </div>
+                        </template>
+                    </book-cards>
+                </v-card-text>
+            </v-card>
+        </v-col>
+    </v-row>
 
     <!-- 推荐图书列表 -->
     <v-row v-if="suggestionBooks.length > 0" class="mt-6">
@@ -871,40 +897,6 @@
             <p class="mt-4 white--text text-h6">{{ $t('book.aiUpdating') }}</p>
         </div>
     </v-overlay>
-
-    <!-- 关联书籍 -->
-    <v-row v-if="associationBooks.length > 0" class="mt-6">
-        <v-col cols="12">
-            <v-card>
-                <v-card-title class="subtitle-1">
-                    <v-icon left>mdi-book-multiple</v-icon>
-                    {{ $t('book.association.title') }}
-                </v-card-title>
-                <v-card-text>
-                    <v-progress-circular
-                        v-if="associationBooksLoading"
-                        indeterminate
-                        color="primary"
-                        class="d-block mx-auto my-4"
-                    ></v-progress-circular>
-                    <book-cards v-else :books="associationBooks">
-                        <template #cover-badge="{ book }">
-                            <div
-                                class="association-badge"
-                                :style="{ backgroundColor: associationBadge(book).color }"
-                                :title="associationBadge(book).label"
-                            >{{ associationBadge(book).char }}</div>
-                        </template>
-                        <template #introduce="{ book }">
-                            <div class="text-caption grey--text mt-1">
-                                {{ book.author }}
-                            </div>
-                        </template>
-                    </book-cards>
-                </v-card-text>
-            </v-card>
-        </v-col>
-    </v-row>
 
     <!-- 同名图书列表 -->
     <v-row v-if="sameNameBooks.length > 0" class="mt-6">
@@ -1370,6 +1362,9 @@ export default {
             // 已被禁止发表评论：评论区仍展示（含自己的历史评论），但不能再新增/编辑，
             // 见 plan/Social_Reading_Plan.md §2.4b
             return this.canReview && this.allowReview;
+        },
+        hasReviews: function () {
+            return this.book.reviews && this.book.reviews.length > 0;
         },
         hasOwnReview: function () {
             return !!(this.myReview && this.myReview.id);

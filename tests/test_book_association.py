@@ -48,8 +48,8 @@ class TestBookAssociationService(unittest.TestCase):
         rows = self.rows()
         self.assertEqual(len(rows), 3)
         self.assertEqual(len({row.link_id for row in rows}), 1)
-        self.assertEqual(service.entries_for_book(self.session, 4), [(3, "original")])
-        self.assertEqual(service.entries_for_book(self.session, 3), [(1, "publisher"), (4, "translation")])
+        self.assertEqual(service.entries_for_book(self.session, 4), [(2, "original"), (1, "publisher"), (3, "original")])
+        self.assertEqual(service.entries_for_book(self.session, 3), [(2, "original"), (1, "publisher"), (4, "translation")])
 
     def test_remove_book_keeps_other_links(self):
         service.save(self.session, 1, additions=[{"book_id": 2, "category": "original"}])
