@@ -500,6 +500,8 @@ export default {
     // 可选书数上限：默认值与后端 epub_merge_lib.MERGE_MAX_BOOKS 一致，
     // preview 响应会带 max_books 覆盖，改上限只需动后端常量
     maxBooks: 200,
+    // 自动展开的显示上限（preview 响应覆盖）：防止一次预览把列表展开出几万行
+    previewMaxItems: 800,
     limitHint: '',
 
     dragKey: null,
@@ -914,18 +916,37 @@ export default {
       });
       const next = [];
       let changed = false;
-      this.selected.forEach((unit) => {
+      let flat = 0;
+      // 后缀最小占用：后面每个单元至少占的行数（组按其子书数，其它 1）
+      const suffix = new Array(this.selected.length + 1).fill(0);
+      for (let i = this.selected.length - 1; i >= 0; i -= 1) {
+        const unit = this.selected[i];
+        const minSize = unit.kind === 'group' ? unit.parts.length : 1;
+        suffix[i] = suffix[i + 1] + minSize;
+      }
+      this.selected.forEach((unit, index) => {
         if (unit.kind !== 'book' || partBookIds.has(unit.bookId)) {
           next.push(unit);
+          flat += this.unitSize(unit);
           return;
         }
         const source = byId[unit.bookId];
         const leaves = (source && source.merged && source.merged.books) || [];
         if (leaves.length < 2) {
           next.push(unit);
+          flat += 1;
+          return;
+        }
+        // 显示上限内才展开；并为后续单元预留最小行数，保证下一轮
+        // preview 的条目数也不超过上限（否则请求会被后端拒绝）。
+        // 放不下的合集保留整本项——合并时仍按整本展开，输出卷数不变。
+        if (flat + leaves.length + suffix[index + 1] > this.previewMaxItems) {
+          next.push(unit);
+          flat += 1;
           return;
         }
         changed = true;
+        flat += leaves.length;
         leaves.forEach((leaf, idx) => {
           next.push({
             kind: 'part',
@@ -946,6 +967,7 @@ export default {
     applyPreview(data) {
       this.preview = data;
       if (data.max_books) this.maxBooks = data.max_books;
+      if (data.max_preview_items) this.previewMaxItems = data.max_preview_items;
       if (!this.dirty.title) this.form.title = data.default_title || '';
       this.form.authors = data.authors_union || [];
       if (!this.dirty.isbns) this.form.isbns = data.isbns_union || [];

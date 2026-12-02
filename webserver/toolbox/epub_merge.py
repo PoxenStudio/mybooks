@@ -251,6 +251,8 @@ class EpubMergeTool(BaseTool):
             # 可选书数上限随响应下发，前端不再另写一份数字（改上限只动 lib 常量）
             "max_books": epub_merge_lib.MERGE_MAX_BOOKS,
             "max_expanded_books": epub_merge_lib.MERGE_MAX_BOOKS,
+            # 自动展开的显示上限：超过后保持整本项，避免一次预览展开出几万行
+            "max_preview_items": epub_merge_lib.MERGE_PREVIEW_MAX_ITEMS,
         }
 
     @AsyncService.register_function
@@ -324,6 +326,8 @@ class EpubMergeTool(BaseTool):
             # 可选书数上限随响应下发，前端不再另写一份数字（改上限只动 lib 常量）
             "max_books": epub_merge_lib.MERGE_MAX_BOOKS,
             "max_expanded_books": epub_merge_lib.MERGE_MAX_BOOKS,
+            # 自动展开的显示上限：超过后保持整本项，避免一次预览展开出几万行
+            "max_preview_items": epub_merge_lib.MERGE_PREVIEW_MAX_ITEMS,
         }
 
     @AsyncService.register_function
