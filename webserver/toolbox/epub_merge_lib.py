@@ -956,6 +956,180 @@ def expand_preview_books(books: list) -> tuple:
     return titles, items, merged_sources, len(titles)
 
 
+def _find_merged_leaf(merged: dict, part: str):
+    """按前缀在识别结果里找叶子书（大小写不敏感）。找不到返回 None。"""
+    low = (part or "").lower()
+    for idx, book in enumerate((merged or {}).get("books") or []):
+        if (book.get("prefix") or "").lower() == low:
+            return idx, book
+    return None
+
+
+def _part_spine_count(summary: dict, leaf: dict) -> int:
+    """子书卷的 spine 条目数（摘要未带 spine_files 时退回叶子自带列表）。"""
+    prefix = leaf.get("prefix") or ""
+    spine_files = summary.get("spine_files") or leaf.get("spine_files") or []
+    return sum(1 for name in spine_files if _leaf_owns(prefix, name))
+
+
+def build_items_preview(books: list, items: list) -> dict:
+    """按显式有序条目构造预览（纯函数，工具层与单测共用）。
+
+    :param books: 已加载成功的源书摘要列表（含 merged / spine_files /
+        comments 等；失败项已由调用方剥离）。
+    :param items: `normalize_merge_items` 的返回值，顺序即输出顺序。
+    :return: {items, titles, description_items, expanded_count,
+        partial_sources, merged_sources}。`items` 逐条对应请求条目；
+        源书解析失败或 part 前缀失效时该条目标 `error`，不参与默认值。
+    """
+    by_id = {b.get("book_id"): b for b in books or []}
+    titles = []
+    description_items = []
+    rows = []
+    expanded_count = 0
+    selected_parts = {}
+    whole_ids = set()
+    order = []
+    for item in items or []:
+        bid = item["book_id"]
+        if bid not in order:
+            order.append(bid)
+        part = item.get("part")
+        if part:
+            selected_parts.setdefault(bid, set()).add(part.lower())
+        else:
+            whole_ids.add(bid)
+
+    for item in items or []:
+        bid = item["book_id"]
+        part = item.get("part")
+        summary = by_id.get(bid)
+        if summary is None:
+            # 整本源解析失败：调用方的 books 已带 error，这里不产出子项
+            continue
+        merged = summary.get("merged") or {}
+        leaves = merged.get("books") or []
+        leaf_titles = [str(b.get("title") or "") for b in leaves]
+        if part:
+            found = _find_merged_leaf(merged, part)
+            if found is None:
+                stale = len(leaf_titles) >= 2
+                rows.append({
+                    "book_id": bid, "part": part, "title": "",
+                    "source_title": summary.get("title") or "",
+                    "comments": "", "spine_count": 0,
+                    "error": ("合集结构已变化，请重新预览后再合并" if stale
+                              else "书籍不是可展开的合集，无法选择子书"),
+                    "warnings": [],
+                })
+                continue
+            idx, leaf = found
+            blocks = (split_composed_description(
+                summary.get("comments") or "", leaf_titles)
+                if len(leaf_titles) >= 2 else None)
+            comments = blocks[idx] if blocks else ""
+            title = leaf_titles[idx] if idx < len(leaf_titles) else ""
+            rows.append({
+                "book_id": bid, "part": part, "title": title,
+                "source_title": summary.get("title") or "",
+                "comments": comments,
+                "spine_count": _part_spine_count(summary, leaf),
+                "error": None,
+                # 源级告警（无 NCX 等）只在 books 里展示一次，逐子书重复无意义
+                "warnings": [],
+            })
+            titles.append(title)
+            description_items.append({
+                "title": title,
+                "comments": comments,
+                "html": bool(blocks),
+            })
+            expanded_count += 1
+        else:
+            title = summary.get("title") or ""
+            rows.append({
+                "book_id": bid, "part": None, "title": title,
+                "source_title": title,
+                "comments": summary.get("comments") or "",
+                "spine_count": summary.get("spine_count") or 0,
+                "error": None,
+                "warnings": summary.get("warnings") or [],
+            })
+            titles.append(title)
+            description_items.append({
+                "title": title,
+                "comments": summary.get("comments") or "",
+            })
+            expanded_count += len(leaves) if len(leaves) >= 2 else 1
+
+    partial_sources = []
+    merged_sources = []
+    for bid in order:
+        merged = (by_id.get(bid) or {}).get("merged") or {}
+        leaves = merged.get("books") or []
+        total = len(leaves)
+        if total < 2:
+            continue
+        selected = total if bid in whole_ids else len(selected_parts.get(bid, ()))
+        if selected <= 0:
+            continue
+        leaf_titles = [str(b.get("title") or "") for b in leaves]
+        merged_sources.append({
+            "book_id": bid,
+            "title": (by_id.get(bid) or {}).get("title") or "",
+            "count": total,
+            "selected_count": selected,
+            "partial": selected < total,
+            "books": leaf_titles,
+        })
+        if 0 < selected < total:
+            partial_sources.append({
+                "book_id": bid,
+                "title": (by_id.get(bid) or {}).get("title") or "",
+                "selected": selected,
+                "total": total,
+            })
+
+    return {
+        "items": rows,
+        "titles": titles,
+        "description_items": description_items,
+        "expanded_count": expanded_count,
+        "partial_sources": partial_sources,
+        "merged_sources": merged_sources,
+    }
+
+
+def partial_merged_book_ids(merged_by_id: dict, items: list) -> list:
+    """返回只保留部分子书的合集 ID 列表（按条目的首次出现顺序）。
+
+    `merged_by_id`: {book_id: merged 识别结果}；整体项视为保留全部子书。
+    用于 `delete_source` 守卫：只选部分子书时禁止删除源合集。
+    """
+    selected = {}
+    whole = set()
+    order = []
+    for item in items or []:
+        bid = item.get("book_id")
+        if bid not in selected and bid not in whole:
+            order.append(bid)
+        if item.get("part"):
+            selected.setdefault(bid, set()).add(
+                str(item["part"]).lower())
+        else:
+            whole.add(bid)
+    out = []
+    for bid in order:
+        merged = (merged_by_id or {}).get(bid) or {}
+        total = len(merged.get("books") or [])
+        if total < 2 or bid in whole:
+            continue
+        count = len(selected.get(bid, ()))
+        if 0 < count < total:
+            out.append(bid)
+    return out
+
+
 # ------------------------------------------------------------ 请求参数纯函数
 # （工具/handler 共用；下沉到 lib 便于 standalone 单测，不依赖 calibre/webserver）
 
@@ -995,6 +1169,63 @@ def normalize_book_ids(book_ids, min_books: int = 2, max_books: int = None) -> l
     if len(set(ids)) != len(ids):
         raise ValueError("书籍重复选择，请去重后再试")
     return ids
+
+
+# 子书前缀：合集产物里的叶子前缀由一段或多段 `bN/` 组成（嵌套合集展开后
+# 叶子可能是 `b0/b1/`）。只允许这一种形态，拒绝 `..`、前导 `/`、`\` 等
+# 路径成分（前缀不是路径，但会参与 zip 条目名匹配，必须按路径安全标准校验）。
+_MERGE_PART_RE = re.compile(r"^(?:b\d+/)+$")
+
+
+def normalize_merge_items(items, min_books: int = 2, max_books: int = None) -> list:
+    """校验并归一化「有序合并条目」`[{book_id, part}]`（part 为子书前缀）。
+
+    与 `normalize_book_ids` 并列：旧前端传 book_ids，新前端传 items。
+    条目顺序即输出顺序；`part` 为 None/空表示整本（合集展开时按源顺序
+    输出全部子书），非空必须是 `bN/` 形式。
+
+    :raises ValueError: 列表越界 / ID 非法 / part 格式非法 / 条目重复 /
+        同一本书同时整本与子书混选。
+    """
+    max_books = MERGE_MAX_BOOKS if max_books is None else max_books
+    if not isinstance(items, list) or not (min_books <= len(items) <= max_books):
+        raise ValueError("请选择 %d–%d 本书进行合并" % (min_books, max_books))
+    out = []
+    seen = set()
+    whole_ids = set()
+    part_ids = set()
+    for item in items:
+        if not isinstance(item, dict):
+            raise ValueError("合并条目格式异常")
+        raw_id = item.get("book_id")
+        try:
+            book_id = int(raw_id)
+        except (TypeError, ValueError):
+            raise ValueError("书籍 ID 非法：%r" % (raw_id,)) from None
+        raw_part = item.get("part")
+        if raw_part in (None, ""):
+            part = None
+        else:
+            part = str(raw_part).strip()
+            if not part:
+                part = None
+            else:
+                if ".." in part or "\\" in part or part.startswith("/"):
+                    raise ValueError("子书路径前缀非法：%s" % part)
+                if not _MERGE_PART_RE.match(part):
+                    raise ValueError("子书路径前缀非法：%s" % part)
+        key = (book_id, part.lower() if part else None)
+        if key in seen:
+            raise ValueError("书籍重复选择，请去重后再试")
+        seen.add(key)
+        if part:
+            part_ids.add(book_id)
+        else:
+            whole_ids.add(book_id)
+        out.append({"book_id": book_id, "part": part})
+    if whole_ids & part_ids:
+        raise ValueError("同一本书不能同时整本和子书混合选择")
+    return out
 
 
 def coerce_bool(value, default: bool = False) -> bool:
@@ -2112,31 +2343,101 @@ def _inspect_merged_source(source):
         return None
 
 
-def _build_merge_job(item: dict, expand_merged: bool = True) -> dict:
-    """把一个选中输入变成 job：source + 一个或多个输出卷（segment）。"""
+def _segment_from_book(book: dict, ncx_base: str) -> dict:
+    """识别到的叶子书 → 输出卷 segment（selector 结构沿用 0.2.0）。"""
+    prefix = book["prefix"]
+    return {
+        "title": book.get("title") or "",
+        "selector": {
+            "prefix": prefix,
+            "divider": prefix[:-1] + "_divider.xhtml",
+            # 用识别时实际读取的 NCX 基址，避免多 NCX 源映射分叉
+            "ncx_base": ncx_base or "",
+            "toc_nodes": book.get("toc_nodes") or [],
+        },
+    }
+
+
+def _inspect_cache_key(source, size: int):
+    """单次展开调用内的识别缓存键（路径按绝对路径+大小，内存源按对象身份）。"""
+    if isinstance(source, str):
+        return ("path", os.path.normcase(os.path.abspath(source)), size)
+    return ("bytes", id(source), size)
+
+
+def _inspect_merged_cached(source, size: int, cache) -> dict | None:
+    """`_inspect_merged_source` 的调用内缓存包装（cache=None 时不缓存）。"""
+    if cache is None:
+        return _inspect_merged_source(source)
+    key = _inspect_cache_key(source, size)
+    if key in cache:
+        return cache[key]
+    merged = _inspect_merged_source(source)
+    cache[key] = merged
+    return merged
+
+
+def _build_merge_job(item: dict, expand_merged: bool = True,
+                     inspect_cache=None) -> dict:
+    """把一个选中输入变成 job：source + 一个或多个输出卷（segment）。
+
+    `item["part"]` 非空时只输出该前缀对应的子书；为空时合集按源顺序
+    展开全部叶子。`inspect_cache` 仅在一次展开调用内复用识别结果
+    （跨请求不缓存，保持 0.2.0「以合并时实际文件重新识别」的语义）。
+    """
     source, size = _input_source(item)
     title = _xml_safe_text(item.get("title"), _MERGE_MARKER_TITLE_MAX)
+    part = item.get("part") or None
     # 不相信调用方的缓存识别结果：加载期分析后源文件可能被替换（甚至同
     # 尺寸/同 mtime），必须以合并时实际文件重新识别，否则会被当单本漏展开。
-    merged = _inspect_merged_source(source) if expand_merged else None
+    merged = (_inspect_merged_cached(source, size, inspect_cache)
+              if expand_merged else None)
     segments = []
-    if merged:
+    if part:
+        if not merged:
+            raise ValueError("书籍不是可展开的合集，无法选择子书")
+        match = next(
+            (b for b in merged["books"]
+             if (b.get("prefix") or "").lower() == part.lower()), None)
+        if not match:
+            raise ValueError("合集结构已变化，请重新预览后再合并")
+        segments.append(_segment_from_book(match, merged.get("ncx_base") or ""))
+    elif merged:
+        ncx_base = merged.get("ncx_base") or ""
         for book in merged["books"]:
-            prefix = book["prefix"]
-            segments.append({
-                "title": book.get("title") or "",
-                "selector": {
-                    "prefix": prefix,
-                    "divider": prefix[:-1] + "_divider.xhtml",
-                    # 用识别时实际读取的 NCX 基址，避免多 NCX 源映射分叉
-                    "ncx_base": merged.get("ncx_base") or "",
-                    "toc_nodes": book.get("toc_nodes") or [],
-                },
-            })
+            segments.append(_segment_from_book(book, ncx_base))
     if not segments:
         segments.append({"title": title, "selector": None})
     return {"source": source, "size": size, "title": title,
             "segments": segments}
+
+
+def _same_source(left, right) -> bool:
+    """两个 source 是否指向同一输入（路径按绝对路径比较，内存源按身份）。"""
+    if isinstance(left, str) and isinstance(right, str):
+        left_key = os.path.normcase(os.path.abspath(left))
+        right_key = os.path.normcase(os.path.abspath(right))
+        return left_key == right_key
+    if isinstance(left, str) or isinstance(right, str):
+        return False
+    return left is right
+
+
+def _unique_source_total(jobs: list) -> int:
+    """按唯一源计输入总体积（同一合集的多个子书条目不得重复累加）。"""
+    seen = set()
+    total = 0
+    for job in jobs:
+        source = job["source"]
+        if isinstance(source, str):
+            key = ("path", os.path.normcase(os.path.abspath(source)))
+        else:
+            key = ("bytes", id(source))
+        if key in seen:
+            continue
+        seen.add(key)
+        total += job["size"]
+    return total
 
 
 def expand_merge_inputs(inputs: list, expand_merged: bool = True,
@@ -2145,14 +2446,31 @@ def expand_merge_inputs(inputs: list, expand_merged: bool = True,
 
     :return: [{"source", "size", "title", "segments": [...]}, ...]。
         同一源只保留一份 source（展开不复制字节），segment 共享该 source。
-    :raises ValueError: 展开后总卷数越界。
+        相邻且同源的 part 条目合并进同一 job（同一个 ZIP 只打开一次）。
+    :raises ValueError: 展开后总卷数越界 / part 前缀在源里不存在。
     :raises MergeCancelled: cancel_event 在预检阶段置位。
     """
+    inspect_cache = {}
     jobs = []
     for item in inputs:
         if cancel_event is not None and cancel_event.is_set():
             raise MergeCancelled("任务已取消")
-        jobs.append(_build_merge_job(item, expand_merged))
+        jobs.append(_build_merge_job(item, expand_merged, inspect_cache))
+
+    # 相邻同源 job 合并：part 条目通常连续排列，合并后 ZIP 只开一次
+    coalesced = []
+    for job in jobs:
+        is_part_job = all(seg["selector"] for seg in job["segments"])
+        if not coalesced:
+            coalesced.append(job)
+            continue
+        prev = coalesced[-1]
+        if _same_source(prev["source"], job["source"]) and is_part_job:
+            prev["segments"].extend(job["segments"])
+        else:
+            coalesced.append(job)
+    jobs = coalesced
+
     total = sum(len(job["segments"]) for job in jobs)
     if total < _MERGE_MIN_BOOKS:
         raise ValueError(
@@ -2193,7 +2511,7 @@ def merge_epubs(inputs: list, meta: dict, options: dict | None = None):
         raise ValueError("请选择 %d–%d 本书进行合并" % (_MERGE_MIN_BOOKS, MERGE_MAX_BOOKS))
     jobs = expand_merge_inputs(inputs, expand_merged=expand_merged,
                                cancel_event=cancel_event)
-    total_input = sum(job["size"] for job in jobs)
+    total_input = _unique_source_total(jobs)
     if total_input > MERGE_MAX_INPUT_TOTAL:
         raise ValueError("合集源文件总体积超过上限（2GB），请减少本数或分批合并")
 

@@ -2630,5 +2630,310 @@ class TestExpandPreviewBooks(unittest.TestCase):
         self.assertEqual(items[0]["comments"], "已改过的简介")
 
 
+class TestNormalizeMergeItems(unittest.TestCase):
+    """有序条目 `[{book_id, part}]` 归一化。"""
+
+    def test_valid(self):
+        items = lib.normalize_merge_items([
+            {"book_id": "1", "part": "b0/"},
+            {"book_id": 2},
+            {"book_id": 3, "part": ""},
+        ])
+        self.assertEqual(items, [
+            {"book_id": 1, "part": "b0/"},
+            {"book_id": 2, "part": None},
+            {"book_id": 3, "part": None},
+        ])
+
+    def test_same_book_multiple_parts_ok(self):
+        items = lib.normalize_merge_items([
+            {"book_id": 1, "part": "b1/"},
+            {"book_id": 1, "part": "b0/"},
+        ])
+        self.assertEqual([it["part"] for it in items], ["b1/", "b0/"])
+
+    def test_nested_prefix_ok(self):
+        items = lib.normalize_merge_items([
+            {"book_id": 1, "part": "b0/b1/"},
+            {"book_id": 2},
+        ])
+        self.assertEqual(items[0]["part"], "b0/b1/")
+
+    def test_invalid_part(self):
+        for part in ("../b0/", "/b0/", "b0\\", "b0", "x0/", "b0//",
+                     "b0/../b1/", 123):
+            with self.assertRaises(ValueError, msg=part):
+                lib.normalize_merge_items([
+                    {"book_id": 1, "part": part},
+                    {"book_id": 2},
+                ])
+
+    def test_duplicate_part(self):
+        with self.assertRaises(ValueError):
+            lib.normalize_merge_items([
+                {"book_id": 1, "part": "b0/"},
+                {"book_id": 1, "part": "b0/"},
+            ])
+
+    def test_mixed_whole_and_part(self):
+        with self.assertRaises(ValueError):
+            lib.normalize_merge_items([
+                {"book_id": 1, "part": "b0/"},
+                {"book_id": 1, "part": None},
+            ])
+
+    def test_length_and_type(self):
+        with self.assertRaises(ValueError):
+            lib.normalize_merge_items([{"book_id": 1}])
+        with self.assertRaises(ValueError):
+            lib.normalize_merge_items("not-a-list")
+        with self.assertRaises(ValueError):
+            lib.normalize_merge_items([{"book_id": "x"}, {"book_id": 2}])
+
+
+class TestPartSelection(unittest.TestCase):
+    """按显式 part 顺序/子集合并。"""
+
+    def setUp(self):
+        self.books = {}
+        for title in ("A", "B", "C", "D"):
+            self.books[title] = _make_min_epub(
+                title=title, n_docs=2, mark=title)
+        self.coll = lib.merge_epubs(
+            [{"data": self.books[t], "title": t} for t in ("A", "B", "C")],
+            {"title": "ABC合集", "authors": []})
+
+    def _part(self, part):
+        return {"data": self.coll, "title": "ABC合集", "part": part}
+
+    def test_part_select_reorder(self):
+        out = lib.merge_epubs(
+            [self._part("b2/"), self._part("b0/"), self._part("b1/")],
+            {"title": "合集", "authors": []})
+        info = lib.analyze_epub(out)
+        self.assertEqual([b["title"] for b in info["merged"]["books"]],
+                         ["C", "A", "B"])
+        entries = _zip_entries(out)
+        for idx, title in enumerate(("C", "A", "B")):
+            self.assertIn("mark-%s" % title,
+                          entries["b%d/OEBPS/style.css" % idx].decode("utf-8"))
+            self.assertIn("<h1>%s</h1>" % title,
+                          entries["b%d_divider.xhtml" % idx].decode("utf-8"))
+            self.assertIn("<p>第1章正文%s</p>" % title,
+                          entries["b%d/OEBPS/ch1.xhtml" % idx].decode("utf-8"))
+        self.assertEqual(lib.validate_output(out), [])
+
+    def test_part_select_interleave(self):
+        out = lib.merge_epubs(
+            [self._part("b1/"), {"data": self.books["D"], "title": "D"},
+             self._part("b2/")],
+            {"title": "合集", "authors": []})
+        self.assertEqual(
+            [b["title"] for b in lib.analyze_epub(out)["merged"]["books"]],
+            ["B", "D", "C"])
+        self.assertEqual(lib.validate_output(out), [])
+
+    def test_part_select_subset(self):
+        out = lib.merge_epubs(
+            [self._part("b0/"), self._part("b2/")],
+            {"title": "合集", "authors": []})
+        info = lib.analyze_epub(out)
+        self.assertEqual([b["title"] for b in info["merged"]["books"]],
+                         ["A", "C"])
+        self.assertEqual([b["prefix"] for b in info["merged"]["books"]],
+                         ["b0/", "b1/"])
+        self.assertEqual(lib.validate_output(out), [])
+
+    def test_part_prefix_not_found_raises(self):
+        with self.assertRaises(ValueError):
+            lib.merge_epubs(
+                [self._part("b9/"), {"data": self.books["D"], "title": "D"}],
+                {"title": "合集", "authors": []})
+
+    def test_part_on_normal_book_raises(self):
+        with self.assertRaises(ValueError):
+            lib.merge_epubs(
+                [{"data": self.books["D"], "title": "D", "part": "b0/"},
+                 {"data": self.books["A"], "title": "A"}],
+                {"title": "合集", "authors": []})
+
+    def test_part_source_size_counted_once(self):
+        unique = len(self.coll) + len(self.books["D"])
+        doubled = len(self.coll) * 2 + len(self.books["D"])
+        old = lib.MERGE_MAX_INPUT_TOTAL
+        try:
+            lib.MERGE_MAX_INPUT_TOTAL = (unique + doubled) // 2
+            out = lib.merge_epubs(
+                [self._part("b0/"), self._part("b1/"),
+                 {"data": self.books["D"], "title": "D"}],
+                {"title": "合集", "authors": []})
+            self.assertEqual(
+                [b["title"] for b in lib.analyze_epub(out)["merged"]["books"]],
+                ["A", "B", "D"])
+            lib.MERGE_MAX_INPUT_TOTAL = unique - 1
+            with self.assertRaises(ValueError):
+                lib.merge_epubs(
+                    [self._part("b0/"), self._part("b1/"),
+                     {"data": self.books["D"], "title": "D"}],
+                    {"title": "合集", "authors": []})
+        finally:
+            lib.MERGE_MAX_INPUT_TOTAL = old
+
+    def test_part_adjacent_jobs_coalesced(self):
+        real = lib._ZipSource
+        opens = []
+
+        class CountingSource(real):
+            def __init__(self, source, *args, **kwargs):
+                opens.append(source)
+                super().__init__(source, *args, **kwargs)
+
+        lib._ZipSource = CountingSource
+        try:
+            lib.merge_epubs(
+                [self._part("b0/"), self._part("b1/"),
+                 {"data": self.books["D"], "title": "D"}],
+                {"title": "合集", "authors": []})
+        finally:
+            lib._ZipSource = real
+        # 识别一次（单次调用内缓存）+ 相邻 part 合并后只打开一次
+        self.assertEqual(sum(1 for s in opens if s is self.coll), 2)
+
+    def test_part_progress_and_cancel(self):
+        import threading
+        seen = []
+        lib.merge_epubs(
+            [self._part("b2/"), self._part("b0/"),
+             {"data": self.books["D"], "title": "D"}],
+            {"title": "合集", "authors": []},
+            {"progress_cb": lambda idx, total: seen.append((idx, total))})
+        self.assertEqual(seen, [(1, 3), (2, 3), (3, 3)])
+
+        cancel = threading.Event()
+
+        def _progress(idx, _total):
+            if idx == 2:
+                cancel.set()
+
+        with self.assertRaises(lib.MergeCancelled):
+            lib.merge_epubs(
+                [self._part("b2/"), self._part("b0/"),
+                 {"data": self.books["D"], "title": "D"}],
+                {"title": "合集", "authors": []},
+                {"progress_cb": _progress, "cancel_event": cancel})
+
+    def test_part_output_marker(self):
+        out = lib.merge_epubs(
+            [self._part("b2/"), self._part("b0/"), self._part("b1/")],
+            {"title": "合集", "authors": []})
+        marker = lib.parse_merge_marker(
+            _zip_entries(out)["content.opf"].decode("utf-8"))
+        self.assertEqual([b["title"] for b in marker["books"]],
+                         ["C", "A", "B"])
+        self.assertEqual([b["prefix"] for b in marker["books"]],
+                         ["b0/", "b1/", "b2/"])
+
+
+class TestBuildItemsPreview(unittest.TestCase):
+    """preview_items 的纯函数部分：按平铺顺序生成默认值/部分保留。"""
+
+    def _books(self):
+        comments = lib.compose_description([
+            {"title": "A", "comments": "简介A"},
+            {"title": "B", "comments": "简介B"},
+            {"title": "C", "comments": "简介C"},
+        ])
+        return [
+            {
+                "book_id": 1, "title": "ABC合集", "comments": comments,
+                "spine_count": 9, "warnings": [],
+                "spine_files": [
+                    "b0_divider.xhtml", "b0/OEBPS/ch1.xhtml",
+                    "b0/OEBPS/ch2.xhtml", "b1_divider.xhtml",
+                    "b1/OEBPS/ch1.xhtml", "b1/OEBPS/ch2.xhtml",
+                    "b2_divider.xhtml", "b2/OEBPS/ch1.xhtml",
+                    "b2/OEBPS/ch2.xhtml",
+                ],
+                "merged": {"books": [
+                    {"title": "A", "prefix": "b0/"},
+                    {"title": "B", "prefix": "b1/"},
+                    {"title": "C", "prefix": "b2/"},
+                ]},
+            },
+            {"book_id": 2, "title": "D", "comments": "简介D",
+             "spine_count": 2, "warnings": []},
+        ]
+
+    def test_defaults_order(self):
+        built = lib.build_items_preview(self._books(), [
+            {"book_id": 1, "part": "b2/"},
+            {"book_id": 2, "part": None},
+            {"book_id": 1, "part": "b0/"},
+        ])
+        self.assertEqual(built["titles"], ["C", "D", "A"])
+        self.assertEqual(
+            [d["title"] for d in built["description_items"]],
+            ["C", "D", "A"])
+        self.assertEqual(built["expanded_count"], 3)
+        self.assertIn("简介C", built["items"][0]["comments"])
+        self.assertIn("简介A", built["items"][2]["comments"])
+        self.assertEqual(built["items"][0]["spine_count"], 3)
+        rebuilt = lib.compose_description(built["description_items"])
+        self.assertIn("<p>【C】</p>", rebuilt)
+        self.assertIn("简介C", rebuilt)
+
+    def test_partial_sources(self):
+        built = lib.build_items_preview(self._books(), [
+            {"book_id": 1, "part": "b0/"},
+            {"book_id": 1, "part": "b2/"},
+        ])
+        self.assertEqual(len(built["partial_sources"]), 1)
+        self.assertEqual(built["partial_sources"][0]["selected"], 2)
+        self.assertEqual(built["partial_sources"][0]["total"], 3)
+        self.assertTrue(built["merged_sources"][0]["partial"])
+        self.assertEqual(built["expanded_count"], 2)
+
+    def test_whole_collection_counts_all(self):
+        built = lib.build_items_preview(self._books(), [
+            {"book_id": 1, "part": None},
+            {"book_id": 2, "part": None},
+        ])
+        self.assertEqual(built["expanded_count"], 4)
+        self.assertEqual(built["partial_sources"], [])
+
+    def test_stale_part_error(self):
+        built = lib.build_items_preview(self._books(), [
+            {"book_id": 1, "part": "b9/"},
+            {"book_id": 2, "part": None},
+        ])
+        self.assertTrue(built["items"][0]["error"])
+        self.assertEqual(built["expanded_count"], 1)
+        self.assertEqual(built["titles"], ["D"])
+
+
+class TestPartialMergedGuard(unittest.TestCase):
+    """delete_source 守卫：部分保留的合集。"""
+
+    MERGED = {1: {"books": [{"title": "A"}, {"title": "B"}]}}
+
+    def test_partial(self):
+        self.assertEqual(lib.partial_merged_book_ids(
+            self.MERGED, [{"book_id": 1, "part": "b0/"}]), [1])
+
+    def test_all_parts_in_any_order(self):
+        self.assertEqual(lib.partial_merged_book_ids(self.MERGED, [
+            {"book_id": 1, "part": "b1/"},
+            {"book_id": 1, "part": "b0/"},
+        ]), [])
+
+    def test_whole_item(self):
+        self.assertEqual(lib.partial_merged_book_ids(
+            self.MERGED, [{"book_id": 1, "part": None}]), [])
+
+    def test_unselected_source_ignored(self):
+        self.assertEqual(lib.partial_merged_book_ids(
+            self.MERGED, [{"book_id": 2, "part": None}]), [])
+
+
 if __name__ == "__main__":
     unittest.main()
