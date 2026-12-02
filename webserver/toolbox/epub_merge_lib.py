@@ -2457,7 +2457,8 @@ def expand_merge_inputs(inputs: list, expand_merged: bool = True,
             raise MergeCancelled("任务已取消")
         jobs.append(_build_merge_job(item, expand_merged, inspect_cache))
 
-    # 相邻同源 job 合并：part 条目通常连续排列，合并后 ZIP 只开一次
+    # 相邻同源 job 合并：part 条目通常连续排列，合并后 ZIP 只开一次。
+    # 仅合并两侧都是纯 part 的 job，避免整本项与 part 项混在同源 job 里重复出卷。
     coalesced = []
     for job in jobs:
         is_part_job = all(seg["selector"] for seg in job["segments"])
@@ -2465,7 +2466,9 @@ def expand_merge_inputs(inputs: list, expand_merged: bool = True,
             coalesced.append(job)
             continue
         prev = coalesced[-1]
-        if _same_source(prev["source"], job["source"]) and is_part_job:
+        prev_is_part = all(seg["selector"] for seg in prev["segments"])
+        same_source = _same_source(prev["source"], job["source"])
+        if same_source and prev_is_part and is_part_job:
             prev["segments"].extend(job["segments"])
         else:
             coalesced.append(job)
