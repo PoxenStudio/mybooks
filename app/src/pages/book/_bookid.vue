@@ -351,6 +351,10 @@
                                     <v-icon>mdi-timer-plus-outline</v-icon>
                                     {{ $t('book.readingTimeBackfill') }}
                                 </v-list-item>
+                                <v-list-item @click="dialog_associations = true">
+                                    <v-icon>mdi-book-multiple</v-icon>
+                                    {{ $t('book.association.menu') }}
+                                </v-list-item>
                                 <v-list-item @click="dialog_delete_book = true">
                                     <v-icon>mdi-delete-forever</v-icon>
                                     {{ $t('book.deleteBook') }}
@@ -360,6 +364,13 @@
 
                         <ReadingTimeBackfillDialog ref="reading_time_backfill" @saved="onReadingTimeSaved" />
                         <BookShareDialog v-if="isAdmin && shareLinkEnabled" v-model="dialog_book_share" :book="book" @changed="onShareChanged" />
+                        <BookAssociationsDialog
+                            v-model="dialog_associations"
+                            :book="book"
+                            :default-category="associationDefaultCategory"
+                            :can-edit="!!book.is_owner"
+                            @changed="onAssociationsChanged"
+                        />
                     </template>
                 </v-toolbar>
                 <v-row>
@@ -861,6 +872,40 @@
         </div>
     </v-overlay>
 
+    <!-- 关联书籍 -->
+    <v-row v-if="associationBooks.length > 0" class="mt-6">
+        <v-col cols="12">
+            <v-card>
+                <v-card-title class="subtitle-1">
+                    <v-icon left>mdi-book-multiple</v-icon>
+                    {{ $t('book.association.title') }}
+                </v-card-title>
+                <v-card-text>
+                    <v-progress-circular
+                        v-if="associationBooksLoading"
+                        indeterminate
+                        color="primary"
+                        class="d-block mx-auto my-4"
+                    ></v-progress-circular>
+                    <book-cards v-else :books="associationBooks">
+                        <template #cover-badge="{ book }">
+                            <div
+                                class="association-badge"
+                                :style="{ backgroundColor: associationBadge(book).color }"
+                                :title="associationBadge(book).label"
+                            >{{ associationBadge(book).char }}</div>
+                        </template>
+                        <template #introduce="{ book }">
+                            <div class="text-caption grey--text mt-1">
+                                {{ book.author }}
+                            </div>
+                        </template>
+                    </book-cards>
+                </v-card-text>
+            </v-card>
+        </v-col>
+    </v-row>
+
     <!-- 同名图书列表 -->
     <v-row v-if="sameNameBooks.length > 0" class="mt-6">
         <v-col cols="12">
@@ -1221,6 +1266,7 @@ import BookReviewList from "~/components/BookReviewList.vue";
 import BookReviewDialog from "~/components/BookReviewDialog.vue";
 import BookListQuickAddMenu from "~/components/BookListQuickAddMenu.vue";
 import WordCountIcon from "~/components/WordCountIcon.vue";
+import BookAssociationsDialog from "~/components/BookAssociationsDialog.vue";
 import { downloadImage, renderBookShareCard, shareCardFileName } from "~/utils/bookShareCard";
 import { languageOptions } from "~/utils/languageCodes";
 import { toStars } from "~/utils/rating";
@@ -1252,6 +1298,7 @@ export default {
         BookReviewDialog,
         BookListQuickAddMenu,
         WordCountIcon,
+        BookAssociationsDialog,
     },
     computed: {
         folderEnabled() {
@@ -1273,6 +1320,10 @@ export default {
         },
         tiny: function () {
             return this.$vuetify.breakpoint.xsOnly;
+        },
+        associationDefaultCategory() {
+            const languages = String(this.book.languages || '').toLowerCase();
+            return /(zho|chi|zh)/.test(languages) ? 'original' : 'translation';
         },
         isFavorite: function () {
             return this.book.state && this.book.state.favorite === 1;
@@ -1713,6 +1764,9 @@ export default {
         suggestionBooksLoading: false,
         sameNameBooks: [],
         sameNameBooksLoading: false,
+        dialog_associations: false,
+        associationBooks: [],
+        associationBooksLoading: false,
         // Audio status constants
         AUDIO_STATUS: {
             UNAVAILABLE: "unavailable",
@@ -1877,6 +1931,7 @@ export default {
         // 异步加载推荐图书
         this.loadSuggestionBooks();
         this.loadSameNameBooks();
+        this.loadAssociationBooks();
         this.loadMyReview();
         // 先加载设备列表，等待完成后再加载设备偏好
         await this.getSettings();
@@ -3211,6 +3266,32 @@ export default {
             }
         },
 
+        async loadAssociationBooks() {
+            if (!this.book || !this.book.id) return;
+            this.associationBooksLoading = true;
+            try {
+                const rsp = await this.$backend(`/book/${this.book.id}/associations`);
+                this.associationBooks = rsp.err === 'ok' ? (rsp.books || []) : [];
+            } catch (e) {
+                this.associationBooks = [];
+            } finally {
+                this.associationBooksLoading = false;
+            }
+        },
+        onAssociationsChanged() {
+            this.loadAssociationBooks();
+        },
+        associationBadge(book) {
+            const map = {
+                original: { char: this.$t('book.association.badgeOriginal'), color: '#E53935', label: this.$t('book.association.original') },
+                translation: { char: this.$t('book.association.badgeTranslation'), color: '#1E88E5', label: this.$t('book.association.translation') },
+                translator: { char: this.$t('book.association.badgeTranslator'), color: '#8E24AA', label: this.$t('book.association.translator') },
+                publisher: { char: this.$t('book.association.badgePublisher'), color: '#00897B', label: this.$t('book.association.publisher') },
+                pubdate: { char: this.$t('book.association.badgePubdate'), color: '#FB8C00', label: this.$t('book.association.pubdate') },
+            };
+            return map[book && book.association_category] || map.translation;
+        },
+
         // 加载设置（设备列表和分类列表）
         async getSettings() {
             if (this.$store.state.user?.is_login !== true) {
@@ -3758,5 +3839,22 @@ h1.book-detail-title {
 }
 .convert-format-group .v-input--selection-controls__input {
     margin-right: 4px;
+}
+.association-badge {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+    z-index: 2;
 }
 </style>
