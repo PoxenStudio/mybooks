@@ -3027,6 +3027,13 @@ class TestPartialMergedGuard(unittest.TestCase):
             {"book_id": 1, "part": "b9/"},
         ]), [1])
 
+    def test_stale_before_valid_not_duplicated(self):
+        # 失效前缀在前时，同一本书不能重复出现在返回列表里
+        self.assertEqual(lib.partial_merged_book_ids(self.MERGED, [
+            {"book_id": 1, "part": "b9/"},
+            {"book_id": 1, "part": "b0/"},
+        ]), [1])
+
 
 if __name__ == "__main__":
     unittest.main()
