@@ -1331,11 +1331,19 @@ class AdminEpubMergePreview(BaseHandler):
     @is_admin
     def post(self):
         data = tornado.escape.json_decode(self.request.body)
-        book_ids = data.get("book_ids")
-        if not isinstance(book_ids, list) or not book_ids:
-            return {"err": "params.missing", "msg": _("请提供书籍ID列表")}
+        items = data.get("items")
         try:
-            result = EpubMergeTool().preview(book_ids)
+            if items is not None:
+                try:
+                    items = epub_merge_lib.normalize_merge_items(items)
+                except ValueError as err:
+                    return {"err": "epub_merge.part_invalid", "msg": _(str(err))}
+                result = EpubMergeTool().preview_items(items)
+            else:
+                book_ids = data.get("book_ids")
+                if not isinstance(book_ids, list) or not book_ids:
+                    return {"err": "params.missing", "msg": _("请提供书籍ID列表")}
+                result = EpubMergeTool().preview(book_ids)
         except RuntimeError as err:
             return {"err": "epub_merge.preview_failed", "msg": str(err)}
         except Exception as err:
@@ -1352,6 +1360,7 @@ class AdminEpubMergeRun(BaseHandler):
     def post(self):
         data = tornado.escape.json_decode(self.request.body)
         book_ids = data.get("book_ids")
+        items = data.get("items")
         # P7：长输入前后端双截断；字符串字段 str() 归一，
         # 防客户端传 dict/list 导致切片或 strip 抛 500
         title = str(data.get("title") or "").strip()[:100]
@@ -1366,7 +1375,13 @@ class AdminEpubMergeRun(BaseHandler):
         delete_source = epub_merge_lib.coerce_bool(data.get("delete_source"), False)
         cover = data.get("cover") or {"type": "first"}
 
-        if not isinstance(book_ids, list) or not (
+        if items is not None:
+            # 新前端：显式有序条目（items 优先于 book_ids）
+            try:
+                items = epub_merge_lib.normalize_merge_items(items)
+            except ValueError as err:
+                return {"err": "epub_merge.part_invalid", "msg": _(str(err))}
+        elif not isinstance(book_ids, list) or not (
                 2 <= len(book_ids) <= epub_merge_lib.MERGE_MAX_BOOKS):
             return {"err": "params.missing",
                     "msg": _("请选择 2–%d 本书进行合并") % epub_merge_lib.MERGE_MAX_BOOKS}
@@ -1389,13 +1404,21 @@ class AdminEpubMergeRun(BaseHandler):
         tool = EpubMergeTool()
         if tool.is_running():
             return {"err": "task.running", "msg": _("已有 EPUB 合并任务正在执行，请稍后再试")}
+        # 部分保留 + 删源在请求线程先拦（preview 缓存命中时零额外解压）；
+        # 后台 merge 还会按实际文件再校验一次
+        if items is not None and delete_source:
+            partial = tool.partial_delete_source_titles(items)
+            if partial:
+                return {"err": "epub_merge.partial_delete_blocked",
+                        "msg": _("以下合集只保留了部分子书，不能删除源合集：%s")
+                               % "、".join(partial)}
 
         tool.merge(book_ids, title, authors,
                    {"description": description, "isbns": isbns, "tags": tags,
                     "publisher": publisher, "language": language,
                     "divider": divider, "delete_source": delete_source,
                     "cover": cover},
-                   self.user_id())
+                   self.user_id(), items=items)
         return {"err": "ok", "msg": _("EPUB 合并任务已启动，注意查看消息通知中的处理结果")}
 
 
