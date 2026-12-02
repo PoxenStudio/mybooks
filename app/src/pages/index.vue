@@ -121,7 +121,7 @@
                 :title="$t('index.socialRecommendation')"
                 storage-key="index.socialRecommendation"
             >
-                <v-row>
+                <v-row class="home-cover-grid">
                     <v-col cols="4" xs="4" sm="3" md="2" lg="1" v-for="(book,idx) in get_social_recommend_books" :key="'social-rec'+idx+book.id" class="book-card" :style="{ '--i': idx }">
                         <v-card :to="book.href" class="ma-1">
                             <div class="book-img-container" :title="book.title">
@@ -1439,7 +1439,7 @@ export default {
     overflow: hidden;
 }
 
-/* 在读/随机推荐/新书推荐：收窄网格间距，相邻卡片间距 32px → 8px */
+/* 在读/新评书籍/随机推荐/新书推荐：收窄网格间距，相邻卡片间距 32px → 8px */
 .home-cover-grid.row {
     margin: -4px;
 }

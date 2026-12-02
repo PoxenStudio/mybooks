@@ -935,10 +935,15 @@ export default {
                 }
 
                 this.$store.commit('search_loading', true);
-                this.$router.push("/search?name=" + searchText).catch((error) => {
-                    this.$store.commit('search_loading', false);
-                    console.error("Search navigation failed:", error);
-                });
+                // 用回调而不是 .catch：旧 WebView / 老版 vue-router 的 push 返回 undefined
+                this.$router.push(
+                    "/search?name=" + searchText,
+                    () => this.$store.commit('search_loading', false),
+                    (error) => {
+                        this.$store.commit('search_loading', false);
+                        console.error("Search navigation failed:", error);
+                    }
+                );
             } else {
                 const ref = this.$refs.mobile_search || this.$refs.search;
                 if (ref) {

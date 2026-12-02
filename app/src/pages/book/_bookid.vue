@@ -283,6 +283,10 @@
                                     <v-icon>mdi-crop-free</v-icon>
                                     {{ $t('book.cropCover') }}
                                 </v-list-item>
+                                <v-list-item @click="extractCatalog" :disabled="!hasCatalogFormats || catalog_extracting">
+                                    <v-icon>mdi-format-list-bulleted</v-icon>
+                                    {{ $t('book.extractCatalog') }}
+                                </v-list-item>
                             </v-list>
                         </v-menu>
                     </template>
@@ -314,10 +318,6 @@
                                 <v-list-item @click="setSole">
                                     <v-icon>{{ book.sole ? 'mdi-earth-off' : 'mdi-earth' }}</v-icon>
                                     {{ book.sole ? $t('book.setPublic') : $t('book.setSole') }}
-                                </v-list-item>
-                                <v-list-item @click="extractCatalog" :disabled="!hasCatalogFormats || catalog_extracting">
-                                    <v-icon>mdi-format-list-bulleted</v-icon>
-                                    {{ $t('book.extractCatalog') }}
                                 </v-list-item>
                                 <v-list-item @click="extractWordCount" :disabled="!hasWordCountFormats || word_count_extracting">
                                     <word-count-icon />
@@ -1364,7 +1364,7 @@ export default {
             return this.canReview && this.allowReview;
         },
         hasReviews: function () {
-            return this.book.reviews && this.book.reviews.length > 0;
+            return this.myReview;
         },
         hasOwnReview: function () {
             return !!(this.myReview && this.myReview.id);
