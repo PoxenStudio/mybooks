@@ -655,7 +655,7 @@ class MimoTTSTool(BaseTool):
                                                     voice_name, auth_type,
                                                     clone_voice=clone_voice)
                     except Exception as e:
-                        logging.error("[MimoTTSTool] TTS failed for chapter %d part %d: %s", idx+1, pidx+1, e)
+                        logging.error("[MimoTTSTool] TTS failed for chapter %d part %d: %s", idx + 1, pidx + 1, e)
                         failed_parts += 1
                         continue
 

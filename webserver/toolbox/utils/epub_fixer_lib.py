@@ -211,7 +211,6 @@ def _encryption_entries(entries: dict) -> list:
     except ET.ParseError as err:
         logger.warning("[epub_fixer] encryption.xml parse failed: %s", err)
         return []
-    enc_ns = 'urn:oasis:names:tc:opendocument:xmlns:container'
     xmlenc_ns = 'http://www.w3.org/2001/04/xmlenc#'
     out = []
     for enc in root.iter('{%s}EncryptedData' % xmlenc_ns):
