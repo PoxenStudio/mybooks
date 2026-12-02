@@ -595,30 +595,30 @@
                                 </v-chip>
                             </div>
                             <div class="tag-chips" style="margin-top: 5px;">
-                                <v-chip rounded color="primary" class="white--text"
+                                <v-chip rounded color="primary" class="white--text chip-my-2px"
                                         :disabled="!hasCompatibleFormats"
                                         @click="dialog_send_to_device = true">
                                     <v-icon left>mdi-devices</v-icon>
                                     {{ $t('book.sendToDevice') }}
                                 </v-chip>
-                                <v-chip v-if="audioModuleOn" rounded color="blue darken-2" class="white--text"
+                                <v-chip v-if="audioModuleOn" rounded color="blue darken-2" class="white--text chip-my-2px"
                                         :disabled="!hasEBooks"
                                         @click="switchAudioDialog">
                                     <v-icon left>mdi-playlist-music</v-icon>
                                     {{ $t('book.audioBookConversion') }}
                                 </v-chip>
-                                <v-chip rounded color="primary" class="white--text"
+                                <v-chip rounded color="primary" class="white--text chip-my-2px"
                                         @click="handleReadingStateChange" :disabled="readingStateLoading">
                                     <v-progress-circular v-if="readingStateLoading" indeterminate size="14" width="2" class="mr-1"></v-progress-circular>
                                     <v-icon v-else left>mdi-rotate-orbit</v-icon>
                                     {{ readingStateButtonText }}
                                 </v-chip>
-                                <v-chip v-if="aiModuleOn" rounded color="indigo" class="white--text"
+                                <v-chip v-if="aiModuleOn" rounded color="indigo" class="white--text chip-my-2px"
                                         @click="aiFillBook" :loading="ai_filling">
                                     <v-icon left>mdi-robot</v-icon>
                                     {{ $t('book.aiUpdate') }}
                                 </v-chip>
-                                <v-chip v-if="isAdmin && shareLinkEnabled && book.shared" rounded color="#006400" class="white--text"
+                                <v-chip v-if="isAdmin && shareLinkEnabled && book.shared" rounded color="#006400" class="white--text chip-my-2px"
                                         @click="dialog_book_share = true">
                                     <v-icon left>mdi-cloud-outline</v-icon>
                                     {{ $t('share.manageShare') }}
@@ -627,7 +627,7 @@
                                     v-if="isAdmin && mynexusEnabled && !book.ai_companion_available"
                                     rounded
                                     color="deep-purple"
-                                    class="white--text"
+                                    class="white--text chip-my-2px"
                                     :disabled="!mynexusHasSupportedFormat || mynexusRequesting || mynexusIsActive"
                                     :title="mynexusHasSupportedFormat ? '' : $t('book.mynexusUnsupportedFormat')"
                                     @click="startMyNexusAnalysis"
@@ -640,7 +640,7 @@
                                     v-if="mynexusEnabled && book.ai_companion_available"
                                     rounded
                                     color="teal"
-                                    class="white--text"
+                                    class="white--text chip-my-2px"
                                     :disabled="mynexusChecking"
                                     @click="openMyNexusChat"
                                 >
@@ -3681,6 +3681,11 @@ export default {
 
 .tag-chips a {
     margin: 4px 2px;
+}
+
+.chip-my-2px {
+    margin-top: 1px !important;
+    margin-bottom: 3px !important;
 }
 
 .book-comments {
