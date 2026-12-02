@@ -1118,9 +1118,11 @@ def partial_merged_book_ids(merged_by_id: dict, items: list) -> list:
     selected = {}
     whole = set()
     order = []
+    seen_order = set()
     for item in items or []:
         bid = item.get("book_id")
-        if bid not in selected and bid not in whole:
+        if bid not in seen_order:
+            seen_order.add(bid)
             order.append(bid)
         part = item.get("part")
         if part:
