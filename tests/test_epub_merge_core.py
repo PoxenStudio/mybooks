@@ -1265,6 +1265,45 @@ class TestTocFallbacks(unittest.TestCase):
         self.assertEqual(lib._parse_nav_pairs(nav),
                          [("第一章", "ch1.xhtml")])
 
+    def test_nav_pairs_ignores_type_text_in_other_attr(self):
+        # 其它属性值里出现 type="toc" 文本，不是类型声明
+        nav = (
+            '<html xmlns:epub="http://www.idpf.org/2007/ops"><body>'
+            '<nav aria-label=\'type="toc"\'><ol>'
+            '<li><a href="fake.xhtml">伪目录</a></li>'
+            '</ol></nav>'
+            '<nav epub:type="toc"><ol>'
+            '<li><a href="ch1.xhtml">第一章</a></li>'
+            '</ol></nav></body></html>')
+        self.assertEqual(lib._parse_nav_pairs(nav),
+                         [("第一章", "ch1.xhtml")])
+
+    def test_nav_pairs_rejects_hyphenated_type_value(self):
+        # 值必须按空白分词后整词等于 toc；toc-brief 不算
+        nav = (
+            '<html xmlns:epub="http://www.idpf.org/2007/ops"><body>'
+            '<nav epub:type="toc-brief"><ol>'
+            '<li><a href="fake.xhtml">伪目录</a></li>'
+            '</ol></nav>'
+            '<nav epub:type="toc"><ol>'
+            '<li><a href="ch1.xhtml">第一章</a></li>'
+            '</ol></nav></body></html>')
+        self.assertEqual(lib._parse_nav_pairs(nav),
+                         [("第一章", "ch1.xhtml")])
+
+    def test_nav_pairs_accepts_multi_token_type_value(self):
+        # epub:type 是空格分隔 token 列表，含 toc 即命中
+        nav = (
+            '<html xmlns:epub="http://www.idpf.org/2007/ops"><body>'
+            '<nav epub:type="overview toc"><ol>'
+            '<li><a href="ch1.xhtml">第一章</a></li>'
+            '</ol></nav>'
+            '<nav epub:type="toc"><ol>'
+            '<li><a href="ch2.xhtml">第二章</a></li>'
+            '</ol></nav></body></html>')
+        self.assertEqual(lib._parse_nav_pairs(nav),
+                         [("第一章", "ch1.xhtml")])
+
     def test_nav_pairs_first_toc_wins(self):
         # 多个 toc nav 时按文档顺序取首个
         nav = (
