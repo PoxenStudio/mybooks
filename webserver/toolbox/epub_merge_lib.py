@@ -1342,7 +1342,7 @@ _NCX_NAVMAP_RE = re.compile(r"<navMap\b[^>]*>(.*)</navMap\s*>",
                             re.IGNORECASE | re.DOTALL)
 # EPUB3 nav 文档：按标签属性里的 epub:type 判定 toc 导航块，再取其中的 <a href>。
 # 不能看块内正文：landmarks 里常见 `<a epub:type="toc">目录</a>`，会把
-# landmarks 块误认成 toc。
+# landmarks 块误认成 toc。负向断言排除 data-type / xlink:type 等伪属性。
 _NAV_BLOCK_RE = re.compile(r"<nav\b([^>]*)>(.*?)</nav\s*>",
                            re.IGNORECASE | re.DOTALL)
 _NAV_TOC_TYPE_RE = re.compile(
