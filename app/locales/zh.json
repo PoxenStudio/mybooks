@@ -878,7 +878,7 @@
     "dragToReorder": "拖动排序"
   },
   "emailImport": {
-    "title": "待审核入库",
+    "title": "邮箱收书审核",
     "approvePrivate": "批准后新书设为私藏",
     "refresh": "刷新",
     "checkNow": "立即检查",
@@ -911,6 +911,9 @@
     "reject": "拒绝",
     "approveSelected": "批量入库",
     "rejectSelected": "批量拒绝",
+    "deleteSelected": "删除记录",
+    "delete": "删除记录",
+    "confirmDelete": "确定删除这些记录？已入库的书籍不会被删除。",
     "confirmReject": "确定拒绝并删除这些附件？",
     "loadFailed": "加载失败",
     "actionFailed": "操作失败，请刷新后确认结果",
@@ -1582,7 +1585,7 @@
     "shareManagement": "分享管理",
     "bookManagement": "图书管理",
     "importBooks": "导入图书",
-    "emailImportReview": "待审核入库",
+    "emailImportReview": "邮箱收书审核",
     "folders": "目录",
     "categoryBrowse": "分类",
     "readingInfo": "我的阅读",

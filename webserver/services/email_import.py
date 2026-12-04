@@ -1397,8 +1397,8 @@ class EmailImportService(AsyncService):
         )
         if not rows:
             return
-        if self._scan_is_busy():
-            return
+        # IMPORTED 在 calibre 入库时已提交，不必等 auto_fill 结束才回写。
+        busy = self._scan_is_busy()
 
         now = datetime.datetime.now()
         delete_paths = []
@@ -1427,6 +1427,8 @@ class EmailImportService(AsyncService):
                 .all()
             )
             if not scan_rows:
+                if busy:
+                    continue
                 self._revert_not_started(items, now)
                 continue
             by_path = {}
@@ -1439,6 +1441,8 @@ class EmailImportService(AsyncService):
                     existing = self._find_existing_scan_result(item.quarantine_path)
                     if existing is not None and self._apply_scan_result(item, existing, now, delete_paths):
                         continue
+                    if busy:
+                        continue
                     started = item.updated_at or item.created_at or now
                     if (now - started).total_seconds() <= IMPORT_START_GRACE_SECONDS:
                         # 同批 ScanFile 可能还没落库/被别的 import_id 抢到，先等宽限期。
@@ -1448,6 +1452,8 @@ class EmailImportService(AsyncService):
                     item.updated_at = now
                     continue
                 if self._apply_scan_result(item, scan_row, now, delete_paths):
+                    continue
+                if busy:
                     continue
                 started = item.updated_at or item.created_at or now
                 if (now - started).total_seconds() > IMPORT_RESULT_GRACE_SECONDS:

@@ -1436,6 +1436,11 @@ class EmailImportItem(Base, SQLAlchemyMixin):
     REJECTABLE_STATUSES = (
         STATUS_PENDING, STATUS_APPROVED, STATUS_INVALID, STATUS_ERROR,
     )
+    # 可以删除记录的终态；进行中/待处理的行仍依赖队列与隔离文件，不对其开放删除
+    DELETABLE_STATUSES = (
+        STATUS_IMPORTED, STATUS_EXIST, STATUS_INVALID, STATUS_REJECTED,
+        STATUS_EXPIRED, STATUS_ERROR,
+    )
 
     __table_args__ = (
         UniqueConstraint(

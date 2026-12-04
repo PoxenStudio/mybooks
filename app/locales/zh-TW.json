@@ -873,7 +873,7 @@
     "dragToReorder": "拖曳排序"
   },
   "emailImport": {
-    "title": "待審核入庫",
+    "title": "郵箱收書審核",
     "approvePrivate": "批准後新書設為私藏",
     "refresh": "重新整理",
     "checkNow": "立即檢查",
@@ -906,6 +906,9 @@
     "reject": "拒絕",
     "approveSelected": "批次入庫",
     "rejectSelected": "批次拒絕",
+    "deleteSelected": "刪除記錄",
+    "delete": "刪除記錄",
+    "confirmDelete": "確定刪除這些記錄？已入庫的書籍不會被刪除。",
     "confirmReject": "確定拒絕並刪除這些附件？",
     "loadFailed": "載入失敗",
     "actionFailed": "操作失敗，請重新整理後確認結果",
@@ -1577,7 +1580,7 @@
     "shareManagement": "分享管理",
     "bookManagement": "圖書管理",
     "importBooks": "匯入圖書",
-    "emailImportReview": "待審核入庫",
+    "emailImportReview": "郵箱收書審核",
     "folders": "目錄",
     "categoryBrowse": "分類",
     "readingInfo": "我的閱讀",
