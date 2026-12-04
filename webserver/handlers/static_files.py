@@ -273,6 +273,7 @@ class ProxyImageHandler(BaseHandler):
     async def get(self):
         """使用异步 HTTP 客户端获取远程图片"""
         url = self.get_argument("url", None)
+        website = self.get_argument("website", "").strip()
 
         # set the content-type according the extension of the url, default to image/jpeg
         ext = os.path.splitext(url)[1].lower() if url else ""
@@ -293,7 +294,8 @@ class ProxyImageHandler(BaseHandler):
         # 使用 Tornado 的异步 HTTP 客户端
         http_client = AsyncHTTPClient()
         headers = dict(constants.CHROME_HEADERS)
-        headers["Referer"] = url
+        referer = urllib.parse.urlparse(website)
+        headers["Referer"] = website if referer.scheme in ("http", "https") and referer.netloc else url
 
         try:
             request = HTTPRequest(
