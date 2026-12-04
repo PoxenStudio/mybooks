@@ -1340,11 +1340,16 @@ _NCX_TOKEN_RE = re.compile(
     re.IGNORECASE | re.DOTALL)
 _NCX_NAVMAP_RE = re.compile(r"<navMap\b[^>]*>(.*)</navMap\s*>",
                             re.IGNORECASE | re.DOTALL)
-# EPUB3 nav 文档：toc 导航块与其中的 <a href>
-_NAV_BLOCK_RE = re.compile(r"<nav\b[^>]*>(.*?)</nav\s*>",
+# EPUB3 nav 文档：按标签属性里的 epub:type 判定 toc 导航块，再取其中的 <a href>。
+# 不能看块内正文：landmarks 里常见 `<a epub:type="toc">目录</a>`，会把
+# landmarks 块误认成 toc。
+_NAV_BLOCK_RE = re.compile(r"<nav\b([^>]*)>(.*?)</nav\s*>",
                            re.IGNORECASE | re.DOTALL)
-_NAV_TOC_TYPE_RE = re.compile(r"""\btype\s*=\s*["'][^"']*\btoc\b[^"']*["']""",
-                              re.IGNORECASE)
+# 属性对整体匹配（值必须带引号）：值内的 `type='toc'` 文本不会被二次扫描，
+# 后续只接受属性名恰为 type/epub:type 的对。
+_NAV_ATTR_RE = re.compile(
+    r"""([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.DOTALL)
+_NAV_TYPE_ATTRS = ("type", "epub:type")
 _NAV_A_RE = re.compile(
     r"""<a\b[^>]*?\bhref\s*=\s*["']([^"']+)["'][^>]*>(.*?)</a\s*>""",
     re.IGNORECASE | re.DOTALL)
@@ -1646,22 +1651,41 @@ def _toc_nodes_from_tree(nodes: list, base_dir: str, lower_o2n: dict,
     return out
 
 
+def _nav_has_toc_type(attrs: str) -> bool:
+    """nav 标签属性是否声明了 toc 类型。
+
+    只认 type / epub:type 两个属性名；值按空白分词后要求 token 完全等于
+    toc（大小写不敏感），`toc-brief` 之类的自定义标记不算。属性对整体
+    匹配，其它属性值内的 `type='toc'` 文本不会被当成类型声明。
+    """
+    for match in _NAV_ATTR_RE.finditer(attrs):
+        if match.group(1).lower() not in _NAV_TYPE_ATTRS:
+            continue
+        value = match.group(2)
+        if value is None:
+            value = match.group(3)
+        if any(token.lower() == "toc" for token in value.split()):
+            return True
+    return False
+
+
 def _parse_nav_pairs(nav_text: str) -> list:
     """提取 EPUB3 nav 文档 toc 导航里的 (label, href) 对（文档顺序）。
 
-    优先 `<nav epub:type="toc">`（或 `type="toc"`）块，没有类型标记时退回
-    首个 `<nav>`；再退回整篇找 `<a href>`（部分工具把 nav 写成裸 `<ol>`）。
+    只在 `<nav ...>` 标签属性里判定 `epub:type="toc"`（兼容裸 `type="toc"`）；
+    landmarks 正文里的 `<a epub:type="toc">目录</a>` 不参与判定。没有类型
+    标记时退回首个 `<nav>`；整篇没有 `<nav>` 时退回全篇找 `<a href>`
+    （部分工具把目录写成裸 `<ol>`）。
     """
     blocks = _NAV_BLOCK_RE.findall(nav_text)
     body = nav_text
-    for block in blocks:
-        head = block[:300]
-        if _NAV_TOC_TYPE_RE.search(head):
+    for attrs, block in blocks:
+        if _nav_has_toc_type(attrs):
             body = block
             break
     else:
         if blocks:
-            body = blocks[0]
+            body = blocks[0][1]
     pairs = []
     for href, inner in _NAV_A_RE.findall(body):
         label = _strip_tags(inner)

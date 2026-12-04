@@ -1211,6 +1211,145 @@ class TestTocFallbacks(unittest.TestCase):
         self.assertIn("一", labels)
         self.assertIn("二", labels)
 
+    def test_nav_pairs_landmarks_before_toc(self):
+        # landmarks 的 `<a epub:type="toc">` 不得劫持 toc 块选择
+        nav = (
+            '<html xmlns:epub="http://www.idpf.org/2007/ops"><body>'
+            '<nav epub:type="landmarks"><ol>'
+            '<li><a epub:type="toc" href="nav.xhtml#toc">目录</a></li>'
+            '<li><a epub:type="bodymatter" href="ch1.xhtml">正文</a></li>'
+            '</ol></nav>'
+            '<nav epub:type="toc"><ol>'
+            '<li><a href="ch1.xhtml">第一章</a></li>'
+            '<li><a href="ch2.xhtml">第二章</a></li>'
+            '</ol></nav></body></html>')
+        self.assertEqual(lib._parse_nav_pairs(nav),
+                         [("第一章", "ch1.xhtml"), ("第二章", "ch2.xhtml")])
+
+    def test_nav_pairs_toc_before_landmarks(self):
+        # toc 在 landmarks 之前同样只取 toc 块
+        nav = (
+            '<html xmlns:epub="http://www.idpf.org/2007/ops"><body>'
+            '<nav epub:type="toc"><ol>'
+            '<li><a href="ch1.xhtml">第一章</a></li>'
+            '</ol></nav>'
+            '<nav epub:type="landmarks"><ol>'
+            '<li><a epub:type="bodymatter" href="ch1.xhtml">正文</a></li>'
+            '</ol></nav></body></html>')
+        self.assertEqual(lib._parse_nav_pairs(nav),
+                         [("第一章", "ch1.xhtml")])
+
+    def test_nav_pairs_ignores_prefixed_type_attr(self):
+        # data-type / xlink:type 等带前缀属性不是 epub:type，不得当作 toc
+        nav = (
+            '<html xmlns:epub="http://www.idpf.org/2007/ops"><body>'
+            '<nav data-type="toc"><ol>'
+            '<li><a href="fake.xhtml">伪目录</a></li>'
+            '</ol></nav>'
+            '<nav epub:type="toc"><ol>'
+            '<li><a href="ch1.xhtml">第一章</a></li>'
+            '</ol></nav></body></html>')
+        self.assertEqual(lib._parse_nav_pairs(nav),
+                         [("第一章", "ch1.xhtml")])
+
+    def test_nav_pairs_bare_type_attribute(self):
+        # 兼容非规范工具写的裸 type="toc"（landmarks 里仍有 toc 链接）
+        nav = (
+            '<html xmlns:epub="http://www.idpf.org/2007/ops"><body>'
+            '<nav epub:type="landmarks"><ol>'
+            '<li><a epub:type="toc" href="nav.xhtml#toc">目录</a></li>'
+            '</ol></nav>'
+            '<nav type="toc"><ol>'
+            '<li><a href="ch1.xhtml">第一章</a></li>'
+            '</ol></nav></body></html>')
+        self.assertEqual(lib._parse_nav_pairs(nav),
+                         [("第一章", "ch1.xhtml")])
+
+    def test_nav_pairs_ignores_type_text_in_other_attr(self):
+        # 其它属性值里出现 type="toc" 文本，不是类型声明
+        nav = (
+            '<html xmlns:epub="http://www.idpf.org/2007/ops"><body>'
+            '<nav aria-label=\'type="toc"\'><ol>'
+            '<li><a href="fake.xhtml">伪目录</a></li>'
+            '</ol></nav>'
+            '<nav epub:type="toc"><ol>'
+            '<li><a href="ch1.xhtml">第一章</a></li>'
+            '</ol></nav></body></html>')
+        self.assertEqual(lib._parse_nav_pairs(nav),
+                         [("第一章", "ch1.xhtml")])
+
+    def test_nav_pairs_rejects_hyphenated_type_value(self):
+        # 值必须按空白分词后整词等于 toc；toc-brief 不算
+        nav = (
+            '<html xmlns:epub="http://www.idpf.org/2007/ops"><body>'
+            '<nav epub:type="toc-brief"><ol>'
+            '<li><a href="fake.xhtml">伪目录</a></li>'
+            '</ol></nav>'
+            '<nav epub:type="toc"><ol>'
+            '<li><a href="ch1.xhtml">第一章</a></li>'
+            '</ol></nav></body></html>')
+        self.assertEqual(lib._parse_nav_pairs(nav),
+                         [("第一章", "ch1.xhtml")])
+
+    def test_nav_pairs_accepts_multi_token_type_value(self):
+        # epub:type 是空格分隔 token 列表，含 toc 即命中
+        nav = (
+            '<html xmlns:epub="http://www.idpf.org/2007/ops"><body>'
+            '<nav epub:type="overview toc"><ol>'
+            '<li><a href="ch1.xhtml">第一章</a></li>'
+            '</ol></nav>'
+            '<nav epub:type="toc"><ol>'
+            '<li><a href="ch2.xhtml">第二章</a></li>'
+            '</ol></nav></body></html>')
+        self.assertEqual(lib._parse_nav_pairs(nav),
+                         [("第一章", "ch1.xhtml")])
+
+    def test_nav_pairs_first_toc_wins(self):
+        # 多个 toc nav 时按文档顺序取首个
+        nav = (
+            '<html xmlns:epub="http://www.idpf.org/2007/ops"><body>'
+            '<nav epub:type="toc"><ol>'
+            '<li><a href="ch1.xhtml">第一章</a></li>'
+            '</ol></nav>'
+            '<nav epub:type="toc"><ol>'
+            '<li><a href="ch2.xhtml">第二章</a></li>'
+            '</ol></nav></body></html>')
+        self.assertEqual(lib._parse_nav_pairs(nav),
+                         [("第一章", "ch1.xhtml")])
+
+    def test_nav_pairs_without_nav_wrapper(self):
+        # 整篇没有 <nav>：退回全篇 <a href>（部分工具写成裸 <ol>）
+        nav = ('<html><body><ol>'
+               '<li><a href="ch1.xhtml">一</a></li>'
+               '<li><a href="ch2.xhtml">二</a></li>'
+               '</ol></body></html>')
+        self.assertEqual(lib._parse_nav_pairs(nav),
+                         [("一", "ch1.xhtml"), ("二", "ch2.xhtml")])
+
+    def test_nav_landmarks_before_toc_end_to_end(self):
+        data = _make_epub3("卷A", 2)
+        entries = _zip_entries(data)
+        entries["OEBPS/nav.xhtml"] = (
+            '<html xmlns="http://www.w3.org/1999/xhtml" '
+            'xmlns:epub="http://www.idpf.org/2007/ops"><body>'
+            '<nav epub:type="landmarks"><ol>'
+            '<li><a epub:type="toc" href="nav.xhtml#toc">目录</a></li>'
+            '<li><a epub:type="bodymatter" href="ch1.xhtml">正文</a></li>'
+            '</ol></nav>'
+            '<nav epub:type="toc"><ol>'
+            '<li><a href="ch1.xhtml">第1章</a></li>'
+            '<li><a href="ch2.xhtml">第2章</a></li>'
+            '</ol></nav></body></html>'
+        ).encode("utf-8")
+        out = _merge_two_epubs(_make_epub(entries), _make_epub3("卷B", 1))
+        labels = re.findall(r"<text>(.*?)</text>",
+                            _zip_entries(out)["toc.ncx"].decode("utf-8"))
+        self.assertIn("第1章", labels)
+        self.assertIn("第2章", labels)
+        self.assertNotIn("正文", labels)
+        self.assertNotIn("目录", labels)
+        self.assertEqual(lib.validate_output(out), [])
+
     def test_spine_fallback_when_no_toc(self):
         b1 = _make_min_epub(title="卷一", n_docs=2, with_ncx=False)
         b2 = _make_min_epub(title="卷二", n_docs=1, with_ncx=False)
