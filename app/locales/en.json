@@ -2271,7 +2271,19 @@
     "descTruncated": "Description too long: preview limited to 200,000 characters; the server will truncate it to 50,000",
     "mergedExpandNotice": "{sources} collection(s) detected; will auto-expand to {total} books",
     "mergedExpandOverflow": "Expanding would produce {total} books, over the {max}-book limit. Please select fewer books",
-    "mergedExpandMetaNote": "Authors / ISBN / tags / cover are still merged from the selected source books"
+    "mergedExpandMetaNote": "Authors / ISBN / tags / cover are still merged from the selected source books",
+    "expanding": "Expanding...",
+    "fromCollection": "From collection \"{title}\"",
+    "partIndex": "Part {index} of {total}",
+    "partialDeleteBlocked": "Only some parts are selected; the source collection cannot be deleted",
+    "partStale": "The collection structure has changed. Please preview again",
+    "expandedSummary": "Expanded {sources} collection(s) into {total} parts",
+    "collapseGroup": "Collapse",
+    "expandGroup": "Expand",
+    "groupSummary": "\"{title}\" · {count} parts (collapsed)",
+    "groupPartial": "{selected}/{total} parts selected",
+    "collapseNeedsContiguous": "Keep this collection's parts together first",
+    "removeGroup": "Remove group"
   },
   "textProcessor": {
     "title": "Text Processor",

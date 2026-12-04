@@ -85,11 +85,11 @@
             </v-list>
           </div>
 
-          <!-- Selected (sortable) -->
+          <!-- Selected (sortable; 合集默认展开为子书行) -->
           <template v-if="selected.length > 0">
             <div class="mb-1 d-flex justify-space-between align-center">
               <span class="text-subtitle-2 font-weight-bold">
-                {{ $t('epubMerge.selectedTitle') }} ({{ selected.length }})
+                {{ $t('epubMerge.selectedTitle') }} ({{ flatCount }})
               </span>
               <v-btn x-small text color="primary" @click="clearSelected">
                 <v-icon x-small left>mdi-broom</v-icon>{{ $t('epubMerge.clearSelection') }}
@@ -97,27 +97,69 @@
             </div>
             <div class="em-selected-list mb-4">
               <div
-                v-for="(book, index) in selected"
-                :key="book.id"
+                v-for="(unit, index) in selected"
+                :key="unit.key"
                 draggable="true"
-                :class="['em-selected-item', { 'em-drag-over': dragOverId === book.id }]"
-                @dragstart="onDragStart(book, $event)"
-                @dragover.prevent="onDragOver(book)"
-                @dragleave="onDragLeave(book)"
-                @drop.prevent="onDrop(book)"
+                :class="['em-selected-item', 'em-kind-' + unit.kind,
+                         { 'em-drag-over': dragOverKey === unit.key }]"
+                @dragstart="onDragStart(unit, $event)"
+                @dragover.prevent="onDragOver(unit)"
+                @dragleave="onDragLeave(unit)"
+                @drop.prevent="onDrop(unit)"
                 @dragend="onDragEnd"
               >
                 <v-icon class="mr-2 em-drag-handle" :title="$t('epubMerge.orderHint')">mdi-drag</v-icon>
-                <span class="em-order-num mr-2">{{ index + 1 }}</span>
+                <span class="em-order-num mr-2">{{ flatPosition(index) }}</span>
                 <v-list-item-avatar tile size="36" class="mr-2">
-                  <v-img :src="book.thumb" :alt="book.title">
+                  <v-img :src="unit.thumb" :alt="unit.title">
                     <template #error>
                       <v-icon color="grey lighten-1">mdi-book-outline</v-icon>
                     </template>
                   </v-img>
                 </v-list-item-avatar>
-                <div class="em-selected-title">{{ book.title }}</div>
-                <v-spacer />
+                <div class="em-selected-main">
+                  <div v-if="unit.kind === 'group'" class="em-selected-title">
+                    {{ $t('epubMerge.groupSummary', { title: unit.title, count: unit.partCount }) }}
+                  </div>
+                  <div v-else class="em-selected-title">
+                    {{ unit.title }}
+                    <v-icon
+                      v-if="unit.kind === 'book' && (previewPending || previewLoading)"
+                      x-small
+                      :title="$t('epubMerge.expanding')"
+                    >mdi-loading mdi-spin</v-icon>
+                  </div>
+                  <div v-if="unit.kind === 'part'" class="em-part-sub">
+                    {{ $t('epubMerge.fromCollection', { title: unit.sourceTitle }) }}
+                    · {{ $t('epubMerge.partIndex', { index: unit.partIndex + 1, total: unit.partCount }) }}
+                  </div>
+                  <div v-else-if="unit.kind === 'group' && unit.parts.length < unit.partCount" class="em-part-sub">
+                    {{ $t('epubMerge.groupPartial', { selected: unit.parts.length, total: unit.partCount }) }}
+                  </div>
+                </div>
+                <v-btn
+                  v-if="unit.kind === 'part' && showCollapse(index)"
+                  x-small
+                  text
+                  color="primary"
+                  class="mr-1"
+                  :disabled="!canCollapseRun(index)"
+                  :title="canCollapseRun(index) ? $t('epubMerge.collapseGroup') : $t('epubMerge.collapseNeedsContiguous')"
+                  @click="collapseRun(index)"
+                >
+                  <v-icon x-small left>mdi-arrow-collapse-vertical</v-icon>{{ $t('epubMerge.collapseGroup') }}
+                </v-btn>
+                <v-btn
+                  v-if="unit.kind === 'group'"
+                  x-small
+                  text
+                  color="primary"
+                  class="mr-1"
+                  :title="$t('epubMerge.expandGroup')"
+                  @click="expandGroup(index)"
+                >
+                  <v-icon x-small left>mdi-arrow-expand-vertical</v-icon>{{ $t('epubMerge.expandGroup') }}
+                </v-btn>
                 <v-btn icon x-small :disabled="index === 0" :title="$t('epubMerge.moveTop')" @click="moveTop(index)">
                   <v-icon x-small>mdi-chevron-double-up</v-icon>
                 </v-btn>
@@ -130,7 +172,7 @@
                 <v-btn icon x-small :disabled="index === selected.length - 1" :title="$t('epubMerge.moveBottom')" @click="moveBottom(index)">
                   <v-icon x-small>mdi-chevron-double-down</v-icon>
                 </v-btn>
-                <v-btn icon x-small :title="$t('epubMerge.remove')" @click="removeBook(index)">
+                <v-btn icon x-small :title="unit.kind === 'group' ? $t('epubMerge.removeGroup') : $t('epubMerge.remove')" @click="removeBook(index)">
                   <v-icon x-small>mdi-close</v-icon>
                 </v-btn>
               </div>
@@ -138,21 +180,21 @@
           </template>
 
           <!-- Preview / config -->
-          <template v-if="selected.length >= 2">
+          <template v-if="flatCount >= 2">
             <div v-if="previewLoading" class="text-center py-6">
               <v-progress-circular indeterminate color="primary" size="32" />
               <div class="mt-2 grey--text text-caption">{{ $t('epubMerge.previewLoading') }}</div>
             </div>
             <template v-else-if="preview">
               <v-alert
-                v-if="errorBooks.length > 0"
+                v-if="previewErrors.length > 0"
                 type="error"
                 dense
                 text
                 rounded="lg"
                 class="mb-4"
               >
-                <div v-for="b in errorBooks" :key="b.book_id">{{ b.title || ('ID:' + b.book_id) }}：{{ b.error }}</div>
+                <div v-for="e in previewErrors" :key="e.key">{{ e.label }}：{{ e.msg }}</div>
               </v-alert>
               <v-alert
                 v-if="allWarnings.length > 0"
@@ -175,30 +217,6 @@
                 {{ $t('epubMerge.mergedExpandOverflow', {
                   total: preview.expanded_count,
                   max: preview.max_expanded_books }) }}
-              </v-alert>
-              <v-alert
-                v-if="preview.merged_sources && preview.merged_sources.length > 0"
-                type="info"
-                dense
-                text
-                rounded="lg"
-                class="mb-4"
-              >
-                <div>
-                  {{ $t('epubMerge.mergedExpandNotice', {
-                    sources: preview.merged_sources.length,
-                    total: preview.expanded_count }) }}
-                </div>
-                <div
-                  v-for="m in preview.merged_sources"
-                  :key="m.book_id"
-                  class="text-caption mt-1"
-                >
-                  {{ m.title }} → {{ mergedBooksText(m) }}
-                </div>
-                <div class="text-caption mt-1 grey--text">
-                  {{ $t('epubMerge.mergedExpandMetaNote') }}
-                </div>
               </v-alert>
 
               <v-text-field
@@ -303,15 +321,15 @@
                 <v-radio value="first" :label="$t('epubMerge.coverFirst')" />
                 <v-radio value="grid" :label="$t('epubMerge.coverGrid')" />
                 <v-radio
-                  v-for="book in selected"
-                  :key="book.id"
-                  :value="'book:' + book.id"
+                  v-for="src in sourceOptions"
+                  :key="src.bookId"
+                  :value="'book:' + src.bookId"
                 >
                   <template v-slot:label>
                     <v-avatar tile size="24" class="mr-2">
-                      <img :src="book.thumb" :alt="book.title" loading="lazy" decoding="async" />
+                      <img :src="src.thumb" :alt="src.title" loading="lazy" decoding="async" />
                     </v-avatar>
-                    <span>{{ book.title }}</span>
+                    <span>{{ src.title }}</span>
                   </template>
                 </v-radio>
                 <!-- value 带 token：与 coverType 精确匹配才能显示选中态 -->
@@ -358,7 +376,8 @@
                   <v-checkbox
                     :input-value="form.deleteSource"
                     :label="$t('epubMerge.deleteSourceLabel')"
-                    :hint="$t('epubMerge.deleteSourceHint')"
+                    :disabled="partialSources.length > 0"
+                    :hint="partialSources.length > 0 ? $t('epubMerge.partialDeleteBlocked') : $t('epubMerge.deleteSourceHint')"
                     persistent-hint
                     dense
                     @change="onDeleteSourceChange"
@@ -444,7 +463,7 @@
               class="mb-4"
             >{{ previewError }}</v-alert>
           </template>
-          <div v-else-if="selected.length === 1" class="text-center py-4 grey--text text-caption">
+          <div v-else-if="selected.length > 0" class="text-center py-4 grey--text text-caption">
             {{ $t('epubMerge.needTwoBooks') }}
           </div>
         </v-card>
@@ -481,10 +500,12 @@ export default {
     // 可选书数上限：默认值与后端 epub_merge_lib.MERGE_MAX_BOOKS 一致，
     // preview 响应会带 max_books 覆盖，改上限只需动后端常量
     maxBooks: 200,
+    // 自动展开的显示上限（preview 响应覆盖）：防止一次预览把列表展开出几万行
+    previewMaxItems: 800,
     limitHint: '',
 
-    dragId: null,
-    dragOverId: null,
+    dragKey: null,
+    dragOverKey: null,
 
     preview: null,
     previewLoading: false,
@@ -535,9 +556,51 @@ export default {
     deleteSourceDialog: false,
   }),
   computed: {
-    errorBooks() {
+    // 展平后的合并条目数（组按其中子书数计），与输出卷数一致
+    flatCount() {
+      return this.selected.reduce(
+        (n, unit) => n + (unit.kind === 'group' ? unit.parts.length : 1), 0);
+    },
+    // 封面来源：按唯一源书去重（子书复用合集封面）
+    sourceOptions() {
+      const seen = new Set();
+      const out = [];
+      this.selected.forEach((unit) => {
+        if (seen.has(unit.bookId)) return;
+        seen.add(unit.bookId);
+        out.push({
+          bookId: unit.bookId,
+          title: unit.kind === 'book' ? unit.title : (unit.sourceTitle || unit.title),
+          thumb: unit.thumb,
+        });
+      });
+      return out;
+    },
+    previewErrors() {
       if (!this.preview) return [];
-      return (this.preview.books || []).filter((b) => b.error);
+      const out = [];
+      (this.preview.books || []).forEach((b) => {
+        if (b.error) {
+          out.push({
+            key: 'b' + b.book_id,
+            label: b.title || ('ID:' + b.book_id),
+            msg: b.error,
+          });
+        }
+      });
+      (this.preview.items || []).forEach((it) => {
+        if (it.error) {
+          out.push({
+            key: 'i' + it.book_id + '@' + it.part,
+            label: it.title || it.source_title || ('ID:' + it.book_id),
+            msg: it.error,
+          });
+        }
+      });
+      return out;
+    },
+    partialSources() {
+      return (this.preview && this.preview.partial_sources) || [];
     },
     allWarnings() {
       if (!this.preview) return [];
@@ -560,8 +623,10 @@ export default {
       return this.preview
         && !this.previewPending
         && !this.previewLoading
-        && this.errorBooks.length === 0
+        && this.previewErrors.length === 0
         && !this.preview.expanded_overflow
+        && !(this.form.deleteSource && this.partialSources.length > 0)
+        && this.flatCount >= 2
         && this.form.title.trim() !== '';
     },
   },
@@ -585,7 +650,8 @@ export default {
         // 返回并清掉 pending，让按钮用旧选择的数据重新可点
         this.previewSeq += 1;
         if (this.previewTimer) { clearTimeout(this.previewTimer); this.previewTimer = null; }
-        if (this.selected.length >= 2 && this.selected.length <= this.maxBooks) {
+        // 超限也要 preview：preview 返回 expanded_overflow 才能给提示并禁用合并
+        if (this.flatCount >= 2) {
           // 拖动排序会连续触发 deep watch，防抖到拖完再请求；
           // 防抖期间即置 pending，合并按钮立刻禁用
           this.previewPending = true;
@@ -628,17 +694,53 @@ export default {
     hasEpub(book) {
       return (book.files || []).some((f) => f.format === 'EPUB');
     },
+    // 显示单元：{kind:'book'} 整本 / {kind:'part'} 合集子书 / {kind:'group'} 收起的组
+    itemKey(bookId, part) {
+      return part ? `b${bookId}@${part}` : `b${bookId}`;
+    },
     isSelected(id) {
-      return this.selected.some((b) => b.id === id);
+      return this.selected.some((unit) => unit.bookId === id);
     },
     addBook(book) {
       if (this.isSelected(book.id) || !this.hasEpub(book)) return;
-      if (this.selected.length >= this.maxBooks) {
+      if (this.flatCount >= this.maxBooks) {
         // 达上限时给可见反馈（原实现静默 return，用户会以为按钮失灵）
         this.limitHint = this.$t('epubMerge.maxReached', { max: this.maxBooks });
         return;
       }
-      this.selected.push(book);
+      this.selected.push({
+        kind: 'book',
+        key: this.itemKey(book.id, null),
+        bookId: book.id,
+        part: null,
+        title: book.title,
+        thumb: book.thumb,
+      });
+    },
+    // 显示单元 → 有序合并条目（group 展开为其中子书，顺序不变）
+    flattenUnits(units) {
+      const out = [];
+      (units || []).forEach((unit) => {
+        if (unit.kind === 'group') {
+          unit.parts.forEach((part) => {
+            out.push({ bookId: part.bookId, part: part.part });
+          });
+        } else {
+          out.push({ bookId: unit.bookId, part: unit.kind === 'part' ? unit.part : null });
+        }
+      });
+      return out;
+    },
+    unitSize(unit) {
+      return unit && unit.kind === 'group' ? unit.parts.length : 1;
+    },
+    // 显示行序号 = 展平位置（组按其中子书数占位）
+    flatPosition(index) {
+      let n = 1;
+      for (let i = 0; i < index; i += 1) {
+        n += this.unitSize(this.selected[i]);
+      }
+      return n;
     },
     removeBook(index) {
       this.selected.splice(index, 1);
@@ -659,27 +761,27 @@ export default {
       };
       this.dirty = { title: false, isbns: false, tags: false, publisher: false, language: false, description: false };
     },
-    // 拖拽排序（抄首页 index.vue 模式：dragId/dragOverId + splice）
-    onDragStart(book, event) {
-      this.dragId = book.id;
+    // 拖拽排序（抄首页 index.vue 模式：dragKey/dragOverKey + splice）
+    onDragStart(unit, event) {
+      this.dragKey = unit.key;
       if (event && event.dataTransfer) {
         event.dataTransfer.effectAllowed = 'move';
-        event.dataTransfer.setData('text/plain', String(book.id));
+        event.dataTransfer.setData('text/plain', unit.key);
       }
     },
-    onDragOver(book) {
-      if (this.dragId && this.dragId !== book.id) {
-        this.dragOverId = book.id;
+    onDragOver(unit) {
+      if (this.dragKey && this.dragKey !== unit.key) {
+        this.dragOverKey = unit.key;
       }
     },
-    onDragLeave(book) {
-      if (this.dragOverId === book.id) {
-        this.dragOverId = null;
+    onDragLeave(unit) {
+      if (this.dragOverKey === unit.key) {
+        this.dragOverKey = null;
       }
     },
-    onDrop(book) {
-      const from = this.selected.findIndex((b) => b.id === this.dragId);
-      const to = this.selected.findIndex((b) => b.id === book.id);
+    onDrop(unit) {
+      const from = this.selected.findIndex((u) => u.key === this.dragKey);
+      const to = this.selected.findIndex((u) => u.key === unit.key);
       if (from === -1 || to === -1 || from === to) {
         this.onDragEnd();
         return;
@@ -691,8 +793,73 @@ export default {
       this.onDragEnd();
     },
     onDragEnd() {
-      this.dragId = null;
-      this.dragOverId = null;
+      this.dragKey = null;
+      this.dragOverKey = null;
+    },
+    // 同一合集的连续 part 段（收起按钮只作用于整段连续子书）
+    runBounds(index) {
+      const unit = this.selected[index];
+      if (!unit || unit.kind !== 'part') return null;
+      let start = index;
+      while (start > 0) {
+        const prev = this.selected[start - 1];
+        if (prev.kind !== 'part' || prev.bookId !== unit.bookId) break;
+        start -= 1;
+      }
+      let end = index;
+      while (end < this.selected.length - 1) {
+        const next = this.selected[end + 1];
+        if (next.kind !== 'part' || next.bookId !== unit.bookId) break;
+        end += 1;
+      }
+      return { start, end };
+    },
+    showCollapse(index) {
+      const bounds = this.runBounds(index);
+      return !!bounds && bounds.start === index
+        && (bounds.end - bounds.start + 1) >= 2;
+    },
+    // 该合集当前已选子书总数（含被其它书隔开的段/已收起的组）
+    sameBookPartCount(bookId) {
+      return this.selected.reduce((n, unit) => {
+        if (unit.bookId !== bookId) return n;
+        if (unit.kind === 'part') return n + 1;
+        if (unit.kind === 'group') return n + unit.parts.length;
+        return n;
+      }, 0);
+    },
+    // 只有全部子书连续排列时才允许收起；被其它书隔开时置灰
+    canCollapseRun(index) {
+      const bounds = this.runBounds(index);
+      if (!bounds) return false;
+      const runLen = bounds.end - bounds.start + 1;
+      if (runLen < 2) return false;
+      return runLen === this.sameBookPartCount(this.selected[index].bookId);
+    },
+    collapseRun(index) {
+      if (!this.canCollapseRun(index)) return;
+      const bounds = this.runBounds(index);
+      const run = this.selected.slice(bounds.start, bounds.end + 1);
+      const first = run[0];
+      const group = {
+        kind: 'group',
+        key: `g${first.bookId}`,
+        bookId: first.bookId,
+        title: first.sourceTitle || first.title,
+        thumb: first.thumb,
+        partCount: first.partCount,
+        parts: run,
+      };
+      const next = this.selected.slice();
+      next.splice(bounds.start, run.length, group);
+      this.selected = next;
+    },
+    expandGroup(index) {
+      const unit = this.selected[index];
+      if (!unit || unit.kind !== 'group') return;
+      const next = this.selected.slice();
+      next.splice(index, 1, ...unit.parts);
+      this.selected = next;
     },
     moveUp(index) {
       if (index <= 0) return;
@@ -738,9 +905,69 @@ export default {
     tagFilter(item, queryText) {
       return item.toLowerCase().includes(queryText.toLowerCase());
     },
+    // 默认展开：preview 返回后把整本合集单元原位替换为子书单元。
+    // 幂等：列表里已无该书的整本单元时不再动作；group 是用户显式收起，不展开。
+    expandMergedUnits(data) {
+      const byId = {};
+      (data.books || []).forEach((book) => { byId[book.book_id] = book; });
+      const partBookIds = new Set();
+      this.selected.forEach((unit) => {
+        if (unit.kind !== 'book') partBookIds.add(unit.bookId);
+      });
+      const next = [];
+      let changed = false;
+      let flat = 0;
+      // 后缀最小占用：后面每个单元至少占的行数（组按其子书数，其它 1）
+      const suffix = new Array(this.selected.length + 1).fill(0);
+      for (let i = this.selected.length - 1; i >= 0; i -= 1) {
+        const unit = this.selected[i];
+        const minSize = unit.kind === 'group' ? unit.parts.length : 1;
+        suffix[i] = suffix[i + 1] + minSize;
+      }
+      this.selected.forEach((unit, index) => {
+        if (unit.kind !== 'book' || partBookIds.has(unit.bookId)) {
+          next.push(unit);
+          flat += this.unitSize(unit);
+          return;
+        }
+        const source = byId[unit.bookId];
+        const leaves = (source && source.merged && source.merged.books) || [];
+        if (leaves.length < 2) {
+          next.push(unit);
+          flat += 1;
+          return;
+        }
+        // 显示上限内才展开；并为后续单元预留最小行数，保证下一轮
+        // preview 的条目数也不超过上限（否则请求会被后端拒绝）。
+        // 放不下的合集保留整本项——合并时仍按整本展开，输出卷数不变。
+        if (flat + leaves.length + suffix[index + 1] > this.previewMaxItems) {
+          next.push(unit);
+          flat += 1;
+          return;
+        }
+        changed = true;
+        flat += leaves.length;
+        leaves.forEach((leaf, idx) => {
+          next.push({
+            kind: 'part',
+            key: this.itemKey(unit.bookId, leaf.prefix),
+            bookId: unit.bookId,
+            part: leaf.prefix,
+            partIndex: idx,
+            partCount: leaves.length,
+            title: leaf.title || '',
+            sourceTitle: source.title || unit.title,
+            thumb: unit.thumb,
+          });
+        });
+      });
+      if (changed) this.selected = next;
+      return changed;
+    },
     applyPreview(data) {
       this.preview = data;
       if (data.max_books) this.maxBooks = data.max_books;
+      if (data.max_preview_items) this.previewMaxItems = data.max_preview_items;
       if (!this.dirty.title) this.form.title = data.default_title || '';
       this.form.authors = data.authors_union || [];
       if (!this.dirty.isbns) this.form.isbns = data.isbns_union || [];
@@ -748,25 +975,34 @@ export default {
       if (!this.dirty.publisher) this.form.publisher = data.publisher_default || '';
       if (!this.dirty.language) this.form.language = data.language_default || '';
       if (!this.dirty.description) this.form.description = data.description_default || '';
-      if ((data.books || []).some((b) => !b.error) && this.coverType.startsWith('book:')) {
+      if (this.coverType.startsWith('book:')) {
         const id = parseInt(this.coverType.split(':')[1], 10);
-        if (!this.selected.some((b) => b.id === id)) this.coverType = 'first';
+        if (!this.isSelected(id)) this.coverType = 'first';
       }
+      // 部分保留时「合并后删除源书」不可用：已勾选的自动关掉（提示见开关下方）
+      if (this.partialSources.length > 0 && this.form.deleteSource) {
+        this.form.deleteSource = false;
+      }
+      if (!Array.isArray(data.items)) return false;
+      return this.expandMergedUnits(data);
     },
     async loadPreview() {
       // 递增序号丢弃过期响应：快速连续操作时后到的旧数据不得覆盖新数据
       const seq = ++this.previewSeq;
       this.previewLoading = true;
       this.previewError = '';
+      let expanded = false;
       try {
+        const items = this.flattenUnits(this.selected)
+          .map((it) => ({ book_id: it.bookId, part: it.part }));
         const rsp = await this.$backend('/toolbox/epub_merge/preview', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ book_ids: this.selected.map((b) => b.id) }),
+          body: JSON.stringify({ items }),
         });
         if (seq !== this.previewSeq) return;
         if (rsp.err === 'ok') {
-          this.applyPreview(rsp.data);
+          expanded = this.applyPreview(rsp.data);
         } else {
           this.preview = null;
           this.previewError = rsp.msg || rsp.err;
@@ -778,7 +1014,9 @@ export default {
       } finally {
         if (seq === this.previewSeq) {
           this.previewLoading = false;
-          this.previewPending = false;
+          // 展开产生了新的 selected → watcher 会重新 preview；
+          // 两轮之间保持 pending，禁止用旧预览的默认值提交
+          this.previewPending = !!expanded;
         }
       }
     },
@@ -792,12 +1030,6 @@ export default {
         saving: this.$t('epubMerge.stageSaving'),
       };
       return map[stage] || this.$t('epubMerge.merging');
-    },
-    mergedBooksText(source) {
-      // 合集可能展开几百本：只展示前 3 个书名，避免提示条无限拉长
-      const books = (source && source.books) || [];
-      const shown = books.slice(0, 3).join(' / ');
-      return books.length > 3 ? `${shown} …` : shown;
     },
     restoreDescription() {
       if (this.preview) {
@@ -814,6 +1046,13 @@ export default {
       }
     },
     confirmDeleteSource() {
+      // 确认弹窗打开期间可能因删除子书变成「部分保留」，此时不得再删源
+      if (this.partialSources.length > 0) {
+        this.form.deleteSource = false;
+        this.deleteSourceDialog = false;
+        this.errorMsg = this.$t('epubMerge.partialDeleteBlocked');
+        return;
+      }
       this.form.deleteSource = true;
       this.deleteSourceDialog = false;
     },
@@ -871,11 +1110,13 @@ export default {
         cover = { type: 'grid' };
       }
       try {
+        const items = this.flattenUnits(this.selected)
+          .map((it) => ({ book_id: it.bookId, part: it.part }));
         const rsp = await this.$backend('/toolbox/epub_merge/merge', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            book_ids: this.selected.map((b) => b.id),
+            items,
             title: this.form.title.trim(),
             authors: this.form.authors,
             description: this.form.description,
@@ -994,6 +1235,33 @@ export default {
 
 .em-selected-title {
   font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.em-selected-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* 子书行缩进 + 左边框，收起组用背景色区分 */
+.em-kind-part {
+  margin-left: 20px;
+  border-left: 2px solid #90caf9;
+  padding-left: 8px;
+}
+
+.em-kind-group {
+  background: rgba(144, 202, 249, 0.12);
+  border: 1px solid rgba(66, 165, 245, 0.35);
+}
+
+.em-part-sub {
+  font-size: 11px;
+  color: rgba(0, 0, 0, 0.54);
+  line-height: 1.3;
+  margin-top: 1px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

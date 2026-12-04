@@ -96,8 +96,8 @@ class EpubMergeTool(BaseTool):
             "tool_id": "epub_merge",
             "name": "EPUB合并",
             "description": "将多本 EPUB 按指定顺序合并为一本新书（目录拼接、资源去重；"
-                           "已有合集会按内部子书自动展开），原书默认保留",
-            "revision": "0.2.0",
+                           "已有合集会按内部子书展开，支持子书级排序），原书默认保留",
+            "revision": "0.3.0",
             "author": "黏菌",
             "publish_date": "2026-09-04",
         }
@@ -123,6 +123,15 @@ class EpubMergeTool(BaseTool):
         except ValueError as err:
             raise RuntimeError(_(str(err))) from None
 
+    @staticmethod
+    def _normalize_items(items, max_books=None) -> list:
+        """校验并归一化有序条目 `[{book_id, part}]`（逻辑在 lib）。"""
+        try:
+            return epub_merge_lib.normalize_merge_items(
+                items, max_books=max_books)
+        except ValueError as err:
+            raise RuntimeError(_(str(err))) from None
+
     def _analyze_cached(self, epub_path: str) -> dict:
         """analyze_epub(lite) 带缓存（以文件 mtime/size 失效）。"""
         try:
@@ -143,11 +152,13 @@ class EpubMergeTool(BaseTool):
 
     # ---------------------------------------------------------------- 预览
 
-    def _load_book_summary(self, book_id: int) -> dict:
+    def _load_book_summary(self, book_id: int, with_spine_files: bool = False) -> dict:
         """单本摘要（封面/元数据/EPUB 解析），失败抛 RuntimeError（调用方隔离）。
 
         解析走 lite 模式（仅解压 container/OPF/NCX 小条目）且直接传路径：
         preview 在请求线程内同步执行，既不能全量解压、也不该把整本读进内存。
+        `with_spine_files=True` 时额外带 `spine_files`（子书级预览统计用，
+        旧 preview 响应不带，避免无谓放大载荷）。
         """
         epub_path = book_utils.get_book_file(self, book_id, "EPUB")
         info = self._analyze_cached(epub_path)
@@ -158,7 +169,7 @@ class EpubMergeTool(BaseTool):
         isbns = _ordered_unique(
             ([mi.isbn] if getattr(mi, "isbn", "") else []) + info["isbns"])
 
-        return {
+        summary = {
             "book_id": book_id,
             "title": title,
             "authors": authors,
@@ -179,6 +190,9 @@ class EpubMergeTool(BaseTool):
             # 合集识别结果（新产物 marker / 旧产物 NCX 启发式）；普通书为 None
             "merged": info.get("merged"),
         }
+        if with_spine_files:
+            summary["spine_files"] = list(info.get("spine_files") or [])
+        return summary
 
     @staticmethod
     def _expand_preview_books(ok_books: list) -> tuple:
@@ -237,7 +251,136 @@ class EpubMergeTool(BaseTool):
             # 可选书数上限随响应下发，前端不再另写一份数字（改上限只动 lib 常量）
             "max_books": epub_merge_lib.MERGE_MAX_BOOKS,
             "max_expanded_books": epub_merge_lib.MERGE_MAX_BOOKS,
+            # 自动展开的显示上限：超过后保持整本项，避免一次预览展开出几万行
+            "max_preview_items": epub_merge_lib.MERGE_PREVIEW_MAX_ITEMS,
         }
+
+    @AsyncService.register_function
+    def preview_items(self, items: list) -> dict:
+        """按显式有序条目返回预览（子书级顺序/子集，0.3.0 新前端入口）。
+
+        `items` 为 `[{book_id, part}]`：part 空=整本，非空=合集子书前缀。
+        默认标题/简介按条目顺序生成；`partial_sources` 供前端禁用删源开关。
+        """
+        norm = self._normalize_items(
+            items, max_books=epub_merge_lib.MERGE_PREVIEW_MAX_ITEMS)
+        summaries = {}
+        books = []
+        seen = set()
+        for item in norm:
+            bid = item["book_id"]
+            if bid in seen:
+                continue
+            seen.add(bid)
+            try:
+                summary = self._load_book_summary(bid, with_spine_files=True)
+            except Exception as err:
+                logging.error(
+                    "[EpubMergeTool] Preview items failed for book_id=%s: %s",
+                    bid, err)
+                books.append({"book_id": bid, "error": str(err)})
+                continue
+            summaries[bid] = summary
+            # 旧字段 shape 保持一致；spine_files 仅内部用，不回传
+            books.append({k: v for k, v in summary.items()
+                          if k != "spine_files"})
+
+        ok_books = [summaries[bid] for bid in summaries]
+        built = epub_merge_lib.build_items_preview(ok_books, norm)
+        for row in built["items"]:
+            if row.get("error"):
+                row["error"] = _(row["error"])
+
+        default_title = _default_title(built["titles"])
+        authors_union = _ordered_unique([a for b in ok_books for a in b["authors"]])
+        isbns_union = _ordered_unique([i for b in ok_books for i in b["isbns"]])
+        tags_union = _ordered_unique([t for b in ok_books for t in b["tags"]])
+        publisher_default = next((b["publisher"] for b in ok_books if b["publisher"]), "")
+        language_default = next(
+            (lang for b in ok_books for lang in b["languages"]), "zho")
+
+        description = epub_merge_lib.compose_description(
+            built["description_items"], isbns_union)
+        truncated = False
+        if len(description) > _PREVIEW_TEXT_MAX:
+            description = description[:_PREVIEW_TEXT_MAX]
+            truncated = True
+
+        return {
+            "books": books,
+            "items": built["items"],
+            "default_title": default_title,
+            "authors_union": authors_union,
+            "isbns_union": isbns_union,
+            "tags_union": tags_union,
+            "publisher_default": publisher_default,
+            "language_default": language_default,
+            "description_default": description,
+            "truncated": truncated,
+            # 合集展开后的实际输出卷数；超过上限时前端禁用合并
+            "expanded_count": built["expanded_count"],
+            "expanded_overflow": (
+                built["expanded_count"] > epub_merge_lib.MERGE_MAX_BOOKS),
+            "merged_sources": built["merged_sources"],
+            "partial_sources": built["partial_sources"],
+            # 可选书数上限随响应下发，前端不再另写一份数字（改上限只动 lib 常量）
+            "max_books": epub_merge_lib.MERGE_MAX_BOOKS,
+            "max_expanded_books": epub_merge_lib.MERGE_MAX_BOOKS,
+            # 自动展开的显示上限：超过后保持整本项，避免一次预览展开出几万行
+            "max_preview_items": epub_merge_lib.MERGE_PREVIEW_MAX_ITEMS,
+        }
+
+    @AsyncService.register_function
+    def validate_merge_items(self, items: list) -> tuple:
+        """同步预检 items，返回 ((code, msg) | None, partial_titles)。
+
+        - 第一项非空：part 前缀在源里找不到 / 源不是合集（结构变化）；
+        - `partial_titles`：只保留部分子书的合集标题（delete_source 守卫）。
+        走 preview 的 analyze 缓存，正常流程零额外解压；任何读取/识别失败
+        都返回 (None, [])，由后台 merge 阶段再按实际文件兜底校验。
+        装饰 register_function 以复用 AsyncService 的 db/session 注入
+        （handler 里的裸实例没有 setup 过，直接调 book_utils 会拿不到 db）。
+        """
+        try:
+            norm = epub_merge_lib.normalize_merge_items(items)
+        except ValueError:
+            return None, []
+        merged_by_id = {}
+        titles = {}
+        seen = set()
+        for item in norm:
+            bid = item["book_id"]
+            if bid in seen:
+                continue
+            seen.add(bid)
+            try:
+                epub_path = book_utils.get_book_file(self, bid, "EPUB")
+                info = self._analyze_cached(epub_path)
+            except Exception as err:
+                logging.warning(
+                    "[EpubMergeTool] Items precheck skipped book_id=%s: %s",
+                    bid, err)
+                return None, []
+            merged = info.get("merged")
+            if merged and merged.get("books"):
+                merged_by_id[bid] = merged
+            titles[bid] = info.get("title") or ("ID=%d" % bid)
+        for item in norm:
+            if not item["part"]:
+                continue
+            merged = merged_by_id.get(item["book_id"]) or {}
+            leaves = merged.get("books") or []
+            name = titles.get(item["book_id"], "")
+            if len(leaves) < 2:
+                msg = _("书籍 [%s] 不是可展开的合集，无法选择子书") % name
+                return ("epub_merge.part_invalid", msg), []
+            want = item["part"].lower()
+            if not any((b.get("prefix") or "").lower() == want for b in leaves):
+                msg = _("合集 [%s] 的结构已变化，请重新预览后再合并") % name
+                return ("epub_merge.part_stale", msg), []
+        partial = [titles[bid] for bid in
+                   epub_merge_lib.partial_merged_book_ids(merged_by_id, norm)]
+        return None, partial
 
     # ------------------------------------------------------------ 封面上传
 
@@ -480,8 +623,13 @@ class EpubMergeTool(BaseTool):
 
     @AsyncService.register_service
     def merge(self, book_ids: list, title: str, authors: list,
-              options: Optional[dict], user_id: int) -> None:
-        """后台合并并入库（单任务锁 + 加权进度 + 完成通知）。"""
+              options: Optional[dict], user_id: int,
+              items: Optional[list] = None) -> None:
+        """后台合并并入库（单任务锁 + 加权进度 + 完成通知）。
+
+        `items` 为显式有序条目 `[{book_id, part}]`（0.3.0，优先于 book_ids）；
+        缺省时按旧前端 `book_ids` 行为整本识别/展开。
+        """
         acquired = EpubMergeTool._run_lock.acquire(blocking=False)
         if not acquired:
             # 抄 beautify P3/P4：抢锁失败落一条失败任务给前端终止态（否则抢跑方
@@ -516,7 +664,15 @@ class EpubMergeTool(BaseTool):
                 EpubMergeTool._active_task_id = task_id
                 EpubMergeTool._cancel_event.clear()
 
-            ids = self._normalize_ids(book_ids)
+            if items is not None:
+                norm_items = self._normalize_items(items)
+                ids = []
+                for item in norm_items:
+                    if item["book_id"] not in ids:
+                        ids.append(item["book_id"])
+            else:
+                ids = self._normalize_ids(book_ids)
+                norm_items = [{"book_id": bid, "part": None} for bid in ids]
             title = utils.super_strip(title or "")[:_TITLE_MAX]
             if not title:
                 raise RuntimeError(_("请填写合集标题"))
@@ -538,9 +694,10 @@ class EpubMergeTool(BaseTool):
 
             total = len(ids)
             seg = 70.0 / total
-            inputs = []
+            path_by_id = {}
+            title_by_id = {}
+            merged_by_id = {}
             loaded_bytes = 0
-            expanded_total = 0
             for idx, bid in enumerate(ids):
                 if EpubMergeTool._cancel_event.is_set():
                     raise epub_merge_lib.MergeCancelled(_("任务已取消"))
@@ -572,18 +729,43 @@ class EpubMergeTool(BaseTool):
                     raise RuntimeError(
                         _("书籍 [%s] 解析失败：%s") % (book_title, err)) from err
                 merged = info.get("merged")
-                expanded_total += (len(merged["books"])
-                                   if merged and merged.get("books") else 1)
-                inputs.append({"path": epub_path, "title": book_title})
+                if merged and merged.get("books"):
+                    merged_by_id[bid] = merged
+                path_by_id[bid] = epub_path
+                title_by_id[bid] = book_title
                 self.update_task_progress(
                     task_id, int(base + seg * 0.9),
                     {"status": "running", "stage": "loading",
                      "book_index": idx + 1, "book_total": total, "book_id": bid})
 
+            # 输出卷数按条目算：part 条目 1 卷，整本合集按其叶子数展开
+            expanded_total = 0
+            for item in norm_items:
+                merged = merged_by_id.get(item["book_id"])
+                if item["part"]:
+                    expanded_total += 1
+                else:
+                    expanded_total += (len(merged["books"]) if merged else 1)
             if expanded_total > epub_merge_lib.MERGE_MAX_BOOKS:
                 raise RuntimeError(
                     _("合集展开后共 %d 本，超过单次 %d 本上限，请减少选择")
                     % (expanded_total, epub_merge_lib.MERGE_MAX_BOOKS))
+
+            # 部分保留 + 删源 = 不可恢复的数据丢失：启动合并前硬拒（前端也会
+            # 按 preview.partial_sources 禁用开关，这里兜底裸 API 调用）
+            if delete_source:
+                partial_ids = epub_merge_lib.partial_merged_book_ids(
+                    merged_by_id, norm_items)
+                if partial_ids:
+                    names = "、".join(
+                        title_by_id.get(i) or ("ID=%d" % i)
+                        for i in partial_ids)
+                    raise RuntimeError(
+                        _("以下合集只保留了部分子书，不能删除源合集：%s") % names)
+
+            inputs = [{"path": path_by_id[item["book_id"]],
+                       "title": title_by_id[item["book_id"]],
+                       "part": item["part"]} for item in norm_items]
 
             self.update_task_progress(task_id, 72, {"status": "running", "stage": "cover"})
             cover_data, cover_warning = self._resolve_cover(options.get("cover"), ids)
@@ -622,7 +804,7 @@ class EpubMergeTool(BaseTool):
                 description, isbns, cover_data, user_id)
             self._delete_cover_upload(options.get("cover"))
             logging.info(
-                "[EpubMergeTool] Merged %d books (%d volumes after expand) "
+                "[EpubMergeTool] Merged %d sources (%d volumes after expand) "
                 "-> new book_id=%d [%s] [uid:%d]",
                 total, expanded_total, new_book_id, title, user_id)
             self.cleanup_work_dir(work_dir)
