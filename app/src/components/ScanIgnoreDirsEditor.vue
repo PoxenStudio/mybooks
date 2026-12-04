@@ -137,4 +137,12 @@ export default {
 .clickable {
   cursor: pointer;
 }
+
+.v-card__title {
+  font-size: 1.1em;
+}
+
+.v-card__title .subtitle-1 {
+  font-size: inherit;
+}
 </style>

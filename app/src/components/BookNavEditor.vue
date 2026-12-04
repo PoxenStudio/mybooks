@@ -183,6 +183,10 @@ export default {
 </script>
 
 <style>
+.book-nav-card .v-card__title {
+  font-size: 1.1em;
+}
+
 .book-nav-card .book-nav-name-field {
   flex: 0 1 140px;
   min-width: 0;

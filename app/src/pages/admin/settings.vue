@@ -4439,6 +4439,10 @@ export default {
   cursor: pointer;
 }
 
+.settings-page-root .v-card__title {
+  font-size: 1.1em;
+}
+
 /* 页内吸顶分组条：top 动态取全局 v-app-bar 实际底边（mounted 时测量写入 CSS 变量，
    xs 端 AppHeader 的搜索扩展行有无会导致高度在 48~120px 间变化，不能硬编码） */
 .settings-group-bar {
