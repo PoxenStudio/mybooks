@@ -51,6 +51,35 @@ def get_arch():
 
 CONF = loader.get_settings()
 
+DAILY_CHECK_INTERVAL = 30 * 60
+DAILY_CHECK_RETRY_INTERVAL = 60
+REQUEST_MAX_ATTEMPTS = 5
+REQUEST_RETRY_BASE_DELAY = 2
+RETRYABLE_REQUEST_ERRORS = (requests.exceptions.ConnectionError, requests.exceptions.Timeout)
+
+
+def request_with_retry(method, url, max_attempts=REQUEST_MAX_ATTEMPTS, **kwargs):
+    for attempt in range(1, max_attempts + 1):
+        try:
+            response = requests.request(method, url, **kwargs)
+        except RETRYABLE_REQUEST_ERRORS as err:
+            if attempt >= max_attempts:
+                logging.error("[BARN] %s %s failed after %d attempts: %s", method, url, attempt, err)
+                raise
+            delay = REQUEST_RETRY_BASE_DELAY * attempt
+            logging.warning("[BARN] %s %s failed (attempt %d/%d): %s, retry in %ss",
+                            method, url, attempt, max_attempts, err, delay)
+            time.sleep(delay)
+            continue
+        if response.status_code >= 500 and attempt < max_attempts:
+            delay = REQUEST_RETRY_BASE_DELAY * attempt
+            logging.warning("[BARN] %s %s returned %s (attempt %d/%d), retry in %ss",
+                            method, url, response.status_code, attempt, max_attempts, delay)
+            time.sleep(delay)
+            continue
+        return response
+    raise RuntimeError(f"request_with_retry exhausted: {method} {url}")
+
 
 class BookBarnClient:
     HOST_BASE = "https://mybooks.top/api/"
@@ -84,10 +113,8 @@ class BookBarnClient:
             "version": VERSION,
             "token": token
         }
-        response = requests.get(self.HOST_BASE + self.CHECK_TOKEN_API,
-                                headers=self.headers,
-                                timeout=30,
-                                params=params, verify=True)
+        response = request_with_retry("GET", self.HOST_BASE + self.CHECK_TOKEN_API,
+                                      headers=self.headers, timeout=30, params=params, verify=True)
         if response.status_code == 200:
             data = response.json().get("data")
             if data is not None:
@@ -169,10 +196,8 @@ class BookBarnClient:
             "token": token,
             "action": action
         }
-        response = requests.post(self.HOST_BASE + self.UPDATE_ACTION_API,
-                                 headers=self.headers,
-                                 timeout=30,
-                                 json=data, verify=True)
+        response = request_with_retry("POST", self.HOST_BASE + self.UPDATE_ACTION_API,
+                                      headers=self.headers, timeout=30, json=data, verify=True)
 
         if response.status_code == 200:
             return True
@@ -195,11 +220,8 @@ class BookBarnClient:
             "token": token,
             "version": VERSION
         }
-        response = requests.get(self.HOST_BASE + self.GET_BOOKS_API,
-                                headers=self.headers,
-                                params=params,
-                                timeout=30,
-                                verify=True)
+        response = request_with_retry("GET", self.HOST_BASE + self.GET_BOOKS_API,
+                                      headers=self.headers, params=params, timeout=30, verify=True)
 
         if response.status_code == 200:
             data = response.json().get("data")
@@ -439,6 +461,8 @@ class BookBarnService(AsyncService):
         self.checked_day = None
         self.checked_release_time = None
         self.admin_uids = None
+        self.token_invalid_message = False
+        self.output_hour = None
 
     @AsyncService.register_service(heavy=False)
     def get_daily_books(self):
@@ -447,174 +471,231 @@ class BookBarnService(AsyncService):
         常驻循环服务（while True、永不返回）：heavy=False 表示不参与极速模式的
         单一大任务锁——否则启动后会永久持锁，饿死邮件推送等其它后台任务。
         """
+        self._run_daily_loop()
+
+    def _run_daily_loop(self):
         logging.info("Start daily books checking")
-        token_invalid_message = False
-        output_hour = 0
         while True:
-            if self.checked_release_time is None or self.checked_release_time < time.time():
-                self.checked_release_time = time.time() + 8 * 60 * 60
-                latest_release = self.client.check_latest_release(self.token)
-                CONF[UPGRABLE_REVISION] = ""
-                if latest_release is not None:
-                    logging.info(f"[BARN]New version available: {latest_release['rev']}, released on {latest_release['date']}")
-                    if self.admin_uids is None or len(self.admin_uids) == 0:
-                        self.get_admin_uids()
-                    CONF[UPGRABLE_REVISION] = latest_release.get("rev", "")
-                    if len(self.admin_uids) > 0:
-                        message = f"有新版本发布: {latest_release['rev']}，发布日期: {latest_release['date']}，\
-                                    更新内容: {latest_release['notes']}，请重新构建容器以获取更新。"
-                        for uid in self.admin_uids:
-                            self.add_msg(uid, "info", message)
+            try:
+                delay = self._daily_check_once()
+            except Exception as err:
+                logging.exception("[BARN] daily check crashed, retry in %ss: %s", DAILY_CHECK_RETRY_INTERVAL, err)
+                delay = DAILY_CHECK_RETRY_INTERVAL
+            time.sleep(delay)
 
-            if not CONF.get("ENABLE_BOOKBARN", False) or not CONF.get("ENABLE_RECEIVING_BOOKS", False):
-                time.sleep(30 * 60)
-                logging.info("[BARN]Not enabled bookbarn receiving")
-                continue
+    def _daily_check_once(self):
+        if self.checked_release_time is None or self.checked_release_time < time.time():
+            self.checked_release_time = time.time() + 8 * 60 * 60
+            latest_release = self.client.check_latest_release(self.token)
+            CONF[UPGRABLE_REVISION] = ""
+            if latest_release is not None:
+                logging.info(f"[BARN]New version available: {latest_release['rev']}, released on {latest_release['date']}")
+                if self.admin_uids is None or len(self.admin_uids) == 0:
+                    self.get_admin_uids()
+                CONF[UPGRABLE_REVISION] = latest_release.get("rev", "")
+                if len(self.admin_uids) > 0:
+                    message = f"有新版本发布: {latest_release['rev']}，发布日期: {latest_release['date']}，\
+                                更新内容: {latest_release['notes']}，请重新构建容器以获取更新。"
+                    self._notify(self.admin_uids, "info", message)
 
-            if self.checked_day is not None:
-                today = datetime.datetime.now().strftime("%Y-%m-%d")
-                if self.checked_day == today:
-                    # Has checked for today update
-                    logging.info(f"[BARN] skip, had been checked today: {today}")
-                    time.sleep(30 * 60)
-                    continue
+        if not CONF.get("ENABLE_BOOKBARN", False) or not CONF.get("ENABLE_RECEIVING_BOOKS", False):
+            logging.info("[BARN]Not enabled bookbarn receiving")
+            return DAILY_CHECK_INTERVAL
 
-            current_token = CONF.get("BOOKBARN_TOKEN", "")
-            if len(current_token) == 0:
-                logging.info("[BARN]Daily books checking, not set token")
-                time.sleep(30 * 60)
-                continue
-            if self.token != current_token:
-                self.token = current_token
+        if self.checked_day is not None:
+            today = datetime.datetime.now().strftime("%Y-%m-%d")
+            if self.checked_day == today:
+                logging.info(f"[BARN] skip, had been checked today: {today}")
+                return DAILY_CHECK_INTERVAL
 
-            hour = int(CONF.get("BOOKBARN_COLLECTION_HOUR", 3))
-            current_hour = datetime.datetime.now().hour
+        current_token = CONF.get("BOOKBARN_TOKEN", "")
+        if len(current_token) == 0:
+            logging.info("[BARN]Daily books checking, not set token")
+            return DAILY_CHECK_INTERVAL
+        if self.token != current_token:
+            self.token = current_token
 
-            if current_hour != hour:
-                if output_hour != current_hour:
-                    logging.debug(f"[BARN]Not target time {hour}, now is {current_hour}")
-                    output_hour = current_hour
-                time.sleep(30 * 60)
-                continue
+        hour = int(CONF.get("BOOKBARN_COLLECTION_HOUR", 3))
+        current_hour = datetime.datetime.now().hour
+        if current_hour < hour:
+            if self.output_hour != current_hour:
+                logging.debug(f"[BARN]Not target time {hour}, now is {current_hour}")
+                self.output_hour = current_hour
+            return DAILY_CHECK_INTERVAL
 
-            ok, err = self.client.check_token(self.token)
-            if not ok:
-                if not token_invalid_message:
-                    token_invalid_message = True
-                    if self.admin_uids is None or len(self.admin_uids) == 0:
-                        self.get_admin_uids()
-                    if len(self.admin_uids) > 0:
-                        for uid in self.admin_uids:
-                            self.add_msg(uid, "error", _(f"[书栈]书栈Token无效, 加入taleboook公众号私信管理员或者更新Token! 错误信息: {err}"))
-                logging.info(f"[BARN] Failed to check the token, result: {err}")
-                time.sleep(30 * 60)
-                continue
+        ok, err = self.client.check_token(self.token)
+        if not ok:
+            if not self.token_invalid_message:
+                self.token_invalid_message = True
+                if self.admin_uids is None or len(self.admin_uids) == 0:
+                    self.get_admin_uids()
+                if self.admin_uids:
+                    self._notify(self.admin_uids, "error", _(f"[书栈]书栈Token无效, 加入taleboook公众号私信管理员或者更新Token! 错误信息: {err}"))
+            logging.info(f"[BARN] Failed to check the token, result: {err}")
+            return DAILY_CHECK_INTERVAL
 
-            token_invalid_message = False
-            book_list = self.client.get_book_list(self.token)
-            if book_list is None:
-                self.client.reset_checking(self.token)
-                logging.info("[BARN] Not received any book, reset the checking")
-            else:
-                logging.info(f"[BARN] Received {len(book_list)} books")
-                self.client.set_checking_action(self.token)
-                self.process_daily_books(book_list)
-                self.client.set_checking_done(self.token)
-                self.checked_day = datetime.datetime.now().strftime("%Y-%m-%d")
-                time.sleep(30 * 60)
-        logging.info("Exit the daily books checking")
+        self.token_invalid_message = False
+        book_list = self.client.get_book_list(self.token)
+        if book_list is None:
+            self._reset_checking_quietly()
+            logging.info("[BARN] Not received any book, reset the checking")
+            return DAILY_CHECK_INTERVAL
+
+        logging.info(f"[BARN] Received {len(book_list)} books")
+        self._claim_and_process(book_list)
+        self.checked_day = datetime.datetime.now().strftime("%Y-%m-%d")
+        return DAILY_CHECK_INTERVAL
+
+    def _claim_and_process(self, book_list):
+        claimed = False
+        try:
+            self.client.set_checking_action(self.token)
+            claimed = True
+            logging.info("[BARN] checking action set to CHECKING")
+            self.process_daily_books(book_list)
+            self.client.set_checking_done(self.token)
+            logging.info("[BARN] checking action set to DONE")
+        except Exception:
+            if claimed:
+                self._reset_checking_quietly()
+            raise
+
+    def _reset_checking_quietly(self):
+        try:
+            self.client.reset_checking(self.token)
+            logging.info("[BARN] checking action reset to NONE")
+        except Exception as err:
+            logging.warning("[BARN] failed to reset checking action: %s", err)
 
     def process_daily_books(self, book_list):
         logging.info(f"[BARN]Processing {len(book_list)} books ...")
-        count = 0
         if len(book_list) == 0:
             logging.info("[BARN]No books to process today.")
             return
 
         if os.path.exists(self.client.FILE_SAVE_PATH):
-            shutil.rmtree(self.client.FILE_SAVE_PATH)
+            try:
+                shutil.rmtree(self.client.FILE_SAVE_PATH)
+            except Exception as err:
+                logging.warning("[BARN] failed to clean %s: %s", self.client.FILE_SAVE_PATH, err)
 
-        # Get admin uids
         admin_uids = self.get_admin_uids()
         if len(admin_uids) == 0:
-            logging.warning("[BARN]No admin users found, cannot send notifications.")
-            return
+            logging.warning("[BARN]No admin users found, import will continue without notifications")
 
-        for book in book_list:
-            count += 1
-            if count % 2 == 0:
-                self.client.set_checking_action(self.token)
+        failed = []
+        for index, book in enumerate(book_list, start=1):
+            if index % 2 == 0:
+                try:
+                    self.client.set_checking_action(self.token)
+                except Exception as err:
+                    logging.warning("[BARN] failed to refresh checking action: %s", err)
+            try:
+                if not self._process_one_book(book, admin_uids):
+                    failed.append(book.get("id"))
+            except Exception as err:
+                logging.exception("[BARN] failed to process book %s: %s", book.get("id"), err)
+                failed.append(book.get("id"))
+            time.sleep(1)
 
-            book_id = book.get("id")
-            download_link = book.get("downloadLink")
-            book_size = book.get("bookSize", 0)
-            autoScrape = book.get("autoScrape", 0)
-            if not book_id:
-                logging.warning("Book ID is missing in the book data: %s", book)
-                continue
+        if failed:
+            self._notify(admin_uids, "error", _("[书栈]本次有 %(count)s 本书导入失败: %(ids)s") % {
+                "count": len(failed),
+                "ids": ", ".join(str(i) for i in failed),
+            })
+        logging.info(f"[BARN]Processed done, failed={len(failed)}")
 
-            # Here you would typically process the book, e.g., download it or update your database
-            logging.info(f"[BARN]Processing book ID: {book_id}, {download_link}")
+    def _process_one_book(self, book, admin_uids):
+        book_id = book.get("id")
+        download_link = book.get("downloadLink") or ""
+        book_size = book.get("bookSize", 0)
+        auto_scrape = book.get("autoScrape", 0)
+        if not book_id:
+            logging.warning("Book ID is missing in the book data: %s", book)
+            return False
 
+        logging.info(f"[BARN]Processing book ID: {book_id}, {download_link}")
+        filename = None
+        if download_link.startswith("http://") or download_link.startswith("https://"):
             filename = None
-            if download_link.startswith("http://") or download_link.startswith("https://"):
-                filename = None
-            else:
-                filename = download_link
-                download_link = None
+        else:
+            filename = download_link
+            download_link = None
 
-            # Download the book with download api
-            saved_file = self.client.download_file(self.token, download_link, book_id, filename, book_size)
-            if saved_file is None:
-                logging.error(f"[BARN]Failed to download book ID {book_id}")
-                continue
+        saved_file = self.client.download_file(self.token, download_link, book_id, filename, book_size)
+        if saved_file is None:
+            logging.error(f"[BARN]Failed to download book ID {book_id}")
+            return False
 
-            # Import it to db
-            fmt = os.path.splitext(saved_file)[1]
-            fmt = fmt[1:] if fmt else None
-            if not fmt:
-                return {"err": "params.filename", "msg": _(u"文件名不合法")}
-            fmt = fmt.lower()
+        fmt = os.path.splitext(saved_file)[1]
+        fmt = fmt[1:] if fmt else None
+        if not fmt:
+            logging.error("[BARN] invalid file name: %s", saved_file)
+            return False
+        fmt = fmt.lower()
 
-            from calibre.ebooks.metadata.meta import get_metadata
-            with open(saved_file, "rb") as stream:
-                mi = get_metadata(stream, stream_type=fmt, use_libprs_metadata=True)
-                mi.title = utils.super_strip(mi.title)
-                mi.authors = [utils.super_strip(mi.author_sort)]
+        from calibre.ebooks.metadata.meta import get_metadata
+        with open(saved_file, "rb") as stream:
+            mi = get_metadata(stream, stream_type=fmt, use_libprs_metadata=True)
+            mi.title = utils.super_strip(mi.title)
+            mi.authors = [utils.super_strip(mi.author_sort)]
 
-            logging.info("[BARN]upload mi.title = " + repr(mi.title))
-            books = self.db.books_with_same_title(mi)
-            if books:
-                book_id = None
-                ignore = False
-                for b in self.db.get_data_as_dict(ids=books):
-                    if book_id is None:
-                        book_id = b.get("id")
-                    if fmt.upper() in b.get("available_formats", ""):
-                        ignore = True
-                        break
-                if ignore:
-                    for uid in admin_uids:
-                        self.add_msg(uid, "warning", _(f"[书栈]已存在书籍{mi.title},忽略！"))
-                    logging.info("[BARN]Ignore [%s] due to existed same book and same format", repr(mi.title))
-                    continue
-                else:
-                    self.db.add_format(book_id, fmt.upper(), saved_file, True)
-                    logging.info("[BARN]import [%s] from %s with format %s", repr(mi.title), saved_file, fmt)
-            else:
-                fpaths = [saved_file]
-                book_id = self.db.import_book(mi, fpaths)
+        logging.info("[BARN]upload mi.title = " + repr(mi.title))
+        books = self.db.books_with_same_title(mi)
+        if books:
+            target_id = None
+            ignore = False
+            for b in self.db.get_data_as_dict(ids=books):
+                if target_id is None:
+                    target_id = b.get("id")
+                if fmt.upper() in b.get("available_formats", ""):
+                    ignore = True
+                    break
+            if ignore:
+                self._notify(admin_uids, "warning", _(f"[书栈]已存在书籍{mi.title},忽略！"))
+                logging.info("[BARN]Ignore [%s] due to existed same book and same format", repr(mi.title))
+                return True
+            self.db.add_format(target_id, fmt.upper(), saved_file, True)
+            logging.info("[BARN]import [%s] from %s with format %s", repr(mi.title), saved_file, fmt)
+            imported_id = target_id
+        else:
+            fpaths = [saved_file]
+            imported_id = self.db.import_book(mi, fpaths)
+            self._record_item(imported_id, admin_uids[0] if admin_uids else None)
+
+        self._notify(admin_uids, "success", _(f"[书栈]导入书籍{mi.title}成功！"))
+        if auto_scrape == 1 and CONF.get(AUTO_FILL_META, False):
+            try:
+                AutoFillService().auto_fill(imported_id)
+            except Exception as err:
+                logging.exception("[BARN] auto fill failed for book %s: %s", imported_id, err)
+        return True
+
+    def _record_item(self, book_id, collector_id):
+        for attempt in range(1, 3):
+            try:
                 item = Item()
                 item.book_id = book_id
-                item.collector_id = admin_uids[0]
+                if collector_id:
+                    item.collector_id = collector_id
                 item.save()
+                return True
+            except Exception as err:
+                logging.exception("[BARN] failed to record item for book %s (attempt %d/2): %s", book_id, attempt, err)
+                try:
+                    self.session.rollback()
+                except Exception:
+                    pass
+                if attempt == 1:
+                    time.sleep(2)
+        return False
 
-            for uid in admin_uids:
-                self.add_msg(uid, "success", _(f"[书栈]导入书籍{mi.title}成功！"))
-            if autoScrape == 1 and CONF.get(AUTO_FILL_META, False):
-                AutoFillService().auto_fill(book_id)
-            time.sleep(1)
-        logging.info("[BARN]Processed done!")
+    def _notify(self, admin_uids, status, message):
+        for uid in admin_uids:
+            try:
+                self.add_msg(uid, status, message)
+            except Exception as err:
+                logging.warning("[BARN] failed to send message to %s: %s", uid, err)
 
     def get_admin_uids(self):
         # get all admin users for message notification
