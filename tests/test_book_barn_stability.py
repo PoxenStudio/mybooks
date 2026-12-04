@@ -66,6 +66,38 @@ class TestDailyLoop(unittest.TestCase):
         self.assertEqual(self.service._daily_check_once.call_count, 2)
         sleep.assert_called_once_with(book_barn.DAILY_CHECK_RETRY_INTERVAL)
 
+    def test_loop_backs_off_and_resets_after_success(self):
+        self.service._daily_check_once = mock.Mock(side_effect=[
+            RuntimeError("boom"),
+            book_barn.DAILY_CHECK_INTERVAL,
+            RuntimeError("boom"),
+            KeyboardInterrupt(),
+        ])
+        with mock.patch.object(book_barn.logging, "exception"), \
+                mock.patch.object(book_barn.logging, "warning"), \
+                mock.patch.object(book_barn.time, "sleep") as sleep:
+            with self.assertRaises(KeyboardInterrupt):
+                self.service._run_daily_loop()
+
+        self.assertEqual([c.args[0] for c in sleep.call_args_list], [
+            book_barn.DAILY_CHECK_RETRY_INTERVAL,
+            book_barn.DAILY_CHECK_INTERVAL,
+            book_barn.DAILY_CHECK_RETRY_INTERVAL,
+        ])
+
+    def test_loop_rebuilds_session_after_failure(self):
+        scoped_session = mock.Mock()
+        self.service.scoped_session = scoped_session
+        self.service._daily_check_once = mock.Mock(side_effect=[RuntimeError("database is locked"), KeyboardInterrupt()])
+        with mock.patch.object(book_barn.logging, "exception"), \
+                mock.patch.object(book_barn.logging, "warning"), \
+                mock.patch.object(book_barn.time, "sleep"):
+            with self.assertRaises(KeyboardInterrupt):
+                self.service._run_daily_loop()
+
+        scoped_session.remove.assert_called_once()
+        scoped_session.assert_called_once()
+
     def _prepare_client(self):
         client = mock.Mock()
         client.check_token.return_value = (True, "")
@@ -177,6 +209,21 @@ class TestRecordItem(unittest.TestCase):
 
         self.assertFalse(result)
         self.assertEqual(item.save.call_count, 2)
+
+
+class TestNotify(unittest.TestCase):
+    def setUp(self):
+        book_barn.AsyncService._instances.pop(BookBarnService, None)
+        self.service = BookBarnService()
+        self.service.session = mock.Mock()
+
+    def test_notify_failure_rolls_back(self):
+        self.service.add_msg = mock.Mock(side_effect=RuntimeError("database is locked"))
+        with mock.patch.object(book_barn.logging, "warning"):
+            self.service._notify([1, 2], "error", "boom")
+
+        self.assertEqual(self.service.add_msg.call_count, 2)
+        self.assertEqual(self.service.session.rollback.call_count, 2)
 
 
 if __name__ == "__main__":
