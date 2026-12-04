@@ -27,7 +27,7 @@
   "CSV文件必须包含isbn字段": "CSV file must include an isbn field",
   "CalibreMetadataApi ISBN 查询失败 isbn=%s: %s": "CalibreMetadataApi ISBN query failed, isbn=%s: %s",
   "CalibreMetadataApi 书名查询失败 title=%s: %s": "CalibreMetadataApi title query failed, title=%s: %s",
-  "Calibre功能验证邮件": "Calibre feature verification email",
+  "MyBooks书库功能验证邮件": "MyBooks library feature verification email",
   "Create all tables": "Create all tables",
   "Date": "Date",
   "EdgeTTS 连接测试失败: %s": "EdgeTTS connection test failed: %s",

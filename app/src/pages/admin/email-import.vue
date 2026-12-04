@@ -22,11 +22,12 @@
       <v-chip
         small
         class="mr-2"
-        :color="statusInfo.enabled ? 'success' : 'grey'"
+        :color="statusInfo.enabled ? 'success' : 'grey darken-3'"
         text-color="white"
       >
         {{ statusInfo.enabled ? $t('emailImport.statusEnabled') : $t('emailImport.statusDisabled') }}
       </v-chip>
+      <br/>
       <span class="mr-4">{{ $t('emailImport.pendingCount') }}: {{ counts.pending || 0 }}</span>
       <span class="mr-4">{{ $t('emailImport.quarantine') }}: {{ formatSize(statusInfo.quarantine_bytes) }}</span>
       <span class="mr-4">{{ $t('emailImport.lastPoll') }}: {{ lastPollText }}</span>

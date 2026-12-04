@@ -420,6 +420,20 @@
                 </template>
               </v-text-field>
               <v-text-field
+                v-else-if="f.type === 'password'"
+                v-model="settings[f.key]"
+                :key="f.key + '-password'"
+                :label="$t(f.label)"
+                :type="passwordVisible[f.key] ? 'text' : 'password'"
+                autocomplete="new-password"
+                :append-icon="passwordVisible[f.key] ? 'mdi-eye-off' : 'mdi-eye'"
+                @click:append="togglePasswordVisible(f.key)"
+              >
+                <template v-if="f.icon" v-slot:prepend>
+                  <v-icon :color="f.color">{{ f.icon }}</v-icon>
+                </template>
+              </v-text-field>
+              <v-text-field
                 v-else
                 v-model="settings[f.key]"
                 :key="f.key + '-text'"
@@ -1365,7 +1379,7 @@ const SPECIAL_BLOCKS = [
 ];
 
 // 值型字段（可安全用空串补默认值的那些；数组/特殊块类型不在此列，缺 key 时保持原样）
-const SETTING_TEXT_TYPES = ["text", "textarea", "select", "number"];
+const SETTING_TEXT_TYPES = ["text", "password", "textarea", "select", "number"];
 
 // 功能模块 ↔ 设置键。区块/字段上写 module: "<id>"，模块关闭时该区块/字段不渲染，
 // 也不进搜索索引（见 visibleGroups / flatIndex）。必须与 webserver/base/modules.py
@@ -2777,6 +2791,7 @@ export default {
                 icon: "mdi-lock",
                 key: "smtp_password",
                 label: "settings.smtp_password",
+                type: "password",
               },
               {
                 icon: "mdi-information",
@@ -3118,6 +3133,7 @@ export default {
     saving: false,
     saveQueued: false,
     mailTestLoading: false,
+    passwordVisible: {},
     restartConfirmDialog: false,
     unsavedLeaveDialog: false,
     pendingLeave: null,
@@ -3609,6 +3625,9 @@ export default {
       if (f.key === "EPUB_VIEWER" && value === "MyReader") {
         this.$set(this.settings, "PDF_READER", "MyReader");
       }
+    },
+    togglePasswordVisible(key) {
+      this.$set(this.passwordVisible, key, !this.passwordVisible[key]);
     },
     // 模块是否开启。未登记 / 未传 id 一律返回 true（与后端 modules.py 兜底一致），
     // 避免把 module 标签写错成未登记 id 时整块设置凭空消失且再也改不回来。
