@@ -432,7 +432,10 @@ class AdminTestMail(BaseHandler):
             )
             return {"err": "ok", "msg": _("发送成功")}
         except Exception as e:
-            logging.error(traceback.format_exc())
+            logging.exception(
+                "[MAIL_TEST] smtp send failed: server=%s port=%s encryption=%s user=%s",
+                mail_server, mail_port, mail_enc, mail_username,
+            )
             return {"err": "email.server_error", "msg": str(e)}
 
 
