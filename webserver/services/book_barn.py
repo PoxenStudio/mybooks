@@ -269,27 +269,76 @@ class BookBarnClient:
 
             os.makedirs(self.FILE_SAVE_PATH, exist_ok=True)
             save_path = os.path.join(save_path, filename)
+            part_path = save_path + ".part"
             if os.path.exists(save_path):
                 os.remove(save_path)
 
             logging.info(f"[BARN]Start to download: {filename} from {download_url}")
-            with self.session.get(download_url, headers=self.headers, params=params, stream=True, verify=True) as r:
-                r.raise_for_status()
-                downloaded = 0
+            max_attempts = 3
+            for attempt in range(1, max_attempts + 1):
+                offset = os.path.getsize(part_path) if os.path.exists(part_path) else 0
+                if filesize and offset > filesize:
+                    os.remove(part_path)
+                    offset = 0
 
-                with open(save_path, 'wb') as f:
-                    for chunk in r.iter_content(chunk_size=8192):
-                        if chunk:
-                            f.write(chunk)
-                            downloaded += len(chunk)
+                headers = dict(self.headers)
+                headers["Accept-Encoding"] = "identity"
+                if offset > 0:
+                    headers["Range"] = f"bytes={offset}-"
 
-            if filesize == 0 or downloaded == filesize:
-                logging.info(f"[BARN]: saved {save_path}")
-                return save_path
-            else:
-                logging.info(f"[BARN]Invalid file size of {filename}, expected {filesize} but got {downloaded}.")
-                os.remove(save_path)
-                return None
+                try:
+                    with self.session.get(download_url, headers=headers, params=params, stream=True, verify=True) as r:
+                        if r.status_code == 416:
+                            if filesize and offset == filesize:
+                                os.replace(part_path, save_path)
+                                logging.info(f"[BARN]: saved {save_path}")
+                                return save_path
+                            os.remove(part_path)
+                            offset = 0
+                            raise Exception("Range not satisfiable, restart download")
+
+                        r.raise_for_status()
+                        append = offset > 0 and r.status_code == 206
+                        if not append:
+                            offset = 0
+
+                        expected = filesize or 0
+                        if not expected:
+                            content_range = r.headers.get("Content-Range", "")
+                            total = content_range.rsplit("/", 1)[-1].strip() if "/" in content_range else ""
+                            content_length = r.headers.get("Content-Length", "")
+                            if total.isdigit():
+                                expected = int(total)
+                            elif content_length.isdigit():
+                                expected = offset + int(content_length)
+
+                        downloaded = offset
+                        with open(part_path, 'ab' if append else 'wb') as f:
+                            for chunk in r.iter_content(chunk_size=8192):
+                                if chunk:
+                                    f.write(chunk)
+                                    downloaded += len(chunk)
+
+                    if expected == 0 or downloaded == expected:
+                        os.replace(part_path, save_path)
+                        logging.info(f"[BARN]: saved {save_path}")
+                        return save_path
+
+                    logging.info(
+                        f"[BARN]Invalid file size of {filename}, expected {expected} but got {downloaded} "
+                        f"(attempt {attempt}/{max_attempts})."
+                    )
+                    if expected and downloaded > expected:
+                        os.remove(part_path)
+                except Exception as e:
+                    logging.error(
+                        f"[BARN] Failed to download file (attempt {attempt}/{max_attempts}), {str(e)}"
+                    )
+
+                if attempt < max_attempts:
+                    time.sleep(5 * attempt)
+
+            return None
 
         except Exception as e:
             logging.error(f"[BARN] Failed to download file, {str(e)}")
