@@ -2392,7 +2392,8 @@ export default {
                         b.href = "";
                         b.img = b.cover_url && b.cover_url.startsWith("/")
                             ? b.cover_url
-                            : "/get/pcover?url=" + encodeURIComponent(b.cover_url);
+                            : "/get/pcover?url=" + encodeURIComponent(b.cover_url)
+                                + (b.website ? "&website=" + encodeURIComponent(b.website) : "");
                         return b;
                     });
                 })
