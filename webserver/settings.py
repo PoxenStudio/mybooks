@@ -296,7 +296,7 @@ settings = {
     # See: http://service.mail.qq.com/cgi-bin/help?subtype=1&&no=1001256&&id=28
     'smtp_server'       : "smtp.126.com",
     'smtp_port'         : 465,
-    'smtp_encryption'   : "TLS",
+    'smtp_encryption'   : "SSL",
     'smtp_username'     : "sender@126.com",
     'smtp_password'     : "password",
     'douban_apikey'     : "0df993c66c0c636e29ecbb5344252a4a",

@@ -369,7 +369,11 @@ def _test_imap_connection(
             "uidvalidity": int(uidvalidity or 0),
         }
     except Exception as err:
-        logging.warning("[EMAIL_IMPORT] test connection failed: %s", err)
+        logging.exception(
+            "[EMAIL_IMPORT] test connection failed: host=%s port=%s ssl=%s "
+            "starttls=%s user=%s folder=%s",
+            host, port, use_ssl, starttls, username, folder,
+        )
         message = html.escape(str(err)[:300]) or _("连接失败")
         return {"err": "email_import.test_failed", "msg": message}
     finally:
