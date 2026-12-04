@@ -122,8 +122,16 @@
   content: "\F1752";
 }
 
+.mdi-arrow-collapse-vertical::before {
+  content: "\F084D";
+}
+
 .mdi-arrow-down::before {
   content: "\F0045";
+}
+
+.mdi-arrow-expand-vertical::before {
+  content: "\F084F";
 }
 
 .mdi-arrow-left-circle::before {
@@ -820,6 +828,10 @@
 
 .mdi-link-variant::before {
   content: "\F0339";
+}
+
+.mdi-loading::before {
+  content: "\F0772";
 }
 
 .mdi-lock::before {
