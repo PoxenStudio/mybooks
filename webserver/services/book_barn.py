@@ -53,6 +53,7 @@ CONF = loader.get_settings()
 
 DAILY_CHECK_INTERVAL = 30 * 60
 DAILY_CHECK_RETRY_INTERVAL = 60
+DAILY_CHECK_MAX_RETRY_INTERVAL = 30 * 60
 REQUEST_MAX_ATTEMPTS = 5
 REQUEST_RETRY_BASE_DELAY = 2
 RETRYABLE_REQUEST_ERRORS = (requests.exceptions.ConnectionError, requests.exceptions.Timeout)
@@ -463,6 +464,7 @@ class BookBarnService(AsyncService):
         self.admin_uids = None
         self.token_invalid_message = False
         self.output_hour = None
+        self._daily_failure_count = 0
 
     @AsyncService.register_service(heavy=False)
     def get_daily_books(self):
@@ -475,13 +477,34 @@ class BookBarnService(AsyncService):
 
     def _run_daily_loop(self):
         logging.info("Start daily books checking")
+        retry_delay = DAILY_CHECK_RETRY_INTERVAL
         while True:
             try:
                 delay = self._daily_check_once()
+                self._daily_failure_count = 0
+                retry_delay = DAILY_CHECK_RETRY_INTERVAL
             except Exception as err:
-                logging.exception("[BARN] daily check crashed, retry in %ss: %s", DAILY_CHECK_RETRY_INTERVAL, err)
-                delay = DAILY_CHECK_RETRY_INTERVAL
+                self._daily_failure_count += 1
+                if self._daily_failure_count == 1:
+                    logging.exception("[BARN] daily check crashed, retry in %ss: %s", retry_delay, err)
+                else:
+                    logging.warning("[BARN] daily check still failing (%d), retry in %ss: %s",
+                                    self._daily_failure_count, retry_delay, err)
+                self._recover_session()
+                delay = retry_delay
+                retry_delay = min(retry_delay * 2, DAILY_CHECK_MAX_RETRY_INTERVAL)
             time.sleep(delay)
+
+    def _recover_session(self):
+        scoped_session = getattr(self, "scoped_session", None)
+        if scoped_session is None:
+            return
+        try:
+            scoped_session.remove()
+            self.session = scoped_session()
+            logging.info("[BARN] db session recovered")
+        except Exception as err:
+            logging.warning("[BARN] failed to recover db session: %s", err)
 
     def _daily_check_once(self):
         if self.checked_release_time is None or self.checked_release_time < time.time():
@@ -682,13 +705,16 @@ class BookBarnService(AsyncService):
                 return True
             except Exception as err:
                 logging.exception("[BARN] failed to record item for book %s (attempt %d/2): %s", book_id, attempt, err)
-                try:
-                    self.session.rollback()
-                except Exception:
-                    pass
+                self._rollback_quietly()
                 if attempt == 1:
                     time.sleep(2)
         return False
+
+    def _rollback_quietly(self):
+        try:
+            self.session.rollback()
+        except Exception:
+            pass
 
     def _notify(self, admin_uids, status, message):
         for uid in admin_uids:
@@ -696,6 +722,7 @@ class BookBarnService(AsyncService):
                 self.add_msg(uid, status, message)
             except Exception as err:
                 logging.warning("[BARN] failed to send message to %s: %s", uid, err)
+                self._rollback_quietly()
 
     def get_admin_uids(self):
         # get all admin users for message notification
