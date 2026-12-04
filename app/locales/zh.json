@@ -883,7 +883,7 @@
     "refresh": "刷新",
     "checkNow": "立即检查",
     "statusEnabled": "邮箱收书已启用",
-    "statusDisabled": "邮箱收书未启用",
+    "statusDisabled": "邮箱收书未启用。在系统设置-推送与邮件-启用邮箱收书后，允许通过电子邮件将文件发送到你的邮箱。然后就会出现在这里进行审核入库。",
     "pendingCount": "待审核",
     "quarantine": "隔离区占用",
     "lastPoll": "最近收信",
