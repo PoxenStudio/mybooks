@@ -169,7 +169,7 @@ def _quarantine_bytes():
 
 
 class EmailImportItems(BaseHandler):
-    """GET 列表 / POST approve|reject。"""
+    """GET 列表 / POST approve|reject|delete。"""
 
     @js
     @is_admin
@@ -217,7 +217,7 @@ class EmailImportItems(BaseHandler):
             return {"err": "params.invalid", "msg": _("参数错误")}
         action = data.get("action")
         ids = data.get("ids")
-        if action not in ("approve", "reject"):
+        if action not in ("approve", "reject", "delete"):
             return {"err": "params.invalid", "msg": _("参数错误")}
         if not isinstance(ids, list) or not ids:
             return {"err": "params.invalid", "msg": _("请选择要处理的记录")}
@@ -260,6 +260,33 @@ class EmailImportItems(BaseHandler):
                 return {"err": "email_import.no_action", "msg": _("没有可处理的记录"), "count": 0}
             EmailImportService.wake()
             return {"err": "ok", "msg": _("已加入导入队列"), "count": int(approved)}
+
+        if action == "delete":
+            rows = (
+                self.sqlite_session.query(EmailImportItem)
+                .filter(EmailImportItem.id.in_(clean_ids))
+                .filter(EmailImportItem.status.in_(EmailImportItem.DELETABLE_STATUSES))
+                .all()
+            )
+            deleted = 0
+            delete_paths = []
+            for row in rows:
+                # 条件删除：并发的重试/审批把状态移出终态时不删，避免误删正在处理的记录。
+                changed = (
+                    self.sqlite_session.query(EmailImportItem)
+                    .filter(EmailImportItem.id == row.id)
+                    .filter(EmailImportItem.status.in_(EmailImportItem.DELETABLE_STATUSES))
+                    .delete(synchronize_session=False)
+                )
+                if changed:
+                    delete_paths.append(row.quarantine_path)
+                    deleted += 1
+            self.sqlite_session.commit()
+            for path in delete_paths:
+                EmailImportService.delete_quarantine_file(path)
+            if not deleted:
+                return {"err": "email_import.no_action", "msg": _("没有可处理的记录"), "count": 0}
+            return {"err": "ok", "msg": _("已删除记录"), "count": deleted}
 
         rows = (
             self.sqlite_session.query(EmailImportItem)

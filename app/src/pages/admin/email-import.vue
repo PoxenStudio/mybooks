@@ -20,12 +20,13 @@
 
     <v-card-subtitle class="pb-2">
       <v-chip
+        v-if="!statusInfo.enabled"
         small
         class="mr-2"
-        :color="statusInfo.enabled ? 'success' : 'grey darken-3'"
+        color="grey darken-3"
         text-color="white"
       >
-        {{ statusInfo.enabled ? $t('emailImport.statusEnabled') : $t('emailImport.statusDisabled') }}
+        {{ $t('emailImport.statusDisabled') }}
       </v-chip>
       <br/>
       <span class="mr-4">{{ $t('emailImport.pendingCount') }}: {{ counts.pending || 0 }}</span>
@@ -77,6 +78,16 @@
         >
           <v-icon left>mdi-close</v-icon>{{ $t('emailImport.rejectSelected') }}
         </v-btn>
+        <v-btn
+          small
+          outlined
+          color="error"
+          class="mb-2 ml-2"
+          :disabled="deletableSelected.length === 0 || actionLoading"
+          @click="deleteSelected"
+        >
+          <v-icon left>mdi-delete</v-icon>{{ $t('emailImport.deleteSelected') }}
+        </v-btn>
       </div>
 
       <v-data-table
@@ -94,7 +105,7 @@
         <template v-slot:item.data-table-select="{ item, isSelected, select }">
           <v-simple-checkbox
             :value="isSelected"
-            :disabled="!canReject(item.status)"
+            :disabled="!isSelectable(item.status)"
             @input="select($event)"
           ></v-simple-checkbox>
         </template>
@@ -168,6 +179,22 @@
     >
       {{ $t('emailImport.confirmReject') }}
     </AppDialog>
+
+    <AppDialog
+      v-model="deleteConfirmDialog"
+      type="confirm"
+      :title="$t('emailImport.delete')"
+      color="deep-orange"
+      confirm-dark
+      max-width="420"
+      :confirm-text="$t('emailImport.delete')"
+      :confirm-loading="deleteLoading"
+      :dismiss-disabled="deleteLoading"
+      @confirm="confirmDelete"
+      @dismiss="pendingDeleteIds = []"
+    >
+      {{ $t('emailImport.confirmDelete') }}
+    </AppDialog>
   </v-card>
 </template>
 
@@ -189,9 +216,12 @@ export default {
       itemsError: '',
       rejectConfirmDialog: false,
       pendingRejectIds: [],
+      deleteConfirmDialog: false,
+      pendingDeleteIds: [],
       approvePrivate: false,
       approveLoading: false,
       rejectLoading: false,
+      deleteLoading: false,
       checking: false,
     };
   },
@@ -239,8 +269,11 @@ export default {
     rejectableSelected() {
       return this.selected.filter((item) => this.canReject(item.status));
     },
+    deletableSelected() {
+      return this.selected.filter((item) => this.canDelete(item.status));
+    },
     actionLoading() {
-      return this.approveLoading || this.rejectLoading;
+      return this.approveLoading || this.rejectLoading || this.deleteLoading;
     },
   },
   watch: {
@@ -342,7 +375,7 @@ export default {
           this.items = (rsp.items || []).map((item) => ({
             ...item,
             // Vuetify 默认按 isSelectable 过滤表头全选/Shift 连选。
-            isSelectable: this.canReject(item.status),
+            isSelectable: this.isSelectable(item.status),
           }));
           this.total = rsp.total || 0;
           this.counts = rsp.counts || {};
@@ -358,7 +391,7 @@ export default {
               (item) =>
                 item &&
                 previousStatus.get(item.id) === item.status &&
-                this.canReject(item.status)
+                this.isSelectable(item.status)
             );
         })
         .catch((err) => {
@@ -387,6 +420,9 @@ export default {
     },
     rejectSelected() {
       this.reject(this.rejectableSelected.map((item) => item.id));
+    },
+    deleteSelected() {
+      this.deleteRecords(this.deletableSelected.map((item) => item.id));
     },
     actionErrorText(err) {
       const text = typeof err === 'string' ? err : (err && err.message);
@@ -472,6 +508,41 @@ export default {
           this.rejectLoading = false;
         });
     },
+    deleteRecords(ids) {
+      if (!ids || ids.length === 0 || this.actionLoading) {
+        return;
+      }
+      this.pendingDeleteIds = ids.slice();
+      this.deleteConfirmDialog = true;
+    },
+    confirmDelete() {
+      const ids = this.pendingDeleteIds;
+      if (!ids || ids.length === 0 || this.deleteLoading) {
+        return;
+      }
+      const requested = ids.length;
+      this.deleteLoading = true;
+      this.$backend('/admin/email-import', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'delete', ids }),
+      })
+        .then((rsp) => {
+          this.deleteConfirmDialog = false;
+          this.pendingDeleteIds = [];
+          if (this.reportPartial(requested, rsp)) {
+            this.selected = [];
+            this.fetchAll();
+          }
+        })
+        .catch((err) => {
+          this.deleteConfirmDialog = false;
+          this.pendingDeleteIds = [];
+          this.$alert('error', this.actionErrorText(err));
+        })
+        .finally(() => {
+          this.deleteLoading = false;
+        });
+    },
     reasonText(reason) {
       if (!reason) {
         return '';
@@ -483,6 +554,12 @@ export default {
     },
     canReject(status) {
       return ['pending', 'approved', 'invalid', 'error'].indexOf(status) >= 0;
+    },
+    canDelete(status) {
+      return ['imported', 'exist', 'invalid', 'rejected', 'expired', 'error'].indexOf(status) >= 0;
+    },
+    isSelectable(status) {
+      return this.canReject(status) || this.canDelete(status);
     },
     statusText(status) {
       return this.$t(`emailImport.status_${status}`);

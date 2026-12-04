@@ -885,5 +885,37 @@ class EmailImportHandlerAdminTest(unittest.TestCase):
         self.assertEqual(item.status, EmailImportItem.STATUS_IMPORTING)
 
 
+    def test_admin_delete_imported_record(self):
+        item = self.session.query(EmailImportItem).one()
+        item.status = EmailImportItem.STATUS_IMPORTED
+        item.book_id = 9
+        self.session.commit()
+        handler = FakeHandler(
+            login=True,
+            admin=True,
+            body={"action": "delete", "ids": [item.id]},
+        )
+        handler.sqlite_session = self.session
+        rsp = run(handler, handler_module.EmailImportItems.post)
+        self.assertEqual(rsp["err"], "ok")
+        self.assertEqual(rsp["count"], 1)
+        self.assertEqual(self.session.query(EmailImportItem).count(), 0)
+
+    def test_delete_importing_is_not_allowed(self):
+        item = self.session.query(EmailImportItem).one()
+        item.status = EmailImportItem.STATUS_IMPORTING
+        self.session.commit()
+        handler = FakeHandler(
+            login=True,
+            admin=True,
+            body={"action": "delete", "ids": [item.id]},
+        )
+        handler.sqlite_session = self.session
+        rsp = run(handler, handler_module.EmailImportItems.post)
+        self.assertEqual(rsp["err"], "email_import.no_action")
+        self.assertEqual(rsp["count"], 0)
+        self.assertEqual(self.session.query(EmailImportItem).count(), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
