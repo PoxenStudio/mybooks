@@ -155,7 +155,7 @@ class DoubanBookApi(object):
         return self._metadata(book)
 
     @staticmethod
-    def get_cover(cover_url):
+    def get_cover(cover_url, website=None):
         if not cover_url:
             return None
         img_fmt = get_extension_from_url(cover_url)
@@ -166,7 +166,7 @@ class DoubanBookApi(object):
             logging.error("Invalid cover url: %s", cover_url)
             return None
         headers = dict(CHROME_HEADERS)
-        headers["Referer"] = cover_url
+        headers["Referer"] = website if website else cover_url
         response = requests.get(cover_url, headers=headers, verify=False, timeout=15)
         if response.status_code != 200:
             logging.error("Get cover fail, status_code[%s] != 200 OK", response.status_code)
@@ -218,7 +218,7 @@ class DoubanBookApi(object):
         if not self.copy_image:
             mi.cover_url = cover_url
         elif cover_url:
-            cover_data = self.get_cover(cover_url)
+            cover_data = self.get_cover(cover_url, mi.website)
             # try with small image if large image not available
             if cover_data is None:
                 cover_url = book["images"]["small"]
