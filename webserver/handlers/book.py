@@ -4163,16 +4163,10 @@ class BookRead(BaseHandler):
                 "is_ready": (fmt == 'epub')
             })
 
-        has_converted_pdf = False
         if 'fmt_docx' in book and 'fmt_pdf' not in book:
-            fpath = book.get("fmt_docx", None)
-            if fpath:
-                service = ConverterService()
-                if not service.is_book_converting(book):
-                    service.convert_and_save(self.user_id(), book, fpath, "pdf")
-                has_converted_pdf = True
+            return self.redirect("/book/%s?read=pdf" % book_id)
 
-        if "fmt_pdf" in book or has_converted_pdf:
+        if "fmt_pdf" in book:
             return self._redirect_pdf_reader(book)
 
         if 'fmt_djvu' in book:
@@ -4248,6 +4242,15 @@ class BookRead(BaseHandler):
             except (ValueError, json.JSONDecodeError):
                 data = {}
         fmt_arg = str(data.get("format") or self.get_argument("format", "")).lower()
+
+        if fmt_arg == "pdf" and book.get("fmt_docx") and not book.get("fmt_pdf"):
+            service = ConverterService()
+            if not service.is_book_converting(book):
+                logging.info(f"[READ]Convert book {bid} to pdf format, {book['fmt_docx']}")
+                service.convert_and_save(self.user_id(), book, book["fmt_docx"], "pdf")
+            else:
+                logging.info("[READ]One converting task is running.")
+            return {"err": "ok", "msg": _("正在执行转换任务，请稍候..."), "data": {"status": "converting"}}
 
         fpath = self._epub_conversion_source(book, fmt_arg)
         if not fpath:

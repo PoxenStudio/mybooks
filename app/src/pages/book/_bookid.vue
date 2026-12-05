@@ -1604,16 +1604,23 @@ export default {
             return ['epub', 'azw3', 'mobi', 'azw', 'docx'].some(format => formats.includes(format));
         },
 
+        needsDocxConversion() {
+            if (!this.book || !this.book.files) return false;
+            const formats = this.book.files.map(f => f.format.toLowerCase());
+            const hasDirect = formats.some(f => ['epub', 'azw3', 'mobi', 'azw', 'pdf'].includes(f));
+            return !hasDirect && formats.includes('docx');
+        },
+
         // 可供在线阅读的格式列表，按优先级排列：EPUB > TXT > PDF > DJVU > CBZ > FB2（CBZ/FB2 仅 MyReader 支持）
         // 同时有 EPUB 与 TXT 时默认打开 EPUB，原生 TXT 阅读器放到「更多格式」菜单里
         readFormats() {
             if (!this.book) return [];
             const formats = [];
-            if (this.hasEpubFormat) formats.push({ key: 'epub', label: this.$t('book.epubReader'), href: '/read/' + this.book.id + '?format=epub' });
+            if (this.hasEpubFormat && !this.needsDocxConversion) formats.push({ key: 'epub', label: this.$t('book.epubReader'), href: '/read/' + this.book.id + '?format=epub' });
             if (this.is_txt) formats.push({ key: 'txt', label: this.$t('book.txtReader'), href: '/book/' + this.book.id + '/readtxt' });
             // 纯 TXT 书仍额外提供转换为 EPUB 的阅读入口
             if (!this.hasEpubFormat && this.is_txt) formats.push({ key: 'epub', label: this.$t('book.epubReader'), href: '/read/' + this.book.id + '?format=epub' });
-            if (this.hasPDF) formats.push({ key: 'pdf', label: this.$t('book.pdfReader'), href: '/read/' + this.book.id + '?format=pdf' });
+            if (this.hasPDF || this.needsDocxConversion) formats.push({ key: 'pdf', label: this.$t('book.pdfReader'), href: '/read/' + this.book.id + '?format=pdf' });
             if (this.hasDjvu) formats.push({ key: 'djvu', label: this.$t('book.djvuReader'), href: '/read/' + this.book.id + '?format=djvu' });
             if (this.hasCbz && this.isMyReader) formats.push({ key: 'cbz', label: this.$t('book.cbzReader'), href: '/read/' + this.book.id + '?format=cbz' });
             if (this.hasFb2 && this.isMyReader) formats.push({ key: 'fb2', label: this.$t('book.fb2Reader'), href: '/read/' + this.book.id + '?format=fb2' });
@@ -1809,6 +1816,7 @@ export default {
         converting_poll_timer: null,
         converting_target_href: '',
         converting_format: '',
+        autoReadStarted: false,
         dialog_epub2audio: false,
         dialog_audiolist: false,
         dialog_refer: false,
@@ -1924,6 +1932,7 @@ export default {
     },
     async mounted() {
         this.canGoBack = window.history.length > 1;
+        this.maybeAutoReadFromQuery();
         // 异步加载推荐图书
         this.loadSuggestionBooks();
         this.loadSameNameBooks();
@@ -2940,6 +2949,7 @@ export default {
         // 阅读按钮点击：epub/txt格式需要先检查解析/转换状态，其它格式直接打开
         async onReadClick(event, fmt) {
             event.preventDefault();
+            if (!fmt) return;
             if (fmt.key === 'txt') {
                 // 只做一次只读状态查询（test=1）：校验登录/权限，但不在这里入队解析。
                 // 解析交给阅读器自己——它先渲染开头正文、再启动目录扫描；若在点开的
@@ -2956,7 +2966,14 @@ export default {
                 window.open(fmt.href, '_blank');
                 return;
             }
+            await this.startReadWithConversion(fmt);
+        },
+        async startReadWithConversion(fmt, sameTab = false) {
             const rsp = await this.startReadConversion(fmt.key);
+            if (!rsp) {
+                this.$alert("error", this.$t('book.defaultFailedReason'));
+                return;
+            }
             if (rsp.err === "user.need_login") {
                 this.$router.push("/login");
                 return;
@@ -2967,7 +2984,8 @@ export default {
             }
 
             if (this.isReadConversionReady(fmt.key, rsp)) {
-                window.open(fmt.href, '_blank');
+                if (sameTab) window.location.href = fmt.href;
+                else window.open(fmt.href, '_blank');
                 return;
             }
 
@@ -2975,6 +2993,14 @@ export default {
             this.converting_format = fmt.key;
             this.dialog_converting = true;
             this.startConvertingPolling();
+        },
+        async maybeAutoReadFromQuery() {
+            const key = this.$route && this.$route.query ? this.$route.query.read : '';
+            if (!process.client || !key || this.autoReadStarted) return;
+            const fmt = this.readFormats.find(f => f.key === key);
+            if (!fmt) return;
+            this.autoReadStarted = true;
+            await this.startReadWithConversion(fmt, true);
         },
         startConvertingPolling() {
             this.stopConvertingPolling();
