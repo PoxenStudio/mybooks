@@ -11,7 +11,7 @@ from webserver.plugins.meta.bookbarn_tags import BookBarnTags
 from webserver.services import AsyncService
 from webserver.services.background_service import BackgroundService, BackgroundTask
 from webserver.services.book_search import BookSearch
-from webserver.constants import AUTO_FILL_META, CALIBRE_COLUMN_TRANSLATORS
+from webserver.constants import AUTO_FILL_META, CALIBRE_COLUMN_EXT_LINK, CALIBRE_COLUMN_TRANSLATORS
 
 CONF = loader.get_settings()
 
@@ -160,6 +160,7 @@ class AutoFillService(AsyncService):
                         # 保留书名不修改
                         refer_mi.title = utils.remove_zlibrary_suffix(mi.title)
                         mi.smart_update(refer_mi, replace_metadata=True)
+                        self._apply_ext_link(book_id, mi, refer_mi)
                         updates.append((book_id, mi))
                     else:
                         self.count_fail += 1
@@ -225,6 +226,12 @@ class AutoFillService(AsyncService):
         if only_tags:
             return mi
         return BookSearch.search_best_book(mi)
+
+    def _apply_ext_link(self, book_id, mi, refer_mi):
+        website = (getattr(refer_mi, "website", None) or "").strip()
+        if website.startswith(("http://", "https://")) and len(website) < 500:
+            mi.set(CALIBRE_COLUMN_EXT_LINK, website)
+            self.db.new_api.set_field(CALIBRE_COLUMN_EXT_LINK, {book_id: website})
 
     def _throttle_pause(self):
         """元数据源（豆瓣 v2 等）预算耗尽时暂停批任务，定时自动续跑。
@@ -352,6 +359,7 @@ class AutoFillService(AsyncService):
 
         _authors, _translators = guess_authors(refer_mi.authors)
         mi.smart_update(refer_mi, replace_metadata=True)
+        self._apply_ext_link(book_id, mi, refer_mi)
         mi.authors = _authors
         self.db.set_metadata(book_id, mi, ignore_errors=True)
         if _translators:

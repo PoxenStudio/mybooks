@@ -1234,8 +1234,10 @@ class BookRefer(BaseHandler):
                     org_mi.cover_data = ("jpeg", data)
                     dynamic_cover = True
         org_mi.cover_data = ImageHelper.sanitize_cover_data(org_mi.cover_data)
+        org_mi.set(CALIBRE_COLUMN_EXT_LINK, "")
         org_mi.timestamp = nowf()
         self.calibre_db.set_metadata(book_id, org_mi, force_changes=True)
+        self.calibre_db_cache.set_field(CALIBRE_COLUMN_EXT_LINK, {book_id: ""})
         self.calibre_db_cache.set_field(CALIBRE_COLUMN_CATEGORY, {book_id: ""})
         self.calibre_db_cache.set_field(CALIBRE_COLUMN_DYNAMIC_COVER, {book_id: 1 if dynamic_cover else 0})
         if _translators:
@@ -1413,6 +1415,11 @@ class BookRefer(BaseHandler):
                 _authors, _translators = guess_authors([refer_mi.author_sort])
             refer_mi.authors = _authors
             mi.smart_update(refer_mi, replace_metadata=True)
+
+        refer_website = (getattr(refer_mi, "website", None) or (metadata or {}).get("website") or "").strip()
+        if refer_website.startswith(("http://", "https://")) and len(refer_website) < 500:
+            mi.set(CALIBRE_COLUMN_EXT_LINK, refer_website)
+            self.calibre_db_cache.set_field(CALIBRE_COLUMN_EXT_LINK, {book_id: refer_website})
 
         mi.timestamp = nowf()
         self.calibre_db.set_metadata(book_id, mi, force_changes=True)

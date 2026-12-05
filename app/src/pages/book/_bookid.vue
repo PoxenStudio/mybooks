@@ -696,7 +696,7 @@
                                         </v-list-item>
                                     </v-list>
                                 </v-menu>
-                                <v-chip v-if="book.ext_link" dark color="indigo" :href="book.ext_link" target="_blank" rel="noopener noreferrer">
+                                <v-chip v-if="book.ext_link" dark small color="indigo" :href="book.ext_link" target="_blank" rel="noopener noreferrer">
                                     <v-icon left>mdi-link-variant</v-icon>
                                     {{ $t('book.ext_link')}}
                                 </v-chip>
