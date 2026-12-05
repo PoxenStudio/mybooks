@@ -2840,7 +2840,6 @@ export default {
                 icon: "mdi-file",
                 key: "EMAIL_IMPORT_EXT_WHITELIST",
                 label: "settings.email_import_ext_whitelist",
-                type: "textarea",
               },
               { icon: "mdi-database", key: "EMAIL_IMPORT_MAX_SIZE_MB", label: "settings.email_import_max_size", type: "number" },
               { icon: "mdi-paperclip", key: "EMAIL_IMPORT_MAX_PER_MESSAGE", label: "settings.email_import_max_per_message", type: "number" },
