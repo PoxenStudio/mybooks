@@ -963,6 +963,11 @@ export default {
     box-shadow: 0 8px 12px rgba(0,0,0,0.15);
 }
 
+.library-stats-bar > .col-12 {
+    padding-top: 6px !important;
+    padding-bottom: 6px !important;
+}
+
 .stats-container {
     display: flex;
     align-items: center;

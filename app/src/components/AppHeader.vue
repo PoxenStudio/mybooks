@@ -810,7 +810,6 @@ export default {
         document.addEventListener("visibilitychange", this.onVisibilityChange);
     },
     beforeDestroy() {
-        this.closeAi();
         this.stopPolling();
         document.removeEventListener("visibilitychange", this.onVisibilityChange);
     },

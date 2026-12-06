@@ -211,7 +211,7 @@ export default {
                     if (this.needsFullLoad(target)) {
                         window.location.assign(target);
                     } else {
-                        this.$router.push(target).catch(() => {});
+                        this.$router.push(target, () => {}, () => {});
                     }
                 };
                 if (this.$ensureSession) {
