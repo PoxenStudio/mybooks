@@ -659,6 +659,8 @@ class BaseHandler(web.RequestHandler):
 
         - /api/* 回 200 {"err": "user.need_login"}：前端 $backend 有该错误的统一跳转；
         - /get/* 回 401：消费者是 <img>、EPUB 解包器、下载器，200 JSON 会被当成资源解析；
+          OPDS feed 里的封面/缩略图（带 from=opds）额外带 WWW-Authenticate，让会按 401
+          挑战重试的客户端用同一账号补图；普通 /get/* 不带挑战，避免网页 <img> 弹登录框；
         - OPDS 目录与 OPDS 下载直链回 401 + WWW-Authenticate：客户端靠这个头弹 Basic 认证，
           配了账号即可通过（process_auth_header 已把 Basic 凭据换成 current_user），否则必须
           登录。下载直链挂在 /api/book/ 下，必须排在 /api/ 那条之前判定，否则阅读器会收到
@@ -710,6 +712,11 @@ class BaseHandler(web.RequestHandler):
             self.set_status(200)
             raise web.Finish()
         if path.startswith("/get/"):
+            # OPDS feed 的封面/缩略图带 from=opds：回 401 时补上 Basic 挑战，客户端才会
+            # 用订阅时填的同一账号重试取图。普通 /get/* 保持无挑战的 401——浏览器对
+            # <img> 的 401 挑战会弹登录框，网页端不能受影响。
+            if self.get_argument("from", "") == "opds" and _SHARE_COVER_PATH_RE.match(path):
+                self.set_header("WWW-Authenticate", 'Basic realm="MyBooks"')
             self.set_status(401)
             raise web.Finish()
         # path 上面已归一化尾斜杠：/wap/ 会变成 /wap，所以必须同时覆盖无斜杠入口，
