@@ -399,6 +399,47 @@ class TestShouldBeLoggedIn(unittest.TestCase):
         self.assertEqual(handler.status, 401)
         self.assertTrue(handler.headers.get("WWW-Authenticate", "").startswith("Basic "))
 
+    def test_opds_cover_returns_401_with_basic_challenge(self):
+        # OPDS feed 里的封面/缩略图：401 带 Basic 挑战，按标准 401 重试的阅读器才会
+        # 用订阅账号补图。只对封面白名单生效，别把 /get/extract 等正文入口也变成挑战。
+        CONF["REQUIRE_LOGIN"] = True
+        # 显式固定交互开关，别依赖本地 auto.py：匿名开启时门禁直接放行，分享开启时
+        # 封面会先走 shared_book_ids() 的 DB 查询。
+        CONF["OPDS_ALLOW_ANONYMOUS"] = False
+        CONF["ENABLE_SHARE_LINK"] = False
+        for path in ("/get/cover/12.jpg", "/get/thumb_240_320/12.jpg", "/get/thumb_120_200/12.jpg"):
+            handler = _bare_handler(path, uri=path + "?size=240x320&from=opds")
+            handler.get_argument = lambda name, default=None: "opds" if name == "from" else default
+            with self.assertRaises(web.Finish, msg=path):
+                handler.should_be_logged_in()
+            self.assertEqual(handler.status, 401, path)
+            self.assertTrue(handler.headers.get("WWW-Authenticate", "").startswith("Basic "), path)
+
+        # 已登录（cookie 会话或 Basic 已在 prepare 解出）直接放行，不会再收到挑战
+        handler = _bare_handler("/get/thumb_240_320/12.jpg", uri="/get/thumb_240_320/12.jpg?from=opds")
+        handler.current_user = SimpleNamespace(id=1)
+        self.assertFalse(handler.should_be_logged_in())
+        self.assertIsNone(handler.headers.get("WWW-Authenticate"))
+
+        # from=opds 只对封面/缩略图开口子；正文解包等仍是普通 401
+        handler = _bare_handler("/get/extract/12/ch1.xhtml", uri="/get/extract/12/ch1.xhtml?from=opds")
+        handler.get_argument = lambda name, default=None: "opds" if name == "from" else default
+        with self.assertRaises(web.Finish):
+            handler.should_be_logged_in()
+        self.assertEqual(handler.status, 401)
+        self.assertIsNone(handler.headers.get("WWW-Authenticate"))
+
+    def test_plain_cover_401_has_no_challenge(self):
+        # 不带 from=opds 的封面请求来自网页 <img>：必须保持无挑战的 401，不能弹登录框
+        CONF["REQUIRE_LOGIN"] = True
+        CONF["OPDS_ALLOW_ANONYMOUS"] = False
+        CONF["ENABLE_SHARE_LINK"] = False
+        handler = _bare_handler("/get/thumb_240_320/12.jpg")
+        with self.assertRaises(web.Finish):
+            handler.should_be_logged_in()
+        self.assertEqual(handler.status, 401)
+        self.assertIsNone(handler.headers.get("WWW-Authenticate"))
+
     def test_plain_book_api_path_still_gets_need_login_json(self):
         # 不带 from=opds 的 /api/book/*（前端 XHR）仍走 JSON 拦截，不改成 401 弹认证框
         CONF["REQUIRE_LOGIN"] = True
