@@ -103,9 +103,9 @@ COPY thanks_to.txt /var/www/mybooks/app/dist/static/
 
 
 # 相对于base镜像，如果有临时增加的一两个库，可以使用这个方法更新
-# COPY requirements_release.txt /tmp/requirements.txt
-# RUN pip install --no-cache-dir --no-compile -r /tmp/requirements.txt --break-system-packages && \
-#     rm -rf /root/.cache /root/.config/pip /tmp/requirements.txt /tmp/pip-* /var/tmp/*
+COPY requirements_release.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir --no-compile -r /tmp/requirements.txt --break-system-packages && \
+    rm -rf /root/.cache /root/.config/pip /tmp/requirements.txt /tmp/pip-* /var/tmp/*
 
 # logrotate 会忽略 group/other 可写的配置文件，构建机 umask 为 002 时 COPY 进来是 0664
 RUN chmod 644 /etc/logrotate.d/mybooks-nginx && \
