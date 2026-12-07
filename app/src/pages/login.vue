@@ -33,7 +33,7 @@
                         </template>
                     </div>
                 </v-card-text>
-                <v-alert v-if="alert.msg" :type="alert.type">{{ alert.msg }}</v-alert>
+                <v-alert v-if="alert.msg" :type="alert.type" class="login-alert">{{ alert.msg }}</v-alert>
             </v-card>
 
             <v-card v-else class="elevation-12">
@@ -267,6 +267,9 @@ export default {
         max-width: 100%;
         width: calc(100% - 16px);
     }
+}
+.v-application .v-alert.login-alert {
+    border-radius: 0 !important;
 }
 .v-application .v-toolbar.login-toolbar,
 .v-application .v-toolbar.login-toolbar > .v-toolbar__content {
