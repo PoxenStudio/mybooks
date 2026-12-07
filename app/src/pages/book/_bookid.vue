@@ -2152,10 +2152,10 @@ export default {
                 }
             }
             const target = await this.freshDownloadUrl(url);
-            // 异步等待后若被浏览器拦截弹窗，则在当前页触发下载（响应为附件，不会离开页面）
-            if (!window.open(target, '_blank')) {
-                window.location.href = target;
-            }
+            const link = document.createElement('a');
+            link.href = target;
+            link.rel = 'noopener';
+            link.click();
             this.dialog_download = false;
         },
         async loadMyReview() {
