@@ -462,7 +462,13 @@
       "confirm_new_password": "Confirmation",
       "change_password_save": "Confirm",
       "change_password_ok": "Password changed successfully",
-      "password_mismatch": "Mismatched password and confirm password"
+      "password_mismatch": "Mismatched password and confirm password",
+      "batch_set_permissions": "Batch Permissions",
+      "batch_selected": "{count} selected",
+      "batch_permission_dialog_title": "Batch Permissions",
+      "batch_permission_hint": "Checked allows the permission, unchecked denies it. An indeterminate box means selected users differ; it will be allowed after saving.",
+      "batch_permission_save_ok": "Permissions updated",
+      "search_placeholder": "Search name/username/email"
     }
   },
   "imports": {

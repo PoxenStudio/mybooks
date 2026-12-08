@@ -459,7 +459,13 @@
       "confirm_new_password": "確認新密碼",
       "change_password_save": "確認修改",
       "change_password_ok": "密碼修改成功",
-      "password_mismatch": "兩次輸入的密碼不一致"
+      "password_mismatch": "兩次輸入的密碼不一致",
+      "batch_set_permissions": "批次設定權限",
+      "batch_selected": "已選 {count} 人",
+      "batch_permission_dialog_title": "批次設定權限",
+      "batch_permission_hint": "勾選表示允許，取消勾選表示禁止。半選表示所選使用者目前權限不一致，提交後統一為允許。",
+      "batch_permission_save_ok": "權限設定成功",
+      "search_placeholder": "搜尋使用者名稱/暱稱/郵箱"
     }
   },
   "imports": {

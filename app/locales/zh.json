@@ -460,7 +460,13 @@
       "confirm_new_password": "确认新密码",
       "change_password_save": "确认修改",
       "change_password_ok": "密码修改成功",
-      "password_mismatch": "两次输入的密码不一致"
+      "password_mismatch": "两次输入的密码不一致",
+      "batch_set_permissions": "批量设置权限",
+      "batch_selected": "已选 {count} 人",
+      "batch_permission_dialog_title": "批量设置权限",
+      "batch_permission_hint": "勾选表示允许，取消勾选表示禁止。半选表示所选用户当前权限不一致，提交后统一为允许。",
+      "batch_permission_save_ok": "权限设置成功",
+      "search_placeholder": "搜索用户名/昵称/邮箱"
     }
   },
   "imports": {

@@ -7,15 +7,44 @@
                 {{ $t('admin.users.add_user') }}
             </v-btn>
         </v-card-title>
+        <v-card-actions class="pa-4 flex-wrap">
+            <v-btn
+                color="primary"
+                class="rounded-btn flex-shrink-0"
+                :disabled="selected.length === 0"
+                @click="openBatchPermissionDialog"
+            >
+                <v-icon left small>mdi-shield-account</v-icon>
+                {{ $t('admin.users.batch_set_permissions') }}
+            </v-btn>
+            <span v-if="selected.length" class="batch-selected-count mx-2">
+                {{ $t('admin.users.batch_selected', { count: selected.length }) }}
+            </span>
+            <v-text-field
+                v-model="searchKeyword"
+                :label="$t('admin.users.search_placeholder')"
+                :maxlength="20"
+                dense
+                outlined
+                hide-details
+                single-line
+                append-icon="mdi-magnify"
+                class="user-search-field ml-3"
+                @keydown.enter.prevent="onSearchEnter"
+                @click:append="applySearch"
+            ></v-text-field>
+        </v-card-actions>
         <v-data-table
+            v-model="selected"
             :headers="headers"
             :items="items"
             :options.sync="options"
             :server-items-length="total"
             :loading="loading"
             :items-per-page="10"
-            :footer-props="{ 'items-per-page-options': [10, 50, 100] }"
+            :footer-props="{ 'items-per-page-options': [10, 50, 100, 500, 1000] }"
             item-key="id"
+            show-select
             :expanded="expandedItems"
             class="elevation-1"
         >
@@ -34,7 +63,7 @@
                 </v-btn>
             </template>
             <template v-slot:expanded-item="{ headers, item }">
-                <td :colspan="headers.length" v-if="expandedUserId === item.id">
+                <td :colspan="headers.length + 1" v-if="expandedUserId === item.id">
                     <div class="user-detail-banner">
                         <div class="user-detail-item">
                             <div class="user-detail-label">{{ $t('admin.users.provider') }}</div>
@@ -305,6 +334,32 @@
             </v-form>
             <v-alert v-if="addUserError" type="error">{{ addUserError }}</v-alert>
         </AppDialog>
+
+        <!-- Batch Permissions Dialog -->
+        <AppDialog
+            v-model="showBatchPermissionDialog"
+            type="action"
+            :title="$t('admin.users.batch_permission_dialog_title')"
+            max-width="360px"
+            dismiss-icon
+            :confirm-text="$t('admin.users.save')"
+            :confirm-loading="savingBatchPermissions"
+            @dismiss="closeBatchPermissionDialog"
+            @confirm="submitBatchPermissions"
+        >
+            <div class="batch-permission-hint">{{ $t('admin.users.batch_permission_hint') }}</div>
+            <v-checkbox
+                v-for="perm in batchPermissions"
+                :key="perm.name"
+                v-model="perm.allow"
+                :indeterminate="perm.mixed"
+                :label="perm.text"
+                dense
+                hide-details
+                class="batch-permission-checkbox"
+                @change="perm.mixed = false"
+            ></v-checkbox>
+        </AppDialog>
     </v-card>
 </template>
 
@@ -323,6 +378,11 @@ export default {
         options: {},
         baseHeaders: [],
         permissions: [],
+        selected: [],
+        searchKeyword: "",
+        showBatchPermissionDialog: false,
+        savingBatchPermissions: false,
+        batchPermissions: [],
         enableDownloadQuota: false,
         showAddUserDialog: false,
         addingUser: false,
@@ -404,8 +464,67 @@ export default {
         headers() {
             return this.baseHeaders.filter((h) => h.value !== "download_quota" || this.enableDownloadQuota);
         },
+        selectedIds() {
+            return this.selected.map((u) => u.id);
+        },
     },
     methods: {
+        applySearch() {
+            const keyword = (this.searchKeyword || "").trim().slice(0, 20);
+            this.searchKeyword = keyword;
+            if (this.options.page !== 1) {
+                this.options.page = 1;
+            } else {
+                this.getDataFromApi();
+            }
+        },
+        onSearchEnter(e) {
+            if (e && e.isComposing) return;
+            this.applySearch();
+        },
+        openBatchPermissionDialog() {
+            if (!this.selected.length) return;
+            const users = this.selected;
+            this.batchPermissions = this.permissions.map((p) => {
+                const allowedCount = users.filter((u) => u[p.name]).length;
+                return {
+                    name: p.name,
+                    text: p.text,
+                    allow: allowedCount > 0,
+                    mixed: allowedCount > 0 && allowedCount < users.length,
+                };
+            });
+            this.showBatchPermissionDialog = true;
+        },
+        closeBatchPermissionDialog() {
+            this.showBatchPermissionDialog = false;
+            this.batchPermissions = [];
+        },
+        submitBatchPermissions() {
+            if (!this.selected.length || !this.batchPermissions.length) return;
+            const permissions = {};
+            this.batchPermissions.forEach((p) => {
+                permissions[p.name] = p.allow;
+            });
+            this.savingBatchPermissions = true;
+            this.$backend("/admin/users/batch_permissions", {
+                body: JSON.stringify({ ids: this.selectedIds, permissions }),
+                method: "POST",
+            })
+            .then((rsp) => {
+                if (rsp.err !== "ok") {
+                    this.$alert("error", rsp.msg);
+                    return;
+                }
+                this.$alert("success", rsp.msg || this.$t('admin.users.batch_permission_save_ok'));
+                this.closeBatchPermissionDialog();
+                this.selected = [];
+                this.getDataFromApi();
+            })
+            .finally(() => {
+                this.savingBatchPermissions = false;
+            });
+        },
         splitDateTime(value) {
             if (!value) {
                 return { date: "", time: "" };
@@ -591,6 +710,9 @@ export default {
             if (itemsPerPage != undefined) {
                 data.append("num", itemsPerPage);
             }
+            if (this.searchKeyword) {
+                data.append("search", this.searchKeyword);
+            }
             this.$backend("/admin/users?" + data.toString())
                 .then((rsp) => {
                     if (rsp.err != "ok") {
@@ -651,5 +773,25 @@ export default {
 }
 .quota-input >>> .v-input__control {
     margin-top: 12px;
+}
+.user-search-field {
+    max-width: 260px;
+    min-width: 200px;
+}
+.batch-selected-count {
+    font-size: 13px;
+    opacity: 0.7;
+}
+.batch-permission-hint {
+    font-size: 12px;
+    line-height: 1.4;
+    opacity: 0.7;
+    margin-bottom: 8px;
+}
+.batch-permission-checkbox {
+    margin-top: 0;
+}
+.batch-permission-checkbox >>> .v-label {
+    font-size: 14px;
 }
 </style>

@@ -14,7 +14,7 @@ import time
 import traceback
 import uuid
 from webserver.i18n import _, normalize_language
-from sqlalchemy import func
+from sqlalchemy import func, or_
 
 import tornado
 import tornado.ioloop
@@ -88,7 +88,8 @@ class AdminUsers(feature_modules.ModuleGateMixin, BaseHandler):
         page = max(0, int(self.get_argument("page", 1)) - 1)
         sort = self.get_argument("sort", "access_time")
         desc = self.get_argument("desc", "desc")
-        logging.debug("num=%d, page=%d, sort=%s, desc=%s" % (num, page, sort, desc))
+        search = (self.get_argument("search", "") or "").strip()[:20]
+        logging.debug("num=%d, page=%d, sort=%s, desc=%s, search=%s" % (num, page, sort, desc, search))
 
         push_count_subq = None
         if sort == "push_count":
@@ -124,6 +125,14 @@ class AdminUsers(feature_modules.ModuleGateMixin, BaseHandler):
         enable_vip_quota = CONF.get(ENABLE_VIP_QUOTA_KEY, False)
         enable_download_quota = CONF.get("ENABLE_DOWNLOAD_QUOTA", False)
         query = self.sqlite_session.query(Reader)
+        if search:
+            query = query.filter(
+                or_(
+                    Reader.username.contains(search, autoescape=True),
+                    Reader.name.contains(search, autoescape=True),
+                    Reader.email.contains(search, autoescape=True),
+                )
+            )
         if push_count_subq is not None:
             query = query.outerjoin(
                 push_count_subq, Reader.id == push_count_subq.c.reader_id

@@ -384,6 +384,74 @@ class UserNew(feature_modules.ModuleGateMixin, BaseHandler):
         return {"err": "ok", "msg": _("用户添加成功")}
 
 
+class AdminUsersBatchPermissions(feature_modules.ModuleGateMixin, BaseHandler):
+    module_id = feature_modules.MODULE_MULTIUSER
+
+    PERMISSION_FIELDS = {
+        "can_login": "l",
+        "can_upload": "u",
+        "can_save": "s",
+        "can_edit": "e",
+        "can_delete": "d",
+        "can_push": "p",
+        "can_read": "r",
+    }
+
+    @js
+    @auth
+    def post(self):
+        if not self.admin_user:
+            return {"err": "permission.not_admin", "msg": _("当前用户非管理员")}
+
+        data = tornado.escape.json_decode(self.request.body or b"{}")
+        raw_ids = data.get("ids")
+        if not isinstance(raw_ids, list) or not raw_ids:
+            return {"err": "params.invalid", "msg": _("请先选择用户")}
+        try:
+            user_ids = sorted({int(uid) for uid in raw_ids})
+        except (TypeError, ValueError):
+            return {"err": "params.invalid", "msg": _("用户参数错误")}
+
+        permissions = data.get("permissions")
+        if not isinstance(permissions, dict):
+            return {"err": "params.permission.invalid", "msg": _("权限参数不对")}
+        operations = []
+        for field, code in self.PERMISSION_FIELDS.items():
+            if field not in permissions:
+                continue
+            if not isinstance(permissions[field], bool):
+                return {"err": "params.permission.invalid", "msg": _("权限参数不对")}
+            operations.append(code if permissions[field] else code.upper())
+        if not operations:
+            return {"err": "params.permission.invalid", "msg": _("权限参数不对")}
+
+        users = (
+            self.sqlite_session.query(Reader)
+            .filter(Reader.id.in_(user_ids))
+            .all()
+        )
+        if not users:
+            return {"err": "params.user.not_exist", "msg": _("用户ID错误")}
+
+        for user in users:
+            old_permission = user.permission or ""
+            user.set_permission("".join(operations))
+            if user.can_login() is False and (
+                "l" in old_permission or "L" not in old_permission
+            ):
+                user.increment_auth_version()
+                audit_auth(
+                    "AUTH_SESSION_REVOKED",
+                    "admin_batch_permission",
+                    user.username,
+                    self.request.remote_ip,
+                    user_id=user.id,
+                )
+            user.save()
+
+        return {"err": "ok", "msg": _("权限设置成功"), "updated": len(users)}
+
+
 class UserSendActive(SignUp):
     @js
     @auth
@@ -1743,6 +1811,7 @@ def routes():
         (r"/api/user/sign_in", SignIn),
         (r"/api/user/sign_up", SignUp),
         (r"/api/user/new", UserNew),
+        (r"/api/admin/users/batch_permissions", AdminUsersBatchPermissions),
         (r"/api/user/sign_out", SignOut),
         (r"/api/user/refresh", RefreshSession),
         (r"/api/user/update", UserUpdate),
