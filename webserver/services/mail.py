@@ -6,7 +6,6 @@ import html
 import logging
 import traceback
 import threading
-import urllib.parse
 
 from webserver.i18n import _
 
@@ -25,22 +24,10 @@ class MailService(AsyncService):
     _emails_to_notify: set[str] = set()
     _new_books_site_url = ""
 
-    @staticmethod
-    def _normalize_site_url(site_url: str) -> str:
-        if not site_url:
-            return ""
-        try:
-            parsed = urllib.parse.urlsplit(site_url.strip())
-            if not parsed.scheme or not parsed.netloc:
-                return ""
-            return f"{parsed.scheme}://{parsed.netloc}".rstrip("/")
-        except Exception:
-            return ""
-
     def _resolve_site_url(self, site_url: str = "") -> str:
-        # Prefer URL from request context; fallback to optional config keys.
-        for candidate in (site_url, CONF.get("site_url", ""), ""):
-            normalized = self._normalize_site_url(candidate)
+        # 管理员配置的 SITE_URL 优先，未配置时才用请求派生的地址
+        for candidate in (CONF.get("SITE_URL", ""), site_url, CONF.get("site_url", ""), ""):
+            normalized = loader.normalize_site_url(candidate)
             if normalized:
                 return normalized
         return ""
@@ -215,6 +202,8 @@ class MailService(AsyncService):
             fdata = f.read()
 
         logging.info(f"Book {book['id']} read successfully, preparing email content")
+        site_url = self._resolve_site_url(site_url)
+        logging.info(f"[MAIL]send_book site_url={site_url}")
         mail_args = {
             "title": title,
             "site_url": site_url,

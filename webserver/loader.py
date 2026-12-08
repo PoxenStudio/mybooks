@@ -6,10 +6,26 @@ import logging
 import os
 import sys
 import traceback
+import urllib.parse
 
 from webserver import constants
 
 DEFAULT_GOOGLE_ANALYTICS_ID = "G-LLF01B5ZZ8"
+
+
+def normalize_site_url(value):
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    try:
+        parsed = urllib.parse.urlsplit(text)
+    except ValueError:
+        return ""
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        return ""
+    if parsed.query or parsed.fragment or any(c.isspace() for c in text):
+        return ""
+    return text.rstrip("/")
 
 
 class SettingsLoader(dict):
@@ -51,6 +67,12 @@ class SettingsLoader(dict):
             self.update(manual.settings)
         except Exception:
             pass
+
+        raw_site_url = self.get("SITE_URL", "")
+        site_url = normalize_site_url(raw_site_url)
+        if raw_site_url and not site_url:
+            logging.warning("Invalid SITE_URL in settings, ignored: %r", raw_site_url)
+        self["SITE_URL"] = site_url
 
     def dumpfile(self, filename="auto.py"):
         s = "\n".join("%-30s: %s," % (repr(k), repr(v)) for k, v in sorted(self.items()))

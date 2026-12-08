@@ -39,8 +39,8 @@ settings = {
     # 管理员配置的「网站默认访问链接」。留空时分享链接、二维码、OPDS/WebDAV 说明页
     # 与 Podcast 订阅链接使用当前访问地址；反代或内网访问下想让对外域名出现在这些
     # 链接里时填写（不含结尾斜杠）。
-    # 注意与每请求被 set_hosts() 覆盖的小写 "site_url" 是两套概念：那个仍供邮件、
-    # 头像、磁盘扫描等用请求派生的地址，本键只喂需要稳定对外域名的链接。
+    # 注意与每请求被 set_hosts() 覆盖的小写 "site_url" 是两套概念：本键配置后用于对外
+    # 链接与邮件里的访问地址；小写键仍供头像、磁盘扫描等用请求派生地址。
     "SITE_URL"      : "",
     "ssl_crt_file"  : "/data/books/ssl/ssl.crt",
     "ssl_key_file"  : "/data/books/ssl/ssl.key",

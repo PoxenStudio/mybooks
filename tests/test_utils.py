@@ -4,6 +4,7 @@
 
 import unittest
 
+from webserver import loader
 from webserver.utils import compare_books_by_rating_or_id, normalize_site_url
 
 
@@ -55,3 +56,13 @@ class TestNormalizeSiteUrl(unittest.TestCase):
             "https://books.example.com?x=1",
         ):
             self.assertEqual("", normalize_site_url(raw), raw)
+
+
+class TestLoaderSiteUrl(unittest.TestCase):
+    """设置加载阶段的 SITE_URL 校验，口径与 utils.normalize_site_url 一致。"""
+
+    def test_loader_normalizes_same_rules(self):
+        for raw in ("https://books.example.com///", "  http://192.168.5.254:8080  ", "https://books.example.com/books/"):
+            self.assertEqual(normalize_site_url(raw), loader.normalize_site_url(raw), raw)
+        for raw in ("", None, "books.example.com", "https://", "https://books.example.com?x=1"):
+            self.assertEqual("", loader.normalize_site_url(raw), repr(raw))
