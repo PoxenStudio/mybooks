@@ -5,6 +5,7 @@ export const LOGIN_PUBLIC_PATHS = [
     "/login",
     "/logout",
     "/signup",
+    "/reset-password",
     "/welcome",
     "/install",
     "/starting",

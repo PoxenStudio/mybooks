@@ -57,6 +57,8 @@ coverage.xml
 *.log
 webserver/settings_manual.py
 webserver/settings_auto.py
+webserver/auto.py
+**/cookie_secret.key
 
 # Flask stuff:
 instance/

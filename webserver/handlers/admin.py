@@ -12,7 +12,7 @@ import sys
 import tempfile
 import time
 import traceback
-import uuid
+import secrets
 from webserver.i18n import _, normalize_language
 from sqlalchemy import func, or_
 
@@ -29,6 +29,7 @@ from webserver.services.batch_generate_cover import DynamicCoverUpdateService
 from webserver.services.resource_service import ResourceService
 from webserver.services.save_meta_to_files import SaveMetaToFilesService
 from webserver.services.mail import MailService
+from webserver.base.auth_security import audit_auth
 from webserver.services.book_barn import BookBarnClient, BookBarnService
 from webserver.services.download_quota_service import (
     DownloadQuotaService,
@@ -253,8 +254,10 @@ class AdminUsers(feature_modules.ModuleGateMixin, BaseHandler):
         user = self.sqlite_session.query(Reader).filter(Reader.id == uid).first()
         if not user:
             return {"err": "params.user.not_exist", "msg": _("用户ID错误")}
-        if "active" in data:
+        revoke_sessions = False
+        if "active" in data and bool(user.active) != bool(data["active"]):
             user.active = data["active"]
+            revoke_sessions = True
 
         if "admin" in data:
             user.admin = data["admin"]
@@ -317,13 +320,20 @@ class AdminUsers(feature_modules.ModuleGateMixin, BaseHandler):
                     "err": "params.password.invalid",
                     "msg": _("密码无效，长度须在6~20位之间"),
                 }
-            user.set_secure_password(new_password)
+            user.set_secure_password(new_password, revoke_sessions=False)
+            revoke_sessions = True
 
         p = data.get("permission", "")
         if not isinstance(p, str):
             return {"err": "params.permission.invalid", "msg": _("权限参数不对")}
         if p:
+            old_permission = user.permission or ""
             user.set_permission(p)
+            if user.can_login() is False and ("l" in old_permission or "L" not in old_permission):
+                revoke_sessions = True
+        if revoke_sessions:
+            user.increment_auth_version()
+            audit_auth("AUTH_SESSION_REVOKED", "admin_user_update", user.username, self.request.remote_ip, user_id=user.id)
         user.save()
         return {"err": "ok"}
 
@@ -454,8 +464,14 @@ class AdminOwnerMode(BaseHandler):
     def get(self):
         user_id = self.get_argument("user_id", None)
         if user_id and self.is_admin():
-            self.set_secure_cookie("admin_id", self.user_id())
-            self.set_secure_cookie("user_id", user_id)
+            admin = self.current_user
+            target = self.sqlite_session.get(Reader, int(user_id))
+            if target and target.is_active() and target.can_login():
+                self.set_secure_cookie("admin_id", admin.id)
+                self.set_secure_cookie("admin_auth_version", str(int(admin.auth_version or 0)))
+                self.set_secure_cookie("user_id", target.id)
+                self.set_secure_cookie("auth_version", str(int(target.auth_version or 0)))
+                self.set_secure_cookie("lt", str(int(time.time())))
         self.redirect("/", 302)
 
 
@@ -895,7 +911,7 @@ class AdminInstall(BaseHandler):
         args["BOOK_NAMES_FORMAT"] = "utf8"
 
         # set a random secret
-        args["cookie_secret"] = "%s" % uuid.uuid1()
+        args["cookie_secret"] = secrets.token_urlsafe(32)
         args["site_title"] = title
         lang = normalize_language(language)
         args["site_language"] = lang if lang in ("zh", "en") else "zh"

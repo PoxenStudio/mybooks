@@ -838,6 +838,10 @@
   content: "\F033E";
 }
 
+.mdi-lock-check::before {
+  content: "\F139A";
+}
+
 .mdi-lock-open-variant::before {
   content: "\F0FC6";
 }

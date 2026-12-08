@@ -201,7 +201,16 @@
     "reset_password": "Reset Password",
     "email": "Registered Email",
     "back": "Back",
-    "reset": "Reset Password"
+    "reset": "Send reset link",
+    "set_new_password": "Choose a new password",
+    "new_password": "New password",
+    "confirm_new_password": "Confirm new password",
+    "save_new_password": "Save new password",
+    "passwords_not_match": "The new passwords do not match",
+    "reset_email_sent": "If the username and email match, a reset email has been sent. Complete the reset within 30 minutes.",
+    "reset_request_failed": "The reset request failed. Please try again later.",
+    "reset_link_invalid": "This reset link is invalid or expired. Please request a new one.",
+    "reset_success": "Your password has been reset. Sign in with your new password."
   },
   "logout": {
     "message": "You have logged out.",

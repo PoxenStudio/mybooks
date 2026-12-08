@@ -15,6 +15,7 @@ import math
 from urllib.parse import quote_plus, unquote_plus, urlsplit
 
 from webserver.handlers.base import BaseHandler
+from webserver.base.auth_security import audit_auth, login_rate_limiter, verify_dummy_password
 from webserver.models import Reader
 from webserver.wap.data_provider import WapDataProvider, PAGE_SIZE
 from webserver.wap.renderer import WapRenderer
@@ -25,7 +26,8 @@ CONF = loader.get_settings()
 # Error-code → human-readable message used by the login page
 _LOGIN_ERRORS = {
     "invalid": "用户名或密码错误",
-    "nouser": "用户不存在",
+    "nouser": "用户名或密码错误",
+    "rate": "尝试次数过多，请5分钟后再试",
     "inactive": "账号未激活，请先激活后登录",
     "noperm": "账号暂无登录权限，请联系管理员",
 }
@@ -338,19 +340,27 @@ class WapLogin(WapBaseHandler):
         next_url = self._safe_next()
         next_enc = quote_plus(next_url)
 
+        ip = self.request.remote_ip
+        decision = login_rate_limiter.check("web", username, ip)
+        if decision.blocked:
+            audit_auth("AUTH_RATE_LIMITED", "wap", username, ip, retry_after=decision.retry_after)
+            self.redirect(f"/wap/login?err=rate&next={next_enc}")
+            return
         if not username or not password:
             self.redirect(f"/wap/login?err=invalid&next={next_enc}")
             return
 
-        user = (
-            self.sqlite_session.query(Reader)
-            .filter(Reader.username == username)
-            .first()
-        )
+        user = self.sqlite_session.query(Reader).filter(Reader.username == username).first()
         if not user:
-            self.redirect(f"/wap/login?err=nouser&next={next_enc}")
+            verify_dummy_password(password)
+            login_rate_limiter.record_failure("web", username, ip)
+            audit_auth("AUTH_LOGIN_FAILED", "wap", username, ip, reason="no_user")
+            self.redirect(f"/wap/login?err=invalid&next={next_enc}")
             return
-        if user.get_secure_password(password) != user.password:
+        verified = user.verify_password(password)
+        if not verified.ok:
+            login_rate_limiter.record_failure("web", username, ip)
+            audit_auth("AUTH_LOGIN_FAILED", "wap", username, ip, user_id=user.id, reason="bad_password")
             self.redirect(f"/wap/login?err=invalid&next={next_enc}")
             return
         if not user.is_active():
@@ -360,6 +370,10 @@ class WapLogin(WapBaseHandler):
             self.redirect(f"/wap/login?err=noperm&next={next_enc}")
             return
 
+        login_rate_limiter.record_success("web", username, ip)
+        if verified.needs_upgrade:
+            user.upgrade_password(password)
+        audit_auth("AUTH_LOGIN_SUCCESS", "wap", username, ip, user_id=user.id)
         self.login_user(user)
         self.redirect(next_url)
 
@@ -373,7 +387,10 @@ class WapLogout(WapBaseHandler):
 
     def get(self):
         self.set_secure_cookie("user_id", "")
+        self.set_secure_cookie("auth_version", "")
         self.set_secure_cookie("admin_id", "")
+        self.set_secure_cookie("admin_auth_version", "")
+        self.clear_refresh_cookie()
         self.redirect("/wap")
 
 

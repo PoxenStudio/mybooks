@@ -201,7 +201,16 @@
     "reset_password": "重置密码",
     "email": "注册邮箱",
     "back": "返回",
-    "reset": "重置密码"
+    "reset": "发送重置链接",
+    "set_new_password": "设置新密码",
+    "new_password": "新密码",
+    "confirm_new_password": "再次输入新密码",
+    "save_new_password": "保存新密码",
+    "passwords_not_match": "两次输入的新密码不一致",
+    "reset_email_sent": "如果账号和邮箱匹配，重置邮件已发送。请在 30 分钟内完成操作。",
+    "reset_request_failed": "重置请求失败，请稍后重试。",
+    "reset_link_invalid": "重置链接无效或已过期，请重新申请。",
+    "reset_success": "密码已重置，请使用新密码登录。"
   },
   "logout": {
     "message": "您已退出登录。",

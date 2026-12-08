@@ -200,7 +200,16 @@
     "reset_password": "重設密碼",
     "email": "註冊信箱",
     "back": "返回",
-    "reset": "重設密碼"
+    "reset": "傳送重設連結",
+    "set_new_password": "設定新密碼",
+    "new_password": "新密碼",
+    "confirm_new_password": "再次輸入新密碼",
+    "save_new_password": "儲存新密碼",
+    "passwords_not_match": "兩次輸入的新密碼不一致",
+    "reset_email_sent": "如果帳號和信箱符合，重設郵件已傳送。請在 30 分鐘內完成操作。",
+    "reset_request_failed": "重設請求失敗，請稍後重試。",
+    "reset_link_invalid": "重設連結無效或已過期，請重新申請。",
+    "reset_success": "密碼已重設，請使用新密碼登入。"
   },
   "logout": {
     "message": "您已登出。",

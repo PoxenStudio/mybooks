@@ -373,7 +373,10 @@ Hi, %(username)s！
     'RESET_MAIL_CONTENT': '''
 Hi, %(username)s！
 
-你刚刚在网站上提交了密码重置，请妥善保存你的新密码: %(password)s
+你刚刚在网站上提交了密码重置，请在 30 分钟内打开以下链接设置新密码：
+%(reset_link)s
+
+如果这不是你本人的操作，请忽略这封邮件，原密码不会改变。
 ''',
     'NEW_BOOK_MAIL_TITLE': '',
     'NWE_BOOK_MAIL_HEADER': ''

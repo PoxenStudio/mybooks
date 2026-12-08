@@ -203,10 +203,22 @@ class SyncImportClearHandler(BaseHandler):
 
 class SyncWebSocketHandler(tornado.websocket.WebSocketHandler):
     def get_current_user(self):
+        from webserver.models import Base, Reader
+
         user_id = self.get_secure_cookie("user_id")
-        if not user_id:
+        version = self.get_secure_cookie("auth_version")
+        if not user_id or version is None:
             return None
-        return user_id
+        session = Base._session()
+        try:
+            user = session.query(Reader).populate_existing().filter(Reader.id == int(user_id)).first()
+            if not user or not user.active or not user.can_login() or int(user.auth_version or 0) != int(version):
+                return None
+            return user_id
+        except (TypeError, ValueError):
+            return None
+        finally:
+            session.close()
 
     def check_origin(self, origin):
         return True
@@ -226,6 +238,9 @@ class SyncWebSocketHandler(tornado.websocket.WebSocketHandler):
         MyReaderSyncService.register_connection(self.uid, self)
 
     def on_message(self, message):
+        if not self.get_current_user():
+            self.close(code=4003, reason="Session revoked")
+            return
         try:
             data = tornado.escape.json_decode(message)
         except ValueError:

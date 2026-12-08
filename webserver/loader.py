@@ -4,9 +4,11 @@
 import json
 import logging
 import os
+import secrets
 import sys
 import traceback
 import urllib.parse
+import uuid
 
 from webserver import constants
 
@@ -152,8 +154,58 @@ settings = {
         return json.dumps(self)
 
 
+def ensure_cookie_secret(settings, persist=True):
+    configured = os.environ.get("MYBOOKS_COOKIE_SECRET", "").strip()
+    if configured:
+        settings["cookie_secret"] = configured
+        return configured
+
+    settings_dir = str(settings.get("settings_path") or "").strip()
+    if not settings_dir or not os.path.isdir(settings_dir):
+        settings_dir = os.path.dirname(__file__)
+    secret_path = os.path.join(settings_dir, "cookie_secret.key")
+    try:
+        with open(secret_path, encoding="utf-8") as f:
+            persisted = f.read().strip()
+        if len(persisted) >= 32:
+            settings["cookie_secret"] = persisted
+            return persisted
+    except FileNotFoundError:
+        pass
+    except Exception:
+        logging.warning("Failed to read persisted cookie secret: %s", secret_path, exc_info=True)
+
+    current = str(settings.get("cookie_secret") or "").strip()
+    predictable_uuid1 = False
+    try:
+        parsed_uuid = uuid.UUID(current) if current else None
+        predictable_uuid1 = bool(parsed_uuid and parsed_uuid.version == 1)
+    except ValueError:
+        pass
+    if current and current != "cookie_secret" and len(current) >= 32 and not predictable_uuid1:
+        return current
+
+    generated = secrets.token_urlsafe(32)
+    settings["cookie_secret"] = generated
+    if persist:
+        try:
+            with open(secret_path, "w", encoding="utf-8") as f:
+                f.write(generated)
+            try:
+                os.chmod(secret_path, 0o600)
+            except OSError:
+                pass
+            logging.info("AUTH_COOKIE_SECRET_GENERATED persisted to %s", secret_path)
+        except Exception:
+            if os.environ.get("MYBOOKS_REQUIRE_PERSISTENT_COOKIE_SECRET", "").lower() in ("1", "true", "yes"):
+                raise RuntimeError("Failed to persist cookie_secret.key; set MYBOOKS_COOKIE_SECRET or provide a writable settings directory")
+            logging.error("Failed to persist cookie secret; set MYBOOKS_COOKIE_SECRET", exc_info=True)
+    return generated
+
+
 _settings = SettingsLoader()
 CONF = _settings
+ensure_cookie_secret(CONF)
 if CONF.get("google_analytics_id", "").strip() == DEFAULT_GOOGLE_ANALYTICS_ID:
     CONF["google_analytics_id"] = ""  # disable it by default
 if CONF.get("EPUB_VIEWER", "") not in [constants.EPUB_VIEWER_DEFAULT, constants.EPUB_VIEWER_MYREADADER]:
