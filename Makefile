@@ -1,4 +1,4 @@
-.PHONY: all build push test plugin codeql build-base
+.PHONY: all build build-local push test plugin codeql build-base
 
 VER := $(shell git branch --show-current)
 VER_TAG := $(subst /,-,$(VER))
@@ -22,6 +22,13 @@ all: build up
 
 build:
 	docker build --pull --platform=$(PLATFORM) --no-cache=false --build-arg BUILD_COUNTRY=CN --build-arg GIT_VERSION=$(VER) \
+		-f Dockerfile -t $(IMAGE) -t $(REPO1) --target production --load .
+
+# 本地构建：不拉取远端 base，直接使用本地的 poxenstudio/mybooks_base:latest
+build-local:
+	docker build --platform=$(PLATFORM) \
+		--build-arg BUILD_COUNTRY=CN --build-arg GIT_VERSION=$(VER) \
+		--build-arg BASE_IMAGE=$(BASE_REPO1) \
 		-f Dockerfile -t $(IMAGE) -t $(REPO1) --target production .
 
 push:
