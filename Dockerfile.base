@@ -1,7 +1,7 @@
 # ----------------------------------------
 # 基础环境镜像：ubuntu 系统包 + python 依赖 + calibre 补丁
 # 此镜像变动较少，单独构建以复用 layer，加速主镜像构建。
-# 构建：make build-base-multiarch
+# 构建：make build-base-multiarch（RUN --mount 需要 BuildKit）
 # 镜像：poxenstudio/mybooks_base
 FROM docker.1ms.run/library/ubuntu:24.04
 ARG BUILD_COUNTRY="CN"
@@ -12,6 +12,7 @@ RUN set -ex; \
         sed 's@archive.ubuntu.com/ubuntu@mirrors.huaweicloud.com/repository/ubuntu@g' -i /etc/apt/sources.list.d/ubuntu.sources; \
         sed 's@security.ubuntu.com/ubuntu@mirrors.huaweicloud.com/repository/ubuntu@g' -i /etc/apt/sources.list.d/ubuntu.sources; \
     fi; \
+    sed -i '/^path-include=\/usr\/share\/doc\//d' /etc/dpkg/dpkg.cfg.d/excludes; \
     ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime; \
     echo "Asia/Shanghai" > /etc/timezone; \
     apt-get update; \
@@ -22,35 +23,49 @@ RUN set -ex; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
         gettext gosu procps logrotate nginx calibre calibre-bin supervisor \
-        fonts-lato fonts-wqy-microhei ffmpeg libzbar0 python3-pip nodejs jbig2; \
-    pip config set global.index-url https://mirrors.aliyun.com/pypi/simple/; \
+        fonts-lato fonts-wqy-microhei ffmpeg libzbar0 python3-pip nodejs jbig2 python3-munkres; \
     useradd -u 990 -U -d /var/www/mybooks -s /bin/false mybooks; \
     groupmod -g 990 mybooks && usermod -aG users mybooks; \
     sed -i "s/user  nginx;/user mybooks;/g" /etc/nginx/nginx.conf; \
-    apt-get purge -y --auto-remove gnupg2; \
+    if dpkg-query -W mesa-libgallium libllvm20 >/dev/null 2>&1; then \
+        MESA_VER=$(dpkg-query -W -f='${Version}' mesa-libgallium); \
+        LLVM_VER=$(dpkg-query -W -f='${Version}' libllvm20); \
+        dpkg --force-depends --purge mesa-libgallium libllvm20; \
+        for pkg in mesa-libgallium libllvm20; do \
+            if [ "$pkg" = mesa-libgallium ]; then ver=$MESA_VER; else ver=$LLVM_VER; fi; \
+            dir=/tmp/dummy-$pkg; \
+            mkdir -p $dir/DEBIAN; \
+            printf 'Package: %s\nVersion: %s\nArchitecture: all\nMaintainer: mybooks <noreply@localhost>\nDescription: dummy placeholder to keep calibre deps consistent\n' "$pkg" "$ver" > $dir/DEBIAN/control; \
+            dpkg-deb --build $dir /tmp/$pkg-dummy.deb >/dev/null; \
+            dpkg -i /tmp/$pkg-dummy.deb >/dev/null; \
+        done; \
+    fi; \
+    apt-get purge -y --auto-remove gnupg2 python3-scipy python3-numpy; \
+    rm -rf /usr/include/node; \
     apt-get clean; \
     rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/* /root/.cache
 
+# calibre 的 PDF 输出依赖 QtWebEngine；mesa/LLVM 已用同版本占位包移除
 
 # Install OpenCC based on architecture
-COPY prebuilt/ /tmp/prebuilt/
-RUN ARCH=$(uname -m) && \
+RUN --mount=type=bind,source=prebuilt,target=/tmp/prebuilt \
+    PIP_INDEX=https://mirrors.aliyun.com/pypi/simple/ && \
+    ARCH=$(uname -m) && \
     if [ "$ARCH" = "aarch64" ]; then \
-        pip install --no-cache-dir /tmp/prebuilt/opencc-1.1.9-cp312-cp312-manylinux2014_aarch64.whl --break-system-packages; \
+        pip install --no-cache-dir --no-compile -i "$PIP_INDEX" /tmp/prebuilt/opencc-1.1.9-cp312-cp312-manylinux2014_aarch64.whl --break-system-packages; \
     else \
-        pip install opencc --break-system-packages; \
+        pip install --no-cache-dir --no-compile -i "$PIP_INDEX" opencc --break-system-packages; \
     fi && \
-    rm -rf /tmp/prebuilt
+    rm -rf /root/.cache /root/.config/pip /var/tmp/*
 
 # Install python packages
-COPY requirements.txt /tmp/requirements.txt
-RUN pip install --no-cache-dir --no-compile -r /tmp/requirements.txt --break-system-packages && \
-    rm -rf /root/.cache /root/.config/pip /tmp/requirements.txt /tmp/pip-* /var/tmp/*
+RUN --mount=type=bind,source=requirements.txt,target=/tmp/requirements.txt \
+    pip install --no-cache-dir --no-compile -i https://mirrors.aliyun.com/pypi/simple/ -r /tmp/requirements.txt --break-system-packages && \
+    rm -rf /root/.cache /root/.config/pip /tmp/pip-* /var/tmp/*
 
 # Apply calibre patches
 COPY calibre/7.6/calibre/ /usr/lib/calibre/calibre/
 
 # MyBooks 自带的 calibre 插件（DjVu/CBZ/UVZ 元数据）
-COPY calibre/plugins/ /tmp/calibre-plugins/
-RUN python3 /tmp/calibre-plugins/build.py --out /usr/lib/calibre/mybooks-plugins && \
-    rm -rf /tmp/calibre-plugins
+RUN --mount=type=bind,source=calibre/plugins,target=/tmp/calibre-plugins \
+    python3 /tmp/calibre-plugins/build.py --out /usr/lib/calibre/mybooks-plugins

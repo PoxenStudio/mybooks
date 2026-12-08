@@ -3,3 +3,12 @@ app/.env
 app/dist
 app/.nuxt
 app/node_modules
+**/__pycache__
+**/*.pyc
+**/.DS_Store
+.mypy_cache
+.pytest_cache
+.venv
+docs
+document
+logs
