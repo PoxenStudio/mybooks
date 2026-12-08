@@ -782,9 +782,6 @@ class AdminSettings(BaseHandler):
                         "豆瓣API密钥无效, 只能包含数字、字母、下划线或短横线，且长度不能超过48个字符"
                     ),
                 }
-        need_sync_authors = args.get("ENABLE_AUTHOR_INFO", False) and not CONF.get(
-            "ENABLE_AUTHOR_INFO", False
-        )
         # 管理员保存设置页 = 已看过并确认过侧边栏列表：无条件置迁移标记为真，让
         # SIDEBAR_ITEMS 从此以 stored 为权威、读取期不再补齐陈旧默认。放在 args 上，
         # save_extra_settings 内 CONF.update(args) 更新内存、args.dumpfile() 落盘，
@@ -792,8 +789,6 @@ class AdminSettings(BaseHandler):
         args[SIDEBAR_ITEMS_MIGRATED_KEY] = True
         result = SettingsSaver().save_extra_settings(args)
         perf.apply_logging()
-        if need_sync_authors:
-            BookBarnService().sync_author_list()
         return result
 
 
