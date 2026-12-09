@@ -104,13 +104,14 @@ class TestSignupDefaults(unittest.TestCase):
         self.assertFalse(user.can_delete())
 
 
-class TestLegacySignupPermissionMigration(unittest.TestCase):
-    """auto.py 里旧的两个粗粒度开关要迁移到逐项键，不能让升级悄悄放开权限。"""
+class TestSignupPermissionSettingsLoading(unittest.TestCase):
+    """auto.py 里的旧粗粒度开关要迁移到逐项键，手写非 bool 值也要归一，
+    不能让升级悄悄放开权限。"""
 
     def _load(self, stored):
         conf = loader.SettingsLoader.__new__(loader.SettingsLoader)
         conf.update(default_settings.settings)
-        conf.migrate_legacy_signup_permissions(stored)
+        conf.normalize_signup_permissions(stored)
         return conf
 
     def test_legacy_manage_switch_copied_to_new_keys(self):
@@ -122,6 +123,12 @@ class TestLegacySignupPermissionMigration(unittest.TestCase):
             "NEW_USER_PERMISSION_DELETE",
         ):
             self.assertIs(False, conf[key], key)
+
+    def test_falsey_legacy_values_are_migrated(self):
+        """旧实现按 truthiness 判断，手写的 0/None/空串同样是「关闭」。"""
+        for value in (0, None, ""):
+            conf = self._load({"ALLOW_NEW_USER_MANAGE_BOOK": value})
+            self.assertIs(False, conf["NEW_USER_PERMISSION_EDIT"], repr(value))
 
     def test_legacy_push_switch_copied_to_new_key(self):
         conf = self._load({"ALLOW_NEW_USER_PUSH_BOOK": False})
@@ -136,6 +143,16 @@ class TestLegacySignupPermissionMigration(unittest.TestCase):
         )
         self.assertIs(True, conf["NEW_USER_PERMISSION_EDIT"])
         self.assertIs(False, conf["NEW_USER_PERMISSION_DELETE"])
+
+    def test_handwritten_string_value_is_normalized(self):
+        conf = self._load(
+            {
+                "NEW_USER_PERMISSION_EDIT": "false",
+                "NEW_USER_PERMISSION_READ": "0",
+            }
+        )
+        self.assertIs(False, conf["NEW_USER_PERMISSION_EDIT"])
+        self.assertIs(False, conf["NEW_USER_PERMISSION_READ"])
 
     def test_no_legacy_switch_leaves_defaults(self):
         conf = self._load({})

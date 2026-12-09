@@ -19,7 +19,11 @@ from social_sqlalchemy.storage import JSONType, SQLAlchemyMixin
 from sqlalchemy import BigInteger, Boolean, Column, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func, inspect, or_, text
 from sqlalchemy.ext.mutable import Mutable
 from sqlalchemy.orm import object_session, relationship, declarative_base
-from webserver.constants import BOOK_TYPE_EBOOK
+from webserver.constants import (
+    BOOK_TYPE_EBOOK,
+    NEW_USER_PERMISSION_ITEMS,
+    NEW_USER_PERMISSION_KEYS,
+)
 
 
 # 阅读状态常量
@@ -89,21 +93,11 @@ class MutableDict(Mutable, dict):
 
 
 class Reader(Base, SQLAlchemyMixin):
-    DEFAULT_PERMISSION = ""
-
     # 新注册用户的逐项默认权限：权限码 -> (CONF 键, 旧版粗粒度开关)。
     # 权限串里小写=允许、大写=禁止；逐项键没配置过时回退到旧开关，
     # 保证升级前已关闭的书籍管理/推送权限不会被默认值重新放开。
-    SIGNUP_PERMISSION_ITEMS = (
-        ("l", "NEW_USER_PERMISSION_LOGIN", None),
-        ("u", "NEW_USER_PERMISSION_UPLOAD", "ALLOW_NEW_USER_MANAGE_BOOK"),
-        ("s", "NEW_USER_PERMISSION_DOWNLOAD", "ALLOW_NEW_USER_MANAGE_BOOK"),
-        ("e", "NEW_USER_PERMISSION_EDIT", "ALLOW_NEW_USER_MANAGE_BOOK"),
-        ("d", "NEW_USER_PERMISSION_DELETE", "ALLOW_NEW_USER_MANAGE_BOOK"),
-        ("p", "NEW_USER_PERMISSION_PUSH", "ALLOW_NEW_USER_PUSH_BOOK"),
-        ("r", "NEW_USER_PERMISSION_READ", None),
-    )
-    SIGNUP_PERMISSION_KEYS = tuple(item[1] for item in SIGNUP_PERMISSION_ITEMS)
+    SIGNUP_PERMISSION_ITEMS = NEW_USER_PERMISSION_ITEMS
+    SIGNUP_PERMISSION_KEYS = NEW_USER_PERMISSION_KEYS
 
     OVERSIZE_SHRINK_RATE = 0.8
     SQLITE_MAX_LENGTH = 32 * 1024.0

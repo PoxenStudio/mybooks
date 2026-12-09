@@ -13,6 +13,25 @@ from webserver import constants
 DEFAULT_GOOGLE_ANALYTICS_ID = "G-LLF01B5ZZ8"
 
 
+def _as_bool(value, default=True):
+    """与 webserver.services.email_import_lib.as_bool 同口径。
+
+    loader 是底层模块，不能 import webserver.services（该包会 import perf →
+    loader，模块初始化期间形成循环依赖），故此处保留一份最小实现。
+    """
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return bool(value)
+    if isinstance(value, str):
+        text = value.strip().lower()
+        if text in ("1", "true", "yes", "on"):
+            return True
+        if text in ("0", "false", "no", "off", ""):
+            return False
+    return bool(default)
+
+
 def normalize_site_url(value):
     text = str(value or "").strip()
     if not text:
@@ -71,7 +90,7 @@ class SettingsLoader(dict):
         except Exception:
             pass
 
-        self.migrate_legacy_signup_permissions(stored)
+        self.normalize_signup_permissions(stored)
 
         raw_site_url = self.get("SITE_URL", "")
         site_url = normalize_site_url(raw_site_url)
@@ -79,26 +98,18 @@ class SettingsLoader(dict):
             logging.warning("Invalid SITE_URL in settings, ignored: %r", raw_site_url)
         self["SITE_URL"] = site_url
 
-    def migrate_legacy_signup_permissions(self, stored):
-        """旧版新用户默认权限只有两个粗粒度开关（书籍管理/推送）。升级后逐项键
-        未显式配置时沿用旧值，避免老站点关掉的权限被新默认值悄悄放开。"""
-        groups = (
-            (
-                "ALLOW_NEW_USER_MANAGE_BOOK",
-                (
-                    "NEW_USER_PERMISSION_UPLOAD",
-                    "NEW_USER_PERMISSION_DOWNLOAD",
-                    "NEW_USER_PERMISSION_EDIT",
-                    "NEW_USER_PERMISSION_DELETE",
-                ),
-            ),
-            (
-                "ALLOW_NEW_USER_PUSH_BOOK",
-                ("NEW_USER_PERMISSION_PUSH",),
-            ),
-        )
-        for legacy_key, new_keys in groups:
-            if stored.get(legacy_key) is not False:
+    def normalize_signup_permissions(self, stored):
+        """逐项新用户默认权限的加载期处理：
+
+        - 手写/旧值统一归一成 bool（字符串 "false"、0、空串不能被当成允许）；
+        - 旧版只有书籍管理/推送两个粗粒度开关，显式关闭且逐项键未配置时按旧值
+          回填，避免老站点升级后被默认值悄悄放开权限。
+        """
+        for key in constants.NEW_USER_PERMISSION_KEYS:
+            if key in stored:
+                self[key] = _as_bool(stored[key], True)
+        for legacy_key, new_keys in constants.NEW_USER_PERMISSION_LEGACY_GROUPS:
+            if legacy_key not in stored or stored[legacy_key]:
                 continue
             for new_key in new_keys:
                 if new_key not in stored:

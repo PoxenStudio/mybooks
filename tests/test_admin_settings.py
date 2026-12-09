@@ -270,10 +270,41 @@ class TestAdminSettingsPost(unittest.TestCase):
 
     def test_new_user_permission_defaults_kept_when_absent(self):
         """旧版缓存前端不带新键时，落盘参数里必须补回当前值而不是丢掉。"""
-        rsp, saved = self.post({"site_title": "abc"})
+        with mock.patch.dict(
+            admin_module.CONF,
+            {
+                "NEW_USER_PERMISSION_READ": False,
+                "NEW_USER_PERMISSION_EDIT": True,
+            },
+        ):
+            rsp, saved = self.post({"site_title": "abc"})
         self.assertEqual("ok", rsp["err"])
+        self.assertIs(False, saved["NEW_USER_PERMISSION_READ"])
+        self.assertIs(True, saved["NEW_USER_PERMISSION_EDIT"])
+
+    def test_legacy_group_switch_translated_for_old_clients(self):
+        """升级后仍按旧键调 API 的客户端：只 POST 旧开关也要作用到逐项默认值。"""
+        rsp, saved = self.post({
+            "ALLOW_NEW_USER_MANAGE_BOOK": False,
+            "ALLOW_NEW_USER_PUSH_BOOK": False,
+        })
+        self.assertEqual("ok", rsp["err"])
+        for key in (
+            "NEW_USER_PERMISSION_UPLOAD",
+            "NEW_USER_PERMISSION_DOWNLOAD",
+            "NEW_USER_PERMISSION_EDIT",
+            "NEW_USER_PERMISSION_DELETE",
+            "NEW_USER_PERMISSION_PUSH",
+        ):
+            self.assertIs(False, saved[key], key)
+        self.assertIs(True, saved["NEW_USER_PERMISSION_READ"])
+
+    def test_permission_keys_are_persistable(self):
+        """新增逐项键必须同时进设置页白名单，否则保存时会被 dumpfile 丢掉。"""
+        from webserver.base.setting_saver import ADMIN_SETTING_KEYS
+
         for key in Reader.SIGNUP_PERMISSION_KEYS:
-            self.assertIs(True, saved[key], key)
+            self.assertIn(key, ADMIN_SETTING_KEYS, key)
 
 
 class TestAdminSettingsGet(unittest.TestCase):
