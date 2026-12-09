@@ -298,6 +298,50 @@ class TestAdminSettingsPost(unittest.TestCase):
         ):
             self.assertIs(False, saved[key], key)
         self.assertIs(True, saved["NEW_USER_PERMISSION_READ"])
+        # 旧键仍要落盘，降级/旧脚本读取时不至于丢配置
+        self.assertIs(False, saved["ALLOW_NEW_USER_MANAGE_BOOK"])
+        self.assertIs(False, saved["ALLOW_NEW_USER_PUSH_BOOK"])
+
+    def test_stale_tab_echo_still_translates_legacy_change(self):
+        """旧页签升级后会带新后端回显的逐项键：改旧开关时未改动的项要跟随翻译。"""
+        echo = {
+            "ALLOW_NEW_USER_MANAGE_BOOK": True,
+            "NEW_USER_PERMISSION_UPLOAD": True,
+            "NEW_USER_PERMISSION_DOWNLOAD": True,
+            "NEW_USER_PERMISSION_EDIT": True,
+            "NEW_USER_PERMISSION_DELETE": True,
+        }
+        with mock.patch.dict(admin_module.CONF, echo):
+            rsp, saved = self.post(
+                dict(echo, ALLOW_NEW_USER_MANAGE_BOOK=False)
+            )
+        self.assertEqual("ok", rsp["err"])
+        for key in (
+            "NEW_USER_PERMISSION_UPLOAD",
+            "NEW_USER_PERMISSION_DOWNLOAD",
+            "NEW_USER_PERMISSION_EDIT",
+            "NEW_USER_PERMISSION_DELETE",
+        ):
+            self.assertIs(False, saved[key], key)
+
+    def test_new_page_change_not_overridden_by_unchanged_legacy_switch(self):
+        """新页面只改逐项键、旧键原样回显时，逐项键不能被旧开关翻译覆盖。"""
+        with mock.patch.dict(
+            admin_module.CONF,
+            {
+                "ALLOW_NEW_USER_MANAGE_BOOK": True,
+                "NEW_USER_PERMISSION_UPLOAD": True,
+                "NEW_USER_PERMISSION_EDIT": True,
+            },
+        ):
+            rsp, saved = self.post({
+                "ALLOW_NEW_USER_MANAGE_BOOK": True,
+                "NEW_USER_PERMISSION_UPLOAD": True,
+                "NEW_USER_PERMISSION_EDIT": False,
+            })
+        self.assertEqual("ok", rsp["err"])
+        self.assertIs(False, saved["NEW_USER_PERMISSION_EDIT"])
+        self.assertIs(True, saved["NEW_USER_PERMISSION_UPLOAD"])
 
     def test_permission_keys_are_persistable(self):
         """新增逐项键必须同时进设置页白名单，否则保存时会被 dumpfile 丢掉。"""

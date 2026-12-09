@@ -621,14 +621,22 @@ class AdminSettings(BaseHandler):
         args.setdefault(
             "OPDS_ALLOW_ANONYMOUS", CONF.get("OPDS_ALLOW_ANONYMOUS", False)
         )
-        # 逐项新用户默认权限：旧版设置页/脚本只带旧粗粒度开关时翻译成逐项键
-        # （新旧键都带时以新键为准）；旧缓存页完全不带新键时按当前值补回。
+        # 逐项新用户默认权限：兼容只认旧粗粒度开关的旧版设置页/脚本。
+        # 旧页签升级后会带着新后端 GET 回显的逐项键一起保存，因此不能只看
+        # 「payload 里有没有新键」：只有旧开关相对当前配置发生变化才翻译，
+        # 且只覆盖没有被显式改动（仍等于当前配置）的逐项键。
         for _legacy_key, _new_keys in NEW_USER_PERMISSION_LEGACY_GROUPS:
             args.setdefault(_legacy_key, CONF.get(_legacy_key, True))
-            if _legacy_key not in data or any(key in data for key in _new_keys):
+            if _legacy_key not in data:
                 continue
             _legacy_allowed = as_bool(data[_legacy_key], True)
+            if _legacy_allowed == as_bool(CONF.get(_legacy_key, True), True):
+                continue
             for _new_key in _new_keys:
+                if _new_key in data and as_bool(data[_new_key], True) != as_bool(
+                    CONF.get(_new_key, True), True
+                ):
+                    continue
                 args[_new_key] = _legacy_allowed
         for _permission_key in Reader.SIGNUP_PERMISSION_KEYS:
             args.setdefault(_permission_key, CONF.get(_permission_key, True))

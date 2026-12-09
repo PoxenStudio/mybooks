@@ -13,7 +13,7 @@ from webserver import constants
 DEFAULT_GOOGLE_ANALYTICS_ID = "G-LLF01B5ZZ8"
 
 
-def _as_bool(value, default=True):
+def _as_bool(value, default=False):
     """与 webserver.services.email_import_lib.as_bool 同口径。
 
     loader 是底层模块，不能 import webserver.services（该包会 import perf →
@@ -106,13 +106,13 @@ class SettingsLoader(dict):
           回填，避免老站点升级后被默认值悄悄放开权限。
         """
         for key in constants.NEW_USER_PERMISSION_KEYS:
-            if key in stored:
-                self[key] = _as_bool(stored[key], True)
+            if stored.get(key) is not None:
+                self[key] = _as_bool(stored[key])
         for legacy_key, new_keys in constants.NEW_USER_PERMISSION_LEGACY_GROUPS:
             if legacy_key not in stored or stored[legacy_key]:
                 continue
             for new_key in new_keys:
-                if new_key not in stored:
+                if stored.get(new_key) is None:
                     self[new_key] = False
 
     def dumpfile(self, filename="auto.py"):

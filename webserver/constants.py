@@ -135,19 +135,18 @@ NEW_USER_PERMISSION_ITEMS = (
 )
 NEW_USER_PERMISSION_KEYS = tuple(item[1] for item in NEW_USER_PERMISSION_ITEMS)
 
-# 旧粗粒度开关 -> 受其控制的逐项键（顺序与上面的权限项一致）
-NEW_USER_PERMISSION_LEGACY_GROUPS = (
-    (
-        "ALLOW_NEW_USER_MANAGE_BOOK",
-        (
-            "NEW_USER_PERMISSION_UPLOAD",
-            "NEW_USER_PERMISSION_DOWNLOAD",
-            "NEW_USER_PERMISSION_EDIT",
-            "NEW_USER_PERMISSION_DELETE",
-        ),
-    ),
-    ("ALLOW_NEW_USER_PUSH_BOOK", ("NEW_USER_PERMISSION_PUSH",)),
-)
+
+# 旧粗粒度开关 -> 受其控制的逐项键（顺序与上面的权限项一致），由权限项表推导，
+# 新增权限位时只改一处，避免 loader 回填与实际控权范围漂移。
+def _legacy_permission_groups():
+    groups = {}
+    for _, key, legacy_key in NEW_USER_PERMISSION_ITEMS:
+        if legacy_key:
+            groups.setdefault(legacy_key, []).append(key)
+    return tuple((legacy_key, tuple(keys)) for legacy_key, keys in groups.items())
+
+
+NEW_USER_PERMISSION_LEGACY_GROUPS = _legacy_permission_groups()
 
 # 社交登录流水线（静态配置，不随站点设置持久化）
 SOCIAL_AUTH_PIPELINE = (

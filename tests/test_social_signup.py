@@ -154,6 +154,19 @@ class TestSignupPermissionSettingsLoading(unittest.TestCase):
         self.assertIs(False, conf["NEW_USER_PERMISSION_EDIT"])
         self.assertIs(False, conf["NEW_USER_PERMISSION_READ"])
 
+    def test_explicit_none_falls_back_to_legacy(self):
+        conf = self._load(
+            {
+                "ALLOW_NEW_USER_MANAGE_BOOK": False,
+                "NEW_USER_PERMISSION_EDIT": None,
+            }
+        )
+        self.assertIs(False, conf["NEW_USER_PERMISSION_EDIT"])
+
+    def test_explicit_none_uses_default_without_legacy(self):
+        conf = self._load({"NEW_USER_PERMISSION_EDIT": None})
+        self.assertIs(True, conf["NEW_USER_PERMISSION_EDIT"])
+
     def test_no_legacy_switch_leaves_defaults(self):
         conf = self._load({})
         self.assertIs(True, conf["NEW_USER_PERMISSION_EDIT"])
