@@ -111,6 +111,7 @@ class TestSignupPermissionSettingsLoading(unittest.TestCase):
     def _load(self, stored):
         conf = loader.SettingsLoader.__new__(loader.SettingsLoader)
         conf.update(default_settings.settings)
+        conf.update(stored)
         conf.normalize_signup_permissions(stored)
         return conf
 

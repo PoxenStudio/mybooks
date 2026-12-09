@@ -1039,11 +1039,9 @@ class BookSetSole(BaseHandler):
         if not book:
             return {"err": "params.book.invalid", "msg": _("书籍已不存在")}
         bid = book["id"]
-        if isinstance(book["collector"], dict):
-            cid = book["collector"]["id"]
-        else:
-            cid = book["collector"].id
-        if not self.current_user.can_edit() or not (self.is_admin() or self.is_book_owner(bid, cid)):
+        if not self.current_user.can_edit() or not (
+            self.is_admin() or self.is_book_owner(bid, self.user_id())
+        ):
             return {"err": "permission", "msg": _("无权操作")}
 
         succeed = False
@@ -2424,11 +2422,9 @@ class BookEdit(BaseHandler):
             return {"err": "params.book.invalid", "msg": _("书籍已不存在")}
         bid = book["id"]
         update_books = []
-        if isinstance(book["collector"], dict):
-            cid = book["collector"]["id"]
-        else:
-            cid = book["collector"].id
-        if not self.current_user.can_edit() or not (self.is_admin() or self.is_book_owner(bid, cid)):
+        if not self.current_user.can_edit() or not (
+            self.is_admin() or self.is_book_owner(bid, self.user_id())
+        ):
             return {"err": "permission", "msg": _("无权操作")}
 
         data = tornado.escape.json_decode(self.request.body)
@@ -2466,12 +2462,10 @@ class BookDelete(BaseHandler):
         book = await self.get_book_async(bid)
         bid = book["id"]
 
-        if isinstance(book["collector"], dict):
-            cid = book["collector"]["id"]
-        else:
-            cid = book["collector"].id
         # 删除由 can_delete 单独授权：支持「可删除但不可编辑」的权限组合
-        if not self.current_user.can_delete() or not (self.is_admin() or self.is_book_owner(bid, cid)):
+        if not self.current_user.can_delete() or not (
+            self.is_admin() or self.is_book_owner(bid, self.user_id())
+        ):
             return {"err": "permission", "msg": _("无权操作")}
 
         if bid in BookDelete._deleting:
@@ -2495,12 +2489,10 @@ class BookDeleteFormat(BaseHandler):
             return {"err": "params.book.invalid", "msg": _("书籍已不存在")}
         bid = book["id"]
 
-        if isinstance(book["collector"], dict):
-            cid = book["collector"]["id"]
-        else:
-            cid = book["collector"].id
         # 删除格式同样只由 can_delete 授权，不要求编辑权限
-        if not self.current_user.can_delete() or not (self.is_admin() or self.is_book_owner(bid, cid)):
+        if not self.current_user.can_delete() or not (
+            self.is_admin() or self.is_book_owner(bid, self.user_id())
+        ):
             return {"err": "permission", "msg": _("无权操作")}
 
         try:
@@ -4823,11 +4815,9 @@ class BookSperate(BaseHandler):
         if not book:
             return {"err": "params.book.invalid", "msg": _("书籍已不存在")}
 
-        if isinstance(book["collector"], dict):
-            cid = book["collector"]["id"]
-        else:
-            cid = book["collector"].id
-        if not self.current_user.can_edit() or not (self.is_admin() or self.is_book_owner(book_id, cid)):
+        if not self.current_user.can_edit() or not (
+            self.is_admin() or self.is_book_owner(book_id, self.user_id())
+        ):
             return {"err": "permission", "msg": _("无权操作")}
 
         try:

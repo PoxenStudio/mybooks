@@ -1118,7 +1118,7 @@
     "allow_guest_register": "允许访客以邮箱或社交账号注册账号",
     "sec_users_new_defaults_desc": "逐项勾选新注册用户的默认权限；取消勾选即禁止该项。例如保留「允许登录」，只再勾选「阅读」和「下载」，新用户就只能阅读和下载，不能上传、编辑、删除或推送书籍。注意：取消「允许登录」后，新注册用户将无法登录站点。",
     "new_user_permission_login": "允许登录",
-    "new_user_permission_read": "允许阅读（在线阅读）",
+    "new_user_permission_read": "允许阅读（在线阅读/听书）",
     "new_user_permission_download": "允许下载",
     "new_user_permission_upload": "允许上传",
     "new_user_permission_edit": "允许编辑书籍信息",

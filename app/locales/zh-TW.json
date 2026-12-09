@@ -1113,7 +1113,7 @@
     "allow_guest_register": "允許訪客以信箱或社群帳號註冊帳號",
     "sec_users_new_defaults_desc": "逐項勾選新註冊使用者的預設權限；取消勾選即禁止該項。例如保留「允許登入」，只再勾選「閱讀」和「下載」，新使用者就只能閱讀和下載，不能上傳、編輯、刪除或推送書籍。注意：取消「允許登入」後，新註冊使用者將無法登入網站。",
     "new_user_permission_login": "允許登入",
-    "new_user_permission_read": "允許閱讀（線上閱讀）",
+    "new_user_permission_read": "允許閱讀（線上閱讀/聽書）",
     "new_user_permission_download": "允許下載",
     "new_user_permission_upload": "允許上傳",
     "new_user_permission_edit": "允許編輯書籍資訊",

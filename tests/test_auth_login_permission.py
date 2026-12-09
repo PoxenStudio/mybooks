@@ -47,14 +47,10 @@ def _reader(permission="", active=True):
 
 class TestBasicAuthLoginPermission(unittest.TestCase):
     def _call(self, user, password="secret"):
+        token = base64.b64encode(("bob:" + password).encode("utf-8")).decode("ascii")
         handler = SimpleNamespace(
             request=SimpleNamespace(
-                headers={
-                    "Authorization": "Basic "
-                    + base64.b64encode(("bob:" + password).encode("utf-8")).decode(
-                        "ascii"
-                    )
-                }
+                headers={"Authorization": "Basic " + token}
             ),
             sqlite_session=_Session(user),
             mark_invited=mock.Mock(),

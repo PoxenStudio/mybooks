@@ -106,8 +106,12 @@ class SettingsLoader(dict):
           回填，避免老站点升级后被默认值悄悄放开权限。
         """
         for key in constants.NEW_USER_PERMISSION_KEYS:
-            if stored.get(key) is not None:
-                self[key] = _as_bool(stored[key])
+            if key not in stored:
+                continue
+            value = stored[key]
+            # 显式 None 视为未配置，落回默认 True：否则 CONF 里留下 None，
+            # 设置页显示未勾选、运行期却按允许处理
+            self[key] = True if value is None else _as_bool(value)
         for legacy_key, new_keys in constants.NEW_USER_PERMISSION_LEGACY_GROUPS:
             if legacy_key not in stored or stored[legacy_key]:
                 continue
