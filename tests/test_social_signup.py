@@ -172,6 +172,54 @@ class TestSignupPermissionSettingsLoading(unittest.TestCase):
         self.assertIs(True, conf["NEW_USER_PERMISSION_EDIT"])
 
 
+class TestLoadfileWiring(unittest.TestCase):
+    """loadfile 必须真的调用迁移/归一：只测方法本体无法发现接线被删。"""
+
+    def test_loadfile_migrates_legacy_switch(self):
+        import os
+        import sys
+        import tempfile
+
+        with tempfile.TemporaryDirectory(prefix="mybooks-settings-") as tmp:
+            with open(os.path.join(tmp, "auto.py"), "w", encoding="utf-8") as f:
+                f.write("settings = {'ALLOW_NEW_USER_MANAGE_BOOK': False}\n")
+            # 隔离 dev 机器上可能存在的 manual.py
+            with open(os.path.join(tmp, "manual.py"), "w", encoding="utf-8") as f:
+                f.write("settings = {}\n")
+            saved_modules = {
+                name: sys.modules.pop(name, None) for name in ("auto", "manual")
+            }
+            try:
+                with mock.patch.dict(
+                    default_settings.settings, {"settings_path": tmp}
+                ):
+                    conf = loader.SettingsLoader()
+                self.assertIs(False, conf["NEW_USER_PERMISSION_EDIT"])
+                self.assertIs(False, conf["NEW_USER_PERMISSION_DOWNLOAD"])
+                self.assertIs(True, conf["NEW_USER_PERMISSION_READ"])
+            finally:
+                while tmp in sys.path:
+                    sys.path.remove(tmp)
+                for name, module in saved_modules.items():
+                    sys.modules.pop(name, None)
+                    if module is not None:
+                        sys.modules[name] = module
+
+
+class TestPermissionToggle(unittest.TestCase):
+    def test_set_permission_can_restore_login(self):
+        user = Reader()
+        user.permission = "L"
+        user.set_permission("l")
+        self.assertTrue(user.can_login())
+
+    def test_set_permission_can_disable_login(self):
+        user = Reader()
+        user.permission = ""
+        user.set_permission("L")
+        self.assertFalse(user.can_login())
+
+
 class TestRegistrationGate(unittest.TestCase):
     def test_new_user_rejected_when_register_closed(self):
         with mock.patch.dict(social_pipeline.CONF, {"ALLOW_REGISTER": False}):

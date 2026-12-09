@@ -2470,9 +2470,7 @@ class BookDelete(BaseHandler):
             cid = book["collector"]["id"]
         else:
             cid = book["collector"].id
-        if not self.current_user.can_edit() or not (self.is_admin() or self.is_book_owner(bid, cid)):
-            return {"err": "permission", "msg": _("无权操作")}
-
+        # 删除由 can_delete 单独授权：支持「可删除但不可编辑」的权限组合
         if not self.current_user.can_delete() or not (self.is_admin() or self.is_book_owner(bid, cid)):
             return {"err": "permission", "msg": _("无权操作")}
 
@@ -2501,9 +2499,7 @@ class BookDeleteFormat(BaseHandler):
             cid = book["collector"]["id"]
         else:
             cid = book["collector"].id
-        if not self.current_user.can_edit() or not (self.is_admin() or self.is_book_owner(bid, cid)):
-            return {"err": "permission", "msg": _("无权操作")}
-
+        # 删除格式同样只由 can_delete 授权，不要求编辑权限
         if not self.current_user.can_delete() or not (self.is_admin() or self.is_book_owner(bid, cid)):
             return {"err": "permission", "msg": _("无权操作")}
 
