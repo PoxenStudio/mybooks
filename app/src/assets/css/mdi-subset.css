@@ -854,6 +854,10 @@
   content: "\F0773";
 }
 
+.mdi-login::before {
+  content: "\F0342";
+}
+
 .mdi-login-variant::before {
   content: "\F05FC";
 }

@@ -521,6 +521,16 @@
                     type="number"
                     min="0"
                   ></v-text-field>
+                  <v-select
+                    small
+                    v-else-if="f.type === 'select'"
+                    :prepend-icon="f.icon"
+                    v-model="settings[f.key]"
+                    :items="f.items"
+                    :key="f.key + '-select'"
+                    :label="$t(f.label)"
+                    @change="onSelectChange(f, $event)"
+                  ></v-select>
                   <v-text-field
                     v-else
                     :prepend-icon="f.icon"
@@ -2837,34 +2847,37 @@ export default {
                 color: "primary",
                 label: "settings.email_import",
               },
+            ],
+            groups: [
               {
-                icon: "mdi-toggle-switch",
                 key: "ENABLE_EMAIL_IMPORT",
+                icon: "mdi-toggle-switch",
                 label: "settings.enable_email_import",
-                type: "checkbox",
-              },
-              { icon: "mdi-timer-sand", key: "EMAIL_IMPORT_POLL_INTERVAL", label: "settings.email_import_poll_interval", type: "number" },
-              {
-                icon: "mdi-file",
-                key: "EMAIL_IMPORT_EXT_WHITELIST",
-                label: "settings.email_import_ext_whitelist",
-              },
-              { icon: "mdi-database", key: "EMAIL_IMPORT_MAX_SIZE_MB", label: "settings.email_import_max_size", type: "number" },
-              { icon: "mdi-paperclip", key: "EMAIL_IMPORT_MAX_PER_MESSAGE", label: "settings.email_import_max_per_message", type: "number" },
-              { icon: "mdi-harddisk", key: "EMAIL_IMPORT_MAX_QUARANTINE_MB", label: "settings.email_import_max_quarantine", type: "number" },
-              { icon: "mdi-calendar-remove", key: "EMAIL_IMPORT_RETENTION_DAYS", label: "settings.email_import_retention_days", type: "number" },
-              {
-                icon: "mdi-email-check",
-                key: "EMAIL_IMPORT_AFTER_PROCESS",
-                label: "settings.email_import_after_process",
-                type: "select",
-                items: [
-                  { text: this.$t("settings.email_import_after_mark_read"), value: "mark_read" },
-                  { text: this.$t("settings.email_import_after_move"), value: "move" },
-                  { text: this.$t("settings.email_import_after_keep"), value: "keep" },
+                fields: [
+                  { icon: "mdi-timer-sand", key: "EMAIL_IMPORT_POLL_INTERVAL", label: "settings.email_import_poll_interval", type: "number" },
+                  {
+                    icon: "mdi-file",
+                    key: "EMAIL_IMPORT_EXT_WHITELIST",
+                    label: "settings.email_import_ext_whitelist",
+                  },
+                  { icon: "mdi-database", key: "EMAIL_IMPORT_MAX_SIZE_MB", label: "settings.email_import_max_size", type: "number" },
+                  { icon: "mdi-paperclip", key: "EMAIL_IMPORT_MAX_PER_MESSAGE", label: "settings.email_import_max_per_message", type: "number" },
+                  { icon: "mdi-harddisk", key: "EMAIL_IMPORT_MAX_QUARANTINE_MB", label: "settings.email_import_max_quarantine", type: "number" },
+                  { icon: "mdi-calendar-remove", key: "EMAIL_IMPORT_RETENTION_DAYS", label: "settings.email_import_retention_days", type: "number" },
+                  {
+                    icon: "mdi-email-check",
+                    key: "EMAIL_IMPORT_AFTER_PROCESS",
+                    label: "settings.email_import_after_process",
+                    type: "select",
+                    items: [
+                      { text: this.$t("settings.email_import_after_mark_read"), value: "mark_read" },
+                      { text: this.$t("settings.email_import_after_move"), value: "move" },
+                      { text: this.$t("settings.email_import_after_keep"), value: "keep" },
+                    ],
+                  },
+                  { icon: "mdi-folder-move", key: "EMAIL_IMPORT_MOVE_FOLDER", label: "settings.email_import_move_folder" },
                 ],
               },
-              { icon: "mdi-folder-move", key: "EMAIL_IMPORT_MOVE_FOLDER", label: "settings.email_import_move_folder" },
             ],
           },
           {
