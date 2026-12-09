@@ -19,7 +19,11 @@ from social_sqlalchemy.storage import JSONType, SQLAlchemyMixin
 from sqlalchemy import BigInteger, Boolean, Column, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func, inspect, or_, text
 from sqlalchemy.ext.mutable import Mutable
 from sqlalchemy.orm import object_session, relationship, declarative_base
-from webserver.constants import BOOK_TYPE_EBOOK
+from webserver.constants import (
+    BOOK_TYPE_EBOOK,
+    NEW_USER_PERMISSION_ITEMS,
+    NEW_USER_PERMISSION_KEYS,
+)
 
 
 # 阅读状态常量
@@ -89,9 +93,11 @@ class MutableDict(Mutable, dict):
 
 
 class Reader(Base, SQLAlchemyMixin):
-    DEFAULT_PERMISSION = ""
-    DISABLE_MANAGE = "USED"
-    DISABLE_PUSH = "P"
+    # 新注册用户的逐项默认权限：权限码 -> (CONF 键, 旧版粗粒度开关)。
+    # 权限串里小写=允许、大写=禁止；逐项键没配置过时回退到旧开关，
+    # 保证升级前已关闭的书籍管理/推送权限不会被默认值重新放开。
+    SIGNUP_PERMISSION_ITEMS = NEW_USER_PERMISSION_ITEMS
+    SIGNUP_PERMISSION_KEYS = NEW_USER_PERMISSION_KEYS
 
     OVERSIZE_SHRINK_RATE = 0.8
     SQLITE_MAX_LENGTH = 32 * 1024.0
@@ -180,12 +186,22 @@ class Reader(Base, SQLAlchemyMixin):
         self.limit_categories = default_range.get("categories", "") or ""
         self.limit_tags = default_range.get("tags", "") or ""
 
+    @classmethod
+    def signup_default_permission(cls, conf):
+        """按逐项开关计算新用户默认权限串（大写字母表示禁用）。"""
+        disabled = []
+        for code, key, legacy_key in cls.SIGNUP_PERMISSION_ITEMS:
+            allowed = conf.get(key)
+            if allowed is None and legacy_key:
+                allowed = conf.get(legacy_key, True)
+            if allowed is None:
+                allowed = True
+            if not allowed:
+                disabled.append(code.upper())
+        return "".join(sorted(disabled))
+
     def apply_signup_defaults(self, conf):
-        self.permission = self.DEFAULT_PERMISSION
-        if not conf.get("ALLOW_NEW_USER_MANAGE_BOOK", True):
-            self.permission += self.DISABLE_MANAGE
-        if not conf.get("ALLOW_NEW_USER_PUSH_BOOK", True):
-            self.permission += self.DISABLE_PUSH
+        self.permission = self.signup_default_permission(conf)
         self.active = conf.get("ENABLE_AUTO_NEW_USER_APPROVAL", False)
         self.apply_default_read_range(conf)
 

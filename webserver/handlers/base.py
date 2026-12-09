@@ -535,7 +535,7 @@ class BaseHandler(web.RequestHandler):
             return False
         if user.get_secure_password(password) != str(user.password):
             return False
-        if not user.active:
+        if not user.active or not user.can_login():
             return False
         self.mark_invited()
         self.login_user(user)
@@ -555,7 +555,7 @@ class BaseHandler(web.RequestHandler):
             .filter(Reader.podcast_token == token)
             .first()
         )
-        if not user or not user.active:
+        if not user or not user.active or not user.can_login():
             logging.warning("Not login yet")
             return False
         # 用 user_id()（只读 cookie）判断"是否已有网页会话"，不能读 self.current_user：

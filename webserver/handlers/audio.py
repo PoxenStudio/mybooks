@@ -832,10 +832,15 @@ class AudioFile(ModuleGateMixin, BaseHandler):
     def get(self, book_id, filename):
         """提供音频文件的静态文件服务"""
         logging.info(f"AudioFile requested: book_id={book_id}, filename={filename}")
-        if not BookAccessService.guest_read_allowed(self, book_id):
-            user = self.get_current_user()
-            if not user:
-                raise web.HTTPError(401, "未登录")
+        # 与 /api/book/<id>/read 同口径：分享授权优先，其次看阅读权限/激活状态
+        user = self.get_current_user()
+        if user and not BookAccessService.share_read_granted(self, book_id):
+            if not user.can_read():
+                raise web.HTTPError(403, "无权收听")
+            if not user.is_active():
+                raise web.HTTPError(403, "账号未激活")
+        if not BookAccessService.guest_read_allowed(self, book_id) and not user:
+            raise web.HTTPError(401, "未登录")
         try:
             book_id = int(book_id)
 
@@ -972,6 +977,9 @@ class AudioCollection(ModuleGateMixin, BaseHandler):
             user = self.get_current_user()
             if not user:
                 return {"err": "auth.required", "msg": _("需要登录")}
+            # 合集下载属于「下载」权限，与电子书下载同口径
+            if not user.can_save():
+                return {"err": "permission", "msg": _("无权下载")}
 
             db_log = ReaderLog(
                 user.id, ReaderLog.ACTION_COLLECTION_DOWNLOAD, user.id, revision=VERSION
