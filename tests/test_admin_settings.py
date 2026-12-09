@@ -58,6 +58,25 @@ class TestAdminSettingsPost(unittest.TestCase):
         self.assertTrue(saved["ENABLE_GUEST_DOWNLOAD_QUOTA"])
         self.assertEqual(3, saved["GUEST_DOWNLOAD_QUOTA"])
 
+    def test_homepage_booklist_count_clamped(self):
+        rsp, saved = self.post({"HOMEPAGE_BOOKLIST_COUNT": 99})
+        self.assertEqual("ok", rsp["err"])
+        self.assertEqual(12, saved["HOMEPAGE_BOOKLIST_COUNT"])
+
+        # number 输入框被清空 / 旧脚本传 null / bool 都按默认 2 处理
+        for empty in ("", None, True):
+            rsp, saved = self.post({"HOMEPAGE_BOOKLIST_COUNT": empty})
+            self.assertEqual("ok", rsp["err"])
+            self.assertEqual(2, saved["HOMEPAGE_BOOKLIST_COUNT"])
+
+        rsp, saved = self.post({"HOMEPAGE_BOOKLIST_COUNT": "oops"})
+        self.assertEqual("ok", rsp["err"])
+        self.assertEqual(2, saved["HOMEPAGE_BOOKLIST_COUNT"])
+
+        rsp, saved = self.post({"HOMEPAGE_BOOKLIST_COUNT": "5"})
+        self.assertEqual("ok", rsp["err"])
+        self.assertEqual(5, saved["HOMEPAGE_BOOKLIST_COUNT"])
+
     def test_site_url_normalized(self):
         """尾部斜杠必须剥掉，否则前端会拼出 https://host//s/<token>。"""
         rsp, saved = self.post({"SITE_URL": "https://books.example.com//"})
@@ -384,6 +403,16 @@ class TestAdminSettingsGet(unittest.TestCase):
             rsp["settings"]["HOMEPAGE_CONFIG"]["hidden"],
             ["index.booklistRecommendation"],
         )
+
+    def test_booklist_count_echoes_effective_value(self):
+        """设置页要显示真正生效的夹紧值，而不是 auto.py 里的越界/脏值。"""
+        rsp = self.get({"HOMEPAGE_BOOKLIST_COUNT": 99})
+        self.assertEqual("ok", rsp["err"])
+        self.assertEqual(12, rsp["settings"]["HOMEPAGE_BOOKLIST_COUNT"])
+
+        rsp = self.get({"HOMEPAGE_BOOKLIST_COUNT": None})
+        self.assertEqual("ok", rsp["err"])
+        self.assertEqual(2, rsp["settings"]["HOMEPAGE_BOOKLIST_COUNT"])
 
 
 if __name__ == "__main__":

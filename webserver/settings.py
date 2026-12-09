@@ -221,6 +221,8 @@ settings = {
     "ENABLE_HOMEPAGE_READING_STATS": True,
     "ENABLE_HOMEPAGE_READING_BOOKS": True,
     "ENABLE_HOMEPAGE_BOOKLISTS": False,
+    # 首页「书单推荐」最多展示几个（置顶优先，含置顶在内），1..12
+    "HOMEPAGE_BOOKLIST_COUNT": 2,
     # 首页动效总开关（2026-10-26 起取代原「书单封面自动滚动」ENABLE_BOOKLIST_COVER_SCROLL，
     # 书单滚动并入此开关统一管理）：开启时首页播放区块/封面进场动画、「换一批」换书过渡、
     # 封面加载淡入与书单封面自动滚动；关闭后首页保持静止（各区块直接呈现终态，

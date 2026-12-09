@@ -1021,6 +1021,7 @@
     "recommend_enable": "Main Page - Smart recommendations (off: pure random)",
     "recommend_use_crowd": "Main Page - Use other users' reading and downloads in recommendations",
     "main_page_random_count": "Main Page - Random Recommendations Count",
+    "homepage_booklist_count": "Main Page - Booklist Recommendations Count (1-12, pinned first)",
     "index_page_type": "Index Page Type",
     "index_page_type_index": "Default Home Page",
     "index_page_type_all": "All Books",

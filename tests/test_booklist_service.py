@@ -126,6 +126,42 @@ class TestBookListService(unittest.TestCase):
         result = BookListService.list_for_homepage(self.session, reader_id=None, limit=2)
         self.assertEqual({r.id for r in result}, {sticky.id, public2.id})
 
+    def test_list_for_homepage_limit_controls_count(self):
+        """limit 由 HOMEPAGE_BOOKLIST_COUNT 传入，置顶书单按顺序占满额度。"""
+        for i in range(3):
+            row = BookListService.create(
+                self.session, reader_id=1, name="置顶%d" % i, is_public=True
+            )
+            BookListService.set_sticky(self.session, row, True, sticky_order=i)
+
+        self.assertEqual(
+            len(BookListService.list_for_homepage(self.session, reader_id=None, limit=3)),
+            3,
+        )
+        self.assertEqual(
+            len(BookListService.list_for_homepage(self.session, reader_id=None, limit=2)),
+            2,
+        )
+
+    def test_list_for_homepage_limit_fills_liked_then_public(self):
+        """limit>2 时仍按置顶→点赞→公共补齐，跨层不重复。"""
+        sticky1 = BookListService.create(self.session, reader_id=1, name="置顶1", is_public=True)
+        BookListService.set_sticky(self.session, sticky1, True, sticky_order=0)
+        sticky2 = BookListService.create(self.session, reader_id=1, name="置顶2", is_public=True)
+        BookListService.set_sticky(self.session, sticky2, True, sticky_order=1)
+
+        liked = BookListService.create(self.session, reader_id=1, name="点赞", is_public=True)
+        BookListService.toggle_like(self.session, liked.id, reader_id=2)
+        BookListService.create(self.session, reader_id=1, name="公共1", is_public=True)
+        BookListService.create(self.session, reader_id=1, name="公共2", is_public=True)
+
+        result = BookListService.list_for_homepage(self.session, reader_id=2, limit=4)
+        ids = [r.id for r in result]
+        self.assertEqual(ids[:2], [sticky1.id, sticky2.id])
+        self.assertIn(liked.id, ids)
+        self.assertEqual(len(ids), 4)
+        self.assertEqual(len(set(ids)), 4)
+
     def test_booklists_containing_book(self):
         a = BookListService.create(self.session, reader_id=1, name="A")
         b = BookListService.create(self.session, reader_id=1, name="B")

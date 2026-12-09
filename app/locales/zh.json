@@ -1355,6 +1355,7 @@
     "recommend_enable": "首页 - 智能推荐（关闭后为纯随机）",
     "recommend_use_crowd": "首页 - 推荐参考其他用户的阅读和下载",
     "main_page_random_count": "首页 - 随机推荐图书数量 (为0时隐藏)",
+    "homepage_booklist_count": "首页 - 书单推荐数量 (1-12，置顶优先)",
     "index_page_type": "首页类型",
     "index_page_type_index": "默认首页",
     "index_page_type_all": "所有图书",

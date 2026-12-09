@@ -120,6 +120,7 @@ class BookListService:
             db.query(BookList)
             .filter(BookList.is_public.is_(True), BookList.is_sticky.is_(True))
             .order_by(BookList.sticky_order.asc(), BookList.update_time.desc())
+            .limit(limit)
             .all()
         )
         _add(sticky_rows)
