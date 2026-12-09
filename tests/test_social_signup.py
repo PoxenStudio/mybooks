@@ -8,7 +8,8 @@ from unittest import mock
 from sqlalchemy import create_engine
 from sqlalchemy.orm import scoped_session, sessionmaker
 
-from webserver import models, social_pipeline
+from webserver import loader, models, social_pipeline
+from webserver import settings as default_settings
 from webserver.models import Reader
 
 
@@ -52,12 +53,93 @@ class TestSignupDefaults(unittest.TestCase):
                 DEFAULT_READ_RANGE={"mode": 2, "categories": "c1", "tags": "t1"},
             )
         )
-        self.assertIn(Reader.DISABLE_MANAGE, user.permission)
-        self.assertIn(Reader.DISABLE_PUSH, user.permission)
+        # 旧的两个粗粒度开关仍生效：书籍管理组（上传/下载/编辑/删除）与推送被禁用
+        self.assertFalse(user.can_upload())
+        self.assertFalse(user.can_save())
+        self.assertFalse(user.can_edit())
+        self.assertFalse(user.can_delete())
+        self.assertFalse(user.can_push())
+        self.assertTrue(user.can_login())
+        self.assertTrue(user.can_read())
         self.assertFalse(user.active)
         self.assertEqual(user.read_limit, 2)
         self.assertEqual(user.limit_categories, "c1")
         self.assertEqual(user.limit_tags, "t1")
+
+    def test_per_item_defaults(self):
+        """逐项配置：只给阅读和下载，其余（上传/编辑/删除/推送）全部禁止。"""
+        user = Reader()
+        user.apply_signup_defaults(
+            _conf(
+                NEW_USER_PERMISSION_LOGIN=True,
+                NEW_USER_PERMISSION_READ=True,
+                NEW_USER_PERMISSION_DOWNLOAD=True,
+                NEW_USER_PERMISSION_UPLOAD=False,
+                NEW_USER_PERMISSION_EDIT=False,
+                NEW_USER_PERMISSION_DELETE=False,
+                NEW_USER_PERMISSION_PUSH=False,
+            )
+        )
+        self.assertTrue(user.can_login())
+        self.assertTrue(user.can_read())
+        self.assertTrue(user.can_save())
+        self.assertFalse(user.can_upload())
+        self.assertFalse(user.can_edit())
+        self.assertFalse(user.can_delete())
+        self.assertFalse(user.can_push())
+        self.assertEqual("DEPU", user.permission)
+
+    def test_per_item_key_overrides_legacy_group_switch(self):
+        """显式配置过的逐项键优先于旧粗粒度开关，未配置项继续跟随旧开关。"""
+        user = Reader()
+        user.apply_signup_defaults(
+            _conf(
+                ALLOW_NEW_USER_MANAGE_BOOK=False,
+                NEW_USER_PERMISSION_EDIT=True,
+            )
+        )
+        self.assertTrue(user.can_edit())
+        self.assertFalse(user.can_upload())
+        self.assertFalse(user.can_save())
+        self.assertFalse(user.can_delete())
+
+
+class TestLegacySignupPermissionMigration(unittest.TestCase):
+    """auto.py 里旧的两个粗粒度开关要迁移到逐项键，不能让升级悄悄放开权限。"""
+
+    def _load(self, stored):
+        conf = loader.SettingsLoader.__new__(loader.SettingsLoader)
+        conf.update(default_settings.settings)
+        conf.migrate_legacy_signup_permissions(stored)
+        return conf
+
+    def test_legacy_manage_switch_copied_to_new_keys(self):
+        conf = self._load({"ALLOW_NEW_USER_MANAGE_BOOK": False})
+        for key in (
+            "NEW_USER_PERMISSION_UPLOAD",
+            "NEW_USER_PERMISSION_DOWNLOAD",
+            "NEW_USER_PERMISSION_EDIT",
+            "NEW_USER_PERMISSION_DELETE",
+        ):
+            self.assertIs(False, conf[key], key)
+
+    def test_legacy_push_switch_copied_to_new_key(self):
+        conf = self._load({"ALLOW_NEW_USER_PUSH_BOOK": False})
+        self.assertIs(False, conf["NEW_USER_PERMISSION_PUSH"])
+
+    def test_explicit_per_item_key_wins(self):
+        conf = self._load(
+            {
+                "ALLOW_NEW_USER_MANAGE_BOOK": False,
+                "NEW_USER_PERMISSION_EDIT": True,
+            }
+        )
+        self.assertIs(True, conf["NEW_USER_PERMISSION_EDIT"])
+        self.assertIs(False, conf["NEW_USER_PERMISSION_DELETE"])
+
+    def test_no_legacy_switch_leaves_defaults(self):
+        conf = self._load({})
+        self.assertIs(True, conf["NEW_USER_PERMISSION_EDIT"])
 
 
 class TestRegistrationGate(unittest.TestCase):

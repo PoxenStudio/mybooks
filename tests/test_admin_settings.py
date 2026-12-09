@@ -14,6 +14,7 @@ from unittest import mock
 
 from webserver.handlers import admin as admin_module
 from webserver.handlers.admin import AdminSettings
+from webserver.models import Reader
 
 
 class FakeHandler:
@@ -246,6 +247,33 @@ class TestAdminSettingsPost(unittest.TestCase):
         self.assertNotIn("EMAIL_IMPORT_MAX_PER_CYCLE", saved)
         self.assertNotIn("EMAIL_IMPORT_MAX_PENDING_ITEMS", saved)
         self.assertNotIn("EMAIL_IMPORT_QUARANTINE_PATH", saved)
+
+    def test_new_user_permission_defaults_saved_as_bool(self):
+        rsp, saved = self.post({
+            "NEW_USER_PERMISSION_LOGIN": True,
+            "NEW_USER_PERMISSION_READ": True,
+            "NEW_USER_PERMISSION_DOWNLOAD": True,
+            "NEW_USER_PERMISSION_UPLOAD": False,
+            "NEW_USER_PERMISSION_EDIT": "false",
+            "NEW_USER_PERMISSION_DELETE": False,
+            "NEW_USER_PERMISSION_PUSH": False,
+        })
+        self.assertEqual("ok", rsp["err"])
+        self.assertIs(True, saved["NEW_USER_PERMISSION_LOGIN"])
+        self.assertIs(True, saved["NEW_USER_PERMISSION_READ"])
+        self.assertIs(True, saved["NEW_USER_PERMISSION_DOWNLOAD"])
+        self.assertIs(False, saved["NEW_USER_PERMISSION_UPLOAD"])
+        # 手写字串不能被当成真值，否则升级后权限会被悄悄放开
+        self.assertIs(False, saved["NEW_USER_PERMISSION_EDIT"])
+        self.assertIs(False, saved["NEW_USER_PERMISSION_DELETE"])
+        self.assertIs(False, saved["NEW_USER_PERMISSION_PUSH"])
+
+    def test_new_user_permission_defaults_kept_when_absent(self):
+        """旧版缓存前端不带新键时，落盘参数里必须补回当前值而不是丢掉。"""
+        rsp, saved = self.post({"site_title": "abc"})
+        self.assertEqual("ok", rsp["err"])
+        for key in Reader.SIGNUP_PERMISSION_KEYS:
+            self.assertIs(True, saved[key], key)
 
 
 class TestAdminSettingsGet(unittest.TestCase):

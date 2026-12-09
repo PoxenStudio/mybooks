@@ -56,23 +56,53 @@ class SettingsLoader(dict):
 
         self.set_store_path()
 
+        stored = {}
         try:
             import auto
+            stored.update(auto.settings)
             self.update(auto.settings)
         except Exception:
             pass
 
         try:
             import manual
+            stored.update(manual.settings)
             self.update(manual.settings)
         except Exception:
             pass
+
+        self.migrate_legacy_signup_permissions(stored)
 
         raw_site_url = self.get("SITE_URL", "")
         site_url = normalize_site_url(raw_site_url)
         if raw_site_url and not site_url:
             logging.warning("Invalid SITE_URL in settings, ignored: %r", raw_site_url)
         self["SITE_URL"] = site_url
+
+    def migrate_legacy_signup_permissions(self, stored):
+        """旧版新用户默认权限只有两个粗粒度开关（书籍管理/推送）。升级后逐项键
+        未显式配置时沿用旧值，避免老站点关掉的权限被新默认值悄悄放开。"""
+        groups = (
+            (
+                "ALLOW_NEW_USER_MANAGE_BOOK",
+                (
+                    "NEW_USER_PERMISSION_UPLOAD",
+                    "NEW_USER_PERMISSION_DOWNLOAD",
+                    "NEW_USER_PERMISSION_EDIT",
+                    "NEW_USER_PERMISSION_DELETE",
+                ),
+            ),
+            (
+                "ALLOW_NEW_USER_PUSH_BOOK",
+                ("NEW_USER_PERMISSION_PUSH",),
+            ),
+        )
+        for legacy_key, new_keys in groups:
+            if stored.get(legacy_key) is not False:
+                continue
+            for new_key in new_keys:
+                if new_key not in stored:
+                    self[new_key] = False
 
     def dumpfile(self, filename="auto.py"):
         s = "\n".join("%-30s: %s," % (repr(k), repr(v)) for k, v in sorted(self.items()))

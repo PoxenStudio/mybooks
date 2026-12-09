@@ -230,6 +230,15 @@ settings = {
     "HOMEPAGE_CONFIG": {},
     "ALLOW_NEW_USER_MANAGE_BOOK": True,
     "ALLOW_NEW_USER_PUSH_BOOK": True,
+    # 新注册用户的逐项默认权限（False = 不给该权限）。旧的书籍管理/推送两个
+    # 粗粒度开关仍兼容：逐项键没显式配置时按旧开关回退（见 loader 的迁移）。
+    "NEW_USER_PERMISSION_LOGIN": True,
+    "NEW_USER_PERMISSION_UPLOAD": True,
+    "NEW_USER_PERMISSION_DOWNLOAD": True,
+    "NEW_USER_PERMISSION_EDIT": True,
+    "NEW_USER_PERMISSION_DELETE": True,
+    "NEW_USER_PERMISSION_PUSH": True,
+    "NEW_USER_PERMISSION_READ": True,
     "ENABLE_AUTO_NEW_USER_APPROVAL": False,
     "ALLOW_READ_RANGE_SETTING": False,
     # 新用户默认的阅读范围：mode 0=全部可见 1=白名单(仅可见) 2=黑名单(不可见)

@@ -90,8 +90,20 @@ class MutableDict(Mutable, dict):
 
 class Reader(Base, SQLAlchemyMixin):
     DEFAULT_PERMISSION = ""
-    DISABLE_MANAGE = "USED"
-    DISABLE_PUSH = "P"
+
+    # 新注册用户的逐项默认权限：权限码 -> (CONF 键, 旧版粗粒度开关)。
+    # 权限串里小写=允许、大写=禁止；逐项键没配置过时回退到旧开关，
+    # 保证升级前已关闭的书籍管理/推送权限不会被默认值重新放开。
+    SIGNUP_PERMISSION_ITEMS = (
+        ("l", "NEW_USER_PERMISSION_LOGIN", None),
+        ("u", "NEW_USER_PERMISSION_UPLOAD", "ALLOW_NEW_USER_MANAGE_BOOK"),
+        ("s", "NEW_USER_PERMISSION_DOWNLOAD", "ALLOW_NEW_USER_MANAGE_BOOK"),
+        ("e", "NEW_USER_PERMISSION_EDIT", "ALLOW_NEW_USER_MANAGE_BOOK"),
+        ("d", "NEW_USER_PERMISSION_DELETE", "ALLOW_NEW_USER_MANAGE_BOOK"),
+        ("p", "NEW_USER_PERMISSION_PUSH", "ALLOW_NEW_USER_PUSH_BOOK"),
+        ("r", "NEW_USER_PERMISSION_READ", None),
+    )
+    SIGNUP_PERMISSION_KEYS = tuple(item[1] for item in SIGNUP_PERMISSION_ITEMS)
 
     OVERSIZE_SHRINK_RATE = 0.8
     SQLITE_MAX_LENGTH = 32 * 1024.0
@@ -180,12 +192,22 @@ class Reader(Base, SQLAlchemyMixin):
         self.limit_categories = default_range.get("categories", "") or ""
         self.limit_tags = default_range.get("tags", "") or ""
 
+    @classmethod
+    def signup_default_permission(cls, conf):
+        """按逐项开关计算新用户默认权限串（大写字母表示禁用）。"""
+        disabled = []
+        for code, key, legacy_key in cls.SIGNUP_PERMISSION_ITEMS:
+            allowed = conf.get(key)
+            if allowed is None and legacy_key:
+                allowed = conf.get(legacy_key, True)
+            if allowed is None:
+                allowed = True
+            if not allowed:
+                disabled.append(code.upper())
+        return "".join(sorted(disabled))
+
     def apply_signup_defaults(self, conf):
-        self.permission = self.DEFAULT_PERMISSION
-        if not conf.get("ALLOW_NEW_USER_MANAGE_BOOK", True):
-            self.permission += self.DISABLE_MANAGE
-        if not conf.get("ALLOW_NEW_USER_PUSH_BOOK", True):
-            self.permission += self.DISABLE_PUSH
+        self.permission = self.signup_default_permission(conf)
         self.active = conf.get("ENABLE_AUTO_NEW_USER_APPROVAL", False)
         self.apply_default_read_range(conf)
 

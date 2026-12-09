@@ -620,6 +620,10 @@ class AdminSettings(BaseHandler):
         args.setdefault(
             "OPDS_ALLOW_ANONYMOUS", CONF.get("OPDS_ALLOW_ANONYMOUS", False)
         )
+        # 逐项新用户默认权限：旧缓存页不带这些键时按当前值补回，checkbox 手改值统一成 bool。
+        for _permission_key in Reader.SIGNUP_PERMISSION_KEYS:
+            args.setdefault(_permission_key, CONF.get(_permission_key, True))
+            args[_permission_key] = as_bool(args[_permission_key])
         args.setdefault(
             "PDF_READER",
             CONF.get("PDF_READER", "MyReader"),
