@@ -3,11 +3,11 @@
 
 import datetime
 import hashlib
+import hmac
 import logging
+import secrets
 
-import bcrypt
 import re
-import time
 import json
 import os
 import uuid
@@ -19,29 +19,18 @@ from social_sqlalchemy.storage import JSONType, SQLAlchemyMixin
 from sqlalchemy import BigInteger, Boolean, Column, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func, inspect, or_, text
 from sqlalchemy.ext.mutable import Mutable
 from sqlalchemy.orm import object_session, relationship, declarative_base
-from webserver.constants import BOOK_TYPE_EBOOK
+from webserver.constants import (
+    BOOK_TYPE_EBOOK,
+    NEW_USER_PERMISSION_ITEMS,
+    NEW_USER_PERMISSION_KEYS,
+)
+from webserver.base.auth_security import hash_password, verify_password
 
 
 # 阅读状态常量
 READ_STATE_UNREAD = 0  # 未读
 READ_STATE_READING = 1  # 在读
 READ_STATE_FINISHED = 2  # 已读完
-
-Base = declarative_base()
-
-
-def mksalt():
-    import random
-    import string
-
-    # for python3, just use: crypt.mksalt(crypt.METHOD_SHA512)
-    saltchars = string.ascii_letters + string.digits + "./"
-    salt = []
-    for c in range(32):
-        idx = int(random.random() * 10000) % len(saltchars)
-        salt.append(saltchars[idx])
-    return "".join(salt)
-
 
 Base = declarative_base()
 
@@ -89,9 +78,11 @@ class MutableDict(Mutable, dict):
 
 
 class Reader(Base, SQLAlchemyMixin):
-    DEFAULT_PERMISSION = ""
-    DISABLE_MANAGE = "USED"
-    DISABLE_PUSH = "P"
+    # 新注册用户的逐项默认权限：权限码 -> (CONF 键, 旧版粗粒度开关)。
+    # 权限串里小写=允许、大写=禁止；逐项键没配置过时回退到旧开关，
+    # 保证升级前已关闭的书籍管理/推送权限不会被默认值重新放开。
+    SIGNUP_PERMISSION_ITEMS = NEW_USER_PERMISSION_ITEMS
+    SIGNUP_PERMISSION_KEYS = NEW_USER_PERMISSION_KEYS
 
     OVERSIZE_SHRINK_RATE = 0.8
     SQLITE_MAX_LENGTH = 32 * 1024.0
@@ -127,6 +118,15 @@ class Reader(Base, SQLAlchemyMixin):
     allow_statistic = Column(Boolean, default=True, nullable=False)  # 是否采集该用户的阅读/下载统计，默认采集（opt-out）
     show_home_recommendations = Column(Boolean, default=True, nullable=False)  # 首页展示其他用户推荐，见 plan/Social_Reading_Plan.md
     allow_review = Column(Boolean, default=True, nullable=False)  # 是否允许发表评论（管理员可禁止）
+    auth_version = Column(Integer, default=0, nullable=False, server_default="0")
+    reset_token_hash = Column(String(64), default="", nullable=False, server_default="")
+    reset_expires_at = Column(DateTime)
+    reset_used_at = Column(DateTime)
+    reset_requested_at = Column(DateTime)
+
+    __table_args__ = (
+        Index("ix_readers_reset_token_hash", "reset_token_hash"),
+    )
 
     def __str__(self):
         return "<id=%d, username=%s, email=%s, admin:%d>" % (
@@ -180,12 +180,22 @@ class Reader(Base, SQLAlchemyMixin):
         self.limit_categories = default_range.get("categories", "") or ""
         self.limit_tags = default_range.get("tags", "") or ""
 
+    @classmethod
+    def signup_default_permission(cls, conf):
+        """按逐项开关计算新用户默认权限串（大写字母表示禁用）。"""
+        disabled = []
+        for code, key, legacy_key in cls.SIGNUP_PERMISSION_ITEMS:
+            allowed = conf.get(key)
+            if allowed is None and legacy_key:
+                allowed = conf.get(legacy_key, True)
+            if allowed is None:
+                allowed = True
+            if not allowed:
+                disabled.append(code.upper())
+        return "".join(sorted(disabled))
+
     def apply_signup_defaults(self, conf):
-        self.permission = self.DEFAULT_PERMISSION
-        if not conf.get("ALLOW_NEW_USER_MANAGE_BOOK", True):
-            self.permission += self.DISABLE_MANAGE
-        if not conf.get("ALLOW_NEW_USER_PUSH_BOOK", True):
-            self.permission += self.DISABLE_PUSH
+        self.permission = self.signup_default_permission(conf)
         self.active = conf.get("ENABLE_AUTO_NEW_USER_APPROVAL", False)
         self.apply_default_read_range(conf)
 
@@ -211,29 +221,105 @@ class Reader(Base, SQLAlchemyMixin):
             name = "%s%s" % (base, uuid.uuid4().hex[:8])
         self.username = name
 
-    def reset_password(self):
-        s = "%s%s%s" % (self.username, self.create_time.strftime("%s"), time.time())
-        p = hashlib.md5(s.encode("UTF-8")).hexdigest()[:16]
-        self.set_secure_password(p)
-        return p
+    def verify_password(self, raw_password):
+        return verify_password(raw_password or "", self.password or "", self.salt or "")
 
     def get_secure_password(self, raw_password):
-        if self.salt == "__bcrypt__":
-            try:
-                if bcrypt.checkpw(
-                    raw_password.encode("UTF-8"), self.password.encode("UTF-8")
-                ):
-                    return self.password
-            except ValueError:
-                logging.warning("invalid bcrypt hash for user[%s]", self.id)
-            return ""
-        p1 = hashlib.sha256(raw_password.encode("UTF-8")).hexdigest()
-        p2 = hashlib.sha256((self.salt + p1).encode("UTF-8")).hexdigest()
-        return p2
+        return self.password if self.verify_password(raw_password).ok else ""
 
-    def set_secure_password(self, raw_password):
-        self.salt = mksalt()
-        self.password = self.get_secure_password(raw_password)
+    def set_secure_password(self, raw_password, revoke_sessions=True):
+        self.password = hash_password(raw_password)
+        self.salt = "__bcrypt__"
+        if revoke_sessions and self.id:
+            self.auth_version = (self.auth_version or 0) + 1
+
+    def upgrade_password(self, raw_password):
+        self.password = hash_password(raw_password)
+        self.salt = "__bcrypt__"
+        try:
+            self.save()
+            logging.info("AUTH_PASSWORD_UPGRADED user_id=%s username=%s", self.id, self.username)
+            return True
+        except Exception:
+            logging.warning("Failed to upgrade password hash for user %s", self.id, exc_info=True)
+            session = object_session(self)
+            if session is not None:
+                session.rollback()
+            return False
+
+    def increment_auth_version(self):
+        self.auth_version = (self.auth_version or 0) + 1
+
+    @staticmethod
+    def hash_reset_token(raw_token):
+        return hashlib.sha256((raw_token or "").encode("UTF-8")).hexdigest()
+
+    @classmethod
+    def get_by_reset_token(cls, raw_token):
+        token_hash = cls.hash_reset_token(raw_token)
+        if not raw_token:
+            return None
+        return cls._session().query(cls).filter(cls.reset_token_hash == token_hash).first()
+
+    def password_reset_valid(self, raw_token):
+        if not raw_token or not self.reset_token_hash or self.reset_used_at:
+            return False
+        if not hmac.compare_digest(self.reset_token_hash, self.hash_reset_token(raw_token)):
+            return False
+        return bool(self.reset_expires_at and self.reset_expires_at > datetime.datetime.now())
+
+    def password_reset_retry_after(self, interval=60):
+        if not self.reset_requested_at:
+            return 0
+        elapsed = (datetime.datetime.now() - self.reset_requested_at).total_seconds()
+        return max(0, int(interval - elapsed))
+
+    def issue_password_reset(self, ttl_minutes=30):
+        raw_token = secrets.token_urlsafe(32)
+        now = datetime.datetime.now()
+        self.reset_token_hash = self.hash_reset_token(raw_token)
+        self.reset_expires_at = now + datetime.timedelta(minutes=ttl_minutes)
+        self.reset_used_at = None
+        self.reset_requested_at = now
+        self.save()
+        return raw_token
+
+    def revoke_password_reset(self, mark_used=True, expected_hash=None):
+        if expected_hash is not None and not hmac.compare_digest(self.reset_token_hash or "", expected_hash):
+            return False
+        self.reset_token_hash = ""
+        self.reset_expires_at = None
+        self.reset_used_at = datetime.datetime.now() if mark_used else None
+        self.reset_requested_at = None
+        self.save()
+        return True
+
+    def complete_password_reset(self, raw_token, new_password):
+        if not self.password_reset_valid(raw_token):
+            return False
+        now = datetime.datetime.now()
+        session = object_session(self) or self._session()
+        values = {
+            "password": hash_password(new_password),
+            "salt": "__bcrypt__",
+            "auth_version": Reader.auth_version + 1,
+            "reset_token_hash": "",
+            "reset_used_at": now,
+            "reset_expires_at": None,
+        }
+        try:
+            updated = session.query(Reader).filter(
+                Reader.id == self.id,
+                Reader.reset_token_hash == self.hash_reset_token(raw_token),
+                Reader.reset_used_at.is_(None),
+                Reader.reset_expires_at > now,
+            ).update(values, synchronize_session=False)
+            session.commit()
+            return updated == 1
+        except Exception:
+            session.rollback()
+            logging.warning("Failed to complete password reset for user %s", self.id, exc_info=True)
+            return False
 
     def init_avatar(self, social_user):
         anyone = "http://tva1.sinaimg.cn/default/images/default_avatar_male_50.gif"
@@ -250,8 +336,8 @@ class Reader(Base, SQLAlchemyMixin):
         p1 = hashlib.sha256(
             self.create_time.strftime("%Y-%m-%d %H:%M:%S").encode("UTF-8")
         ).hexdigest()
-        salt = self.salt if self.salt != "__bcrypt__" else ""
-        return hashlib.sha256((salt + p1).encode("UTF-8")).hexdigest()
+        secret = self.salt if self.salt != "__bcrypt__" else self.password
+        return hashlib.sha256((secret + p1).encode("UTF-8")).hexdigest()
 
     def get_social_username(self, si):
         for k in ["username", "login"]:
@@ -1522,10 +1608,7 @@ _NEW_TABLES_AUTO_ENSURE = (
 
 def ensure_new_tables(engine):
     Base.metadata.create_all(engine, tables=[m.__table__ for m in _NEW_TABLES_AUTO_ENSURE], checkfirst=True)
-    # create_all 只建缺失的表，不会给已存在的表补列。email_import_items.sole 是
-    # 后加列（旧行为默认公开，迁移列默认 0），每次启动做一次幂等检查。
-    # 用 inspector 而不是写死 PRAGMA，非 SQLite 部署也能判断；失败只告警，
-    # 不阻断整站启动（与 async_service 的 alter 约定一致）。
+    _ensure_reader_auth_columns(engine)
     try:
         inspector = inspect(engine)
         if "email_import_items" not in inspector.get_table_names():
@@ -1538,3 +1621,28 @@ def ensure_new_tables(engine):
                 ))
     except Exception as err:
         logging.warning("Failed to ensure email_import_items.sole column: %s", err)
+
+
+def _ensure_reader_auth_columns(engine):
+    definitions = {
+        "auth_version": "INTEGER NOT NULL DEFAULT 0",
+        "reset_token_hash": "VARCHAR(64) NOT NULL DEFAULT ''",
+        "reset_expires_at": "DATETIME",
+        "reset_used_at": "DATETIME",
+        "reset_requested_at": "DATETIME",
+    }
+    try:
+        inspector = inspect(engine)
+        if Reader.__tablename__ not in inspector.get_table_names():
+            return
+        columns = {col["name"] for col in inspector.get_columns(Reader.__tablename__)}
+        with engine.begin() as conn:
+            for name, definition in definitions.items():
+                if name not in columns:
+                    logging.info("Adding readers.%s column for auth hardening", name)
+                    conn.execute(text("ALTER TABLE readers ADD COLUMN %s %s" % (name, definition)))
+            conn.execute(text(
+                "CREATE INDEX IF NOT EXISTS ix_readers_reset_token_hash ON readers (reset_token_hash)"
+            ))
+    except Exception as err:
+        logging.warning("Failed to ensure readers auth columns: %s", err)

@@ -92,6 +92,9 @@ class TestLoginGateAllowList(unittest.TestCase):
             "/login/",          # 尾斜杠：StaticFileHandler 会把 /login 301 到 /login/
             "/signup",
             "/signup/",
+            "/reset-password",
+            "/reset-password/",
+            "/api/user/reset/confirm",
             "/logout",
             "/welcome",
             "/install",
@@ -520,9 +523,9 @@ class TestShouldBeLoggedIn(unittest.TestCase):
     def test_password_login_still_sets_cookie(self):
         handler = BaseHandler.__new__(BaseHandler)
         handler.saved_cookies = []
-        handler.set_secure_cookie = lambda k, v: handler.saved_cookies.append(k)
-        handler.login_user(SimpleNamespace(id=3, username="u"), persist=False)
-        self.assertEqual(handler.saved_cookies, ["user_id", "lt"])
+        handler.set_secure_cookie = lambda k, v, **kwargs: handler.saved_cookies.append(k)
+        handler.login_user(SimpleNamespace(id=3, username="u", auth_version=0, password="hash"), persist=False)
+        self.assertEqual(handler.saved_cookies, ["user_id", "auth_version", "lt", "rt"])
 
 
 class TestShareGrantedReaderTools(unittest.TestCase):

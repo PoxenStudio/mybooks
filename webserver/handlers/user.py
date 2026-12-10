@@ -6,7 +6,9 @@ import json
 import logging
 import re
 import os
+import secrets
 import traceback
+import urllib.parse
 from webserver.i18n import _
 
 import tornado.escape
@@ -26,6 +28,7 @@ from webserver.services.mail import MailService
 from webserver.services.reading_history_service import ReadingHistoryService
 from webserver.services.sync_service import MyReaderSyncService
 from webserver.handlers.base import BaseHandler, auth, js
+from webserver.base.auth_security import audit_auth, login_rate_limiter, verify_dummy_password
 from webserver.models import (
     Device,
     ExpectedItem,
@@ -48,7 +51,7 @@ _user_devices_cache = {}
 
 class Done(BaseHandler):
     def update_userinfo(self):
-        user_id = self.get_secure_cookie("user_id")
+        user_id = self.user_id()
         user = self.sqlite_session.query(Reader).get(int(user_id)) if user_id else None
         if not user:
             return
@@ -99,7 +102,8 @@ class UserUpdate(BaseHandler):
         p1 = data.get("password1", "").strip()
         p2 = data.get("password2", "").strip()
         if len(p0) > 0:
-            if user.get_secure_password(p0) != user.password:
+            verified = user.verify_password(p0)
+            if not verified.ok:
                 return {"err": "params.password.error", "msg": _("密码错误")}
             if (
                 p1 != p2
@@ -109,6 +113,8 @@ class UserUpdate(BaseHandler):
             ):
                 return {"err": "params.password.invalid", "msg": _("密码无效")}
             user.set_secure_password(p1)
+            self.clear_refresh_cookie()
+            audit_auth("AUTH_SESSION_REVOKED", "password_change", user.username, self.request.remote_ip, user_id=user.id)
 
         ke = data.get("kindle_email", "").strip()
         if len(ke) > 0:
@@ -384,6 +390,74 @@ class UserNew(feature_modules.ModuleGateMixin, BaseHandler):
         return {"err": "ok", "msg": _("用户添加成功")}
 
 
+class AdminUsersBatchPermissions(feature_modules.ModuleGateMixin, BaseHandler):
+    module_id = feature_modules.MODULE_MULTIUSER
+
+    PERMISSION_FIELDS = {
+        "can_login": "l",
+        "can_upload": "u",
+        "can_save": "s",
+        "can_edit": "e",
+        "can_delete": "d",
+        "can_push": "p",
+        "can_read": "r",
+    }
+
+    @js
+    @auth
+    def post(self):
+        if not self.admin_user:
+            return {"err": "permission.not_admin", "msg": _("当前用户非管理员")}
+
+        data = tornado.escape.json_decode(self.request.body or b"{}")
+        raw_ids = data.get("ids")
+        if not isinstance(raw_ids, list) or not raw_ids:
+            return {"err": "params.invalid", "msg": _("请先选择用户")}
+        try:
+            user_ids = sorted({int(uid) for uid in raw_ids})
+        except (TypeError, ValueError):
+            return {"err": "params.invalid", "msg": _("用户参数错误")}
+
+        permissions = data.get("permissions")
+        if not isinstance(permissions, dict):
+            return {"err": "params.permission.invalid", "msg": _("权限参数不对")}
+        operations = []
+        for field, code in self.PERMISSION_FIELDS.items():
+            if field not in permissions:
+                continue
+            if not isinstance(permissions[field], bool):
+                return {"err": "params.permission.invalid", "msg": _("权限参数不对")}
+            operations.append(code if permissions[field] else code.upper())
+        if not operations:
+            return {"err": "params.permission.invalid", "msg": _("权限参数不对")}
+
+        users = (
+            self.sqlite_session.query(Reader)
+            .filter(Reader.id.in_(user_ids))
+            .all()
+        )
+        if not users:
+            return {"err": "params.user.not_exist", "msg": _("用户ID错误")}
+
+        for user in users:
+            old_permission = user.permission or ""
+            user.set_permission("".join(operations))
+            if user.can_login() is False and (
+                "l" in old_permission or "L" not in old_permission
+            ):
+                user.increment_auth_version()
+                audit_auth(
+                    "AUTH_SESSION_REVOKED",
+                    "admin_batch_permission",
+                    user.username,
+                    self.request.remote_ip,
+                    user_id=user.id,
+                )
+            user.save()
+
+        return {"err": "ok", "msg": _("权限设置成功"), "updated": len(users)}
+
+
 class UserSendActive(SignUp):
     @js
     @auth
@@ -408,70 +482,165 @@ class SignIn(BaseHandler):
     def post(self):
         username = self.get_argument("username", "").strip().lower()
         password = self.get_argument("password", "").strip()
+        ip = self.request.remote_ip
+        decision = login_rate_limiter.check("web", username, ip)
+        if decision.blocked:
+            audit_auth("AUTH_RATE_LIMITED", "web", username, ip, retry_after=decision.retry_after)
+            return {"err": "auth.rate_limited", "msg": _("尝试次数过多，请5分钟后再试"), "retry_after": decision.retry_after}
         if not username or not password:
             return {"err": "params.invalid", "msg": _("用户名或密码错误")}
-        user = (
-            self.sqlite_session.query(Reader)
-            .filter(Reader.username == username)
-            .first()
-        )
+        user = self.sqlite_session.query(Reader).filter(Reader.username == username).first()
         if not user:
-            return {"err": "params.no_user", "msg": _("无此用户")}
-        if user.get_secure_password(password) != user.password:
+            verify_dummy_password(password)
+            login_rate_limiter.record_failure("web", username, ip)
+            audit_auth("AUTH_LOGIN_FAILED", "web", username, ip, reason="no_user")
+            return {"err": "params.invalid", "msg": _("用户名或密码错误")}
+        verified = user.verify_password(password)
+        if not verified.ok:
+            locked = login_rate_limiter.record_failure("web", username, ip)
+            audit_auth("AUTH_LOGIN_FAILED", "web", username, ip, user_id=user.id, reason="bad_password")
+            if locked.blocked:
+                return {"err": "auth.rate_limited", "msg": _("尝试次数过多，请5分钟后再试"), "retry_after": locked.retry_after}
             return {"err": "params.invalid", "msg": _("用户名或密码错误")}
         if not user.is_active():
-            return {
-                "err": "permission.inactive",
-                "msg": _(
-                    "用户未激活！请检查注册邮箱以完成激活或者联系管理员在用户管理中激活"
-                ),
-            }
+            login_rate_limiter.record_failure("web", username, ip)
+            audit_auth("AUTH_LOGIN_FAILED", "web", username, ip, user_id=user.id, reason="inactive")
+            return {"err": "permission.inactive", "msg": _("用户未激活！请检查注册邮箱以完成激活或者联系管理员在用户管理中激活")}
         if not user.can_login():
-            return {
-                "err": "permission",
-                "msg": _("目前无权登录！请联系管理员在用户管理中检查登录权限"),
-            }
+            login_rate_limiter.record_failure("web", username, ip)
+            audit_auth("AUTH_LOGIN_FAILED", "web", username, ip, user_id=user.id, reason="no_login_permission")
+            return {"err": "permission", "msg": _("目前无权登录！请联系管理员在用户管理中检查登录权限")}
+        login_rate_limiter.record_success("web", username, ip)
+        if verified.needs_upgrade:
+            user.upgrade_password(password)
+        audit_auth("AUTH_LOGIN_SUCCESS", "web", username, ip, user_id=user.id)
         logging.debug("PERM = %s", user.permission)
-
         self.login_user(user)
         return {"err": "ok", "msg": _("ok")}
 
 
 class UserReset(BaseHandler):
+    RESET_RESPONSE = _("如果账号和邮箱匹配，重置邮件已发送")
+
+    def _client_ip(self):
+        return self.request.remote_ip
+
+    def _rate_limited(self, username):
+        decision = login_rate_limiter.check("reset", username, self._client_ip())
+        if not decision.blocked:
+            return None
+        audit_auth("AUTH_RATE_LIMITED", "reset", username, self._client_ip(), retry_after=decision.retry_after)
+        return {"err": "auth.rate_limited", "msg": _("尝试次数过多，请5分钟后再试"), "retry_after": decision.retry_after}
+
+    @js
+    def get(self):
+        token = self.get_argument("token", "").strip()
+        user = Reader.get_by_reset_token(token)
+        if not user or not user.password_reset_valid(token):
+            return {"err": "reset.token_invalid", "msg": _("重置链接无效或已过期")}
+        return {"err": "ok", "username": user.username}
+
     @js
     def post(self):
         email = self.get_argument("email", "").strip().lower()
         username = self.get_argument("username", "").strip().lower()
+        limited = self._rate_limited(username)
+        if limited:
+            return limited
         if not username or not email:
-            return {"err": "params.invalid", "msg": _("用户名或邮箱错误")}
-        user = (
-            self.sqlite_session.query(Reader)
-            .filter(Reader.username == username, Reader.email == email)
-            .first()
-        )
-        if not user:
-            return {"err": "params.no_user", "msg": _("无此用户")}
-        p = user.reset_password()
+            return {"err": "params.invalid", "msg": _("请输入用户名和邮箱")}
+        user = self.sqlite_session.query(Reader).filter(Reader.username == username, Reader.email == email).first()
+        if not user or not user.is_active() or not user.can_login():
+            verify_dummy_password(username)
+            login_rate_limiter.record_failure("reset", username, self._client_ip())
+            audit_auth("AUTH_RESET_REQUESTED", "reset", username, self._client_ip(), result="ignored")
+            return {"err": "ok", "msg": self.RESET_RESPONSE}
+        retry_after = user.password_reset_retry_after()
+        if retry_after:
+            login_rate_limiter.record_failure("reset", username, self._client_ip())
+            audit_auth("AUTH_RESET_REQUESTED", "reset", username, self._client_ip(), result="retry_after")
+            return {"err": "ok", "msg": self.RESET_RESPONSE}
+        raw_token = secrets.token_urlsafe(32)
+        token_hash = Reader.hash_reset_token(raw_token)
+        now = datetime.datetime.now()
+        try:
+            user.reset_token_hash = token_hash
+            user.reset_expires_at = now + datetime.timedelta(minutes=30)
+            user.reset_used_at = None
+            user.reset_requested_at = now
+            self.sqlite_session.flush()
+        except Exception:
+            self.sqlite_session.rollback()
+            logging.error("Failed to persist password reset token for user %s", user.id, exc_info=True)
+            return {"err": "db.error", "msg": _("系统繁忙，请稍后重试")}
 
-        # send notice email
+        site_url = str(CONF.get("SITE_URL", "") or "").strip().rstrip("/") or self.get_site_url()
+        reset_link = "%s/reset-password?token=%s" % (site_url, urllib.parse.quote(raw_token))
         args = {
             "site_title": CONF["site_title"],
             "username": user.username,
-            "password": p,
+            "reset_link": reset_link,
+            "password": reset_link,
+            "site_url": site_url,
         }
-        mail_subject = CONF["RESET_MAIL_TITLE"] % args
-        mail_to = user.email
-        mail_from = CONF["smtp_username"]
-        mail_body = CONF["RESET_MAIL_CONTENT"] % args
-        MailService().send_mail(mail_from, mail_to, mail_subject, mail_body)
-
-        # do save into db
+        user_id = user.id
         try:
-            user.save()
-            self.add_msg("success", _("你刚刚重置了密码"))
-            return {"err": "ok"}
+            title_template = CONF["RESET_MAIL_TITLE"]
+            body_template = CONF["RESET_MAIL_CONTENT"]
+            if "%(reset_link)s" not in body_template and "%(password)s" in body_template:
+                body_template = body_template.replace("%(password)s", "%(reset_link)s")
+            mail_subject = _(title_template) % args
+            mail_body = _(body_template) % args
+            MailService().do_send_mail(CONF["smtp_username"], user.email, mail_subject, mail_body)
         except Exception:
-            return {"err": "db.error", "msg": _("系统繁忙")}
+            self.sqlite_session.rollback()
+            user = self.sqlite_session.query(Reader).filter(Reader.id == user_id).first()
+            if user:
+                user.revoke_password_reset(mark_used=False, expected_hash=token_hash)
+            login_rate_limiter.record_failure("reset", username, self._client_ip())
+            audit_auth("AUTH_RESET_MAIL_FAILED", "reset", username, self._client_ip(), user_id=user_id)
+            return {"err": "mail.send_failed", "msg": _("重置邮件发送失败，请检查邮箱设置或稍后重试")}
+        try:
+            self.sqlite_session.commit()
+        except Exception:
+            self.sqlite_session.rollback()
+            logging.error("Failed to commit password reset request for user %s", user_id, exc_info=True)
+            return {"err": "db.error", "msg": _("系统繁忙，请稍后重试")}
+        login_rate_limiter.record_success("reset", username, self._client_ip())
+        audit_auth("AUTH_RESET_REQUESTED", "reset", username, self._client_ip(), user_id=user_id, result="sent")
+        return {"err": "ok", "msg": self.RESET_RESPONSE}
+
+
+class UserResetConfirm(BaseHandler):
+    @js
+    def post(self):
+        token = self.get_argument("token", "").strip()
+        password = self.get_argument("password", "").strip()
+        password2 = self.get_argument("password2", "").strip()
+        ip = self.request.remote_ip
+        limited = login_rate_limiter.check("reset", "", ip)
+        if limited.blocked:
+            return {"err": "auth.rate_limited", "msg": _("尝试次数过多，请5分钟后再试"), "retry_after": limited.retry_after}
+        if not token:
+            return {"err": "reset.token_invalid", "msg": _("重置链接无效或已过期")}
+        if password != password2 or len(password) < 6 or len(password) > 20 or not re.match(Reader.RE_PASSWORD, password):
+            return {"err": "params.password.invalid", "msg": _("两次输入的密码不一致或密码不符合规则")}
+        user = Reader.get_by_reset_token(token)
+        if not user or not user.password_reset_valid(token):
+            login_rate_limiter.record_failure("reset", "", ip)
+            audit_auth("AUTH_RESET_FAILED", "reset", "", ip, reason="invalid_token")
+            return {"err": "reset.token_invalid", "msg": _("重置链接无效或已过期")}
+        if not user.complete_password_reset(token, password):
+            return {"err": "reset.token_invalid", "msg": _("重置链接无效或已过期")}
+        login_rate_limiter.record_success("reset", user.username, ip)
+        self.clear_refresh_cookie()
+        self.set_secure_cookie("user_id", "")
+        self.set_secure_cookie("auth_version", "")
+        self.set_secure_cookie("lt", "")
+        self.set_secure_cookie("admin_id", "")
+        self.set_secure_cookie("admin_auth_version", "")
+        audit_auth("AUTH_RESET_SUCCEEDED", "reset", user.username, ip, user_id=user.id)
+        return {"err": "ok", "msg": _("密码已重置，请使用新密码登录")}
 
 
 class SignOut(BaseHandler):
@@ -479,7 +648,9 @@ class SignOut(BaseHandler):
     @auth
     def get(self):
         self.set_secure_cookie("user_id", "")
+        self.set_secure_cookie("auth_version", "")
         self.set_secure_cookie("admin_id", "")
+        self.set_secure_cookie("admin_auth_version", "")
         self.clear_refresh_cookie()
         return {"err": "ok", "msg": _("你已成功退出登录。")}
 
@@ -1743,10 +1914,12 @@ def routes():
         (r"/api/user/sign_in", SignIn),
         (r"/api/user/sign_up", SignUp),
         (r"/api/user/new", UserNew),
+        (r"/api/admin/users/batch_permissions", AdminUsersBatchPermissions),
         (r"/api/user/sign_out", SignOut),
         (r"/api/user/refresh", RefreshSession),
         (r"/api/user/update", UserUpdate),
         (r"/api/user/reset", UserReset),
+        (r"/api/user/reset/confirm", UserResetConfirm),
         (r"/api/user/avatar", UserAvatar),
         (r"/api/user/appearance", UserAppearance),
         (r"/api/user/active/send", UserSendActive),

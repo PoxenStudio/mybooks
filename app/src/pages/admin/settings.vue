@@ -521,6 +521,16 @@
                     type="number"
                     min="0"
                   ></v-text-field>
+                  <v-select
+                    small
+                    v-else-if="f.type === 'select'"
+                    :prepend-icon="f.icon"
+                    v-model="settings[f.key]"
+                    :items="f.items"
+                    :key="f.key + '-select'"
+                    :label="$t(f.label)"
+                    @change="onSelectChange(f, $event)"
+                  ></v-select>
                   <v-text-field
                     v-else
                     :prepend-icon="f.icon"
@@ -1508,20 +1518,20 @@ const SEARCH_ALIASES = {
     主题: ["push_title", "RESET_MAIL_TITLE", "SIGNUP_MAIL_TITLE"], 正文: ["push_content", "RESET_MAIL_CONTENT", "SIGNUP_MAIL_CONTENT"], 内容: ["push_content", "RESET_MAIL_CONTENT", "SIGNUP_MAIL_CONTENT", "INVITE_MESSAGE"],
     // 用户与访问 · 默认权限与配额
     审批: ["ENABLE_AUTO_NEW_USER_APPROVAL", "REVIEW_REQUIRES_APPROVAL"], 自动审批: ["ENABLE_AUTO_NEW_USER_APPROVAL"],
-    新用户: ["ALLOW_NEW_USER_MANAGE_BOOK", "ALLOW_NEW_USER_PUSH_BOOK", "ENABLE_AUTO_NEW_USER_APPROVAL", "DEFAULT_READ_RANGE"],
-    权限: ["ALLOW_NEW_USER_MANAGE_BOOK", "ALLOW_NEW_USER_PUSH_BOOK", "ALLOW_READ_RANGE_SETTING"], 默认权限: ["ALLOW_NEW_USER_MANAGE_BOOK", "ALLOW_NEW_USER_PUSH_BOOK"], 管理权限: ["ALLOW_NEW_USER_MANAGE_BOOK"],
+    新用户: ["NEW_USER_PERMISSION_LOGIN", "NEW_USER_PERMISSION_READ", "NEW_USER_PERMISSION_DOWNLOAD", "NEW_USER_PERMISSION_UPLOAD", "NEW_USER_PERMISSION_EDIT", "NEW_USER_PERMISSION_DELETE", "NEW_USER_PERMISSION_PUSH", "ENABLE_AUTO_NEW_USER_APPROVAL", "DEFAULT_READ_RANGE"],
+    权限: ["NEW_USER_PERMISSION_LOGIN", "NEW_USER_PERMISSION_READ", "NEW_USER_PERMISSION_DOWNLOAD", "NEW_USER_PERMISSION_UPLOAD", "NEW_USER_PERMISSION_EDIT", "NEW_USER_PERMISSION_DELETE", "NEW_USER_PERMISSION_PUSH", "ALLOW_READ_RANGE_SETTING"], 默认权限: ["NEW_USER_PERMISSION_LOGIN", "NEW_USER_PERMISSION_READ", "NEW_USER_PERMISSION_DOWNLOAD", "NEW_USER_PERMISSION_UPLOAD", "NEW_USER_PERMISSION_EDIT", "NEW_USER_PERMISSION_DELETE", "NEW_USER_PERMISSION_PUSH"], 管理权限: ["NEW_USER_PERMISSION_UPLOAD", "NEW_USER_PERMISSION_DOWNLOAD", "NEW_USER_PERMISSION_EDIT", "NEW_USER_PERMISSION_DELETE"], 编辑: ["NEW_USER_PERMISSION_EDIT"],
     白名单: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"], 黑名单: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
     可见: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"], 屏蔽: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"], 不可见: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
     范围: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"], 阅读范围: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
-    配额: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"], 下载: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA", "ALLOW_GUEST_DOWNLOAD"], 每日: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"],
+    配额: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"], 下载: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA", "ALLOW_GUEST_DOWNLOAD", "NEW_USER_PERMISSION_DOWNLOAD"], 每日: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"],
     访客下载: ["ENABLE_GUEST_DOWNLOAD_QUOTA", "GUEST_DOWNLOAD_QUOTA"], 下载本数: ["GUEST_DOWNLOAD_QUOTA"], 每ip: ["ENABLE_GUEST_DOWNLOAD_QUOTA", "GUEST_DOWNLOAD_QUOTA"], ip: ["ENABLE_GUEST_DOWNLOAD_QUOTA", "GUEST_DOWNLOAD_QUOTA"],
     下载限制: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"], 每日下载: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"],
     // 用户与访问 · 社交登录
-    登录: ["SOCIALS", "ALLOW_REGISTER", "INVITE_MODE"], 第三方: ["SOCIALS"], 社交: ["SOCIALS"], oauth: ["SOCIALS"], qq: ["SOCIALS"], 微信: ["SOCIALS"], 微博: ["SOCIALS"], github: ["SOCIALS"],
+    登录: ["SOCIALS", "ALLOW_REGISTER", "INVITE_MODE", "NEW_USER_PERMISSION_LOGIN"], 第三方: ["SOCIALS"], 社交: ["SOCIALS"], oauth: ["SOCIALS"], qq: ["SOCIALS"], 微信: ["SOCIALS"], 微博: ["SOCIALS"], github: ["SOCIALS"],
     单点登录: ["SOCIALS"], 第三方登录: ["SOCIALS"],
     // 导入与存储 · 上传
     扫描: ["scan_upload_path", "PDF_TILE_WITH_FILE_NAME"], 批量: ["scan_upload_path", "BATCH_ADD_IN_FORCE"], 扫描目录: ["scan_upload_path"], 导入目录: ["scan_upload_path"],
-    上传: ["MAX_UPLOAD_SIZE", "CHUNK_UPLOAD_SIZE", "scan_upload_path", "ALLOW_GUEST_UPLOAD", "KEEP_UPLOAD_SOURCE_FILE"],
+    上传: ["MAX_UPLOAD_SIZE", "CHUNK_UPLOAD_SIZE", "scan_upload_path", "ALLOW_GUEST_UPLOAD", "KEEP_UPLOAD_SOURCE_FILE", "NEW_USER_PERMISSION_UPLOAD"],
     大小: ["MAX_UPLOAD_SIZE", "CACHE_MAX_MB"], 文件大小: ["MAX_UPLOAD_SIZE"], 上传限制: ["MAX_UPLOAD_SIZE", "CHUNK_UPLOAD_SIZE"],
     上限: ["MAX_UPLOAD_SIZE", "CHUNK_UPLOAD_SIZE", "ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA", "CACHE_MAX_MB"],
     分片: ["CHUNK_UPLOAD_SIZE"], 大文件: ["CHUNK_UPLOAD_SIZE"], 续传: ["CHUNK_UPLOAD_SIZE"],
@@ -1545,7 +1555,7 @@ const SEARCH_ALIASES = {
     授权码: ["smtp_password"], 邮件密码: ["smtp_password"], 加密: ["smtp_encryption"], ssl: ["smtp_encryption", "SSL"], tls: ["smtp_encryption"], 端口: ["smtp_server", "smtp_encryption"],
     邮件: ["smtp_server", "smtp_username", "smtp_password", "smtp_encryption", "push_title", "push_content", "SEND_MAIL_FOR_NEW_BOOKS", "SIGNUP_MAIL_TITLE", "SIGNUP_MAIL_CONTENT", "RESET_MAIL_TITLE", "RESET_MAIL_CONTENT"],
     邮箱: ["smtp_server", "smtp_username", "smtp_password", "smtp_encryption", "push_title", "SEND_MAIL_FOR_NEW_BOOKS"],
-    推送: ["DEVICES", "push_title", "push_content", "SEND_MAIL_FOR_NEW_BOOKS", "ALLOW_GUEST_PUSH", "ALLOW_NEW_USER_PUSH_BOOK", "smtp_server"],
+    推送: ["DEVICES", "push_title", "push_content", "SEND_MAIL_FOR_NEW_BOOKS", "ALLOW_GUEST_PUSH", "NEW_USER_PERMISSION_PUSH", "smtp_server"],
     kindle: ["DEVICES", "push_title", "smtp_server"], 邮件主题: ["push_title"], 邮件正文: ["push_content"],
     提醒: ["SEND_MAIL_FOR_NEW_BOOKS"], 邮件提醒: ["SEND_MAIL_FOR_NEW_BOOKS"], 通知邮件: ["SEND_MAIL_FOR_NEW_BOOKS", "push_title"],
     // 推送与邮件 · 推送设备
@@ -1588,7 +1598,7 @@ const SEARCH_ALIASES = {
     工具箱: ["ENABLE_TOOLBOX_DEV_MODE", "ENABLE_TOOLBOX_STORE"], 开发者: ["ENABLE_TOOLBOX_DEV_MODE"], 商店: ["ENABLE_TOOLBOX_STORE"], 插件: ["ENABLE_TOOLBOX_STORE", "ENABLE_TXT_TO_TXTZ_PLUGIN"],
     插件市场: ["ENABLE_TOOLBOX_STORE"], 上传zip: ["ENABLE_TOOLBOX_DEV_MODE"],
     // 系统与性能 · 维护与清理
-    回收站: ["TRASH"], 清理: ["TRASH", "REMOVE_IMPORTED_FILE"], 磁盘: ["TRASH"], 空间: ["TRASH", "CACHE_MAX_MB"], 删除: ["TRASH", "REMOVE_IMPORTED_FILE"], 垃圾桶: ["TRASH"],
+    回收站: ["TRASH"], 清理: ["TRASH", "REMOVE_IMPORTED_FILE"], 磁盘: ["TRASH"], 空间: ["TRASH", "CACHE_MAX_MB"], 删除: ["TRASH", "REMOVE_IMPORTED_FILE", "NEW_USER_PERMISSION_DELETE"], 垃圾桶: ["TRASH"],
   },
   "zh-TW": {
     // 網站與外觀 · 網站標識
@@ -1659,20 +1669,20 @@ const SEARCH_ALIASES = {
     主旨: ["push_title", "RESET_MAIL_TITLE", "SIGNUP_MAIL_TITLE"], 主題: ["push_title", "RESET_MAIL_TITLE", "SIGNUP_MAIL_TITLE"], 內文: ["push_content", "RESET_MAIL_CONTENT", "SIGNUP_MAIL_CONTENT"], 內容: ["push_content", "RESET_MAIL_CONTENT", "SIGNUP_MAIL_CONTENT", "INVITE_MESSAGE"],
     // 用戶與訪問 · 預設權限與配額
     審批: ["ENABLE_AUTO_NEW_USER_APPROVAL", "REVIEW_REQUIRES_APPROVAL"], 自動審批: ["ENABLE_AUTO_NEW_USER_APPROVAL"],
-    新使用者: ["ALLOW_NEW_USER_MANAGE_BOOK", "ALLOW_NEW_USER_PUSH_BOOK", "ENABLE_AUTO_NEW_USER_APPROVAL", "DEFAULT_READ_RANGE"],
-    權限: ["ALLOW_NEW_USER_MANAGE_BOOK", "ALLOW_NEW_USER_PUSH_BOOK", "ALLOW_READ_RANGE_SETTING"], 預設權限: ["ALLOW_NEW_USER_MANAGE_BOOK", "ALLOW_NEW_USER_PUSH_BOOK"], 管理權限: ["ALLOW_NEW_USER_MANAGE_BOOK"],
+    新使用者: ["NEW_USER_PERMISSION_LOGIN", "NEW_USER_PERMISSION_READ", "NEW_USER_PERMISSION_DOWNLOAD", "NEW_USER_PERMISSION_UPLOAD", "NEW_USER_PERMISSION_EDIT", "NEW_USER_PERMISSION_DELETE", "NEW_USER_PERMISSION_PUSH", "ENABLE_AUTO_NEW_USER_APPROVAL", "DEFAULT_READ_RANGE"],
+    權限: ["NEW_USER_PERMISSION_LOGIN", "NEW_USER_PERMISSION_READ", "NEW_USER_PERMISSION_DOWNLOAD", "NEW_USER_PERMISSION_UPLOAD", "NEW_USER_PERMISSION_EDIT", "NEW_USER_PERMISSION_DELETE", "NEW_USER_PERMISSION_PUSH", "ALLOW_READ_RANGE_SETTING"], 預設權限: ["NEW_USER_PERMISSION_LOGIN", "NEW_USER_PERMISSION_READ", "NEW_USER_PERMISSION_DOWNLOAD", "NEW_USER_PERMISSION_UPLOAD", "NEW_USER_PERMISSION_EDIT", "NEW_USER_PERMISSION_DELETE", "NEW_USER_PERMISSION_PUSH"], 管理權限: ["NEW_USER_PERMISSION_UPLOAD", "NEW_USER_PERMISSION_DOWNLOAD", "NEW_USER_PERMISSION_EDIT", "NEW_USER_PERMISSION_DELETE"], 編輯: ["NEW_USER_PERMISSION_EDIT"],
     白名單: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"], 黑名單: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
     可見: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"], 封鎖: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"], 不可見: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
     範圍: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"], 閱讀範圍: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
-    配額: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"], 下載: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA", "ALLOW_GUEST_DOWNLOAD"], 每日: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"],
+    配額: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"], 下載: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA", "ALLOW_GUEST_DOWNLOAD", "NEW_USER_PERMISSION_DOWNLOAD"], 每日: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"],
     訪客下載: ["ENABLE_GUEST_DOWNLOAD_QUOTA", "GUEST_DOWNLOAD_QUOTA"], 下載本數: ["GUEST_DOWNLOAD_QUOTA"], 每ip: ["ENABLE_GUEST_DOWNLOAD_QUOTA", "GUEST_DOWNLOAD_QUOTA"], ip: ["ENABLE_GUEST_DOWNLOAD_QUOTA", "GUEST_DOWNLOAD_QUOTA"],
     下載限制: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"], 每日下載: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"],
     // 用戶與訪問 · 社群登入
-    登入: ["SOCIALS", "ALLOW_REGISTER", "INVITE_MODE"], 第三方: ["SOCIALS"], 社群: ["SOCIALS"], 社群網路: ["SOCIALS"], oauth: ["SOCIALS"], qq: ["SOCIALS"], 微信: ["SOCIALS"], 微博: ["SOCIALS"], github: ["SOCIALS"],
+    登入: ["SOCIALS", "ALLOW_REGISTER", "INVITE_MODE", "NEW_USER_PERMISSION_LOGIN"], 第三方: ["SOCIALS"], 社群: ["SOCIALS"], 社群網路: ["SOCIALS"], oauth: ["SOCIALS"], qq: ["SOCIALS"], 微信: ["SOCIALS"], 微博: ["SOCIALS"], github: ["SOCIALS"],
     單一登入: ["SOCIALS"], 第三方登入: ["SOCIALS"],
     // 匯入與儲存 · 上傳
     掃描: ["scan_upload_path", "PDF_TILE_WITH_FILE_NAME"], 批次: ["scan_upload_path", "BATCH_ADD_IN_FORCE"], 掃描目錄: ["scan_upload_path"], 匯入目錄: ["scan_upload_path"],
-    上傳: ["MAX_UPLOAD_SIZE", "CHUNK_UPLOAD_SIZE", "scan_upload_path", "ALLOW_GUEST_UPLOAD", "KEEP_UPLOAD_SOURCE_FILE"],
+    上傳: ["MAX_UPLOAD_SIZE", "CHUNK_UPLOAD_SIZE", "scan_upload_path", "ALLOW_GUEST_UPLOAD", "KEEP_UPLOAD_SOURCE_FILE", "NEW_USER_PERMISSION_UPLOAD"],
     大小: ["MAX_UPLOAD_SIZE", "CACHE_MAX_MB"], 檔案大小: ["MAX_UPLOAD_SIZE"], 上傳限制: ["MAX_UPLOAD_SIZE", "CHUNK_UPLOAD_SIZE"],
     上限: ["MAX_UPLOAD_SIZE", "CHUNK_UPLOAD_SIZE", "ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA", "CACHE_MAX_MB"],
     分片: ["CHUNK_UPLOAD_SIZE"], 大檔案: ["CHUNK_UPLOAD_SIZE"], 續傳: ["CHUNK_UPLOAD_SIZE"],
@@ -1696,7 +1706,7 @@ const SEARCH_ALIASES = {
     授權碼: ["smtp_password"], 郵件密碼: ["smtp_password"], 加密: ["smtp_encryption"], ssl: ["smtp_encryption", "SSL"], tls: ["smtp_encryption"], 連接埠: ["smtp_server", "smtp_encryption"], 埠: ["smtp_encryption"],
     郵件: ["smtp_server", "smtp_username", "smtp_password", "smtp_encryption", "push_title", "push_content", "SEND_MAIL_FOR_NEW_BOOKS", "SIGNUP_MAIL_TITLE", "SIGNUP_MAIL_CONTENT", "RESET_MAIL_TITLE", "RESET_MAIL_CONTENT"],
     信箱: ["smtp_server", "smtp_username", "smtp_password", "smtp_encryption", "push_title", "SEND_MAIL_FOR_NEW_BOOKS"],
-    推送: ["DEVICES", "push_title", "push_content", "SEND_MAIL_FOR_NEW_BOOKS", "ALLOW_GUEST_PUSH", "ALLOW_NEW_USER_PUSH_BOOK", "smtp_server"],
+    推送: ["DEVICES", "push_title", "push_content", "SEND_MAIL_FOR_NEW_BOOKS", "ALLOW_GUEST_PUSH", "NEW_USER_PERMISSION_PUSH", "smtp_server"],
     kindle: ["DEVICES", "push_title", "smtp_server"], 郵件主旨: ["push_title"], 郵件內文: ["push_content"],
     提醒: ["SEND_MAIL_FOR_NEW_BOOKS"], 郵件提醒: ["SEND_MAIL_FOR_NEW_BOOKS"], 通知信: ["SEND_MAIL_FOR_NEW_BOOKS", "push_title"], 發送: ["SEND_MAIL_FOR_NEW_BOOKS", "smtp_server"], 寄送: ["SEND_MAIL_FOR_NEW_BOOKS"],
     // 推送與郵件 · 推送裝置
@@ -1739,7 +1749,7 @@ const SEARCH_ALIASES = {
     工具箱: ["ENABLE_TOOLBOX_DEV_MODE", "ENABLE_TOOLBOX_STORE"], 開發者: ["ENABLE_TOOLBOX_DEV_MODE"], 商店: ["ENABLE_TOOLBOX_STORE"], 外掛: ["ENABLE_TOOLBOX_STORE", "ENABLE_TXT_TO_TXTZ_PLUGIN"],
     外掛商店: ["ENABLE_TOOLBOX_STORE"], 上傳zip: ["ENABLE_TOOLBOX_DEV_MODE"],
     // 系統與效能 · 檔案清理
-    回收筒: ["TRASH"], 回收桶: ["TRASH"], 垃圾桶: ["TRASH"], 清理: ["TRASH", "REMOVE_IMPORTED_FILE"], 磁碟: ["TRASH"], 硬碟: ["TRASH"], 空間: ["TRASH", "CACHE_MAX_MB"], 刪除: ["TRASH", "REMOVE_IMPORTED_FILE"],
+    回收筒: ["TRASH"], 回收桶: ["TRASH"], 垃圾桶: ["TRASH"], 清理: ["TRASH", "REMOVE_IMPORTED_FILE"], 磁碟: ["TRASH"], 硬碟: ["TRASH"], 空間: ["TRASH", "CACHE_MAX_MB"], 刪除: ["TRASH", "REMOVE_IMPORTED_FILE", "NEW_USER_PERMISSION_DELETE"],
   },
   en: {
     // Site & Appearance · site identity
@@ -1795,7 +1805,7 @@ const SEARCH_ALIASES = {
     // Users & Access · access permissions
     guest: ["ALLOW_GUEST_READ", "ALLOW_GUEST_DOWNLOAD", "ALLOW_GUEST_UPLOAD", "ALLOW_GUEST_PUSH", "ENABLE_SHARE_LINK"], guests: ["ALLOW_GUEST_READ", "ALLOW_GUEST_DOWNLOAD", "ALLOW_GUEST_UPLOAD", "ALLOW_GUEST_PUSH", "ENABLE_SHARE_LINK"],
     anonymous: ["ALLOW_GUEST_READ", "ALLOW_GUEST_DOWNLOAD"], "not logged in": ["ALLOW_GUEST_READ", "ALLOW_GUEST_DOWNLOAD"], "public access": ["ALLOW_GUEST_READ", "ALLOW_GUEST_DOWNLOAD", "ALLOW_GUEST_UPLOAD", "ALLOW_GUEST_PUSH", "ENABLE_SHARE_LINK"],
-    "read online": ["ALLOW_GUEST_READ"], browse: ["ALLOW_GUEST_READ"], download: ["ALLOW_GUEST_DOWNLOAD", "ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"], downloads: ["ALLOW_GUEST_DOWNLOAD"], upload: ["ALLOW_GUEST_UPLOAD", "MAX_UPLOAD_SIZE", "CHUNK_UPLOAD_SIZE"], push: ["ALLOW_GUEST_PUSH", "DEVICES", "push_title", "push_content", "SEND_MAIL_FOR_NEW_BOOKS"],
+    "read online": ["ALLOW_GUEST_READ", "NEW_USER_PERMISSION_READ"], browse: ["ALLOW_GUEST_READ"], download: ["ALLOW_GUEST_DOWNLOAD", "ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA", "NEW_USER_PERMISSION_DOWNLOAD"], downloads: ["ALLOW_GUEST_DOWNLOAD"], upload: ["ALLOW_GUEST_UPLOAD", "MAX_UPLOAD_SIZE", "CHUNK_UPLOAD_SIZE", "NEW_USER_PERMISSION_UPLOAD"], push: ["ALLOW_GUEST_PUSH", "DEVICES", "push_title", "push_content", "SEND_MAIL_FOR_NEW_BOOKS", "NEW_USER_PERMISSION_PUSH"],
     share: ["ENABLE_SHARE_LINK", "ENABLE_SHARED_NOTES"], "share links": ["ENABLE_SHARE_LINK"], "public link": ["ENABLE_SHARE_LINK"], "read by link": ["ENABLE_SHARE_LINK"],
     // Users & Access · registration & invitation
     register: ["ALLOW_REGISTER", "SIGNUP_MAIL_TITLE", "ENABLE_AUTO_NEW_USER_APPROVAL"], registration: ["ALLOW_REGISTER"], signup: ["ALLOW_REGISTER"], "sign up": ["ALLOW_REGISTER"], "create account": ["ALLOW_REGISTER"],
@@ -1806,14 +1816,14 @@ const SEARCH_ALIASES = {
     body: ["push_content", "RESET_MAIL_CONTENT", "SIGNUP_MAIL_CONTENT"], content: ["push_content", "RESET_MAIL_CONTENT", "SIGNUP_MAIL_CONTENT", "INVITE_MESSAGE"],
     // Users & Access · default permissions & quota
     approval: ["ENABLE_AUTO_NEW_USER_APPROVAL", "REVIEW_REQUIRES_APPROVAL"], "auto approve": ["ENABLE_AUTO_NEW_USER_APPROVAL"],
-    "new user": ["ALLOW_NEW_USER_MANAGE_BOOK", "ALLOW_NEW_USER_PUSH_BOOK", "ENABLE_AUTO_NEW_USER_APPROVAL", "DEFAULT_READ_RANGE"], "new users": ["ALLOW_NEW_USER_MANAGE_BOOK", "ALLOW_NEW_USER_PUSH_BOOK", "ENABLE_AUTO_NEW_USER_APPROVAL"],
-    permission: ["ALLOW_NEW_USER_MANAGE_BOOK", "ALLOW_NEW_USER_PUSH_BOOK", "ALLOW_READ_RANGE_SETTING"], permissions: ["ALLOW_NEW_USER_MANAGE_BOOK", "ALLOW_NEW_USER_PUSH_BOOK", "ALLOW_READ_RANGE_SETTING"],
+    "new user": ["NEW_USER_PERMISSION_LOGIN", "NEW_USER_PERMISSION_READ", "NEW_USER_PERMISSION_DOWNLOAD", "NEW_USER_PERMISSION_UPLOAD", "NEW_USER_PERMISSION_EDIT", "NEW_USER_PERMISSION_DELETE", "NEW_USER_PERMISSION_PUSH", "ENABLE_AUTO_NEW_USER_APPROVAL", "DEFAULT_READ_RANGE"], "new users": ["NEW_USER_PERMISSION_LOGIN", "NEW_USER_PERMISSION_READ", "NEW_USER_PERMISSION_DOWNLOAD", "NEW_USER_PERMISSION_UPLOAD", "NEW_USER_PERMISSION_EDIT", "NEW_USER_PERMISSION_DELETE", "NEW_USER_PERMISSION_PUSH", "ENABLE_AUTO_NEW_USER_APPROVAL"],
+    permission: ["NEW_USER_PERMISSION_LOGIN", "NEW_USER_PERMISSION_READ", "NEW_USER_PERMISSION_DOWNLOAD", "NEW_USER_PERMISSION_UPLOAD", "NEW_USER_PERMISSION_EDIT", "NEW_USER_PERMISSION_DELETE", "NEW_USER_PERMISSION_PUSH", "ALLOW_READ_RANGE_SETTING"], permissions: ["NEW_USER_PERMISSION_LOGIN", "NEW_USER_PERMISSION_READ", "NEW_USER_PERMISSION_DOWNLOAD", "NEW_USER_PERMISSION_UPLOAD", "NEW_USER_PERMISSION_EDIT", "NEW_USER_PERMISSION_DELETE", "NEW_USER_PERMISSION_PUSH", "ALLOW_READ_RANGE_SETTING"], edit: ["NEW_USER_PERMISSION_EDIT"],
     whitelist: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"], blacklist: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"], visible: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"], hidden: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"], restrict: ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
     "read range": ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"], "reading range": ["ALLOW_READ_RANGE_SETTING", "DEFAULT_READ_RANGE"],
     quota: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"], quotas: ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"], "daily limit": ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"], "download limit": ["ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA"],
     "guest download": ["ENABLE_GUEST_DOWNLOAD_QUOTA", "GUEST_DOWNLOAD_QUOTA"], "guest quota": ["ENABLE_GUEST_DOWNLOAD_QUOTA", "GUEST_DOWNLOAD_QUOTA"], "per ip": ["ENABLE_GUEST_DOWNLOAD_QUOTA", "GUEST_DOWNLOAD_QUOTA"], ip: ["ENABLE_GUEST_DOWNLOAD_QUOTA", "GUEST_DOWNLOAD_QUOTA"],
     // Users & Access · social login
-    login: ["SOCIALS", "ALLOW_REGISTER", "INVITE_MODE", "REQUIRE_LOGIN"], social: ["SOCIALS"], "social login": ["SOCIALS"], oauth: ["SOCIALS"], "third party": ["SOCIALS"], sso: ["SOCIALS"], qq: ["SOCIALS"], wechat: ["SOCIALS"], weibo: ["SOCIALS"], github: ["SOCIALS"],
+    login: ["SOCIALS", "ALLOW_REGISTER", "INVITE_MODE", "REQUIRE_LOGIN", "NEW_USER_PERMISSION_LOGIN"], social: ["SOCIALS"], "social login": ["SOCIALS"], oauth: ["SOCIALS"], "third party": ["SOCIALS"], sso: ["SOCIALS"], qq: ["SOCIALS"], wechat: ["SOCIALS"], weibo: ["SOCIALS"], github: ["SOCIALS"],
     // Import & Storage · upload
     "upload limit": ["MAX_UPLOAD_SIZE", "CHUNK_UPLOAD_SIZE"], "file size": ["MAX_UPLOAD_SIZE"], "max upload": ["MAX_UPLOAD_SIZE"], size: ["MAX_UPLOAD_SIZE", "CACHE_MAX_MB"], limit: ["MAX_UPLOAD_SIZE", "CHUNK_UPLOAD_SIZE", "ENABLE_DOWNLOAD_QUOTA", "GLOBAL_DOWNLOAD_QUOTA", "CACHE_MAX_MB"],
     chunk: ["CHUNK_UPLOAD_SIZE"], chunks: ["CHUNK_UPLOAD_SIZE"], "chunked upload": ["CHUNK_UPLOAD_SIZE"], "large file": ["CHUNK_UPLOAD_SIZE"], resume: ["CHUNK_UPLOAD_SIZE"],
@@ -1867,7 +1877,7 @@ const SEARCH_ALIASES = {
     update: ["AUTO_CHECKING_NEW_VERSION", "ENABLE_TOOLBOX_STORE"], updates: ["AUTO_CHECKING_NEW_VERSION", "ENABLE_TOOLBOX_STORE", "MAIN_PAGE_RECENT_COUNT"], version: ["AUTO_CHECKING_NEW_VERSION"], upgrade: ["AUTO_CHECKING_NEW_VERSION"], "check update": ["AUTO_CHECKING_NEW_VERSION"],
     toolbox: ["ENABLE_TOOLBOX_DEV_MODE", "ENABLE_TOOLBOX_STORE"], tools: ["ENABLE_TOOLBOX_DEV_MODE", "ENABLE_TOOLBOX_STORE"], developer: ["ENABLE_TOOLBOX_DEV_MODE"], "dev mode": ["ENABLE_TOOLBOX_DEV_MODE"], store: ["ENABLE_TOOLBOX_STORE"], marketplace: ["ENABLE_TOOLBOX_STORE"], plugin: ["ENABLE_TOOLBOX_STORE", "ENABLE_TXT_TO_TXTZ_PLUGIN"], plugins: ["ENABLE_TOOLBOX_STORE", "ENABLE_TXT_TO_TXTZ_PLUGIN"], extension: ["ENABLE_TOOLBOX_STORE"], zip: ["ENABLE_TOOLBOX_DEV_MODE"],
     // System & Performance · cleanup
-    "recycle bin": ["TRASH"], trash: ["TRASH"], "trash bin": ["TRASH"], cleanup: ["TRASH", "REMOVE_IMPORTED_FILE"], "clean up": ["TRASH", "REMOVE_IMPORTED_FILE"], disk: ["TRASH"], space: ["TRASH", "CACHE_MAX_MB"], delete: ["TRASH", "REMOVE_IMPORTED_FILE"],
+    "recycle bin": ["TRASH"], trash: ["TRASH"], "trash bin": ["TRASH"], cleanup: ["TRASH", "REMOVE_IMPORTED_FILE"], "clean up": ["TRASH", "REMOVE_IMPORTED_FILE"], disk: ["TRASH"], space: ["TRASH", "CACHE_MAX_MB"], delete: ["TRASH", "REMOVE_IMPORTED_FILE", "NEW_USER_PERMISSION_DELETE"],
   },
 };
 
@@ -2409,11 +2419,19 @@ export default {
             id: "users-new-defaults",
             icon: "mdi-account-plus-outline",
             title: "settings.sec_users_new_defaults",
+            desc: "settings.sec_users_new_defaults_desc",
             // 新用户默认权限只在注册开放时有意义
             module: "multiuser",
+            // 逐项勾选新注册用户的默认权限（对应 Reader.permission 的权限位），
+            // 例如只勾「阅读 + 下载」即可让新用户只能看和下载、不能编辑删除。
             fields: [
-              { icon: "mdi-book-multiple", key: "ALLOW_NEW_USER_MANAGE_BOOK", label: "settings.allow_new_user_manage_book", type: "checkbox" },
-              { icon: "mdi-tablet-cellphone", key: "ALLOW_NEW_USER_PUSH_BOOK", label: "settings.allow_new_user_push_book", type: "checkbox" },
+              { icon: "mdi-login", key: "NEW_USER_PERMISSION_LOGIN", label: "settings.new_user_permission_login", type: "checkbox" },
+              { icon: "mdi-book-open-page-variant", key: "NEW_USER_PERMISSION_READ", label: "settings.new_user_permission_read", type: "checkbox" },
+              { icon: "mdi-download", key: "NEW_USER_PERMISSION_DOWNLOAD", label: "settings.new_user_permission_download", type: "checkbox" },
+              { icon: "mdi-upload", key: "NEW_USER_PERMISSION_UPLOAD", label: "settings.new_user_permission_upload", type: "checkbox" },
+              { icon: "mdi-pencil", key: "NEW_USER_PERMISSION_EDIT", label: "settings.new_user_permission_edit", type: "checkbox" },
+              { icon: "mdi-delete", key: "NEW_USER_PERMISSION_DELETE", label: "settings.new_user_permission_delete", type: "checkbox" },
+              { icon: "mdi-tablet-cellphone", key: "NEW_USER_PERMISSION_PUSH", label: "settings.new_user_permission_push", type: "checkbox" },
             ],
           },
           {
@@ -2829,34 +2847,37 @@ export default {
                 color: "primary",
                 label: "settings.email_import",
               },
+            ],
+            groups: [
               {
-                icon: "mdi-toggle-switch",
                 key: "ENABLE_EMAIL_IMPORT",
+                icon: "mdi-toggle-switch",
                 label: "settings.enable_email_import",
-                type: "checkbox",
-              },
-              { icon: "mdi-timer-sand", key: "EMAIL_IMPORT_POLL_INTERVAL", label: "settings.email_import_poll_interval", type: "number" },
-              {
-                icon: "mdi-file",
-                key: "EMAIL_IMPORT_EXT_WHITELIST",
-                label: "settings.email_import_ext_whitelist",
-              },
-              { icon: "mdi-database", key: "EMAIL_IMPORT_MAX_SIZE_MB", label: "settings.email_import_max_size", type: "number" },
-              { icon: "mdi-paperclip", key: "EMAIL_IMPORT_MAX_PER_MESSAGE", label: "settings.email_import_max_per_message", type: "number" },
-              { icon: "mdi-harddisk", key: "EMAIL_IMPORT_MAX_QUARANTINE_MB", label: "settings.email_import_max_quarantine", type: "number" },
-              { icon: "mdi-calendar-remove", key: "EMAIL_IMPORT_RETENTION_DAYS", label: "settings.email_import_retention_days", type: "number" },
-              {
-                icon: "mdi-email-check",
-                key: "EMAIL_IMPORT_AFTER_PROCESS",
-                label: "settings.email_import_after_process",
-                type: "select",
-                items: [
-                  { text: this.$t("settings.email_import_after_mark_read"), value: "mark_read" },
-                  { text: this.$t("settings.email_import_after_move"), value: "move" },
-                  { text: this.$t("settings.email_import_after_keep"), value: "keep" },
+                fields: [
+                  { icon: "mdi-timer-sand", key: "EMAIL_IMPORT_POLL_INTERVAL", label: "settings.email_import_poll_interval", type: "number" },
+                  {
+                    icon: "mdi-file",
+                    key: "EMAIL_IMPORT_EXT_WHITELIST",
+                    label: "settings.email_import_ext_whitelist",
+                  },
+                  { icon: "mdi-database", key: "EMAIL_IMPORT_MAX_SIZE_MB", label: "settings.email_import_max_size", type: "number" },
+                  { icon: "mdi-paperclip", key: "EMAIL_IMPORT_MAX_PER_MESSAGE", label: "settings.email_import_max_per_message", type: "number" },
+                  { icon: "mdi-harddisk", key: "EMAIL_IMPORT_MAX_QUARANTINE_MB", label: "settings.email_import_max_quarantine", type: "number" },
+                  { icon: "mdi-calendar-remove", key: "EMAIL_IMPORT_RETENTION_DAYS", label: "settings.email_import_retention_days", type: "number" },
+                  {
+                    icon: "mdi-email-check",
+                    key: "EMAIL_IMPORT_AFTER_PROCESS",
+                    label: "settings.email_import_after_process",
+                    type: "select",
+                    items: [
+                      { text: this.$t("settings.email_import_after_mark_read"), value: "mark_read" },
+                      { text: this.$t("settings.email_import_after_move"), value: "move" },
+                      { text: this.$t("settings.email_import_after_keep"), value: "keep" },
+                    ],
+                  },
+                  { icon: "mdi-folder-move", key: "EMAIL_IMPORT_MOVE_FOLDER", label: "settings.email_import_move_folder" },
                 ],
               },
-              { icon: "mdi-folder-move", key: "EMAIL_IMPORT_MOVE_FOLDER", label: "settings.email_import_move_folder" },
             ],
           },
           {

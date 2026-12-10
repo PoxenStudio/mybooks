@@ -13,13 +13,21 @@ class AssistantWebSocketHandler(tornado.websocket.WebSocketHandler):
     clients = set()
 
     def get_current_user(self):
-        """从secure cookie获取当前用户"""
+        from webserver.models import Base, Reader
+
         user_id = self.get_secure_cookie("user_id")
-        if not user_id:
-            logging.error("No user found in secure cookie")
+        version = self.get_secure_cookie("auth_version")
+        if not user_id or version is None:
             return None
-        # 这里只需要验证用户是否登录，不需要完整的用户对象
-        return user_id
+        session = Base._session()
+        try:
+            user = session.query(Reader).populate_existing().filter(Reader.id == int(user_id)).first()
+            valid = bool(user and user.active and user.can_login() and int(user.auth_version or 0) == int(version))
+            return user_id if valid else None
+        except (TypeError, ValueError):
+            return None
+        finally:
+            session.close()
 
     def check_origin(self, origin):
         logging.info(f"WebSocket check_origin called from: {origin}")
@@ -62,6 +70,9 @@ class AssistantWebSocketHandler(tornado.websocket.WebSocketHandler):
             return
 
     async def on_message(self, message):
+        if not self.get_current_user():
+            self.close(code=4003, reason="Session revoked")
+            return
         # 已建立的连接也要复查：模块关闭后不允许继续对话（open 时只拦新连接）
         if not module_enabled(MODULE_AI):
             logging.warning("WebSocket message rejected: AI module disabled.")

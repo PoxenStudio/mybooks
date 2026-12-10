@@ -388,25 +388,37 @@ html[data-appearance-dark="1"] .v-application .primary--text,
 }
 
 /* ── Reduced motion ────────────────────────────────── */
-/* 尊重系统「减少动态效果」：保留 120ms 的状态过渡（不整体抹成 0，
-   避免依赖 transitionend 的组件失序），循环动画放慢到不刺眼的节奏。 */
+/* 尊重系统「减少动态效果」：状态过渡保留 120ms（不整体抹成 0，避免依赖
+   transitionend 的组件失序）；动画只保留一轮并瞬时完成，否则把 3s 一圈的
+   头像呼吸、通知铃铛闪烁压成 120ms 一圈会变成约 8~16Hz 的高频闪烁。
+   功能性加载指示器在下面单独放行。 */
 @media (prefers-reduced-motion: reduce) {
     .v-application *,
     .v-application *::before,
     .v-application *::after {
-        animation-duration: 120ms !important;
+        animation-duration: 0.01ms !important;
         animation-delay: 0ms !important;
+        animation-iteration-count: 1 !important;
         transition-duration: 120ms !important;
         scroll-behavior: auto !important;
     }
 
-    /* 加载指示器靠旋转传达「还在进行」，压到 120ms 会变成急促闪烁，
-       单独放慢但保持循环。 */
-    .v-application .v-progress-circular--indeterminate,
+    /* 加载类指示器靠动画传达「还在进行」，放慢或保持原速并维持循环：
+       圆环的旋转在 > svg 上、dash 在 __overlay 上；最后三个是业务页面的
+       功能性 spinner（常规 0.7~0.8s，这里统一放慢到 1.4s）。 */
+    .v-application .v-progress-circular--indeterminate > svg,
     .v-application .v-progress-circular__overlay,
-    .v-application .v-progress-linear__indeterminate,
-    .v-application .v-progress-linear__determinate {
+    .v-application .v-progress-linear__stream,
+    .v-application .refresh-icon--spinning,
+    .v-application .rcb-spinner,
+    .v-application .rbd-spinner {
         animation-duration: 1.4s !important;
+        animation-iteration-count: infinite !important;
+    }
+
+    /* 不确定进度条常规就是 2.2s（query 变体 2s），减少动态效果时不能反而更快 */
+    .v-application .v-progress-linear__indeterminate {
+        animation-duration: 2.2s !important;
         animation-iteration-count: infinite !important;
     }
 }

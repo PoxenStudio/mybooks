@@ -36,36 +36,37 @@ class MyBooksDomainController:
         Uses the same logic as webserver.handlers.user.SignIn
         """
         from webserver.models import Reader
+        from webserver.base.auth_security import audit_auth, login_rate_limiter, verify_dummy_password
 
+        ip = environ.get("REMOTE_ADDR", "")
         try:
             username = user_name.strip().lower()
             password = password.strip()
-
+            decision = login_rate_limiter.check("device", username, ip)
+            if decision.blocked:
+                audit_auth("AUTH_RATE_LIMITED", "webdav", username, ip, retry_after=decision.retry_after)
+                return False
             if not username or not password:
                 logging.warning("WebDAV auth failed: empty username or password")
                 return False
 
-            # Query user from database
-            user = self.sqlite_session().query(Reader).filter(
-                Reader.username == username
-            ).first()
-
+            user = self.sqlite_session().query(Reader).filter(Reader.username == username).first()
             if not user:
-                logging.warning(f"WebDAV auth failed: user '{username}' not found")
+                verify_dummy_password(password)
+                login_rate_limiter.record_failure("device", username, ip)
+                audit_auth("AUTH_LOGIN_FAILED", "webdav", username, ip, reason="no_user")
                 return False
 
-            # Verify password using the same method as SignIn
-            if user.get_secure_password(password) != user.password:
-                logging.warning(f"WebDAV auth failed: invalid password for user '{username}'")
+            verified = user.verify_password(password)
+            if not verified.ok or not user.active or not user.can_login():
+                login_rate_limiter.record_failure("device", username, ip)
+                audit_auth("AUTH_LOGIN_FAILED", "webdav", username, ip, user_id=user.id, reason="invalid_or_inactive")
                 return False
 
-            # Check if user can login
-            if not user.can_login():
-                logging.warning(f"WebDAV auth failed: user '{username}' cannot login")
-                return False
-
-            logging.info(f"WebDAV auth success: user '{username}'")
-            # Store user info in environ for later use
+            login_rate_limiter.record_success("device", username, ip)
+            if verified.needs_upgrade:
+                user.upgrade_password(password)
+            audit_auth("AUTH_LOGIN_SUCCESS", "webdav", username, ip, user_id=user.id)
             environ["mybooks.user"] = user
             return True
 

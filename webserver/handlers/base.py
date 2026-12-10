@@ -34,6 +34,7 @@ from webserver.services.resource_service import ResourceService
 from webserver.services.perf_monitor import PerfMonitor
 from webserver.services.book_access_service import BookAccessService
 from webserver.services.book_share_service import BookShareService
+from webserver.base.auth_security import audit_auth, login_rate_limiter, verify_dummy_password
 from webserver.models import Item, Message, Reader
 from webserver import constants
 from webserver.version import VERSION
@@ -52,6 +53,7 @@ LOGIN_GATE_ALLOW_EXACT = frozenset({
     "/login",
     "/logout",
     "/signup",
+    "/reset-password",
     "/welcome",
     "/install",
     "/starting",
@@ -60,6 +62,7 @@ LOGIN_GATE_ALLOW_EXACT = frozenset({
     "/api/user/sign_in",
     "/api/user/sign_up",
     "/api/user/reset",
+    "/api/user/reset/confirm",
     "/api/user/sign_out",
     "/api/user/refresh",
     "/api/done",           # 社交登录 OAuth 回调（回调里才建立会话，必须先放行）
@@ -512,30 +515,46 @@ class BaseHandler(web.RequestHandler):
             return True
         return False
 
+    def authenticate_basic(self, username, password, scope="device"):
+        ip = self.request.remote_ip
+        decision = login_rate_limiter.check(scope, username, ip)
+        if decision.blocked:
+            audit_auth("AUTH_RATE_LIMITED", scope, username, ip, retry_after=decision.retry_after)
+            return None
+        user = self.sqlite_session.query(Reader).filter(Reader.username == username).first()
+        if not user:
+            verify_dummy_password(password)
+            login_rate_limiter.record_failure(scope, username, ip)
+            audit_auth("AUTH_LOGIN_FAILED", scope, username, ip, reason="no_user")
+            return False
+        verified = user.verify_password(password)
+        if not verified.ok or not user.active or not user.can_login():
+            login_rate_limiter.record_failure(scope, username, ip)
+            audit_auth("AUTH_LOGIN_FAILED", scope, username, ip, user_id=user.id, reason="invalid_or_inactive")
+            return False
+        login_rate_limiter.record_success(scope, username, ip)
+        if verified.needs_upgrade:
+            user.upgrade_password(password)
+        audit_auth("AUTH_LOGIN_SUCCESS", scope, username, ip, user_id=user.id)
+        return user
+
     def process_auth_header(self):
         auth_header = self.request.headers.get("Authorization", "")
         if not auth_header.startswith("Basic "):
             return False
-        # 凭据是客户端可控的：base64 非法、非 UTF-8、缺冒号都会抛异常。
-        # 这里必须当成"认证失败"，否则畸形头会变成 500，OPDS 客户端也拿不到 401 挑战。
         try:
-            auth_decoded = base64.decodebytes(auth_header[6:].encode("ascii")).decode(
-                "UTF-8"
-            )
+            auth_decoded = base64.decodebytes(auth_header[6:].encode("ascii")).decode("UTF-8")
             username, password = auth_decoded.split(":", 1)
         except (ValueError, UnicodeDecodeError):
             logging.info("Malformed Basic authorization header ignored")
             return False
-        user = (
-            self.sqlite_session.query(Reader)
-            .filter(Reader.username == username)
-            .first()
-        )
+        user = self.authenticate_basic(username, password)
+        if user is None:
+            decision = login_rate_limiter.check("device", username, self.request.remote_ip)
+            self.set_status(429)
+            self.set_header("Retry-After", str(decision.retry_after or 1))
+            return False
         if not user:
-            return False
-        if user.get_secure_password(password) != str(user.password):
-            return False
-        if not user.active:
             return False
         self.mark_invited()
         self.login_user(user)
@@ -555,7 +574,7 @@ class BaseHandler(web.RequestHandler):
             .filter(Reader.podcast_token == token)
             .first()
         )
-        if not user or not user.active:
+        if not user or not user.active or not user.can_login():
             logging.warning("Not login yet")
             return False
         # 用 user_id()（只读 cookie）判断"是否已有网页会话"，不能读 self.current_user：
@@ -851,7 +870,25 @@ class BaseHandler(web.RequestHandler):
                 )
                 return None
         uid = self.get_secure_cookie("user_id")
-        return int(uid) if uid and uid.isdigit() else None
+        if not uid or not uid.isdigit():
+            return None
+        version = self.get_secure_cookie("auth_version")
+        if version is None:
+            logging.info("Session auth_version cookie missing for user %s", uid)
+            return None
+        session = getattr(self, "sqlite_session", None)
+        if session is None:
+            return None
+        user = session.get(Reader, int(uid))
+        if not user or not user.is_active() or not user.can_login():
+            return None
+        try:
+            if int(version) != int(user.auth_version or 0):
+                logging.info("Session auth_version mismatch for user %s", uid)
+                return None
+        except (TypeError, ValueError):
+            return None
+        return int(uid)
 
     def is_guest(self):
         return self.current_user is None
@@ -869,7 +906,18 @@ class BaseHandler(web.RequestHandler):
 
         admin_id = self.get_secure_cookie("admin_id")
         if admin_id:
-            self.admin_user = self.sqlite_session.get(Reader, int(admin_id))
+            try:
+                admin_id_value = int(admin_id)
+            except (TypeError, ValueError):
+                admin_id_value = None
+            admin_user = self.sqlite_session.get(Reader, admin_id_value) if admin_id_value else None
+            admin_version = self.get_secure_cookie("admin_auth_version")
+            if admin_user and admin_user.is_admin() and admin_user.is_active() and admin_user.can_login() and admin_version is not None:
+                try:
+                    if int(admin_version) == int(admin_user.auth_version or 0):
+                        self.admin_user = admin_user
+                except (TypeError, ValueError):
+                    self.admin_user = None
         elif user and user.is_admin():
             self.admin_user = user
         return user
@@ -892,10 +940,8 @@ class BaseHandler(web.RequestHandler):
         return self.current_user.is_admin()
 
     def _refresh_token_value(self, user):
-        # 把密码哈希的指纹绑进 token：用户改密码后，旧的 refresh cookie 自动失效，
-        # 不需要在库里维护吊销列表；无状态，多设备各自持有互不影响。
-        fingerprint = hashlib.sha256(utf8(user.password or "")).hexdigest()[:16]
-        return "%d:%s" % (user.id, fingerprint)
+        fingerprint = hashlib.sha256(utf8(getattr(user, "password", "") or "")).hexdigest()[:16]
+        return "%d:%s:%s" % (user.id, int(getattr(user, "auth_version", 0) or 0), fingerprint)
 
     def set_refresh_cookie(self, user):
         self.set_secure_cookie(
@@ -919,11 +965,14 @@ class BaseHandler(web.RequestHandler):
             return None
         try:
             value = utf8(raw).decode("utf-8")
-            uid = int(value.split(":", 1)[0])
+            parts = value.split(":")
+            uid = int(parts[0])
+            if len(parts) != 3:
+                return None
         except (ValueError, TypeError, UnicodeDecodeError):
             return None
         user = self.sqlite_session.get(Reader, uid)
-        if not user:
+        if not user or int(user.auth_version or 0) != int(parts[1]):
             return None
         if not hmac.compare_digest(self._refresh_token_value(user), value):
             return None
@@ -943,6 +992,7 @@ class BaseHandler(web.RequestHandler):
         # 日志、Referer 里，绝不能因为它给客户端种下 7 天有效的整站会话 cookie。
         if set_cookie:
             self.set_secure_cookie("user_id", str(user.id))
+            self.set_secure_cookie("auth_version", str(int(getattr(user, "auth_version", 0) or 0)))
             self.set_secure_cookie("lt", str(int(time.time())))
             self.set_refresh_cookie(user)
         if not persist:

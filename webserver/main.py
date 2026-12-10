@@ -528,10 +528,6 @@ def make_app():
     with substep("resource_service"):
         ResourceService()
 
-    # Sync authors as needed
-    if CONF.get("ENABLE_AUTHOR_INFO", False) and CONF.get("ENABLE_BOOKBARN", False):
-        BookBarnService().sync_author_list()
-
     # Automatically start AI Assistant if configured
     # AI 模块关闭时不初始化：助手 WebSocket 会被门禁拒绝，提前建代理只会空跑并连外网
     if CONF.get("AI_DEEPSEEK_API_KEY") and feature_modules.module_enabled(feature_modules.MODULE_AI):

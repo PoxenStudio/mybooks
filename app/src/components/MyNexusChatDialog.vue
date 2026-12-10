@@ -212,6 +212,11 @@ export default {
     0%, 80%, 100% { opacity: 0.4; transform: translateY(0); }
     40% { opacity: 1; transform: translateY(-3px); }
 }
+/* 与 AiChatDialog 保持一致：减少动态效果时等待圆点保持静态，
+   仍以三个圆点呈现「等待中」状态 */
+@media (prefers-reduced-motion: reduce) {
+    .thinking-dots span { animation: none !important; }
+}
 @media (max-width: 600px) {
     .mynexus-chat-message {
         max-width: 100%;

@@ -121,6 +121,33 @@ UPGRABLE_REVISION = "UPGRABLE_REVISION"
 
 SOCIAL_AUTH_INACTIVE_USER_URL = '/login?social_error=pending'
 
+# 新注册用户的逐项默认权限：权限码 -> (CONF 键, 旧版粗粒度开关)。
+# 权限串里小写=允许、大写=禁止；逐项键没配置过时回退到旧开关，
+# 保证升级前已关闭的书籍管理/推送权限不会被默认值重新放开。
+NEW_USER_PERMISSION_ITEMS = (
+    ("l", "NEW_USER_PERMISSION_LOGIN", None),
+    ("u", "NEW_USER_PERMISSION_UPLOAD", "ALLOW_NEW_USER_MANAGE_BOOK"),
+    ("s", "NEW_USER_PERMISSION_DOWNLOAD", "ALLOW_NEW_USER_MANAGE_BOOK"),
+    ("e", "NEW_USER_PERMISSION_EDIT", "ALLOW_NEW_USER_MANAGE_BOOK"),
+    ("d", "NEW_USER_PERMISSION_DELETE", "ALLOW_NEW_USER_MANAGE_BOOK"),
+    ("p", "NEW_USER_PERMISSION_PUSH", "ALLOW_NEW_USER_PUSH_BOOK"),
+    ("r", "NEW_USER_PERMISSION_READ", None),
+)
+NEW_USER_PERMISSION_KEYS = tuple(item[1] for item in NEW_USER_PERMISSION_ITEMS)
+
+
+# 旧粗粒度开关 -> 受其控制的逐项键（顺序与上面的权限项一致），由权限项表推导，
+# 新增权限位时只改一处，避免 loader 回填与实际控权范围漂移。
+def _legacy_permission_groups():
+    groups = {}
+    for _, key, legacy_key in NEW_USER_PERMISSION_ITEMS:
+        if legacy_key:
+            groups.setdefault(legacy_key, []).append(key)
+    return tuple((legacy_key, tuple(keys)) for legacy_key, keys in groups.items())
+
+
+NEW_USER_PERMISSION_LEGACY_GROUPS = _legacy_permission_groups()
+
 # 社交登录流水线（静态配置，不随站点设置持久化）
 SOCIAL_AUTH_PIPELINE = (
     'social_core.pipeline.social_auth.social_details',

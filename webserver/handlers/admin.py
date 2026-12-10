@@ -12,9 +12,9 @@ import sys
 import tempfile
 import time
 import traceback
-import uuid
+import secrets
 from webserver.i18n import _, normalize_language
-from sqlalchemy import func
+from sqlalchemy import func, or_
 
 import tornado
 import tornado.ioloop
@@ -29,6 +29,7 @@ from webserver.services.batch_generate_cover import DynamicCoverUpdateService
 from webserver.services.resource_service import ResourceService
 from webserver.services.save_meta_to_files import SaveMetaToFilesService
 from webserver.services.mail import MailService
+from webserver.base.auth_security import audit_auth
 from webserver.services.book_barn import BookBarnClient, BookBarnService
 from webserver.services.download_quota_service import (
     DownloadQuotaService,
@@ -64,6 +65,7 @@ from webserver.constants import (
     BOOK_TYPE_EBOOK,
     ENABLE_OPDS_SERVICE,
     AUTO_FILL_META,
+    NEW_USER_PERMISSION_LEGACY_GROUPS,
 )
 from webserver.i18n import apply_localized_default_settings
 
@@ -88,7 +90,8 @@ class AdminUsers(feature_modules.ModuleGateMixin, BaseHandler):
         page = max(0, int(self.get_argument("page", 1)) - 1)
         sort = self.get_argument("sort", "access_time")
         desc = self.get_argument("desc", "desc")
-        logging.debug("num=%d, page=%d, sort=%s, desc=%s" % (num, page, sort, desc))
+        search = (self.get_argument("search", "") or "").strip()[:20]
+        logging.debug("num=%d, page=%d, sort=%s, desc=%s, search=%s" % (num, page, sort, desc, search))
 
         push_count_subq = None
         if sort == "push_count":
@@ -124,6 +127,14 @@ class AdminUsers(feature_modules.ModuleGateMixin, BaseHandler):
         enable_vip_quota = CONF.get(ENABLE_VIP_QUOTA_KEY, False)
         enable_download_quota = CONF.get("ENABLE_DOWNLOAD_QUOTA", False)
         query = self.sqlite_session.query(Reader)
+        if search:
+            query = query.filter(
+                or_(
+                    Reader.username.contains(search, autoescape=True),
+                    Reader.name.contains(search, autoescape=True),
+                    Reader.email.contains(search, autoescape=True),
+                )
+            )
         if push_count_subq is not None:
             query = query.outerjoin(
                 push_count_subq, Reader.id == push_count_subq.c.reader_id
@@ -243,8 +254,10 @@ class AdminUsers(feature_modules.ModuleGateMixin, BaseHandler):
         user = self.sqlite_session.query(Reader).filter(Reader.id == uid).first()
         if not user:
             return {"err": "params.user.not_exist", "msg": _("用户ID错误")}
-        if "active" in data:
+        revoke_sessions = False
+        if "active" in data and bool(user.active) != bool(data["active"]):
             user.active = data["active"]
+            revoke_sessions = True
 
         if "admin" in data:
             user.admin = data["admin"]
@@ -307,13 +320,20 @@ class AdminUsers(feature_modules.ModuleGateMixin, BaseHandler):
                     "err": "params.password.invalid",
                     "msg": _("密码无效，长度须在6~20位之间"),
                 }
-            user.set_secure_password(new_password)
+            user.set_secure_password(new_password, revoke_sessions=False)
+            revoke_sessions = True
 
         p = data.get("permission", "")
         if not isinstance(p, str):
             return {"err": "params.permission.invalid", "msg": _("权限参数不对")}
         if p:
+            old_permission = user.permission or ""
             user.set_permission(p)
+            if user.can_login() is False and ("l" in old_permission or "L" not in old_permission):
+                revoke_sessions = True
+        if revoke_sessions:
+            user.increment_auth_version()
+            audit_auth("AUTH_SESSION_REVOKED", "admin_user_update", user.username, self.request.remote_ip, user_id=user.id)
         user.save()
         return {"err": "ok"}
 
@@ -444,8 +464,14 @@ class AdminOwnerMode(BaseHandler):
     def get(self):
         user_id = self.get_argument("user_id", None)
         if user_id and self.is_admin():
-            self.set_secure_cookie("admin_id", self.user_id())
-            self.set_secure_cookie("user_id", user_id)
+            admin = self.current_user
+            target = self.sqlite_session.get(Reader, int(user_id))
+            if target and target.is_active() and target.can_login():
+                self.set_secure_cookie("admin_id", admin.id)
+                self.set_secure_cookie("admin_auth_version", str(int(admin.auth_version or 0)))
+                self.set_secure_cookie("user_id", target.id)
+                self.set_secure_cookie("auth_version", str(int(target.auth_version or 0)))
+                self.set_secure_cookie("lt", str(int(time.time())))
         self.redirect("/", 302)
 
 
@@ -611,6 +637,26 @@ class AdminSettings(BaseHandler):
         args.setdefault(
             "OPDS_ALLOW_ANONYMOUS", CONF.get("OPDS_ALLOW_ANONYMOUS", False)
         )
+        # 逐项新用户默认权限：兼容只认旧粗粒度开关的旧版设置页/脚本。
+        # 旧页签升级后会带着新后端 GET 回显的逐项键一起保存，因此不能只看
+        # 「payload 里有没有新键」：只有旧开关相对当前配置发生变化才翻译，
+        # 且只覆盖没有被显式改动（仍等于当前配置）的逐项键。
+        for _legacy_key, _new_keys in NEW_USER_PERMISSION_LEGACY_GROUPS:
+            args.setdefault(_legacy_key, CONF.get(_legacy_key, True))
+            if _legacy_key not in data:
+                continue
+            _legacy_allowed = as_bool(data[_legacy_key], True)
+            if _legacy_allowed == as_bool(CONF.get(_legacy_key, True), True):
+                continue
+            for _new_key in _new_keys:
+                if _new_key in data and as_bool(data[_new_key], True) != as_bool(
+                    CONF.get(_new_key, True), True
+                ):
+                    continue
+                args[_new_key] = _legacy_allowed
+        for _permission_key in Reader.SIGNUP_PERMISSION_KEYS:
+            args.setdefault(_permission_key, CONF.get(_permission_key, True))
+            args[_permission_key] = as_bool(args[_permission_key])
         args.setdefault(
             "PDF_READER",
             CONF.get("PDF_READER", "MyReader"),
@@ -773,9 +819,6 @@ class AdminSettings(BaseHandler):
                         "豆瓣API密钥无效, 只能包含数字、字母、下划线或短横线，且长度不能超过48个字符"
                     ),
                 }
-        need_sync_authors = args.get("ENABLE_AUTHOR_INFO", False) and not CONF.get(
-            "ENABLE_AUTHOR_INFO", False
-        )
         # 管理员保存设置页 = 已看过并确认过侧边栏列表：无条件置迁移标记为真，让
         # SIDEBAR_ITEMS 从此以 stored 为权威、读取期不再补齐陈旧默认。放在 args 上，
         # save_extra_settings 内 CONF.update(args) 更新内存、args.dumpfile() 落盘，
@@ -783,8 +826,6 @@ class AdminSettings(BaseHandler):
         args[SIDEBAR_ITEMS_MIGRATED_KEY] = True
         result = SettingsSaver().save_extra_settings(args)
         perf.apply_logging()
-        if need_sync_authors:
-            BookBarnService().sync_author_list()
         return result
 
 
@@ -870,7 +911,7 @@ class AdminInstall(BaseHandler):
         args["BOOK_NAMES_FORMAT"] = "utf8"
 
         # set a random secret
-        args["cookie_secret"] = "%s" % uuid.uuid1()
+        args["cookie_secret"] = secrets.token_urlsafe(32)
         args["site_title"] = title
         lang = normalize_language(language)
         args["site_language"] = lang if lang in ("zh", "en") else "zh"

@@ -39,8 +39,8 @@ settings = {
     # 管理员配置的「网站默认访问链接」。留空时分享链接、二维码、OPDS/WebDAV 说明页
     # 与 Podcast 订阅链接使用当前访问地址；反代或内网访问下想让对外域名出现在这些
     # 链接里时填写（不含结尾斜杠）。
-    # 注意与每请求被 set_hosts() 覆盖的小写 "site_url" 是两套概念：那个仍供邮件、
-    # 头像、磁盘扫描等用请求派生的地址，本键只喂需要稳定对外域名的链接。
+    # 注意与每请求被 set_hosts() 覆盖的小写 "site_url" 是两套概念：本键配置后用于对外
+    # 链接与邮件里的访问地址；小写键仍供头像、磁盘扫描等用请求派生地址。
     "SITE_URL"      : "",
     "ssl_crt_file"  : "/data/books/ssl/ssl.crt",
     "ssl_key_file"  : "/data/books/ssl/ssl.key",
@@ -230,6 +230,15 @@ settings = {
     "HOMEPAGE_CONFIG": {},
     "ALLOW_NEW_USER_MANAGE_BOOK": True,
     "ALLOW_NEW_USER_PUSH_BOOK": True,
+    # 新注册用户的逐项默认权限（False = 不给该权限）。旧的书籍管理/推送两个
+    # 粗粒度开关仍兼容：逐项键没显式配置时按旧开关回退（见 loader 的迁移）。
+    "NEW_USER_PERMISSION_LOGIN": True,
+    "NEW_USER_PERMISSION_UPLOAD": True,
+    "NEW_USER_PERMISSION_DOWNLOAD": True,
+    "NEW_USER_PERMISSION_EDIT": True,
+    "NEW_USER_PERMISSION_DELETE": True,
+    "NEW_USER_PERMISSION_PUSH": True,
+    "NEW_USER_PERMISSION_READ": True,
     "ENABLE_AUTO_NEW_USER_APPROVAL": False,
     "ALLOW_READ_RANGE_SETTING": False,
     # 新用户默认的阅读范围：mode 0=全部可见 1=白名单(仅可见) 2=黑名单(不可见)
@@ -364,7 +373,10 @@ Hi, %(username)s！
     'RESET_MAIL_CONTENT': '''
 Hi, %(username)s！
 
-你刚刚在网站上提交了密码重置，请妥善保存你的新密码: %(password)s
+你刚刚在网站上提交了密码重置，请在 30 分钟内打开以下链接设置新密码：
+%(reset_link)s
+
+如果这不是你本人的操作，请忽略这封邮件，原密码不会改变。
 ''',
     'NEW_BOOK_MAIL_TITLE': '',
     'NWE_BOOK_MAIL_HEADER': ''

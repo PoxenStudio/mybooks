@@ -195,7 +195,7 @@ class ShareVerifyHandler(ShareInfoHandler):
             data = self._json_body() or {}
             result = BookShareService.verify(share, str(data.get("password", "")), self.request.remote_ip)
             if result == RESULT_LOCKED:
-                return {"err": "share.locked", "msg": _("尝试次数过多，请稍后再试")}
+                return {"err": "share.locked", "msg": _("尝试次数过多，请5分鐘後再试")}
             if result == RESULT_BAD_PASSWORD:
                 return {"err": "share.bad_password", "msg": _("提取码不正确")}
             if result != RESULT_OK:

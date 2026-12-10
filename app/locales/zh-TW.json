@@ -200,7 +200,16 @@
     "reset_password": "重設密碼",
     "email": "註冊信箱",
     "back": "返回",
-    "reset": "重設密碼"
+    "reset": "傳送重設連結",
+    "set_new_password": "設定新密碼",
+    "new_password": "新密碼",
+    "confirm_new_password": "再次輸入新密碼",
+    "save_new_password": "儲存新密碼",
+    "passwords_not_match": "兩次輸入的新密碼不一致",
+    "reset_email_sent": "如果帳號和信箱符合，重設郵件已傳送。請在 30 分鐘內完成操作。",
+    "reset_request_failed": "重設請求失敗，請稍後重試。",
+    "reset_link_invalid": "重設連結無效或已過期，請重新申請。",
+    "reset_success": "密碼已重設，請使用新密碼登入。"
   },
   "logout": {
     "message": "您已登出。",
@@ -459,7 +468,13 @@
       "confirm_new_password": "確認新密碼",
       "change_password_save": "確認修改",
       "change_password_ok": "密碼修改成功",
-      "password_mismatch": "兩次輸入的密碼不一致"
+      "password_mismatch": "兩次輸入的密碼不一致",
+      "batch_set_permissions": "批次設定權限",
+      "batch_selected": "已選 {count} 人",
+      "batch_permission_dialog_title": "批次設定權限",
+      "batch_permission_hint": "勾選表示允許，取消勾選表示禁止。半選表示所選使用者目前權限不一致，提交後統一為允許。",
+      "batch_permission_save_ok": "權限設定成功",
+      "search_placeholder": "搜尋使用者名稱/暱稱/郵箱"
     }
   },
   "imports": {
@@ -1105,8 +1120,14 @@
     "allow_guest_upload": "允許訪客上傳書籍（無需註冊和登入，請確保清楚開啟後的風險）",
     "allow_share_link": "允許為書籍建立分享連結，其他人可以透過連結直接閱讀",
     "allow_guest_register": "允許訪客以信箱或社群帳號註冊帳號",
-    "allow_new_user_manage_book": "新註冊使用者預設啟用書籍管理權限，包括上傳、編輯、刪除、下載。",
-    "allow_new_user_push_book": "新註冊使用者預設啟用推送到閱讀裝置權限",
+    "sec_users_new_defaults_desc": "逐項勾選新註冊使用者的預設權限；取消勾選即禁止該項。例如保留「允許登入」，只再勾選「閱讀」和「下載」，新使用者就只能閱讀和下載，不能上傳、編輯、刪除或推送書籍。注意：取消「允許登入」後，新註冊使用者將無法登入網站。",
+    "new_user_permission_login": "允許登入",
+    "new_user_permission_read": "允許閱讀（線上閱讀/聽書）",
+    "new_user_permission_download": "允許下載",
+    "new_user_permission_upload": "允許上傳",
+    "new_user_permission_edit": "允許編輯書籍資訊",
+    "new_user_permission_delete": "允許刪除書籍",
+    "new_user_permission_push": "允許推送到閱讀裝置",
     "allow_read_range_setting": "開啟使用者的閱讀範圍控制（限制使用者可見或不可見的分類或標籤，未登入時只能查看未設定分類及標籤的書）",
     "default_read_range": "設定新用戶的預設閱讀範圍",
     "default_read_range_dialog_title": "設定新使用者的預設閱讀範圍",

@@ -57,6 +57,7 @@ class MCPService:
             self.authenticated_tokens[CONF[MCP_TOKEN_KEY]] = {
                 "user_id": 1,
                 "username": "admin",
+                "static": True,
                 "created_at": time.time(),
                 "expires_at": time.time() + (self.TOKEN_EXPIRE_HOURS * 3600 * 365 * 5)  # 永不过期
             }
@@ -97,6 +98,7 @@ class MCPService:
         self.authenticated_tokens[token] = {
             "user_id": user.id,
             "username": user.username,
+            "auth_version": int(user.auth_version or 0),
             "name": user.name,
             "is_admin": user.is_admin(),
             "is_active": user.is_active(),
@@ -117,16 +119,34 @@ class MCPService:
         return None
 
     def _validate_token(self, token: str) -> Optional[Dict[str, Any]]:
-        """验证token是否有效"""
         if not token or token not in self.authenticated_tokens:
             return None
 
         token_info = self.authenticated_tokens[token]
-
-        # 检查是否过期
         if time.time() > token_info["expires_at"]:
             del self.authenticated_tokens[token]
             return None
+
+        user_id = token_info.get("user_id")
+        if user_id:
+            from webserver.models import Reader
+
+            session = self.base_handler.sqlite_session if self.base_handler else None
+            user = session.query(Reader).filter(Reader.id == user_id).first() if session else None
+            if not user:
+                self.authenticated_tokens.pop(token, None)
+                return None
+            version_matches = token_info.get("static") or (
+                "auth_version" in token_info
+                and int(user.auth_version or 0) == int(token_info["auth_version"])
+            )
+            if not user.active or not user.can_login() or not version_matches:
+                self.authenticated_tokens.pop(token, None)
+                logging.info("MCP token revoked for user %s after auth state change", user_id)
+                return None
+            if token_info.get("static"):
+                token_info["auth_version"] = int(user.auth_version or 0)
+                token_info["is_admin"] = user.is_admin()
 
         return token_info
 
@@ -176,6 +196,13 @@ class MCPService:
 
             username = arguments.get("username", "").strip().lower()
             password = arguments.get("password", "").strip()
+            from webserver.base.auth_security import audit_auth, login_rate_limiter, verify_dummy_password
+
+            ip = getattr(getattr(self.base_handler, "request", None), "remote_ip", "") if self.base_handler else ""
+            decision = login_rate_limiter.check("device", username, ip)
+            if decision.blocked:
+                audit_auth("AUTH_RATE_LIMITED", "mcp", username, ip, retry_after=decision.retry_after)
+                return [TextContent(type="text", text=json.dumps({"status": "error", "message": "Too many failed attempts, try again later", "retry_after": decision.retry_after}))]
 
             if not username or not password:
                 return [TextContent(type="text",
@@ -185,46 +212,32 @@ class MCPService:
                 return [TextContent(type="text",
                                     text=json.dumps({"status": "error", "message": "Service not available"}))]
 
-            # 检查是否已经有该用户的有效token（支持token复用）
-            existing_token = self._find_existing_token(username)
-            if existing_token:
-                logging.info(f"Reusing existing token for user: {username}")
-                token_info = self.authenticated_tokens[existing_token]
-
-                result = {
-                    "status": "success",
-                    "token": existing_token,
-                    "user": {
-                        "id": token_info["user_id"],
-                        "username": token_info["username"],
-                        "name": token_info.get("name", ""),
-                        "is_admin": token_info.get("is_admin", False),
-                        "is_active": token_info.get("is_active", True)
-                    },
-                    "expires_in_hours": self.TOKEN_EXPIRE_HOURS,
-                    "reused": True
-                }
-                return [TextContent(type="text", text=json.dumps(result))]
-
-            # 查找用户
             user = self.base_handler.sqlite_session.query(Reader).filter(Reader.username == username).first()
             if not user:
+                verify_dummy_password(password)
+                login_rate_limiter.record_failure("device", username, ip)
+                audit_auth("AUTH_LOGIN_FAILED", "mcp", username, ip, reason="no_user")
                 return [TextContent(type="text",
                                     text=json.dumps({"status": "error", "message": "Invalid username or password"}))]
 
-            # 验证密码
-            if user.get_secure_password(password) != user.password:
+            verified = user.verify_password(password)
+            if not verified.ok:
+                login_rate_limiter.record_failure("device", username, ip)
+                audit_auth("AUTH_LOGIN_FAILED", "mcp", username, ip, user_id=user.id, reason="bad_password")
                 return [TextContent(type="text",
                                     text=json.dumps({"status": "error", "message": "Invalid username or password"}))]
 
-            # 检查用户权限
-            if not user.can_login():
+            if not user.active or not user.can_login():
+                audit_auth("AUTH_LOGIN_FAILED", "mcp", username, ip, user_id=user.id, reason="inactive")
                 return [TextContent(type="text", text=json.dumps({"status": "error", "message": "Access denied"}))]
 
-            # 生成新token
+            login_rate_limiter.record_success("device", username, ip)
+            if verified.needs_upgrade:
+                user.upgrade_password(password)
+            audit_auth("AUTH_LOGIN_SUCCESS", "mcp", username, ip, user_id=user.id)
             token = self._generate_token_with_user_info(user)
 
-            logging.info(f"Generated new token for user {username}: {token}, total tokens: {len(self.authenticated_tokens)}")
+            logging.info("Generated new MCP token for user %s, total tokens: %s", username, len(self.authenticated_tokens))
 
             result = {
                 "status": "success",
@@ -1078,7 +1091,17 @@ class MCPService:
         handler = self.base_handler
         secret = handler.application.settings["cookie_secret"]
         now = str(int(time.time()))
-        cookies = {"user_id": str(user_info["user_id"]), "lt": now, "invited": now}
+        from webserver.models import Reader
+
+        user = handler.sqlite_session.query(Reader).filter(Reader.id == user_info["user_id"]).first()
+        if not user or not user.active or not user.can_login():
+            raise PermissionError("MCP user is no longer allowed to access the library")
+        cookies = {
+            "user_id": str(user.id),
+            "auth_version": str(int(user.auth_version or 0)),
+            "lt": now,
+            "invited": now,
+        }
         cookie_header = "; ".join(f"{k}={create_signed_value(secret, k, v).decode()}" for k, v in cookies.items())
 
         opts = options.as_dict()
@@ -1128,6 +1151,9 @@ class MCPService:
 
         try:
             result = await API_TOOLS[tool_name].func(call, args)
+        except PermissionError as e:
+            self.authenticated_tokens.pop(str(arguments.get("token") or self.token or ""), None)
+            result = {"status": "error", "message": str(e)}
         except Exception as e:
             logging.error(f"[MCP] tool {tool_name} failed: {e}")
             logging.error(traceback.format_exc())
