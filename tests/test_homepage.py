@@ -176,6 +176,13 @@ class TestHomepageConfig(unittest.TestCase):
         self.assertEqual(
             get_homepage_booklist_count({"HOMEPAGE_BOOKLIST_COUNT": float("nan")}), 2
         )
+        # 有限小数不做静默截断；整数值的浮点仍可用（JSON 数字可能带 .0）
+        self.assertEqual(
+            get_homepage_booklist_count({"HOMEPAGE_BOOKLIST_COUNT": 3.9}), 2
+        )
+        self.assertEqual(
+            get_homepage_booklist_count({"HOMEPAGE_BOOKLIST_COUNT": 3.0}), 3
+        )
         self.assertEqual(
             get_homepage_booklist_count({"HOMEPAGE_BOOKLIST_COUNT": -5}), 1
         )

@@ -838,7 +838,21 @@ class AdminSettings(BaseHandler):
         # save_extra_settings 内 CONF.update(args) 更新内存、args.dumpfile() 落盘，
         # 之后每次普通保存都会重申 True，前端 payload 无论带什么都不可能把它抹回假。
         args[SIDEBAR_ITEMS_MIGRATED_KEY] = True
+        previous_booklist_count = CONF.get(
+            "HOMEPAGE_BOOKLIST_COUNT", HOMEPAGE_BOOKLIST_COUNT_DEFAULT
+        )
         result = SettingsSaver().save_extra_settings(args)
+        if result.get("err") == "ok":
+            # autoreload 的「需要重启」分支只返回 msg，不返回完整 CONF；前端仍需要
+            # 夹紧后的数量回显（否则超范围提交值会一直停在表单里）。
+            if "rsp" not in result:
+                result["rsp"] = {
+                    "HOMEPAGE_BOOKLIST_COUNT": get_homepage_booklist_count(CONF)
+                }
+        else:
+            # save_extra_settings 在写盘前就更新了 CONF；写盘失败只回滚本 PR 新增的键，
+            # 避免首页在重启前使用一个并未持久化的数量。
+            CONF["HOMEPAGE_BOOKLIST_COUNT"] = previous_booklist_count
         perf.apply_logging()
         return result
 

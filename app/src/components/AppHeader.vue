@@ -718,7 +718,8 @@ export default {
                 .concat(this.user.is_login ? userLinks : [])
                 .concat(this.user.is_admin ? adminLinks : [])
                 .concat(this.user.is_login ? readingLinks : [])
-                .concat(this.moduleOn("shared_reading") && showItem("booklists") ? booklistLinks: [])
+                // REQUIRE_LOGIN 下游客访问公开书单页会被登录闸弹回登录页，不渲染这个死入口。
+                .concat(this.moduleOn("shared_reading") && showItem("booklists") && (this.user.is_login || this.sys.allow.require_login !== true) ? booklistLinks: [])
                 .concat(navLinks)
                 .concat(this.moduleOn("community") && this.sys.allow.user_memos ? memoLink : [])
                 .concat(this.moduleOn("shared_reading") && showItem("friends") && this.sys.friends.length > 0 ? friendLinks : [])

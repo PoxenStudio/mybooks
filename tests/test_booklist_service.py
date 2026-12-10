@@ -162,6 +162,21 @@ class TestBookListService(unittest.TestCase):
         self.assertEqual(len(ids), 4)
         self.assertEqual(len(set(ids)), 4)
 
+    def test_list_for_homepage_skips_liked_lists_made_private(self):
+        """点赞后书单转私有：点赞页仍可见，但首页推荐位不能再暴露它。"""
+        liked = BookListService.create(
+            self.session, reader_id=1, name="后来转私有", is_public=True
+        )
+        BookListService.toggle_like(self.session, liked.id, reader_id=2)
+        BookListService.update(self.session, liked, is_public=False)
+
+        self.assertEqual(
+            [r.id for r in BookListService.list_liked(self.session, reader_id=2)],
+            [liked.id],
+        )
+        result = BookListService.list_for_homepage(self.session, reader_id=2, limit=2)
+        self.assertNotIn(liked.id, [r.id for r in result])
+
     def test_booklists_containing_book(self):
         a = BookListService.create(self.session, reader_id=1, name="A")
         b = BookListService.create(self.session, reader_id=1, name="B")
