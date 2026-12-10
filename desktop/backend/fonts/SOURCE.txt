@@ -1,0 +1,24 @@
+Lato fonts bundled for calibre AZW3 conversion
+==============================================
+
+Upstream MyBooks hardcodes `--embed-font-family Lato` for EPUB -> AZW3
+(webserver/services/converter.py).  The Docker image installs fonts-lato;
+the Windows desktop build did not, so every AZW3 conversion failed with:
+
+    ValueError: No embeddable fonts found for family: 'Lato'
+
+These files are copied into `<data>/calibre-config/fonts/` at backend
+startup, which calibre 7.x scans in addition to system fonts.
+
+Source: https://github.com/google/fonts/tree/main/ofl/lato
+Downloaded from https://raw.githubusercontent.com/google/fonts/main/ofl/lato/
+
+SHA-256:
+  8a0aace75d33794eece4b28187bfc1df0bbd2888b5d8a56e01788c8d65d16be1  Lato-Bold.ttf
+  62c1b7f0d2e74b45960154c3520efc337b553db0961bfdc950d5618334596cc8  Lato-BoldItalic.ttf
+  e399c44efe1387100531d26c7e4800c5d12251b890d6654a3098c7c679cb1786  Lato-Italic.ttf
+  d636e4683231f931eda222d588e944d082bfd3bdba02f928bee461c0f185b251  Lato-Regular.ttf
+  74ba064d03f1f1c4a952da936c3eb71866c34404916734de3cae73b34357e59e  OFL.txt
+
+License: SIL Open Font License 1.1, see OFL.txt.
+Copyright (c) 2010-2014 by tyPoland Lukasz Dziedzic with Reserved Font Name "Lato".

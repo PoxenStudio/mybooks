@@ -1,0 +1,91 @@
+MyBooks Desktop — 第三方组件与许可说明
+========================================
+
+本安装包捆绑/分发以下第三方组件；独立程序保持未修改，内置代码的
+桌面补丁见第 3 条。
+
+1. calibre 7.6（portable 版）
+   - 主页：https://calibre-ebook.com
+   - 源码：https://github.com/kovidgoyal/calibre/tree/v7.6.0
+   - 许可：GPL-3.0（全文见 licenses/GPL-3.0.txt）
+   - 说明：以独立可执行程序（calibre-server.exe / calibredb.exe /
+     ebook-meta.exe / ebook-convert.exe）方式调用，未修改、未静态链接。
+     按 GPL-3.0 要求提供对应版本源码获取地址（见
+     licenses/THIRD-PARTY-SOURCES.txt）。
+
+2. FFmpeg（gyan.dev essentials 构建，含 ffmpeg.exe/ffprobe.exe）
+   - 许可：GPL-3.0-or-later
+   - 说明：用于音频转码与有声音频合并（WMA→MP3、Edge TTS 分片合并），
+     以独立进程调用；许可与来源见 licenses/ 内 FFMPEG-* 与
+     THIRD-PARTY-SOURCES.txt。
+
+3. MyBooks（PoxenStudio/mybooks）
+   - 许可：BSD-2-Clause（全文见 licenses/MYBOOKS-BSD-2.txt）
+   - 说明：安装包内嵌与本仓同版本的 MyBooks 代码；桌面端需要的转换
+     错误处理和 AppDialog 宿主已直接合入主仓，不再有单独补丁目录。
+   - 桌面适配通过 `--path-calibre` 挂载点（上游本就提供的扩展位）加载
+     独立 shim 包和启动引导，不改变上游业务逻辑。
+
+4. desktop shim / Tauri 壳（本仓 desktop/）
+   - 许可：BSD-2-Clause（与主仓根 LICENSE 相同）。
+   - shim/calibre 为 clean-room 重写：只调用 calibre 的公开 Python API、
+     HTTP 端点与 CLI，不复制 calibre 源码。
+   - 备注：书库 UTF-8 路径/文件名命名规则（截断预算、Windows 保留名等）
+     的语义来自 mybooks 的 BSD-2 `utf8_construct_path_name`（该函数注释
+     自述其源自 calibre 的命名实现）。该段仅做独立实现；与 GPL-3.0/BSD-2
+     来源链兼容。
+   - Tauri 壳：见 https://tauri.app（MIT/Apache-2.0）。
+
+5. Python 运行时与依赖（PyInstaller 收集）
+   - 各依赖许可见其发行包；主要依赖（tornado、SQLAlchemy、Pillow、
+     lxml、PyMuPDF、opencc、pypinyin、watchdog 等）均为宽松/兼容许可。
+
+6. MyReader（PoxenStudio/myreader，内嵌静态 Web 阅读器）
+   - 主页：https://github.com/PoxenStudio/myreader
+   - 许可：AGPL-3.0（全文见 licenses/MYREADER-AGPL-3.0.txt）
+   - 说明：安装包内是 MyReader 的**静态导出产物**（HTML/JS/CSS，不含
+     Node 运行时），构建时从 PoxenStudio/myreader 的最新版本拉取，由
+     后端内置的 Tornado 静态服务器在 127.0.0.1 上托管。若所选版本尚未
+     包含 `build-web-static`，构建会临时应用
+     `desktop/third-party/myreader/patches/`（AGPL-3.0）中的 fallback
+     补丁，构建后还原源码。MyReader 源码/静态产物均以上游 AGPL 授权为准。
+
+7. edge-tts（PoxenStudio/edge-tts，Edge 在线朗读）
+   - 主页：https://github.com/PoxenStudio/edge-tts
+   - 版本/源码：PoxenStudio/mybooks 的 submodule third-party/edge-tts
+     @ e990c94c3189e9f6038959ec7c94c83a9f7c7845
+   - 许可：GPL-3.0（全文见 licenses/GPL-3.0.txt）
+   - 说明：作为独立 Python 包安装进 backend，仅通过其公开 API 调用
+     Microsoft Edge 在线语音；本仓未修改其源码，也未把其代码并入
+     desktop 源码。
+
+8. epub_to_audiobook（HorkyChen/epub_to_audiobook，EPUB/TXT→有声书）
+   - 主页：https://github.com/HorkyChen/epub_to_audiobook
+   - 版本/源码：PoxenStudio/mybooks 的 submodule webserver/epub_to_audio
+     @ 8ca3bc4f3275e1be752bf2c2099276a6c871300a
+   - 许可：MIT（全文见 licenses/EPUB-TO-AUDIOBOOK-MIT.txt）
+   - 说明：以源码形式随 backend 分发，由独立 worker 子进程调用；本仓未
+     修改其源码。TXT 书由 calibre ebook-convert 先转成临时 EPUB 再交给
+     该工具。
+
+9. cryptography（HTTPS 自签证书生成）
+   - 主页：https://github.com/pyca/cryptography
+   - 许可：Apache-2.0 OR BSD-3-Clause
+   - 说明：仅在启用 HTTPS 且证书缺失时生成自签证书；用户上传正式证书后
+     不再需要生成。
+
+10. Lato 字体（AZW3 转换）
+   - 主页：https://github.com/google/fonts/tree/main/ofl/lato
+   - 许可：SIL Open Font License 1.1（全文见 licenses/LATO-OFL-1.1.txt）
+   - 说明：上游 AZW3 转换固定 `--embed-font-family Lato`；安装包随
+     backend/fonts 分发 Lato Regular/Bold/Italic/BoldItalic，后端启动时
+     复制到 `<data>/calibre-config/fonts`，供 calibre 字体扫描器读取。
+     字体未做修改，来源与 SHA-256 见 backend/fonts/SOURCE.txt。
+
+11. Microsoft Edge WebView2 Evergreen Bootstrapper
+   - 主页：https://developer.microsoft.com/microsoft-edge/webview2/
+   - 下载：https://go.microsoft.com/fwlink/p/?LinkId=2124703
+   - 许可：Microsoft Software License Terms for Microsoft Edge WebView2 Runtime
+   - 说明：安装包内嵌未修改的 bootstrapper；仅当系统缺少 WebView2 Runtime
+     时由 Inno 安装器静默运行 `/silent /install`，安装过程需要联网。
+     版本、SHA-256 与签名者见 licenses/THIRD-PARTY-SOURCES.txt。
