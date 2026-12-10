@@ -56,6 +56,17 @@ jobs:
           }
           "version=$version" >> $env:GITHUB_OUTPUT
 
+      - name: Sync desktop version
+        shell: pwsh
+        run: |
+          $version = "${{ steps.version.outputs.version }}"
+          $conf = "desktop/src-tauri/tauri.conf.json"
+          (Get-Content $conf -Raw) -replace '"version": "[^"]+"', "`"version`": `"$version`"" |
+            Set-Content $conf -Encoding utf8 -NoNewline
+          $cargo = "desktop/src-tauri/Cargo.toml"
+          (Get-Content $cargo -Raw) -replace '(?m)^version = "[^"]+"', "version = `"$version`"" |
+            Set-Content $cargo -Encoding utf8 -NoNewline
+
       - name: Resolve MyReader ref
         id: myreader
         shell: pwsh
