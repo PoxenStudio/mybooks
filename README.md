@@ -45,6 +45,22 @@ MyBooks特性包括:
 目前提供的能力如下：
 ![architecture](document/architecture.png)
 
+### MyBooks 生态
+
+- **[MyReader](https://github.com/PoxenStudio/MyReader)**：与 MyBooks 深度绑定的电子书阅读器，用于阅读 MyBooks 书库中的书籍。
+- **[MyNexus](https://github.com/PoxenStudio/MyNexus)**：你的阅读搭子, 将电子书转为你的个人知识库。
+- **[MyBooks Extension](https://github.com/PoxenStudio/extensions)**：MyBooks 浏览器扩展, 用于在方便地进行查询和电子书上传。
+- **[MyNovel2EPUB](https://github.com/PoxenStudio/MyNovel2EPUB)**：专注于将本地或者电子书库MyBooks上的文本小说。
+- **[PDF处理工具](https://github.com/PoxenStudio/pdftools)**：PDF 转 EPUB 转换等PDF处理工具。
+- **[Skills](https://github.com/PoxenStudio/skills)**: 电子书管理技能集合。
+- **[Koreader plugin](https://github.com/PoxenStudio/mybooks-koreader-plugin)**：MyBooks KoReader 插件, 用于与 Koreader 集成。
+- **[MyDict](https://github.com/PoxenStudio/mydict)**：MyBooks 词典服务, 用于在 MyReader 中使用字典, 可以自定义词典。
+  - **[MyDict 应用](https://github.com/toyqiu/mydict-desktop) @ toyqiu**：MyDict的浏览器扩展，页面查词。
+  - **[MyDict Extension](https://github.com/toyqiu/mydict-extension) @ toyqiu**：MyDict的浏览器扩展，页面查词。
+- **[Tools Builder](https://github.com/PoxenStudio/tools_builder)**：MyBooks 工具构建器, 用于构建自定义的 MyBooks 工具。
+- **[MyMoments](https://github.com/PoxenStudio/MyMoments)**：家庭记事服务。
+- **[MyBrowser](https://github.com/PoxenStudio/MyBrowser)**：基于Chromium定制的MyBrowser 浏览器
+
 
 ## 贡献者
 [![MyBooks contributors](document/images/contributors.svg)](https://github.com/PoxenStudio/mybooks/graphs/contributors?from=2025-06-01)
