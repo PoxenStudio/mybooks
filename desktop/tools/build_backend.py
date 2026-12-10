@@ -21,6 +21,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
+BACKEND_EXE = "mybooks-backend.exe" if os.name == "nt" else "mybooks-backend"
 
 
 def _default_clone() -> str:
@@ -49,7 +50,7 @@ def build_calibre_plugins(clone: str, out_dir: str) -> str:
 
 
 def verify(dist_root: str, require_myreader: bool = True) -> None:
-    exe = os.path.join(dist_root, "mybooks-backend.exe")
+    exe = os.path.join(dist_root, BACKEND_EXE)
     internal = os.path.join(dist_root, "_internal")
     checks = {
         exe: "backend exe",

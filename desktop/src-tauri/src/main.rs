@@ -22,8 +22,10 @@ use std::time::{Duration, Instant};
 use tauri::menu::{CheckMenuItem, Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, Url, Wry};
+#[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 // wry 的 WebView2 默认参数；additional_browser_args 会整体替换默认值，必须显式带上。
+#[cfg(windows)]
 const WEBVIEW_ARGS: &str =
     "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --ignore-certificate-errors";
 
@@ -69,36 +71,89 @@ struct AppState {
     reader_seq: AtomicUsize,
 }
 
-/// 安装根目录：壳 exe 所在目录（`<app>\MyBooks.exe`）。
+/// 安装根目录：Windows 是壳 exe 所在目录；macOS 是 app 包的 Contents/Resources
+/// （backend/calibre/ffmpeg 都放这里，避免破坏签名）；Linux 是 exe 所在目录
+/// （deb/AppImage 里可执行文件与资源同目录）。
 fn install_dir() -> Option<PathBuf> {
-    std::env::current_exe()
-        .ok()
-        .and_then(|p| p.parent().map(|d| d.to_path_buf()))
+    if let Ok(dir) = std::env::var("MYBOOKS_APP_DIR") {
+        let dir = dir.trim();
+        if !dir.is_empty() {
+            return Some(PathBuf::from(dir));
+        }
+    }
+    let exe = std::env::current_exe().ok()?;
+    let dir = exe.parent()?.to_path_buf();
+    #[cfg(target_os = "macos")]
+    {
+        if dir.ends_with("Contents/MacOS") {
+            if let Some(contents) = dir.parent() {
+                let resources = contents.join("Resources");
+                if resources.join("backend").is_dir() {
+                    return Some(resources);
+                }
+            }
+        }
+    }
+    Some(dir)
+}
+
+#[cfg(not(windows))]
+fn platform_data_base() -> String {
+    #[cfg(target_os = "macos")]
+    {
+        let home = std::env::var("HOME").unwrap_or_default();
+        return format!("{home}/Library/Application Support");
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        match std::env::var("XDG_DATA_HOME") {
+            Ok(v) if !v.trim().is_empty() => v,
+            _ => {
+                let home = std::env::var("HOME").unwrap_or_default();
+                format!("{home}/.local/share")
+            }
+        }
+    }
 }
 
 fn default_data_dir() -> String {
-    // 安装版：数据放安装目录下的 data\，卸载时由安装器保留。
-    if let Some(dir) = install_dir() {
-        return dir.join("data").to_string_lossy().into_owned();
+    #[cfg(windows)]
+    {
+        // 安装版：数据放安装目录下的 data\，卸载时由安装器保留。
+        if let Some(dir) = install_dir() {
+            return dir.join("data").to_string_lossy().into_owned();
+        }
+        match std::env::var("LOCALAPPDATA") {
+            Ok(v) => format!("{v}\\MyBooks"),
+            Err(_) => "C:\\MyBooks".to_string(),
+        }
     }
-    match std::env::var("LOCALAPPDATA") {
-        Ok(v) => format!("{}\\MyBooks", v),
-        Err(_) => "C:\\MyBooks".to_string(),
+    #[cfg(not(windows))]
+    {
+        format!("{}/MyBooks", platform_data_base())
     }
 }
 
 fn default_library() -> String {
-    // 安装版：书库放安装目录下的 library\；calibre 要求路径 < 75 字符，
-    // 安装目录过长时退回用户主目录，避免首启直接失败。
-    if let Some(dir) = install_dir() {
-        let candidate = dir.join("library");
-        if candidate.to_string_lossy().chars().count() < 75 {
-            return candidate.to_string_lossy().into_owned();
+    #[cfg(windows)]
+    {
+        // 安装版：书库放安装目录下的 library\；calibre 要求路径 < 75 字符，
+        // 安装目录过长时退回用户主目录，避免首启直接失败。
+        if let Some(dir) = install_dir() {
+            let candidate = dir.join("library");
+            if candidate.to_string_lossy().chars().count() < 75 {
+                return candidate.to_string_lossy().into_owned();
+            }
+        }
+        match std::env::var("USERPROFILE") {
+            Ok(v) => format!("{v}\\MyBooks Library"),
+            Err(_) => "C:\\MyBooks Library".to_string(),
         }
     }
-    match std::env::var("USERPROFILE") {
-        Ok(v) => format!("{}\\MyBooks Library", v),
-        Err(_) => "C:\\MyBooks Library".to_string(),
+    #[cfg(not(windows))]
+    {
+        let home = std::env::var("HOME").unwrap_or_default();
+        format!("{home}/MyBooks Library")
     }
 }
 
@@ -160,6 +215,14 @@ fn save_config(app: &AppHandle, cfg: &DesktopConfig) -> Result<(), String> {
     fs::write(&path, text).map_err(|e| format!("写配置失败: {e}"))
 }
 
+fn backend_exe_name() -> &'static str {
+    if cfg!(windows) {
+        "mybooks-backend.exe"
+    } else {
+        "mybooks-backend"
+    }
+}
+
 fn backend_exe() -> Option<PathBuf> {
     if let Ok(p) = std::env::var("MYBOOKS_BACKEND_EXE") {
         let path = PathBuf::from(p);
@@ -167,11 +230,10 @@ fn backend_exe() -> Option<PathBuf> {
             return Some(path);
         }
     }
-    let exe = std::env::current_exe().ok()?;
-    let dir = exe.parent()?;
+    let dir = install_dir()?;
     for candidate in [
-        dir.join("backend").join("mybooks-backend.exe"),
-        dir.join("mybooks-backend.exe"),
+        dir.join("backend").join(backend_exe_name()),
+        dir.join(backend_exe_name()),
     ] {
         if candidate.is_file() {
             return Some(candidate);
@@ -276,8 +338,10 @@ fn backend_health(target: &HealthTarget) -> Health {
 
 fn spawn_backend(cfg: &DesktopConfig) -> Result<BackendProc, String> {
     let exe = backend_exe().ok_or_else(|| {
-        "找不到 backend/mybooks-backend.exe（安装不完整或 MYBOOKS_BACKEND_EXE 未设置）"
-            .to_string()
+        format!(
+            "找不到 backend/{}（安装不完整或 MYBOOKS_BACKEND_EXE 未设置）",
+            backend_exe_name()
+        )
     })?;
     let data_dir = PathBuf::from(&cfg.data_dir);
     fs::create_dir_all(data_dir.join("logs")).map_err(|e| format!("创建数据目录失败: {e}"))?;
@@ -374,11 +438,15 @@ fn stop_backend(proc_: &mut BackendProc) {
         }
         std::thread::sleep(Duration::from_millis(200));
     }
-    let _ = Command::new("taskkill")
-        .args(["/PID", &pid.to_string(), "/T", "/F"])
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
+    #[cfg(windows)]
+    {
+        let _ = Command::new("taskkill")
+            .args(["/PID", &pid.to_string(), "/T", "/F"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+    let _ = pid;
     let _ = proc_.child.kill();
     let _ = proc_.child.wait();
 }
@@ -482,7 +550,6 @@ fn open_reader_window(app: &AppHandle, url: Url) {
     .inner_size(1180.0, 860.0)
     .min_inner_size(720.0, 560.0)
     .center()
-    .additional_browser_args(WEBVIEW_ARGS)
     .on_new_window(move |url, _features| {
         let host = url.host_str().unwrap_or("").to_ascii_lowercase();
         let internal = host == "127.0.0.1" || host == "localhost" || url.scheme() == "tauri";
@@ -507,6 +574,10 @@ fn open_reader_window(app: &AppHandle, url: Url) {
         }
         true
     });
+    #[cfg(windows)]
+    {
+        builder = builder.additional_browser_args(WEBVIEW_ARGS);
+    }
     if let Some(dir) = webview_data_dir() {
         builder = builder.data_directory(dir);
     }
@@ -651,26 +722,38 @@ fn open_in_browser(app: &AppHandle) {
         .map(|b| b.port);
     if let Some(port) = port {
         let url = format!("{}://127.0.0.1:{port}/", backend_scheme(app));
-        let _ = Command::new("rundll32.exe")
-            .args(["url.dll,FileProtocolHandler", &url])
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn();
+        open_external_url(&url);
     }
 }
 
 fn open_external_url(url: &str) {
     // 只放行浏览器/邮件协议；WebView 里的 target=_blank 外链交给系统默认程序。
-    // 不用 `cmd /C start`：URL 里的 `&` 会被 cmd 当作命令分隔符（命令注入），
-    // rundll32 直接接收 argv，不经过 shell。
+    // Windows 不用 `cmd /C start`：URL 里的 `&` 会被 cmd 当作命令分隔符
+    // （命令注入），rundll32 直接接收 argv，不经过 shell。
     if !(url.starts_with("http://") || url.starts_with("https://")
         || url.starts_with("mailto:"))
     {
         return;
     }
-    let _ = Command::new("rundll32.exe")
-        .args(["url.dll,FileProtocolHandler", url])
+    #[cfg(windows)]
+    let mut cmd = {
+        let mut cmd = Command::new("rundll32.exe");
+        cmd.args(["url.dll,FileProtocolHandler", url]);
+        cmd
+    };
+    #[cfg(target_os = "macos")]
+    let mut cmd = {
+        let mut cmd = Command::new("open");
+        cmd.arg(url);
+        cmd
+    };
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let mut cmd = {
+        let mut cmd = Command::new("xdg-open");
+        cmd.arg(url);
+        cmd
+    };
+    let _ = cmd
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -690,6 +773,7 @@ fn quit_app(app: &AppHandle) {
 // ---------------- 常驻：阻止系统休眠 ----------------
 
 static PREVENT_SLEEP: AtomicBool = AtomicBool::new(false);
+#[cfg(windows)]
 static SLEEP_KEEPER_STARTED: AtomicBool = AtomicBool::new(false);
 
 fn apply_prevent_sleep(enable: bool) {
@@ -888,7 +972,7 @@ fn save_setup(
     if data_dir.is_empty() || library.is_empty() {
         return Err("数据目录和书库目录不能为空".into());
     }
-    if library.chars().count() >= 75 {
+    if cfg!(windows) && library.chars().count() >= 75 {
         return Err("书库路径过长：calibre 在 Windows 上要求少于 75 个字符".into());
     }
     let cfg = DesktopConfig {
@@ -986,8 +1070,11 @@ fn main() {
             .visible(false)
             .center()
             .resizable(true)
-            .additional_browser_args(WEBVIEW_ARGS)
             .initialization_script(PAGE_INIT_SCRIPT);
+            #[cfg(windows)]
+            {
+                builder = builder.additional_browser_args(WEBVIEW_ARGS);
+            }
             if let Some(dir) = webview_data_dir() {
                 builder = builder.data_directory(dir);
             }

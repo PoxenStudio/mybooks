@@ -1,9 +1,9 @@
 name: build-desktop
 
 # Desktop builds follow the MyBooks version line: a v* tag (the same tag as the
-# server release) produces an installer with the same version number. When a
-# release workflow is added to the server side, switch this to workflow_run so
-# the desktop starts only after the server build succeeds.
+# server release) produces installers with the same version number. Windows uses
+# Inno Setup; macOS and Linux are packaged by desktop/tools/package_release.py
+# (.dmg / .deb / AppImage).
 on:
   workflow_dispatch:
     inputs:
@@ -28,8 +28,28 @@ concurrency:
 
 jobs:
   build:
-    runs-on: windows-latest
-    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows
+            arch: x64
+            pnpm_store: ~/AppData/Local/pnpm/store
+          - os: macos-latest
+            platform: macos
+            arch: arm64
+            pnpm_store: ~/Library/pnpm/store
+          - os: macos-15-intel
+            platform: macos
+            arch: x64
+            pnpm_store: ~/Library/pnpm/store
+          - os: ubuntu-22.04
+            platform: linux
+            arch: x64
+            pnpm_store: ~/.local/share/pnpm/store
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
     env:
       PYTHONUTF8: "1"
     steps:
@@ -39,51 +59,58 @@ jobs:
           submodules: false
 
       - name: Init audio submodules
-        run: |
-          git submodule update --init third-party/edge-tts webserver/epub_to_audio
+        shell: bash
+        run: git submodule update --init third-party/edge-tts webserver/epub_to_audio
 
       - name: Resolve version
         id: version
-        shell: pwsh
+        shell: bash
         run: |
-          $version = "${{ inputs.version }}"
-          if (-not $version) {
-            if ("${{ github.ref_type }}" -eq "tag") {
-              $version = "${{ github.ref_name }}".TrimStart("v")
-            } else {
-              $version = "0.0.0-dev.${{ github.run_number }}"
-            }
-          }
-          "version=$version" >> $env:GITHUB_OUTPUT
+          version="${{ inputs.version }}"
+          if [ -z "$version" ]; then
+            if [ "${{ github.ref_type }}" = "tag" ]; then
+              version="${GITHUB_REF_NAME#v}"
+            else
+              version="0.0.0-dev.${GITHUB_RUN_NUMBER}"
+            fi
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Sync desktop version
-        shell: pwsh
+        shell: bash
+        env:
+          DESKTOP_VERSION: ${{ steps.version.outputs.version }}
         run: |
-          $version = "${{ steps.version.outputs.version }}"
-          $conf = "desktop/src-tauri/tauri.conf.json"
-          (Get-Content $conf -Raw) -replace '"version": "[^"]+"', "`"version`": `"$version`"" |
-            Set-Content $conf -Encoding utf8 -NoNewline
-          $cargo = "desktop/src-tauri/Cargo.toml"
-          (Get-Content $cargo -Raw) -replace '(?m)^version = "[^"]+"', "version = `"$version`"" |
-            Set-Content $cargo -Encoding utf8 -NoNewline
+          python - <<'PY'
+          import os, re
+          version = os.environ["DESKTOP_VERSION"]
+          conf = "desktop/src-tauri/tauri.conf.json"
+          with open(conf, encoding="utf-8") as fh:
+              text = fh.read()
+          text = re.sub(r'"version": "[^"]+"', '"version": "%s"' % version, text, count=1)
+          with open(conf, "w", encoding="utf-8", newline="\n") as fh:
+              fh.write(text)
+          cargo = "desktop/src-tauri/Cargo.toml"
+          with open(cargo, encoding="utf-8") as fh:
+              text = fh.read()
+          text = re.sub(r'(?m)^version = "[^"]+"', 'version = "%s"' % version, text, count=1)
+          with open(cargo, "w", encoding="utf-8", newline="\n") as fh:
+              fh.write(text)
+          PY
 
       - name: Resolve MyReader ref
         id: myreader
-        shell: pwsh
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $ref = "${{ inputs.myreader_ref }}"
-          if (-not $ref) {
-            try {
-              $ref = gh api repos/PoxenStudio/myreader/releases/latest --jq .tag_name
-            } catch {
-              $ref = "develop"
-            }
-          }
-          if (-not $ref) { $ref = "develop" }
-          Write-Output "using MyReader ref: $ref"
-          "ref=$ref" >> $env:GITHUB_OUTPUT
+          ref="${{ inputs.myreader_ref }}"
+          if [ -z "$ref" ]; then
+            ref=$(gh api repos/PoxenStudio/myreader/releases/latest --jq .tag_name 2>/dev/null || true)
+          fi
+          if [ -z "$ref" ]; then ref="develop"; fi
+          echo "using MyReader ref: $ref"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
 
       - name: Checkout MyReader
         uses: actions/checkout@v4
@@ -112,6 +139,7 @@ jobs:
           cache-dependency-path: app/package-lock.json
 
       - name: Install Python deps
+        shell: bash
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt -r desktop/requirements-desktop.txt
@@ -120,6 +148,7 @@ jobs:
 
       - name: Build MyBooks frontend
         working-directory: app
+        shell: bash
         env:
           NODE_OPTIONS: "--openssl-legacy-provider"
         run: |
@@ -139,23 +168,35 @@ jobs:
       - name: Cache pnpm store
         uses: actions/cache@v4
         with:
-          path: ~/AppData/Local/pnpm/store
-          key: pnpm-store-${{ runner.os }}-${{ hashFiles('.upstream/myreader/pnpm-lock.yaml') }}
+          path: ${{ matrix.pnpm_store }}
+          key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.upstream/myreader/pnpm-lock.yaml') }}
           restore-keys: |
-            pnpm-store-${{ runner.os }}-
+            pnpm-store-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Install MyReader Node deps
         working-directory: .upstream/myreader
+        shell: bash
         run: pnpm install --frozen-lockfile
 
       - name: Build MyReader static export
+        shell: bash
         run: >
           python desktop/tools/build_myreader_static.py
           --source .upstream/myreader
           --out build/myreader-static
           --no-install
 
+      - name: Install Linux build deps
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev \
+            libjavascriptcoregtk-4.1-dev gir1.2-javascriptcoregtk-4.1 \
+            gir1.2-webkit2-4.1 libayatana-appindicator3-dev librsvg2-dev \
+            libssl-dev patchelf xdg-utils
+
       - name: Build backend (PyInstaller onedir)
+        shell: bash
         run: >
           python desktop/tools/build_backend.py
           --mybooks .
@@ -173,28 +214,41 @@ jobs:
           workspaces: desktop/src-tauri
 
       - name: Install Tauri CLI
+        shell: bash
         run: npm install -g @tauri-apps/cli@^2
 
       - name: Build Tauri shell
         working-directory: desktop/src-tauri
+        shell: bash
         run: tauri build --no-bundle
 
-      - name: Fetch vendor (calibre 7.6 + ffmpeg + webview2 + licenses)
+      - name: "Fetch vendor (Windows: calibre portable + ffmpeg + webview2)"
+        if: matrix.platform == 'windows'
         shell: pwsh
         run: ./desktop/installer/fetch_vendor.ps1 -Stage dist/vendor
 
+      - name: "Fetch vendor (macOS / Linux: calibre + ffmpeg)"
+        if: matrix.platform != 'windows'
+        shell: bash
+        run: python desktop/installer/fetch_vendor.py --stage dist/vendor
+
       - name: Build synthetic test fixture (calibre 7.6)
-        run: python desktop/tools/make_test_fixture.py --calibre-bin dist\vendor\calibre
+        shell: bash
+        run: python desktop/tools/make_test_fixture.py --calibre-bin dist/vendor/calibre
 
       - name: Desktop tests against bundled calibre
+        shell: bash
         env:
-          SHIM_CALIBRE_BIN: ${{ github.workspace }}\dist\vendor\calibre
-          SHIM_CALIBRE_CONFIG_DIR: ${{ github.workspace }}\dist\test-calibre-config
-          SHIM_CALIBRE_CACHE_DIR: ${{ github.workspace }}\dist\test-calibre-cache
           SHIM_SERVER_PORT: "0"
-        run: python -m pytest desktop/tests -q
+        run: |
+          workspace=$(pwd -W 2>/dev/null || pwd)
+          export SHIM_CALIBRE_BIN="$workspace/dist/vendor/calibre"
+          export SHIM_CALIBRE_CONFIG_DIR="$workspace/dist/test-calibre-config"
+          export SHIM_CALIBRE_CACHE_DIR="$workspace/dist/test-calibre-cache"
+          python -m pytest desktop/tests -q
 
       - name: Stage installer payload
+        shell: bash
         run: >
           python desktop/tools/stage_release.py
           --shell desktop/src-tauri/target/release
@@ -203,10 +257,12 @@ jobs:
           --stage dist/stage
 
       - name: Install Inno Setup
+        if: matrix.platform == 'windows'
         shell: pwsh
         run: choco install innosetup --no-progress -y
 
-      - name: Build installer
+      - name: Build installer (Windows)
+        if: matrix.platform == 'windows'
         shell: pwsh
         run: |
           $version = "${{ steps.version.outputs.version }}"
@@ -216,25 +272,41 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed: $LASTEXITCODE" }
           Write-Output "INSTALLER_VERSION=$version" >> $env:GITHUB_ENV
 
+      - name: Build installer (macOS / Linux)
+        if: matrix.platform != 'windows'
+        shell: bash
+        run: >
+          python desktop/tools/package_release.py
+          --version ${{ steps.version.outputs.version }}
+          --stage dist/stage
+          --out dist/installer
+
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
-          name: MyBooks-Desktop-Setup-${{ env.INSTALLER_VERSION }}
-          path: dist/installer/*.exe
+          name: MyBooks-Desktop-${{ steps.version.outputs.version }}-${{ matrix.platform }}-${{ matrix.arch }}
+          path: |
+            dist/installer/*.exe
+            dist/installer/*.dmg
+            dist/installer/*.deb
+            dist/installer/*.AppImage
           retention-days: 14
+          if-no-files-found: error
 
       - name: Attach installer to MyBooks release
         if: startsWith(github.ref, 'refs/tags/')
-        shell: pwsh
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = "${{ github.ref_name }}"
-          gh release view $tag *> $null
-          if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag dist/installer/*.exe --clobber
-          } else {
-            gh release create $tag dist/installer/*.exe `
-              --title "MyBooks $tag" --prerelease --generate-notes `
-              --repo "${{ github.repository }}"
-          }
+          tag="${{ github.ref_name }}"
+          gh release view "$tag" >/dev/null 2>&1 \
+            || gh release create "$tag" --title "MyBooks $tag" --prerelease --generate-notes \
+            || true
+          shopt -s nullglob
+          files=(dist/installer/*.exe dist/installer/*.dmg dist/installer/*.deb dist/installer/*.AppImage)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "no installer artifacts found for $tag" >&2
+            exit 1
+          fi
+          gh release upload "$tag" "${files[@]}" --clobber

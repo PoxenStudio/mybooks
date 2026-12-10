@@ -78,6 +78,24 @@ def test_resolve_layout_frozen(tmp_path):
     assert settings["static_url_prefix"] == "/__mybooks_static__/"
 
 
+def test_search_calibre_and_ffmpeg_accept_posix_names(tmp_path):
+    calibre = tmp_path / "calibre"
+    calibre.mkdir()
+    (calibre / "calibre-server").write_bytes(b"")
+    ffmpeg = tmp_path / "ffmpeg"
+    ffmpeg.mkdir()
+    (ffmpeg / "ffmpeg").write_bytes(b"")
+    assert desktop_env._search_calibre(str(tmp_path)) == os.path.abspath(str(calibre))
+    assert desktop_env._search_ffmpeg(str(ffmpeg)) == os.path.abspath(str(ffmpeg))
+
+
+def test_calibre_tool_prefers_existing_name(tmp_path):
+    tool = tmp_path / "calibredb"
+    tool.write_bytes(b"")
+    layout = SimpleNamespace(calibre_dir=str(tmp_path))
+    assert desktop_env.calibre_tool(layout, "calibredb") == str(tool)
+
+
 def test_spa_fallback_allowed():
     assert desktop_env.spa_fallback_allowed("book/1")
     assert desktop_env.spa_fallback_allowed("/author/foo")
@@ -108,13 +126,17 @@ def test_disable_tornado_autoreload(monkeypatch):
 
 
 def test_resolve_layout_defaults_to_install_dirs(tmp_path):
-    """安装版默认 data/library 都在安装目录下，不需要用户填路径。"""
+    """安装版默认 data/library 不需要用户填路径。"""
     app, bundle = _make_frozen_tree(tmp_path)
     layout = desktop_env.resolve_layout(
         environ={}, frozen=True,
         executable=os.path.join(app, "backend", "mybooks-backend.exe"),
         bundle_dir=bundle)
-    assert layout.data_dir == os.path.abspath(os.path.join(app, "data"))
+    if os.name == "nt":
+        assert layout.data_dir == os.path.abspath(os.path.join(app, "data"))
+    else:
+        assert layout.data_dir == os.path.join(
+            desktop_env._platform_data_base({}), "MyBooks")
 
 
 def test_patch_cover_font_binds_runtime_default(tmp_path):
@@ -148,6 +170,7 @@ def test_patch_cover_font_binds_runtime_default(tmp_path):
         str(tmp_path / "missing.ttf")) is False
 
 
+@pytest.mark.skipif(os.name != "nt", reason="安装目录布局只在 Windows 使用")
 def test_default_dirs_follow_install_dir():
     app = r"C:\mb-short-app"
     assert desktop_env.default_data_dir({}, app_dir=app) == os.path.abspath(
@@ -156,6 +179,16 @@ def test_default_dirs_follow_install_dir():
         os.path.join(app, "library"))
 
 
+def test_default_dirs_use_user_data_dir_on_posix():
+    if os.name == "nt":
+        pytest.skip("POSIX 默认目录")
+    assert desktop_env.default_data_dir({}) == os.path.join(
+        desktop_env._platform_data_base({}), "MyBooks")
+    assert desktop_env.default_library_dir({}) == os.path.join(
+        os.path.expanduser("~"), "MyBooks Library")
+
+
+@pytest.mark.skipif(os.name != "nt", reason="calibre 的 75 字符限制只在 Windows 生效")
 def test_default_library_falls_back_when_install_path_too_long():
     # calibre 7.6 硬限制 < 75 字符；安装目录过长时退回用户主目录
     app = "C:\\" + "x" * 80
@@ -184,6 +217,7 @@ def test_render_manual_settings_execable(tmp_path):
     assert ns["settings"] == settings
 
 
+@pytest.mark.skipif(os.name != "nt", reason="calibre 的 75 字符限制只在 Windows 生效")
 def test_validate_library_path_length():
     ok = "C:\\Users\\u\\MyBooks Library"
     desktop_env.validate_library_path(ok)  # 不抛

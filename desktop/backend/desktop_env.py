@@ -26,6 +26,8 @@ import tempfile
 from dataclasses import dataclass
 
 APP_NAME = "MyBooks"
+CALIBRE_SERVER_NAMES = ("calibre-server.exe", "calibre-server")
+FFMPEG_NAMES = ("ffmpeg.exe", "ffmpeg")
 MANUAL_HEADER = (
     "# -*- coding: utf-8 -*-\n"
     "# 由 mybooks-desktop 后端在每次启动时生成/重写，请勿手工编辑：\n"
@@ -55,6 +57,21 @@ def _has_file(dir_path: str, *names: str) -> bool:
     )
 
 
+def _has_any_file(dir_path: str, names) -> bool:
+    return bool(dir_path) and os.path.isdir(dir_path) and any(
+        os.path.isfile(os.path.join(dir_path, n)) for n in names
+    )
+
+
+def _platform_data_base(environ) -> str:
+    if sys.platform == "darwin":
+        return os.path.join(os.path.expanduser("~"), "Library", "Application Support")
+    if os.name == "nt":
+        return environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+    return environ.get("XDG_DATA_HOME") or os.path.join(
+        os.path.expanduser("~"), ".local", "share")
+
+
 def _first_existing_dir(candidates) -> str:
     for cand in candidates:
         if cand and os.path.isdir(cand):
@@ -71,18 +88,19 @@ def _first_html_dir(candidates) -> str:
 
 
 def _search_calibre(root: str) -> str:
-    """在 root 及其常见 portable 布局下找 calibre-server.exe。"""
+    """在 root 及其常见 portable / 应用包布局下找 calibre-server。"""
     if not root:
         return ""
     candidates = [
         root,
+        os.path.join(root, "calibre"),
         os.path.join(root, "Calibre"),
         os.path.join(root, "Calibre Portable", "Calibre"),
-        os.path.join(root, "calibre"),
         os.path.join(root, "calibre", "Calibre"),
+        os.path.join(root, "calibre.app", "Contents", "MacOS"),
     ]
     for cand in candidates:
-        if _has_file(cand, "calibre-server.exe"):
+        if _has_any_file(cand, CALIBRE_SERVER_NAMES):
             return _abspath(cand)
     return ""
 
@@ -92,7 +110,7 @@ def _search_ffmpeg(root: str) -> str:
         return ""
     candidates = [root, os.path.join(root, "bin")]
     for cand in candidates:
-        if _has_file(cand, "ffmpeg.exe"):
+        if _has_any_file(cand, FFMPEG_NAMES):
             return _abspath(cand)
     return ""
 
@@ -103,7 +121,7 @@ class Layout:
     data_dir: str         # 用户数据根（书库/配置/日志，卸载不删）
     runtime_root: str     # mybooks 代码根（frozen=_MEIPASS；开发=mybooks 克隆）
     shim_dir: str         # shim calibre 包根（path-calibre）
-    calibre_dir: str      # calibre-server.exe / calibredb.exe 所在目录
+    calibre_dir: str      # calibre-server / calibredb 所在目录
     ffmpeg_dir: str
     html_dir: str         # 前端 dist（static/html path）
     resource_dir: str     # webserver/resources
@@ -219,29 +237,28 @@ def default_app_dir(frozen=None, executable=None) -> str:
 def default_data_dir(environ=None, app_dir=None) -> str:
     """默认数据目录。
 
-    安装版（传 app_dir）：`<安装目录>/data`，配置/日志/缓存都在安装目录下，
-    卸载时由安装器保留；开发运行（不传 app_dir）仍用 `%LOCALAPPDATA%\\MyBooks`，
-    避免把运行时数据写进源码树。
+    Windows 安装版放 `<安装目录>/data`（卸载时由安装器保留）；macOS / Linux
+    安装包位于应用包或系统目录（只读），数据统一放用户数据目录。
+    开发运行不传 app_dir，同样用平台数据目录。
     """
-    if app_dir:
-        return os.path.join(_abspath(app_dir), "data")
     environ = os.environ if environ is None else environ
-    base = environ.get("LOCALAPPDATA") or os.path.expanduser("~")
-    return os.path.join(base, APP_NAME)
+    if app_dir and os.name == "nt":
+        return os.path.join(_abspath(app_dir), "data")
+    return os.path.join(_platform_data_base(environ), APP_NAME)
 
 
 def default_library_dir(environ=None, app_dir=None) -> str:
     """默认书库目录。
 
-    安装版（传 app_dir）：`<安装目录>/library`；calibre 在 Windows 上硬性要求
+    Windows 安装版放 `<安装目录>/library`；calibre 在 Windows 上硬性要求
     书库路径 < 75 字符，安装目录过长时退回用户主目录（calibre 自己的默认布局）。
-    开发运行（不传 app_dir）：`%USERPROFILE%\\MyBooks Library`。
+    macOS / Linux 固定放用户主目录下的 `MyBooks Library`。
     """
-    if app_dir:
-        candidate = os.path.join(_abspath(app_dir), "library")
-        if os.name != "nt" or len(candidate) < 75:
-            return candidate
     environ = os.environ if environ is None else environ
+    if app_dir and os.name == "nt":
+        candidate = os.path.join(_abspath(app_dir), "library")
+        if len(candidate) < 75:
+            return candidate
     base = environ.get("USERPROFILE") or os.path.expanduser("~")
     return os.path.join(base, "MyBooks Library")
 
@@ -300,8 +317,8 @@ def resolve_layout(environ=None, frozen=None, executable=None,
         calibre_dir = _search_calibre(app_dir) or _search_calibre(meipass)
     if not calibre_dir:
         raise BootstrapError(
-            "找不到 calibre-server.exe：请设置 MYBOOKS_CALIBRE_DIR，"
-            "或把 calibre portable 放到 %s" % os.path.join(app_dir, "calibre"))
+            "找不到 calibre-server：请设置 MYBOOKS_CALIBRE_DIR，"
+            "或把 calibre 放到 %s" % os.path.join(app_dir, "calibre"))
 
     ffmpeg_dir = _search_ffmpeg(_env(environ, "MYBOOKS_FFMPEG_DIR") or
                                 os.path.join(app_dir, "ffmpeg"))
@@ -533,8 +550,12 @@ def apply_env(layout: Layout, environ=None) -> dict:
 
 
 def calibre_tool(layout: Layout, name: str) -> str:
-    exe = name if name.lower().endswith(".exe") else name + ".exe"
-    return os.path.join(layout.calibre_dir, exe)
+    base = name[:-4] if name.lower().endswith(".exe") else name
+    for candidate in (base + ".exe", base):
+        path = os.path.join(layout.calibre_dir, candidate)
+        if os.path.isfile(path):
+            return path
+    return os.path.join(layout.calibre_dir, base + (".exe" if os.name == "nt" else ""))
 
 
 def install_calibre_fonts(layout: Layout, log=logging) -> int:
@@ -1019,7 +1040,7 @@ def ensure_library(layout: Layout, timeout: int = 120, log=None) -> bool:
     os.makedirs(layout.library_dir, exist_ok=True)
     calibredb = calibre_tool(layout, "calibredb")
     if not os.path.isfile(calibredb):
-        raise BootstrapError("找不到 calibredb.exe：%s" % calibredb)
+        raise BootstrapError("找不到 calibredb：%s" % calibredb)
     env = dict(os.environ)
     apply_env(layout, env)
     kwargs = {}

@@ -942,6 +942,8 @@ def test_probe_reports_liveness(env):
     assert env["server"].probe() is True
 
 
+@pytest.mark.skipif(sys.platform == "darwin",
+                    reason="macOS 的 lo0 只绑定 127.0.0.1，无法用 127.0.0.2 验证")
 def test_probe_uses_bind_address_not_loopback(tmp_path):
     """LAN binds are unreachable on 127.0.0.1; probe must use the bind host."""
     static = tmp_path / "static"

@@ -4,7 +4,6 @@
 import os
 import tempfile
 import logging
-from pyzbar.pyzbar import decode
 from PIL import Image
 
 from webserver.handlers.base import BaseHandler, auth, js
@@ -31,6 +30,8 @@ class BarcodeRecognition(BaseHandler):
                 temp_file_path = temp_file.name
 
             try:
+                from pyzbar.pyzbar import decode
+
                 # 打开图片并识别条形码
                 image = Image.open(temp_file_path)
                 decoded_objects = decode(image)

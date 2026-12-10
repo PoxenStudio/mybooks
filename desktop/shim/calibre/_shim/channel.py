@@ -19,6 +19,7 @@ import io
 import json
 import os
 import pathlib
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -62,9 +63,18 @@ def find_calibre_bin(explicit=None):
     env = os.environ.get("SHIM_CALIBRE_BIN")
     if env and os.path.isdir(env):
         return env
-    default = r"C:\Program Files\Calibre2"
-    if os.path.isdir(default):
-        return default
+    candidates = [
+        r"C:\Program Files\Calibre2",
+        "/Applications/calibre.app/Contents/MacOS",
+        "/opt/calibre",
+        os.path.expanduser("~/Applications/calibre.app/Contents/MacOS"),
+    ]
+    for path in candidates:
+        if os.path.isdir(path):
+            return path
+    found = shutil.which("calibre-server")
+    if found:
+        return os.path.dirname(found)
     return "calibre-server"
 
 

@@ -10,6 +10,8 @@ import sys
 import tempfile
 import urllib.parse
 
+import pytest
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "shim"))
 
@@ -17,6 +19,8 @@ from tornado import web  # noqa: E402
 from tornado.testing import AsyncHTTPTestCase  # noqa: E402
 
 from calibre._shim import platform_win  # noqa: E402
+
+_WIN_ONLY = pytest.mark.skipif(os.name != "nt", reason="仅 Windows 缺失的 API 需要补丁")
 
 _TMP_ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".tmp")
 
@@ -34,6 +38,7 @@ class _FakeBookDownload(web.StaticFileHandler):
         self.root = "/"
 
 
+@_WIN_ONLY
 def test_install_idempotent():
     platform_win._INSTALLED = False
     applied = platform_win.install(_FakeBookDownload)
@@ -43,6 +48,7 @@ def test_install_idempotent():
     assert platform_win.install(_FakeBookDownload) == []
 
 
+@_WIN_ONLY
 def test_getloadavg_shape():
     assert platform_win.install(_FakeBookDownload) is not None
     value = os.getloadavg()
@@ -50,6 +56,7 @@ def test_getloadavg_shape():
     assert all(isinstance(x, float) for x in value)
 
 
+@_WIN_ONLY
 def test_getuid():
     platform_win.install(_FakeBookDownload)
     assert os.getuid() == 0
@@ -105,6 +112,7 @@ class BookDownloadRootTest(AsyncHTTPTestCase):
             assert b"secret" not in resp.body
 
 
+@_WIN_ONLY
 def test_pwd_module():
     import pwd
 

@@ -1,6 +1,6 @@
 # MyBooks Desktop
 
-Windows 原生桌面版 MyBooks：不依赖 WSL2、Docker 或单独安装 calibre。安装包自带 calibre 7.6、FFmpeg 和 Python 后端，用 Tauri 2 + WebView2 承载 MyBooks 前端与 MyReader 静态阅读器。
+Windows / macOS / Linux 桌面版 MyBooks：不依赖 WSL2、Docker 或单独安装 calibre。安装包自带 calibre 7.6、FFmpeg 和 Python 后端，用 Tauri 2 承载 MyBooks 前端与 MyReader 静态阅读器。
 
 ## 组成
 
@@ -64,12 +64,39 @@ ISCC.exe /DMyAppVersion=0.0.0 /DSourceDir="$PWD\dist\stage" `
   desktop/installer/mybooks-desktop.iss
 ```
 
+## 构建（macOS / Linux）
+
+前端、后端、MyReader 静态导出的命令与 Windows 相同，第三方运行时和打包换成跨平台脚本：
+
+```bash
+# 第三方运行时（calibre 7.6 + FFmpeg）
+python desktop/installer/fetch_vendor.py --stage dist/vendor
+
+# Tauri 壳（不需要 --bundle，打包由下面的脚本负责）
+cd desktop/src-tauri && tauri build --no-bundle && cd ../..
+
+# 组装 stage（--shell 可传目录，兼容 MyBooks / mybooks-desktop 两种产物名）
+python desktop/tools/stage_release.py \
+  --shell desktop/src-tauri/target/release \
+  --backend dist/mybooks-backend \
+  --vendor dist/vendor \
+  --stage dist/stage
+
+# macOS -> MyBooks.app + .dmg；Linux -> .deb + AppImage
+python desktop/tools/package_release.py \
+  --version 0.0.0 --stage dist/stage --out dist/installer
+```
+
+macOS 安装包未做 Apple 公证（ad-hoc 签名），首次打开需要在 Finder 里右键「打开」。
+Linux 构建需要 webkit2gtk-4.1 / gtk3 开发包，AppImage 目标机还需系统提供
+libwebkit2gtk-4.1 与 libayatana-appindicator3。
+
 ## 数据与安装
 
-- 程序：`%LOCALAPPDATA%\Programs\MyBooks`
-- 数据：`<安装目录>\data`
-- 书库：`<安装目录>\library`
-- 桌面端选项：`%APPDATA%\top.mybooks.desktop\desktop.json`
+- Windows 程序：`%LOCALAPPDATA%\Programs\MyBooks`，数据 `<安装目录>\data`，书库 `<安装目录>\library`
+- macOS：程序 `MyBooks.app`，数据 `~/Library/Application Support/MyBooks`，书库 `~/MyBooks Library`
+- Linux：程序 `/usr/lib/mybooks-desktop`（`/usr/bin/mybooks-desktop` 软链），数据 `~/.local/share/MyBooks`，书库 `~/MyBooks Library`
+- 桌面端选项：`%APPDATA%\top.mybooks.desktop\desktop.json`（macOS 为 `~/Library/Application Support/top.mybooks.desktop`，Linux 为 `~/.config/top.mybooks.desktop`）
 
 卸载/升级不会删除 `data` 和 `library`。
 
