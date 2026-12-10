@@ -12,6 +12,10 @@ An enhanced personal books management webserver built on Calibre + Vue, beautifu
 
 本系统与电子书阅读器不同，主要功能在于对电子书的管理功能。阅读器可以灵活选择，欢迎使用与MyBooks深度绑定的[MyReader](https://github.com/PoxenStudio/myreader)。
 
+### Windows 桌面版
+
+仓库自带 [`desktop/`](desktop/README.md)：Tauri 2 + WebView2 + PyInstaller 后端，不依赖 WSL2、Docker 或单独安装 calibre。桌面安装包版本与 MyBooks 的 `v*` tag 对齐，构建时从 MyReader 最新版本拉取静态阅读器；构建和数据布局见 [desktop/README.md](desktop/README.md)。
+
 **友情提醒：中国境内网站，个人是不允许进行在线出版的，维护公开的书籍网站是违法违规的行为！建议仅作为个人使用！**
 
 ### 项目介绍

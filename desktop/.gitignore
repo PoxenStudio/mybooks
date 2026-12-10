@@ -1,0 +1,31 @@
+# Spike 与构建产物：不入库
+spike/work/
+spike/report/*.json
+__pycache__/
+*.py[cod]
+.pytest_cache/
+dist/
+build/
+# MyReader 静态导出产物（tools/build_myreader_static.py 生成，不入库）
+build/myreader-static/
+
+# 测试书路径等本机环境信息不出现在任何提交文件里（spike_lib.py 用环境变量或本地默认值，README 说明）
+
+# Phase 2 运行时/探针产物
+_spike-lib/
+MyBooks/
+calibre-cover-*.jpg
+pytest-of-*/
+
+# Phase 4 桌面壳/打包产物
+src-tauri/target/
+src-tauri/gen/
+src-tauri/.cargo/
+
+# 测试临时目录（本机 TEMP 指向不可写路径时的兜底）与 jieba 缓存
+tests/.tmp/
+jieba.cache
+# 本机联调产生的临时数据/日志/凭据快照（绝不能入库）
+/tmp*/
+/tmp-*/
+logs/

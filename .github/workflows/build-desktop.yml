@@ -1,0 +1,240 @@
+name: build-desktop
+
+# Desktop builds follow the MyBooks version line: a v* tag (the same tag as the
+# server release) produces an installer with the same version number. When a
+# release workflow is added to the server side, switch this to workflow_run so
+# the desktop starts only after the server build succeeds.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "安装包版本号（默认 0.0.0-dev.<run>）"
+        required: false
+        default: ""
+      myreader_ref:
+        description: "MyReader tag/commit（默认最新 release）"
+        required: false
+        default: ""
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - name: Checkout MyBooks
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Init audio submodules
+        run: |
+          git submodule update --init third-party/edge-tts webserver/epub_to_audio
+
+      - name: Resolve version
+        id: version
+        shell: pwsh
+        run: |
+          $version = "${{ inputs.version }}"
+          if (-not $version) {
+            if ("${{ github.ref_type }}" -eq "tag") {
+              $version = "${{ github.ref_name }}".TrimStart("v")
+            } else {
+              $version = "0.0.0-dev.${{ github.run_number }}"
+            }
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Sync desktop version
+        shell: pwsh
+        run: |
+          $version = "${{ steps.version.outputs.version }}"
+          $conf = "desktop/src-tauri/tauri.conf.json"
+          (Get-Content $conf -Raw) -replace '"version": "[^"]+"', "`"version`": `"$version`"" |
+            Set-Content $conf -Encoding utf8 -NoNewline
+          $cargo = "desktop/src-tauri/Cargo.toml"
+          (Get-Content $cargo -Raw) -replace '(?m)^version = "[^"]+"', "version = `"$version`"" |
+            Set-Content $cargo -Encoding utf8 -NoNewline
+
+      - name: Resolve MyReader ref
+        id: myreader
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ref = "${{ inputs.myreader_ref }}"
+          if (-not $ref) {
+            try {
+              $ref = gh api repos/PoxenStudio/myreader/releases/latest --jq .tag_name
+            } catch {
+              $ref = "develop"
+            }
+          }
+          if (-not $ref) { $ref = "develop" }
+          Write-Output "using MyReader ref: $ref"
+          "ref=$ref" >> $env:GITHUB_OUTPUT
+
+      - name: Checkout MyReader
+        uses: actions/checkout@v4
+        with:
+          repository: PoxenStudio/myreader
+          ref: ${{ steps.myreader.outputs.ref }}
+          path: .upstream/myreader
+          fetch-depth: 0
+          fetch-tags: true
+          submodules: recursive
+
+      - name: Setup Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            desktop/requirements-desktop.txt
+
+      - name: Setup Node 18 (MyBooks Nuxt 2)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "18"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install Python deps
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r desktop/requirements-desktop.txt
+          python -m pip install ./third-party/edge-tts
+          python -m pip install "pyinstaller>=6.10"
+
+      - name: Build MyBooks frontend
+        working-directory: app
+        env:
+          NODE_OPTIONS: "--openssl-legacy-provider"
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build-spa
+
+      - name: Setup Node 24 + pnpm 11 (MyReader)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Setup pnpm 11
+        uses: pnpm/action-setup@v4
+        with:
+          version: "11"
+
+      - name: Cache pnpm store
+        uses: actions/cache@v4
+        with:
+          path: ~/AppData/Local/pnpm/store
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('.upstream/myreader/pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-${{ runner.os }}-
+
+      - name: Install MyReader Node deps
+        working-directory: .upstream/myreader
+        run: pnpm install --frozen-lockfile
+
+      - name: Build MyReader static export
+        run: >
+          python desktop/tools/build_myreader_static.py
+          --source .upstream/myreader
+          --out build/myreader-static
+          --no-install
+
+      - name: Build backend (PyInstaller onedir)
+        run: >
+          python desktop/tools/build_backend.py
+          --mybooks .
+          --app-dist app/dist
+          --myreader-static build/myreader-static
+          --dist dist
+          --work build/pyinstaller
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+
+      - name: Install Tauri CLI
+        run: npm install -g @tauri-apps/cli@^2
+
+      - name: Build Tauri shell
+        working-directory: desktop/src-tauri
+        run: tauri build --no-bundle
+
+      - name: Fetch vendor (calibre 7.6 + ffmpeg + webview2 + licenses)
+        shell: pwsh
+        run: ./desktop/installer/fetch_vendor.ps1 -Stage dist/vendor
+
+      - name: Build synthetic test fixture (calibre 7.6)
+        run: python desktop/tools/make_test_fixture.py --calibre-bin dist\vendor\calibre
+
+      - name: Desktop tests against bundled calibre
+        env:
+          SHIM_CALIBRE_BIN: ${{ github.workspace }}\dist\vendor\calibre
+          SHIM_CALIBRE_CONFIG_DIR: ${{ github.workspace }}\dist\test-calibre-config
+          SHIM_CALIBRE_CACHE_DIR: ${{ github.workspace }}\dist\test-calibre-cache
+          SHIM_SERVER_PORT: "0"
+        run: python -m pytest desktop/tests -q
+
+      - name: Stage installer payload
+        run: >
+          python desktop/tools/stage_release.py
+          --shell desktop/src-tauri/target/release
+          --backend dist/mybooks-backend
+          --vendor dist/vendor
+          --stage dist/stage
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $version = "${{ steps.version.outputs.version }}"
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { $iscc = "$env:ProgramFiles\Inno Setup 6\ISCC.exe" }
+          & $iscc "/DMyAppVersion=$version" "/DSourceDir=$PWD\dist\stage" "desktop\installer\mybooks-desktop.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed: $LASTEXITCODE" }
+          Write-Output "INSTALLER_VERSION=$version" >> $env:GITHUB_ENV
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyBooks-Desktop-Setup-${{ env.INSTALLER_VERSION }}
+          path: dist/installer/*.exe
+          retention-days: 14
+
+      - name: Attach installer to MyBooks release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag dist/installer/*.exe --clobber
+          } else {
+            gh release create $tag dist/installer/*.exe `
+              --title "MyBooks $tag" --prerelease --generate-notes `
+              --repo "${{ github.repository }}"
+          }

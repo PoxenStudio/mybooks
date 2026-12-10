@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-quit-app-command"
+description = "Enables the quit_app_command command without any pre-configured scope."
+commands.allow = ["quit_app_command"]
+
+[[permission]]
+identifier = "deny-quit-app-command"
+description = "Denies the quit_app_command command without any pre-configured scope."
+commands.deny = ["quit_app_command"]
