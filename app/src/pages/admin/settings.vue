@@ -1331,6 +1331,7 @@ import HomepageCardsEditor from "~/components/HomepageCardsEditor.vue";
 import ModuleSettingsDialog from "~/components/ModuleSettingsDialog.vue";
 import { normalizeHomepageConfig } from "~/utils/homepage";
 import { languageOptions } from "~/utils/languageCodes";
+import { resolveLocale } from "~/utils/locale";
 import { isHexColor, DEFAULT_ACCENT } from "~/utils/appearance";
 import { siteBaseUrl } from "~/utils/siteUrl";
 
@@ -2013,6 +2014,7 @@ export default {
                 type: "select",
                 al: ["中文", "english", "繁體"],
                 items: [
+                  { text: this.$t('language.followSystem'), value: "auto" },
                   { text: this.$t('language.zh'), value: "zh" },
                   { text: this.$t('language.zh_TW'), value: "zh-TW" },
                   { text: this.$t('language.en'), value: "en" },
@@ -3027,7 +3029,7 @@ export default {
           normalizeHomepageConfig(this.settings["HOMEPAGE_CONFIG"])
         );
         if (this.settings["site_language"] === "") {
-          this.$set(this.settings, "site_language", this.$i18n.locale);
+          this.$set(this.settings, "site_language", "auto");
         }
         // 老 auto.py 里没有这一项：空值等于「跟随站点语言」，落到 select 上会显示空白
         if (!this.settings["site_timezone"]) {
@@ -4033,7 +4035,7 @@ export default {
       });
 
       if (payload["site_language"] === "") {
-        payload["site_language"] = "zh";
+        payload["site_language"] = "auto";
       }
       if (!payload["site_timezone"]) {
         payload["site_timezone"] = "auto";
@@ -4138,8 +4140,14 @@ export default {
           pendingLive.site_language
         ) {
           this.settings["site_language"] = payload["site_language"];
-          if (this.settings["site_language"] !== "") {
-            this.$i18n.locale = this.settings["site_language"];
+          if (typeof this.$applyLocale === "function") {
+            const storeUser = this.$store.state.user || {};
+            this.$applyLocale(
+              resolveLocale({
+                userLanguage: storeUser.language,
+                siteLanguage: this.settings["site_language"],
+              })
+            ).catch(() => {});
           }
         }
         if (process.client) {

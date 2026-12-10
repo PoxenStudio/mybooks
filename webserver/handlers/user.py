@@ -41,6 +41,16 @@ from webserver.models import (
 
 CONF = loader.get_settings()
 
+USER_LANGUAGE_KEY = "language"
+USER_LANGUAGE_CHOICES = ("auto", "zh", "zh-TW", "en")
+
+
+def normalize_user_language(value):
+    if not isinstance(value, str):
+        return ""
+    value = value.strip()
+    return value if value in USER_LANGUAGE_CHOICES else ""
+
 
 COOKIE_REDIRECT = "login_redirect"
 ENABLE_VIP_QUOTA_KEY = "ENABLE_VIP_QUOTA"
@@ -238,6 +248,40 @@ class UserAppearance(BaseHandler):
                 )
                 return {"err": "db.error", "msg": _("数据库操作异常，请重试")}
         return {"err": "ok", "appearance": {}}
+
+
+class UserLanguage(BaseHandler):
+    def _writable_user(self):
+        return self.settings["ScopedSession"]().merge(self.current_user)
+
+    @js
+    @auth
+    def post(self):
+        user = self._writable_user()
+        try:
+            data = tornado.escape.json_decode(self.request.body)
+        except Exception:
+            return {"err": "params.invalid", "msg": _("参数无效")}
+        if not isinstance(data, dict):
+            return {"err": "params.invalid", "msg": _("参数无效")}
+
+        language = data.get("language", "")
+        if not isinstance(language, str) or language not in ("",) + USER_LANGUAGE_CHOICES:
+            return {"err": "params.invalid", "msg": _("参数无效")}
+
+        if not isinstance(user.extra, dict):
+            user.extra = {}
+        if language:
+            user.extra[USER_LANGUAGE_KEY] = language
+        elif USER_LANGUAGE_KEY in user.extra:
+            del user.extra[USER_LANGUAGE_KEY]
+        try:
+            user.save()
+        except Exception:
+            logging.error("save language failed: %s", traceback.format_exc())
+            return {"err": "db.error", "msg": _("数据库操作异常，请重试")}
+        logging.info("user %s language preference: %s", user.id, language or "<unset>")
+        return {"err": "ok", "language": language}
 
 
 class SignUp(BaseHandler):
@@ -764,6 +808,7 @@ class UserInfo(BaseHandler):
             "extra": {},
             # 未登录 / 访客也返回空外观，保证前端 rsp.user.appearance 恒为对象
             "appearance": {},
+            "language": "",
         }
 
         if not user:
@@ -778,6 +823,7 @@ class UserInfo(BaseHandler):
                     "email": "",
                     "extra": {},
                     "appearance": {},
+                    "language": "",
                     "create_time": "",
                     "podcast_token": "",
                 }
@@ -833,6 +879,11 @@ class UserInfo(BaseHandler):
         # 前端据此沿用「本地缓存 → 站点默认 sys.theme → 内置默认」的回退顺序；
         # 保存入口是 POST /api/user/appearance（下方 UserAppearance）。
         d["appearance"] = read_appearance(user)
+        d["language"] = normalize_user_language(
+            (user.extra or {}).get(USER_LANGUAGE_KEY)
+            if isinstance(user.extra, dict)
+            else ""
+        )
         if user.extra:
             d["kindle_email"] = user.extra.get("kindle_email", "")
             # 上次分享到邮箱的收件人（BookSendToMail 入队推送时写入），
@@ -840,8 +891,8 @@ class UserInfo(BaseHandler):
             d["last_share_email"] = user.extra.get("last_share_email", "")
             if detail:
                 for k, v in user.extra.items():
-                    if k == APPEARANCE_KEY:
-                        # 已作为 d["appearance"] 单独下发，不在这里重复一份
+                    if k in (APPEARANCE_KEY, USER_LANGUAGE_KEY):
+                        # 已作为 d["appearance"] / d["language"] 单独下发，不在这里重复一份
                         continue
                     if k.endswith("_history"):
                         show = {b["id"] for b in v[:24]} & self._history_existing
@@ -1922,6 +1973,7 @@ def routes():
         (r"/api/user/reset/confirm", UserResetConfirm),
         (r"/api/user/avatar", UserAvatar),
         (r"/api/user/appearance", UserAppearance),
+        (r"/api/user/language", UserLanguage),
         (r"/api/user/active/send", UserSendActive),
         (r"/api/active/(.*)/(.*)", UserActive),
         (r"/api/done/", Done),

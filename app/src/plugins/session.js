@@ -4,6 +4,8 @@
 // "登录/退出/管理员改了开关"之后还拿着旧快照做判断。
 // 失败/超时（后端启动中时 $backend 会返回永不 settle 的 Promise）不缓存，
 // 否则守卫会被一个挂起的 Promise 卡住。
+import { resolveLocale } from "~/utils/locale";
+
 const TTL_MS = 60 * 1000;
 const TIMEOUT_MS = 5000;
 
@@ -32,11 +34,21 @@ export default ({ app }, inject) => {
                 timer = setTimeout(() => resolve({ err: "timeout" }), TIMEOUT_MS);
             });
             pending = Promise.race([app.$backend("/user/info"), timeout])
-                .then((rsp) => {
+                .then(async (rsp) => {
                     if (requestEpoch !== epoch) {
                         return {};
                     }
                     if (rsp && rsp.sys) {
+                        if (typeof app.$applyLocale === "function") {
+                            try {
+                                await app.$applyLocale(resolveLocale({
+                                    userLanguage: rsp.user && rsp.user.language,
+                                    siteLanguage: rsp.sys.language,
+                                }));
+                            } catch (e) {
+                                // 语言包加载失败不阻断会话初始化
+                            }
+                        }
                         app.store.commit("login", rsp);
                         // 匿名快照只在"站点不要求登录"时缓存：否则另一个标签页登录后，
                         // 本标签页会拿着 60 秒内的匿名快照把已登录用户弹回登录页。

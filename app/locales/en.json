@@ -1705,6 +1705,8 @@
     "likedBooklists": "Liked Booklists"
   },
   "language": {
+    "followSystem": "Follow System",
+    "menuTitle": "Interface Language",
     "zh": "简体中文",
     "zh_TW": "繁體中文",
     "en": "English"

@@ -798,6 +798,9 @@ class AdminSettings(BaseHandler):
                     ),
                 }
             args["SITE_URL"] = site_url
+        if "site_language" in args:
+            if args.get("site_language") not in ("auto", "zh", "zh-TW", "en"):
+                args["site_language"] = "auto"
         # 系统时区：auto 或 IANA 时区名。只做形态校验、不查库——名字确实不存在时
         # webserver/site_time.py 会在运行时回退到站点语言默认并打 warning（精简镜像缺
         # tzdata 时合法名字也查不到，在这里拦会把对的也拒了）；这里挡的是空格、引号、
