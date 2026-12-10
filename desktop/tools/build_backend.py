@@ -21,14 +21,11 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
-WORKSPACE = os.path.dirname(REPO)
 
 
 def _default_clone() -> str:
-    root = os.path.dirname(REPO)
-    if os.path.isdir(os.path.join(root, "webserver")):
-        return root
-    return os.path.join(WORKSPACE, "mybooks源码", "mybooks-latest")
+    # monorepo: desktop/tools -> repo root
+    return os.path.dirname(REPO)
 
 
 def _run(cmd, **kwargs):

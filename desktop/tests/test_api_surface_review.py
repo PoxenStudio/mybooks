@@ -20,7 +20,7 @@ from calibre.customize.ui import can_set_metadata  # noqa: E402
 from calibre.ebooks.metadata.book.base import Metadata  # noqa: E402
 from calibre.ebooks.metadata.meta import get_metadata, set_metadata  # noqa: E402
 
-_CALIBRE_BIN = os.environ.get("SHIM_CALIBRE_BIN", r"D:\download\calibre")
+_CALIBRE_BIN = os.environ.get("SHIM_CALIBRE_BIN", r"C:\Program Files\Calibre2")
 _BOOKS = os.environ.get("MYBOOKS_TEST_BOOKS") or os.path.join(_SPIKE, "fixture-books")
 _FIXTURE = os.path.join(_BOOKS, "到灯塔去.epub")
 _HAS_CALIBRE = os.path.isfile(os.path.join(_CALIBRE_BIN, "ebook-meta.exe"))

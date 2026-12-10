@@ -3,7 +3,7 @@
 
 环境门槛（缺则 skip）：
 - SPIKE_LIB_DIR 指向夹具库（默认 _spike-lib/library76 存在即跑）
-- 本机有 calibre bin（SHIM_CALIBRE_BIN / D:/download/calibre）
+- 本机有 calibre bin（SHIM_CALIBRE_BIN 或 C:/Program Files/Calibre2）
 """
 import os
 import sys

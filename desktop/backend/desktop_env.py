@@ -282,13 +282,8 @@ def resolve_layout(environ=None, frozen=None, executable=None,
     else:
         clone = _env(environ, "MYBOOKS_CLONE")
         if not clone:
-            root = os.path.dirname(repo_dir)
-            if os.path.isdir(os.path.join(root, "webserver")):
-                # monorepo: desktop/backend -> repo root
-                clone = root
-            else:
-                workspace = os.path.dirname(repo_dir)
-                clone = os.path.join(workspace, "mybooks源码", "mybooks-latest")
+            # monorepo: desktop/backend -> repo root
+            clone = os.path.dirname(repo_dir)
         runtime_root = _abspath(clone)
         if not os.path.isdir(os.path.join(runtime_root, "webserver")):
             raise BootstrapError("找不到 mybooks 代码（webserver/）：%r" % runtime_root)

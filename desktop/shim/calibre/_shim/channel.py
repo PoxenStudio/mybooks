@@ -62,9 +62,9 @@ def find_calibre_bin(explicit=None):
     env = os.environ.get("SHIM_CALIBRE_BIN")
     if env and os.path.isdir(env):
         return env
-    for cand in (r"D:\download\calibre", r"C:\Program Files\Calibre2"):
-        if os.path.isdir(cand):
-            return cand
+    default = r"C:\Program Files\Calibre2"
+    if os.path.isdir(default):
+        return default
     return "calibre-server"
 
 

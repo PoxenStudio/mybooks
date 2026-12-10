@@ -21,7 +21,6 @@ def _find_upstream_startup_status():
     candidates = [
         os.environ.get("MYBOOKS_CLONE"),
         os.path.dirname(REPO),
-        os.path.join(os.path.dirname(REPO), "mybooks源码", "mybooks-latest"),
         os.path.join(REPO, ".upstream", "mybooks"),
     ]
     for clone in candidates:

@@ -21,9 +21,6 @@ from PyInstaller.utils.hooks import (collect_data_files, collect_dynamic_libs,
                                      collect_submodules)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(SPEC)))  # desktop/
 _DEFAULT_CLONE = os.path.dirname(ROOT)
-if not os.path.isdir(os.path.join(_DEFAULT_CLONE, "webserver")):
-    _DEFAULT_CLONE = os.path.join(
-        os.path.dirname(ROOT), "mybooks源码", "mybooks-latest")
 CLONE = os.environ.get("MYBOOKS_CLONE") or _DEFAULT_CLONE
 SHIM = os.path.join(ROOT, "shim")
 FONT_DIR = os.path.join(ROOT, "backend", "fonts")

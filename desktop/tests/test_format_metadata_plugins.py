@@ -7,7 +7,7 @@ mybooks 的扫描版格式（cbz/djvu/uvz）走
 ebook-meta 子进程就能加载这些 MetadataReaderPlugin。本测试用合成 CBZ
 （ComicInfo.xml + 一页图片）验证标题/作者/系列/标签/封面全链路。
 
-依赖：本机 calibre bin（SHIM_CALIBRE_BIN / D:/download/calibre）+ 上游克隆的
+依赖：本机 calibre bin（SHIM_CALIBRE_BIN）+ 上游克隆的
 calibre/plugins 源码（MYBOOKS_CLONE 指向克隆根；缺失自动 skip）。
 """
 import io
@@ -23,12 +23,9 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORKSPACE = os.path.dirname(REPO)
 sys.path.insert(0, os.path.join(REPO, "shim"))
 
-_DEFAULT_CLONE = WORKSPACE if os.path.isdir(
-    os.path.join(WORKSPACE, "webserver")) else os.path.join(
-    WORKSPACE, "mybooks源码", "mybooks-latest")
-CLONE = os.environ.get("MYBOOKS_CLONE", _DEFAULT_CLONE)
+CLONE = os.environ.get("MYBOOKS_CLONE", WORKSPACE)
 PLUGIN_SRC = os.path.join(CLONE, "calibre", "plugins")
-CALIBRE_BIN = os.environ.get("SHIM_CALIBRE_BIN", r"D:\download\calibre")
+CALIBRE_BIN = os.environ.get("SHIM_CALIBRE_BIN", r"C:\Program Files\Calibre2")
 
 pytestmark = pytest.mark.skipif(
     not os.path.isfile(os.path.join(PLUGIN_SRC, "build.py"))

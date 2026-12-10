@@ -5,7 +5,7 @@ description = "MyBooks desktop shell (tray + backend supervisor)"
 authors = ["mybooks-desktop"]
 edition = "2021"
 rust-version = "1.77"
-license = "AGPL-3.0-only"
+license = "BSD-2-Clause"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
