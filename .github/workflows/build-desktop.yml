@@ -1,23 +1,22 @@
 name: build-desktop
 
-# Desktop builds follow the MyBooks version line: a v* tag (the same tag as the
-# server release) produces installers with the same version number. Windows uses
-# Inno Setup; macOS and Linux are packaged by desktop/tools/package_release.py
-# (.dmg / .deb / AppImage).
+# Desktop builds follow the MyBooks release: publishing a GitHub release (the
+# same release as the server) renders installers with the release's version and
+# attaches them back to that release. Windows uses Inno Setup; macOS and Linux
+# are packaged by desktop/tools/package_release.py (.dmg / .deb / AppImage).
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "安装包版本号（默认 0.0.0-dev.<run>）"
+        description: "安装包版本号（默认取当前 tag，否则 0.0.0-dev.<run>）"
         required: false
         default: ""
       myreader_ref:
         description: "MyReader tag/commit（默认最新 release）"
         required: false
         default: ""
-  push:
-    tags:
-      - "v*"
+  release:
+    types: [published]
 
 permissions:
   contents: write
@@ -67,6 +66,10 @@ jobs:
         shell: bash
         run: |
           version="${{ inputs.version }}"
+          release_tag="${{ github.event.release.tag_name }}"
+          if [ -z "$version" ] && [ -n "$release_tag" ]; then
+            version="${release_tag#v}"
+          fi
           if [ -z "$version" ]; then
             if [ "${{ github.ref_type }}" = "tag" ]; then
               version="${GITHUB_REF_NAME#v}"
@@ -294,15 +297,23 @@ jobs:
           if-no-files-found: error
 
       - name: Attach installer to MyBooks release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || github.ref_name }}
         run: |
-          tag="${{ github.ref_name }}"
-          gh release view "$tag" >/dev/null 2>&1 \
-            || gh release create "$tag" --title "MyBooks $tag" --prerelease --generate-notes \
-            || true
+          tag="$TAG"
+          if [ -z "$tag" ]; then
+            echo "release tag not resolved" >&2
+            exit 1
+          fi
+          # release 事件下 release 已存在，直接补传产物；手动/tag 触发时按需创建
+          if [ "${{ github.event_name }}" != "release" ]; then
+            gh release view "$tag" >/dev/null 2>&1 \
+              || gh release create "$tag" --title "MyBooks $tag" --prerelease --generate-notes \
+              || true
+          fi
           shopt -s nullglob
           files=(dist/installer/*.exe dist/installer/*.dmg dist/installer/*.deb dist/installer/*.AppImage)
           if [ ${#files[@]} -eq 0 ]; then
