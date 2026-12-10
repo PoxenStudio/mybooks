@@ -1350,6 +1350,7 @@
     "recommend_enable": "首頁 - 智慧推薦（關閉後為純隨機）",
     "recommend_use_crowd": "首頁 - 推薦參考其他使用者的閱讀和下載",
     "main_page_random_count": "首頁 - 隨機推薦圖書數量 (為 0 時隱藏)",
+    "homepage_booklist_count": "首頁 - 書單推薦數量 (1-12，置頂優先)",
     "index_page_type": "首頁類型",
     "index_page_type_index": "預設首頁",
     "index_page_type_all": "所有圖書",

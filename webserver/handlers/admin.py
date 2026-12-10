@@ -52,7 +52,12 @@ from webserver.services.email_import_lib import (
     normalize_ext_whitelist,
     split_host_port,
 )
-from webserver.base.homepage import get_homepage_config, normalize_homepage
+from webserver.base.homepage import (
+    HOMEPAGE_BOOKLIST_COUNT_DEFAULT,
+    get_homepage_booklist_count,
+    get_homepage_config,
+    normalize_homepage,
+)
 from webserver.base.sidebar import SIDEBAR_DEFAULT_ITEMS, SIDEBAR_ITEMS_MIGRATED_KEY, get_sidebar_items
 from webserver.base.trash_manager import TrashManager
 from webserver.version import VERSION
@@ -577,6 +582,9 @@ class AdminSettings(BaseHandler):
         # 陈旧缺项固化下来；标记已置位（管理员保存过设置页）则 stored 列表即权威，原样返回。
         # 只改返回给前端的副本，不回写 CONF，也不改写用户存的配置。
         settings["SIDEBAR_ITEMS"] = get_sidebar_items(CONF)
+        # 与保存时的夹紧保持一致：auto.py 手改成越界/脏值时，设置页回显的也是真正生效的值，
+        # 否则管理员看到 99 会以为已经存进去了（实际按 12 生效）。
+        settings["HOMEPAGE_BOOKLIST_COUNT"] = get_homepage_booklist_count(CONF)
         return {
             "err": "ok",
             "settings": settings,
@@ -637,6 +645,12 @@ class AdminSettings(BaseHandler):
         args.setdefault(
             "OPDS_ALLOW_ANONYMOUS", CONF.get("OPDS_ALLOW_ANONYMOUS", False)
         )
+        # 首页书单推荐数量：旧版设置页不带该键时保留当前值；脏值/越界统一夹到 1..12。
+        args.setdefault(
+            "HOMEPAGE_BOOKLIST_COUNT",
+            CONF.get("HOMEPAGE_BOOKLIST_COUNT", HOMEPAGE_BOOKLIST_COUNT_DEFAULT),
+        )
+        args["HOMEPAGE_BOOKLIST_COUNT"] = get_homepage_booklist_count(args)
         # 逐项新用户默认权限：兼容只认旧粗粒度开关的旧版设置页/脚本。
         # 旧页签升级后会带着新后端 GET 回显的逐项键一起保存，因此不能只看
         # 「payload 里有没有新键」：只有旧开关相对当前配置发生变化才翻译，
@@ -824,7 +838,21 @@ class AdminSettings(BaseHandler):
         # save_extra_settings 内 CONF.update(args) 更新内存、args.dumpfile() 落盘，
         # 之后每次普通保存都会重申 True，前端 payload 无论带什么都不可能把它抹回假。
         args[SIDEBAR_ITEMS_MIGRATED_KEY] = True
+        previous_booklist_count = CONF.get(
+            "HOMEPAGE_BOOKLIST_COUNT", HOMEPAGE_BOOKLIST_COUNT_DEFAULT
+        )
         result = SettingsSaver().save_extra_settings(args)
+        if result.get("err") == "ok":
+            # autoreload 的「需要重启」分支只返回 msg，不返回完整 CONF；前端仍需要
+            # 夹紧后的数量回显（否则超范围提交值会一直停在表单里）。
+            if "rsp" not in result:
+                result["rsp"] = {
+                    "HOMEPAGE_BOOKLIST_COUNT": get_homepage_booklist_count(CONF)
+                }
+        else:
+            # save_extra_settings 在写盘前就更新了 CONF；写盘失败只回滚本 PR 新增的键，
+            # 避免首页在重启前使用一个并未持久化的数量。
+            CONF["HOMEPAGE_BOOKLIST_COUNT"] = previous_booklist_count
         perf.apply_logging()
         return result
 

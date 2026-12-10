@@ -14,6 +14,7 @@ import tornado.escape
 
 from webserver import loader
 from webserver.base import modules as feature_modules
+from webserver.base.homepage import get_homepage_booklist_count
 from webserver.handlers.base import BaseHandler, auth, is_admin, js
 from webserver.i18n import _
 from webserver.models import BookList
@@ -156,7 +157,9 @@ class BookListHomepageHandler(feature_modules.ModuleGateMixin, BaseHandler, Book
         if not CONF.get("ENABLE_HOMEPAGE_BOOKLISTS", True):
             return {"err": "ok", "booklists": []}
         viewer_id = self.current_user.id if self.current_user else None
-        rows = BookListService.list_for_homepage(self.sqlite_session, viewer_id, limit=2)
+        rows = BookListService.list_for_homepage(
+            self.sqlite_session, viewer_id, limit=get_homepage_booklist_count(CONF)
+        )
         return {"err": "ok", "booklists": self._serialize_many(rows, viewer_id=viewer_id)}
 
 

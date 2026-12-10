@@ -2106,6 +2106,17 @@ export default {
                   value: v,
                 })),
               },
+              {
+                icon: "mdi-format-list-bulleted-square",
+                key: "HOMEPAGE_BOOKLIST_COUNT",
+                label: "settings.homepage_booklist_count",
+                type: "select",
+                items: Array.from({ length: 12 }, (_, i) => ({
+                  text: String(i + 1),
+                  value: i + 1,
+                })),
+                module: "shared_reading",
+              },
               { icon: "mdi-auto-fix", key: "RECOMMEND_ENABLE", label: "settings.recommend_enable", type: "checkbox", module: "shared_reading" },
               { icon: "mdi-account-group-outline", key: "RECOMMEND_USE_CROWD", label: "settings.recommend_use_crowd", type: "checkbox", module: "shared_reading" },
               {
@@ -4028,6 +4039,15 @@ export default {
         payload["site_timezone"] = "auto";
       }
 
+      // 首页书单数量：本页没改过就不提交，避免旧标签页用加载时的旧值覆盖
+      // 另一个标签页刚保存的新值（服务端 setdefault 会保留当前配置）。
+      if (
+        JSON.stringify(this.settings["HOMEPAGE_BOOKLIST_COUNT"]) ===
+        JSON.stringify(this.snapshot["HOMEPAGE_BOOKLIST_COUNT"])
+      ) {
+        delete payload["HOMEPAGE_BOOKLIST_COUNT"];
+      }
+
       // 快照取提交时刻的值：保存期间的新编辑不会被视为已持久化
       const savedSnapshot = JSON.parse(JSON.stringify(payload));
       const savedNav = JSON.parse(JSON.stringify(this.bookNavList));
@@ -4071,6 +4091,28 @@ export default {
             savedSnapshot[key] = serverSettings[key];
           }
         });
+        // 首页书单数量由服务端夹到 1..12：回写确认值并记入快照，避免页面停在
+        // 未生效的输入（例如旧缓存页提交了 99）。请求期间改过则保留用户新值。
+        if ("HOMEPAGE_BOOKLIST_COUNT" in serverSettings) {
+          // 本页没改过时 payload 不提交该键（见 saveSettings），比较基准回退到
+          // 加载/上次保存值；请求期间的新编辑不会被旧响应覆盖。
+          const countBase =
+            "HOMEPAGE_BOOKLIST_COUNT" in payload
+              ? payload["HOMEPAGE_BOOKLIST_COUNT"]
+              : this.snapshot["HOMEPAGE_BOOKLIST_COUNT"];
+          if (
+            JSON.stringify(this.settings["HOMEPAGE_BOOKLIST_COUNT"]) ===
+            JSON.stringify(countBase)
+          ) {
+            this.$set(
+              this.settings,
+              "HOMEPAGE_BOOKLIST_COUNT",
+              serverSettings["HOMEPAGE_BOOKLIST_COUNT"]
+            );
+          }
+          savedSnapshot["HOMEPAGE_BOOKLIST_COUNT"] =
+            serverSettings["HOMEPAGE_BOOKLIST_COUNT"];
+        }
         this.$store.commit("refresh_sys");
         // 服务端确认后才把规范化结果落到本地状态与 localStorage；
         // 请求期间的新编辑不覆盖，留给 saveQueued 的下一轮保存。

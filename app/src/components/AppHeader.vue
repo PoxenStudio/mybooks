@@ -659,8 +659,12 @@ export default {
                     color: "teal",
                     groups: [
                         { icon: "mdi-account-eye-outline", href: "/booklists/publics", text: "appHeader.publicBooklists", color: "blue darken-1" },
-                        { icon: "mdi-heart-multiple", href: "/booklists/liked", text: "appHeader.likedBooklists", color: "red" },
-                        { icon: "mdi-format-list-bulleted-square", href: "/booklists/mylists", text: "appHeader.myBooklists", color: "orange"}
+                        // 站点未开启「必须登录」时，公开书单对游客开放（/api/booklists/public 无 @auth）；
+                        // 收藏/我的书单需要登录，游客只保留公开书单入口，避免点进去被弹回登录页。
+                        ...(this.user.is_login ? [
+                            { icon: "mdi-heart-multiple", href: "/booklists/liked", text: "appHeader.likedBooklists", color: "red" },
+                            { icon: "mdi-format-list-bulleted-square", href: "/booklists/mylists", text: "appHeader.myBooklists", color: "orange"}
+                        ] : []),
                     ],
                 }
             ];
@@ -714,7 +718,8 @@ export default {
                 .concat(this.user.is_login ? userLinks : [])
                 .concat(this.user.is_admin ? adminLinks : [])
                 .concat(this.user.is_login ? readingLinks : [])
-                .concat(this.user.is_login && this.moduleOn("shared_reading") && showItem("booklists") ? booklistLinks: [])
+                // REQUIRE_LOGIN 下游客访问公开书单页会被登录闸弹回登录页，不渲染这个死入口。
+                .concat(this.moduleOn("shared_reading") && showItem("booklists") && (this.user.is_login || this.sys.allow.require_login !== true) ? booklistLinks: [])
                 .concat(navLinks)
                 .concat(this.moduleOn("community") && this.sys.allow.user_memos ? memoLink : [])
                 .concat(this.moduleOn("shared_reading") && showItem("friends") && this.sys.friends.length > 0 ? friendLinks : [])

@@ -23,6 +23,35 @@ MAX_VALUE_LEN = 200
 
 CUSTOM_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 
+# 首页「书单推荐」最多返回几个书单：置顶优先，其余按点赞/公共补齐。
+HOMEPAGE_BOOKLIST_COUNT_KEY = "HOMEPAGE_BOOKLIST_COUNT"
+HOMEPAGE_BOOKLIST_COUNT_DEFAULT = 2
+HOMEPAGE_BOOKLIST_COUNT_MAX = 12
+
+
+def get_homepage_booklist_count(settings=None):
+    """读取并夹紧首页书单推荐数量（1..12）。
+
+    不可解析的字符串/None/非有限浮点（inf/nan）/小数（2.9）等脏值退回默认 2；
+    bool 不是有意义的数量，同样走默认值。数字字符串（"5"）按 5 处理。返回 int，
+    调用方不需要再做类型判断。
+    """
+    if settings is None:
+        from webserver import loader
+
+        settings = loader.get_settings()
+    raw = settings.get(HOMEPAGE_BOOKLIST_COUNT_KEY, HOMEPAGE_BOOKLIST_COUNT_DEFAULT)
+    if isinstance(raw, bool):
+        return HOMEPAGE_BOOKLIST_COUNT_DEFAULT
+    # 有限非整数浮点（2.9）不做静默截断，按脏值回默认；inf/nan 的 is_integer() 也是 False。
+    if isinstance(raw, float) and not raw.is_integer():
+        return HOMEPAGE_BOOKLIST_COUNT_DEFAULT
+    try:
+        value = int(raw)
+    except (TypeError, ValueError, OverflowError):
+        return HOMEPAGE_BOOKLIST_COUNT_DEFAULT
+    return max(1, min(HOMEPAGE_BOOKLIST_COUNT_MAX, value))
+
 
 def default_homepage():
     return {

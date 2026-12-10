@@ -92,18 +92,20 @@ class BookListService:
         return rows, total
 
     @classmethod
-    def list_liked(cls, db, reader_id: int) -> List[BookList]:
-        return (
+    def list_liked(cls, db, reader_id: int, public_only: bool = False) -> List[BookList]:
+        query = (
             db.query(BookList)
             .join(BookListLike, BookListLike.booklist_id == BookList.id)
             .filter(BookListLike.reader_id == reader_id)
-            .order_by(BookListLike.create_time.desc())
-            .all()
         )
+        if public_only:
+            # 首页是公开推荐位：点赞后书单被改为私有，不应继续出现在首页响应里。
+            query = query.filter(BookList.is_public.is_(True))
+        return query.order_by(BookListLike.create_time.desc()).all()
 
     @classmethod
     def list_for_homepage(cls, db, reader_id: Optional[int], limit: int = 2) -> List[BookList]:
-        """首页"书单推荐"挑选规则：置顶 > 我点赞的（未登录跳过） > 其余公共书单，去重，取满 limit 个即止。见方案第六节。"""
+        """首页"书单推荐"挑选规则：置顶 > 我点赞的公开书单（未登录跳过） > 其余公共书单，去重，取满 limit 个即止。见方案第六节。"""
         result: List[BookList] = []
         seen = set()
 
@@ -120,12 +122,13 @@ class BookListService:
             db.query(BookList)
             .filter(BookList.is_public.is_(True), BookList.is_sticky.is_(True))
             .order_by(BookList.sticky_order.asc(), BookList.update_time.desc())
+            .limit(limit)
             .all()
         )
         _add(sticky_rows)
 
         if len(result) < limit and reader_id:
-            _add(cls.list_liked(db, reader_id))
+            _add(cls.list_liked(db, reader_id, public_only=True))
 
         if len(result) < limit:
             public_rows, _ = cls.list_public(db, page=1, page_size=limit + len(seen))

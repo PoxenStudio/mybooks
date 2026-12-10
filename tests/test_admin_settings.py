@@ -58,6 +58,65 @@ class TestAdminSettingsPost(unittest.TestCase):
         self.assertTrue(saved["ENABLE_GUEST_DOWNLOAD_QUOTA"])
         self.assertEqual(3, saved["GUEST_DOWNLOAD_QUOTA"])
 
+    def test_homepage_booklist_count_clamped(self):
+        rsp, saved = self.post({"HOMEPAGE_BOOKLIST_COUNT": 99})
+        self.assertEqual("ok", rsp["err"])
+        self.assertEqual(12, saved["HOMEPAGE_BOOKLIST_COUNT"])
+
+        # 旧缓存页/脚本传空串、null 或 bool 都按默认 2 处理
+        for empty in ("", None, True):
+            rsp, saved = self.post({"HOMEPAGE_BOOKLIST_COUNT": empty})
+            self.assertEqual("ok", rsp["err"])
+            self.assertEqual(2, saved["HOMEPAGE_BOOKLIST_COUNT"])
+
+        rsp, saved = self.post({"HOMEPAGE_BOOKLIST_COUNT": "oops"})
+        self.assertEqual("ok", rsp["err"])
+        self.assertEqual(2, saved["HOMEPAGE_BOOKLIST_COUNT"])
+
+        rsp, saved = self.post({"HOMEPAGE_BOOKLIST_COUNT": "5"})
+        self.assertEqual("ok", rsp["err"])
+        self.assertEqual(5, saved["HOMEPAGE_BOOKLIST_COUNT"])
+
+    def test_failed_save_rolls_back_booklist_count(self):
+        """写盘失败时 CONF 里的数量必须回滚，避免首页使用未持久化的值。"""
+        handler = FakeHandler({"HOMEPAGE_BOOKLIST_COUNT": 9})
+
+        def fake_save(self, args):
+            # 模拟 save_extra_settings 先更新 CONF、随后写盘失败
+            admin_module.CONF["HOMEPAGE_BOOKLIST_COUNT"] = 9
+            return {"err": "file.permission", "msg": "x"}
+
+        with mock.patch.dict(
+            admin_module.CONF, {"HOMEPAGE_BOOKLIST_COUNT": 2}, clear=False
+        ), mock.patch.object(
+            admin_module.SettingsSaver, "save_extra_settings", fake_save
+        ):
+            asyncio.run(AdminSettings.post(handler))
+            # 必须在 patch 块内断言，否则 patch 退出时会把 CONF 恢复成入场快照，
+            # 断言看到的是环境默认值而不是 handler 回滚结果（会变成假绿）。
+            self.assertEqual(2, admin_module.CONF["HOMEPAGE_BOOKLIST_COUNT"])
+
+        self.assertEqual("file.permission", handler.written["err"])
+
+    def test_restart_save_response_includes_normalized_count(self):
+        """需要重启的保存分支没有完整 rsp，也要回传夹紧后的数量供设置页回显。"""
+        handler = FakeHandler({"HOMEPAGE_BOOKLIST_COUNT": 99})
+
+        def fake_save(self, args):
+            # 模拟 save_extra_settings 已把（可能未夹紧的）值写进 CONF
+            admin_module.CONF["HOMEPAGE_BOOKLIST_COUNT"] = 99
+            return {"err": "ok", "msg": "need restart"}
+
+        with mock.patch.dict(
+            admin_module.CONF, {"HOMEPAGE_BOOKLIST_COUNT": 2}, clear=False
+        ), mock.patch.object(
+            admin_module.SettingsSaver, "save_extra_settings", fake_save
+        ):
+            asyncio.run(AdminSettings.post(handler))
+
+        self.assertEqual("ok", handler.written["err"])
+        self.assertEqual(12, handler.written["rsp"]["HOMEPAGE_BOOKLIST_COUNT"])
+
     def test_site_url_normalized(self):
         """尾部斜杠必须剥掉，否则前端会拼出 https://host//s/<token>。"""
         rsp, saved = self.post({"SITE_URL": "https://books.example.com//"})
@@ -384,6 +443,16 @@ class TestAdminSettingsGet(unittest.TestCase):
             rsp["settings"]["HOMEPAGE_CONFIG"]["hidden"],
             ["index.booklistRecommendation"],
         )
+
+    def test_booklist_count_echoes_effective_value(self):
+        """设置页要显示真正生效的夹紧值，而不是 auto.py 里的越界/脏值。"""
+        rsp = self.get({"HOMEPAGE_BOOKLIST_COUNT": 99})
+        self.assertEqual("ok", rsp["err"])
+        self.assertEqual(12, rsp["settings"]["HOMEPAGE_BOOKLIST_COUNT"])
+
+        rsp = self.get({"HOMEPAGE_BOOKLIST_COUNT": None})
+        self.assertEqual("ok", rsp["err"])
+        self.assertEqual(2, rsp["settings"]["HOMEPAGE_BOOKLIST_COUNT"])
 
 
 if __name__ == "__main__":
