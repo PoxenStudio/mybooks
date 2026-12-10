@@ -4,6 +4,7 @@
 import os
 import logging
 import shlex
+import threading
 import traceback
 
 from webserver.i18n import _
@@ -33,6 +34,9 @@ CONVERT_RULES = {
 }
 
 CONF = loader.get_settings()
+# ConverterService 是 AsyncService 单例；错误详情必须按线程隔离，避免并发
+# 转换时 A 的 stderr 被 B 清空/覆盖。self.last_convert_error 仅作兼容/诊断。
+_CONVERT_ERRORS = threading.local()
 
 
 def normalize_book_format(fmt):
@@ -105,6 +109,12 @@ class ConverterService(AsyncService):
         """convert book, and block, and wait"""
         new_fmt = self.get_fmt(new_path)
 
+        def set_error(message):
+            _CONVERT_ERRORS.value = message
+            self.last_convert_error = message
+
+        set_error("")
+
         args = [EBOOK_CONVERT_CMD, old_path, new_path]
         args += ["--book-producer", "PoxenStudio/MyBooks(https://mybooks.top)"]
         if new_fmt == "epub":
@@ -143,7 +153,8 @@ class ConverterService(AsyncService):
             logging.warning("Failed to get convert timeout from config: %s", e)
             timeout = DEFAULT_CONVERT_TIMEOUT
 
-        with open(log_path, "w") as log:
+        timeout_sec = timeout / 1000.0
+        with open(log_path, "w", encoding="utf-8", errors="replace") as log:
             cmd = " ".join(shell_quote_for_log(v) for v in args)
             logging.info("CMD: %s" % cmd)
             env = os.environ.copy()
@@ -151,11 +162,37 @@ class ConverterService(AsyncService):
             env["XDG_RUNTIME_DIR"] = "/tmp/runtime-ubuntu"
             p = subprocess.Popen(args, stdout=log, stderr=subprocess.PIPE, env=env)
             try:
-                _, stde = p.communicate(timeout=timeout)
-                logging.info("ebook-convert finish: %s, err: %s" % (new_path, bytes.decode(stde)))
+                _, stde = p.communicate(timeout=timeout_sec)
+                stde_text = (stde or b"").decode("utf-8", "replace")
+                logging.info("ebook-convert finish: %s, rc=%s, err: %s" % (
+                    new_path, p.returncode, stde_text))
+                if stde_text.strip():
+                    try:
+                        log.write("\n[stderr]\n" + stde_text)
+                    except Exception:
+                        logging.warning(
+                            "failed to write stderr to progress log", exc_info=True)
+                if p.returncode != 0:
+                    message = (
+                        "ebook-convert 退出码 %s：%s" % (
+                            p.returncode, stde_text.strip()[-2000:]))
+                    set_error(message)
+                    logging.error(message)
+                    return False
+                if not os.path.isfile(new_path) or os.path.getsize(new_path) <= 0:
+                    message = "ebook-convert 未生成输出文件：%s" % new_path
+                    set_error(message)
+                    logging.error(message)
+                    return False
             except subprocess.TimeoutExpired:
                 logging.info("ebook-convert timeout: %s" % new_path)
+                set_error(
+                    "ebook-convert 超时（%s ms）：%s" % (timeout, new_path))
                 p.kill()
+                try:
+                    p.wait(timeout=10)
+                except Exception:
+                    pass
                 return False
             return True
 
@@ -206,12 +243,29 @@ class ConverterService(AsyncService):
             title = title[0:19] + "..."
         service_item = f"[{book['id']}]{title}"
         task = BackgroundService().add_task(BackgroundTask.SERVICE_TYPE_CONVERT, service_item, book_id=book["id"])
-        ok = ConverterService().do_ebook_convert(fpath, new_path, progress_file)
+        service = ConverterService()
+        try:
+            if os.path.exists(new_path):
+                os.remove(new_path)
+        except OSError:
+            pass
+        try:
+            ok = service.do_ebook_convert(fpath, new_path, progress_file)
+        except Exception as exc:
+            logging.exception("[CONVERT] ebook-convert raised an exception")
+            ok = False
+            _CONVERT_ERRORS.value = "转换异常：%s" % exc
+            service.last_convert_error = _CONVERT_ERRORS.value
+        error = getattr(_CONVERT_ERRORS, "value", "") or getattr(service, "last_convert_error", "") or "未知错误"
         if task:
-            logging.info(f"[CONVERT] complete the task {task.id}, book:{title}")
-            BackgroundService().complete_task(task.id)
+            if ok:
+                logging.info(f"[CONVERT] complete the task {task.id}, book:{title}")
+                BackgroundService().complete_task(task.id)
+            else:
+                logging.info(f"[CONVERT] fail the task {task.id}, book:{title}")
+                BackgroundService().complete_task(task.id, error_message=error)
         if not ok:
-            self.add_msg(user_id, "danger", "[%s]文件格式转换失败！请在设置中调整转换超时时间后重试" % service_item)
+            self.add_msg(user_id, "danger", "[%s]文件格式转换失败：%s" % (service_item, error[-500:]))
             return
 
         with open(new_path, "rb") as f:
