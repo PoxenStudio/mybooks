@@ -99,8 +99,15 @@ jobs:
               py=python3.13
               ;;
             macos)
-              brew install python@3.13
-              py="$(brew --prefix python@3.13)/bin/python3.13"
+              brew install python@3.13 || true
+              py="$(brew --prefix python@3.13 2>/dev/null)/bin/python3.13"
+              if [ ! -x "$py" ]; then
+                py=$(command -v python3.13 || true)
+              fi
+              if [ -z "$py" ]; then
+                echo "python 3.13 not found" >&2
+                exit 1
+              fi
               ;;
             windows)
               for candidate in /c/hostedtoolcache/windows/Python/3.13.*/x64/python.exe \
@@ -135,6 +142,9 @@ jobs:
         run: |
           python -V
           python -m pip install --upgrade pip
+          if [ "${{ matrix.platform }}" = "macos" ] && [ "${{ matrix.arch }}" = "x64" ]; then
+            python -m pip install "PyMuPDF==1.28.2"
+          fi
           python -m pip install -r requirements.txt -r desktop/requirements-desktop.txt
           python -m pip install ./third-party/edge-tts
           python -m pip install "pyinstaller>=6.10"
