@@ -1,4 +1,4 @@
-name: build-desktop
+name: Build Desktop App
 
 # Desktop builds follow the MyBooks release: publishing a GitHub release (the
 # same release as the server) renders installers with the release's version and
