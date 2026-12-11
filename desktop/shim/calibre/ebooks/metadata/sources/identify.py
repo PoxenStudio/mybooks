@@ -11,12 +11,9 @@ from .base import create_log
 
 
 def _fetch_bin():
-    import os
+    from ..._shim.channel import calibre_exe, find_calibre_bin
 
-    from ..._shim.channel import find_calibre_bin
-
-    p = os.path.join(find_calibre_bin(), "fetch-ebook-metadata.exe")
-    return p if os.path.exists(p) else "fetch-ebook-metadata"
+    return calibre_exe(find_calibre_bin(), "fetch-ebook-metadata")
 
 
 def identify(log=None, abort=None, result=None, title=None, authors=None,

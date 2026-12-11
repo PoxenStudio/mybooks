@@ -91,8 +91,11 @@ def main(argv=None) -> int:
                 raise SystemExit("MyReader 静态产物含 stale swe-worker：%s" %
                                  os.path.join(dirpath, name))
     calibre_dir = os.path.join(vendor, "calibre")
-    if not _find_file(calibre_dir, CALIBRE_NAMES):
-        raise SystemExit("缺少 calibre：%s" % calibre_dir)
+    calibre_bin = os.path.join(calibre_dir, "Contents", "MacOS")
+    if not os.path.isdir(calibre_bin):
+        calibre_bin = calibre_dir
+    if not _find_file(calibre_bin, CALIBRE_NAMES):
+        raise SystemExit("缺少 calibre：%s" % calibre_bin)
     ffmpeg_dir = os.path.join(vendor, "ffmpeg")
     if not _find_file(ffmpeg_dir, FFMPEG_NAMES):
         raise SystemExit("缺少 ffmpeg：%s" % ffmpeg_dir)

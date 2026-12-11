@@ -12,13 +12,21 @@
 #   powershell ... -CalibreVersion 7.6.0 -Stage dist/vendor
 param(
     [string]$Stage = "",
-    [string]$CalibreVersion = "7.6.0"
+    [string]$CalibreVersion = "7.6.0",
+    [string]$FfmpegVersion = "9.1"
 )
 
 $ErrorActionPreference = "Stop"
 $Repo = Split-Path -Parent $PSScriptRoot
 if (-not $Stage) { $Stage = Join-Path $Repo "dist\vendor" }
 $Stage = [System.IO.Path]::GetFullPath($Stage)
+$MirrorBase = if ($env:VENDOR_MIRROR_BASE) { $env:VENDOR_MIRROR_BASE } else {
+    "https://github.com/PoxenStudio/vendor-binaries/releases/download"
+}
+$Sha256 = @{
+    "calibre-portable-installer-7.6.0.exe" = "37b18ea02e84f3642f7d0d4020d4a43e89a316247831fd8af005fd469894b30d"
+    "ffmpeg-9.1-essentials_build.zip" = "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd"
+}
 $Work = Join-Path $env:TEMP ("mybooks-vendor-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Force -Path $Work | Out-Null
 New-Item -ItemType Directory -Force -Path $Stage | Out-Null
@@ -27,14 +35,51 @@ New-Item -ItemType Directory -Force -Path (Join-Path $Stage "ffmpeg") | Out-Null
 New-Item -ItemType Directory -Force -Path (Join-Path $Stage "webview2") | Out-Null
 New-Item -ItemType Directory -Force -Path (Join-Path $Stage "licenses") | Out-Null
 
-function Get-File([string]$Url, [string]$OutFile) {
+function Test-Sha256([string]$Path) {
+    $name = Split-Path -Leaf $Path
+    $expected = $Sha256[$name]
+    if (-not $expected) {
+        Write-Host "[vendor] no pinned sha256 for $name, skip verify"
+        return $true
+    }
+    $actual = (Get-FileHash $Path -Algorithm SHA256).Hash.ToLower()
+    if ($actual -ne $expected.ToLower()) {
+        Write-Host "[vendor] sha256 mismatch: $name (expected=$expected actual=$actual)"
+        return $false
+    }
+    Write-Host "[vendor] sha256 ok: $name"
+    return $true
+}
+
+function Get-FileOnce([string]$Url, [string]$OutFile) {
+    Remove-Item $OutFile -Force -ErrorAction SilentlyContinue
     Write-Host "[vendor] download $Url"
     # curl.exe 在 Windows 10+ 自带，重定向/断点行为比 Invoke-WebRequest 稳
-    & curl.exe -L --fail --retry 3 --retry-delay 2 -o $OutFile $Url
+    & curl.exe -L --fail --connect-timeout 30 --max-time 900 -o $OutFile $Url
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path $OutFile) -or (Get-Item $OutFile).Length -le 0) {
         Remove-Item $OutFile -Force -ErrorAction SilentlyContinue
-        throw "下载失败：$Url"
+        Write-Host "[vendor] download failed (exit=$LASTEXITCODE): $Url"
+        return $false
     }
+    if (-not (Test-Sha256 $OutFile)) {
+        Remove-Item $OutFile -Force -ErrorAction SilentlyContinue
+        return $false
+    }
+    return $true
+}
+
+function Get-File([string[]]$Urls, [string]$OutFile) {
+    $delays = @(5, 15, 30)
+    for ($attempt = 0; $attempt -lt $delays.Count; $attempt++) {
+        foreach ($url in $Urls) {
+            if (Get-FileOnce $url $OutFile) { return }
+        }
+        if ($attempt -lt $delays.Count - 1) {
+            Write-Host "[vendor] all urls failed, retry in $($delays[$attempt])s"
+            Start-Sleep -Seconds $delays[$attempt]
+        }
+    }
+    throw "下载失败：$($Urls -join ', ')"
 }
 
 # ---------------- calibre portable ----------------
@@ -42,8 +87,12 @@ function Get-File([string]$Url, [string]$OutFile) {
 # （没有 /S 开关；给了目标目录就是 automated 模式，不弹 UI）。而且它要求
 # "<目标>\Calibre Portable" 全路径 < 59 字符，所以目标目录必须短（不能用
 # 长长的 %TEMP% 路径）。
-$calibreExe = Join-Path $Work "calibre-portable-installer.exe"
-Get-File "https://download.calibre-ebook.com/$CalibreVersion/calibre-portable-installer-$CalibreVersion.exe" $calibreExe
+$calibreExe = Join-Path $Work "calibre-portable-installer-$CalibreVersion.exe"
+Get-File @(
+    "$MirrorBase/calibre-$CalibreVersion/calibre-portable-installer-$CalibreVersion.exe",
+    "https://download.calibre-ebook.com/$CalibreVersion/calibre-portable-installer-$CalibreVersion.exe"
+) $calibreExe
+$calibreHash = (Get-FileHash $calibreExe -Algorithm SHA256).Hash.ToLower()
 $extractDir = Join-Path $env:SystemDrive "mb-calibre-portable"
 if (Test-Path $extractDir) { Remove-Item -Recurse -Force $extractDir }
 New-Item -ItemType Directory -Force -Path $extractDir | Out-Null
@@ -66,8 +115,15 @@ foreach ($name in @("COPYRIGHT", "LICENSE", "LICENSE.txt", "COPYING")) {
 Remove-Item -Recurse -Force $extractDir -ErrorAction SilentlyContinue
 
 # ---------------- ffmpeg ----------------
-$ffzip = Join-Path $Work "ffmpeg.zip"
-Get-File "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" $ffzip
+$ffAsset = "ffmpeg-$FfmpegVersion-essentials_build.zip"
+$ffzip = Join-Path $Work $ffAsset
+$ffUrls = @(
+    "$MirrorBase/ffmpeg-$FfmpegVersion/$ffAsset",
+    "https://github.com/GyanD/codexffmpeg/releases/download/$FfmpegVersion/$ffAsset",
+    "https://www.gyan.dev/ffmpeg/builds/packages/$ffAsset"
+)
+Get-File $ffUrls $ffzip
+$ffHash = (Get-FileHash $ffzip -Algorithm SHA256).Hash
 $ffDir = Join-Path $Work "ffmpeg"
 Expand-Archive -Path $ffzip -DestinationPath $ffDir -Force
 $ff = Get-ChildItem -Path $ffDir -Recurse -Filter "ffmpeg.exe" | Select-Object -First 1
@@ -86,7 +142,7 @@ if ($ffLicense) { Copy-Item $ffLicense.FullName (Join-Path $Stage "licenses\FFMP
 # 由 Inno 在 PrepareToInstall 里检测并静默运行这个 bootstrapper（约 1.9 MB，
 # 仅缺 Runtime 的机器需要联网）。官方固定 fwlink；下载后校验微软签名。
 $wv2Tmp = Join-Path $Work "MicrosoftEdgeWebview2Setup.exe"
-Get-File "https://go.microsoft.com/fwlink/p/?LinkId=2124703" $wv2Tmp
+Get-File @("https://go.microsoft.com/fwlink/p/?LinkId=2124703") $wv2Tmp
 $sig = Get-AuthenticodeSignature $wv2Tmp
 if ($sig.Status -ne "Valid" -or -not $sig.SignerCertificate -or $sig.SignerCertificate.Subject -notmatch 'CN=Microsoft Corporation') {
     Remove-Item $wv2Tmp -Force -ErrorAction SilentlyContinue
@@ -106,18 +162,23 @@ $gplLocal = Join-Path $PSScriptRoot "licenses\GPL-3.0.txt"
 if (Test-Path $gplLocal) {
     Copy-Item $gplLocal (Join-Path $Stage "licenses\GPL-3.0.txt") -Force
 } else {
-    Get-File "https://www.gnu.org/licenses/gpl-3.0.txt" (Join-Path $Stage "licenses\GPL-3.0.txt")
+    Get-File @("https://www.gnu.org/licenses/gpl-3.0.txt") (Join-Path $Stage "licenses\GPL-3.0.txt")
 }
 
 # ---------------- 来源说明 ----------------
 @"
 calibre $CalibreVersion (portable, unmodified)
   binary:  https://download.calibre-ebook.com/$CalibreVersion/calibre-portable-installer-$CalibreVersion.exe
+  mirror:  $MirrorBase/calibre-$CalibreVersion/calibre-portable-installer-$CalibreVersion.exe
+  sha256:  $calibreHash
   source:  https://github.com/kovidgoyal/calibre/tree/v$CalibreVersion
   license: GPL-3.0 (see GPL-3.0.txt); bundled as a separate program, unmodified.
 
 FFmpeg (gyan.dev essentials build, GPL)
-  binary:  https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip
+  binary:  https://github.com/GyanD/codexffmpeg/releases/download/$FfmpegVersion/ffmpeg-$FfmpegVersion-essentials_build.zip
+  mirror:  https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-$FfmpegVersion-essentials_build.zip
+  version: $FfmpegVersion
+  sha256:  $ffHash
   source:  https://www.gyan.dev/ffmpeg/builds/#git-master-builds (build scripts/links)
   license: GPL-3.0-or-later (see FFMPEG-* license files); invoked as a separate
            executable for WMA -> MP3 conversion.

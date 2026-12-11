@@ -130,7 +130,8 @@ except Exception:  # pragma: no cover - 依赖环境
 
 
 def _norm(path):
-    return os.path.normcase(os.path.abspath(path))
+    # macOS 的 FSEvents 回报 /private/var/... 真实路径，watch 注册的是 /var/... 符号链接路径
+    return os.path.normcase(os.path.realpath(path))
 
 
 def _is_within(path, root):
