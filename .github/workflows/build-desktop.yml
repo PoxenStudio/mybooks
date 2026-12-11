@@ -1,4 +1,4 @@
-name: build-desktop
+name: Build Desktop App
 
 # Desktop builds follow the MyBooks release: publishing a GitHub release (the
 # same release as the server) renders installers with the release's version and
@@ -12,7 +12,7 @@ on:
         required: false
         default: ""
       myreader_ref:
-        description: "MyReader tag/commit（默认最新 release）"
+        description: "MyReader 分支/tag/commit（默认最新 release）"
         required: false
         default: ""
   release:
@@ -34,32 +34,74 @@ jobs:
           - os: windows-latest
             platform: windows
             arch: x64
-            pnpm_store: ~/AppData/Local/pnpm/store
           - os: macos-latest
             platform: macos
             arch: arm64
-            pnpm_store: ~/Library/pnpm/store
           - os: macos-15-intel
             platform: macos
             arch: x64
-            pnpm_store: ~/Library/pnpm/store
           - os: ubuntu-22.04
             platform: linux
             arch: x64
-            pnpm_store: ~/.local/share/pnpm/store
     runs-on: ${{ matrix.os }}
     timeout-minutes: 180
     env:
       PYTHONUTF8: "1"
     steps:
       - name: Checkout MyBooks
-        uses: actions/checkout@v4
-        with:
-          submodules: false
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q .
+          git config --global url."https://x-access-token:${TOKEN}@github.com/".insteadOf "https://github.com/"
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --depth 1 origin "${{ github.ref_name }}"
+          git checkout -q --detach FETCH_HEAD
 
       - name: Init audio submodules
         shell: bash
-        run: git submodule update --init third-party/edge-tts webserver/epub_to_audio
+        run: git submodule update --init --depth 1 third-party/edge-tts webserver/epub_to_audio
+
+      - name: Setup Python 3.13
+        shell: bash
+        run: |
+          case "${{ matrix.platform }}" in
+            linux)
+              sudo add-apt-repository -y ppa:deadsnakes/ppa
+              sudo apt-get update
+              sudo apt-get install -y python3.13 python3.13-venv
+              py=python3.13
+              ;;
+            macos)
+              brew install python@3.13
+              py="$(brew --prefix python@3.13)/bin/python3.13"
+              ;;
+            windows)
+              choco install python313 --no-progress -y
+              py=$(ls /c/Python313/python.exe "/c/Program Files/Python313/python.exe" 2>/dev/null | head -1)
+              if [ -z "$py" ]; then
+                echo "python 3.13 not found after choco install" >&2
+                exit 1
+              fi
+              ;;
+          esac
+          "$py" -V
+          "$py" -m venv .venv
+          if [ -d .venv/Scripts ]; then
+            echo "$(cygpath -w "$PWD/.venv/Scripts")" >> "$GITHUB_PATH"
+          else
+            echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+          fi
+
+      - name: Install Python deps
+        shell: bash
+        run: |
+          python -V
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r desktop/requirements-desktop.txt
+          python -m pip install ./third-party/edge-tts
+          python -m pip install "pyinstaller>=6.10"
 
       - name: Resolve version
         id: version
@@ -116,38 +158,63 @@ jobs:
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
 
       - name: Checkout MyReader
-        uses: actions/checkout@v4
-        with:
-          repository: PoxenStudio/myreader
-          ref: ${{ steps.myreader.outputs.ref }}
-          path: .upstream/myreader
-          fetch-depth: 0
-          fetch-tags: true
-          submodules: recursive
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+          REF: ${{ steps.myreader.outputs.ref }}
+        run: |
+          mkdir -p .upstream/myreader
+          cd .upstream/myreader
+          git init -q .
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/PoxenStudio/myreader.git"
+          git fetch --depth 1 origin "$REF"
+          git checkout -q --detach FETCH_HEAD
+          git submodule update --init --recursive
 
-      - name: Setup Python 3.13
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"
-          cache: pip
-          cache-dependency-path: |
-            requirements.txt
-            desktop/requirements-desktop.txt
-
-      - name: Setup Node 18 (MyBooks Nuxt 2)
-        uses: actions/setup-node@v4
-        with:
-          node-version: "18"
-          cache: npm
-          cache-dependency-path: app/package-lock.json
-
-      - name: Install Python deps
+      - name: Setup Node 18 + 24
         shell: bash
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt -r desktop/requirements-desktop.txt
-          python -m pip install ./third-party/edge-tts
-          python -m pip install "pyinstaller>=6.10"
+          case "${{ matrix.platform }}" in
+            windows) os=win; arch=x64; ext=zip ;;
+            linux) os=linux; arch=x64; ext=tar.gz ;;
+            macos)
+              os=darwin; ext=tar.gz
+              if [ "${{ matrix.arch }}" = "arm64" ]; then arch=arm64; else arch=x64; fi
+              ;;
+          esac
+          install_node() {
+            major="$1"
+            base="https://nodejs.org/dist/latest-v${major}.x"
+            name=$(curl -fsSL "$base/SHASUMS256.txt" | grep -o "node-v${major}\.[0-9.]*-${os}-${arch}\.${ext}" | head -1)
+            if [ -z "$name" ]; then
+              echo "no Node ${major} build for ${os}-${arch}" >&2
+              exit 1
+            fi
+            tmp="$RUNNER_TEMP/node-${major}"
+            dest="$RUNNER_TEMP/node${major}"
+            rm -rf "$tmp" "$dest"
+            mkdir -p "$tmp" "$dest"
+            curl -fsSL "$base/$name" -o "$tmp/archive"
+            if [ "$ext" = "zip" ]; then
+              if [ -x /c/Windows/System32/tar.exe ]; then
+                /c/Windows/System32/tar.exe -xf "$tmp/archive" -C "$tmp"
+              else
+                unzip -q "$tmp/archive" -d "$tmp"
+              fi
+            else
+              tar -xzf "$tmp/archive" -C "$tmp"
+            fi
+            pkg=$(find "$tmp" -maxdepth 1 -type d -name "node-v*" | head -1)
+            cp -R "$pkg"/. "$dest"/
+          }
+          install_node 18
+          install_node 24
+          if [ -d "$RUNNER_TEMP/node18/bin" ]; then n18="$RUNNER_TEMP/node18/bin"; else n18="$RUNNER_TEMP/node18"; fi
+          if [ -d "$RUNNER_TEMP/node24/bin" ]; then n24="$RUNNER_TEMP/node24/bin"; else n24="$RUNNER_TEMP/node24"; fi
+          echo "NODE18_BIN=$n18" >> "$GITHUB_ENV"
+          echo "NODE24_BIN=$n24" >> "$GITHUB_ENV"
+          PATH="$n18:$PATH" node -v
+          PATH="$n24:$PATH" node -v
 
       - name: Build MyBooks frontend
         working-directory: app
@@ -155,39 +222,33 @@ jobs:
         env:
           NODE_OPTIONS: "--openssl-legacy-provider"
         run: |
+          export PATH="$NODE18_BIN:$PATH"
+          node -v
           npm ci --no-audit --no-fund
           npm run build-spa
 
-      - name: Setup Node 24 + pnpm 11 (MyReader)
-        uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-
-      - name: Setup pnpm 11
-        uses: pnpm/action-setup@v4
-        with:
-          version: "11"
-
-      - name: Cache pnpm store
-        uses: actions/cache@v4
-        with:
-          path: ${{ matrix.pnpm_store }}
-          key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.upstream/myreader/pnpm-lock.yaml') }}
-          restore-keys: |
-            pnpm-store-${{ runner.os }}-${{ runner.arch }}-
+      - name: Install pnpm 11
+        shell: bash
+        run: |
+          export PATH="$NODE24_BIN:$PATH"
+          npm install -g pnpm@11
+          pnpm -v
 
       - name: Install MyReader Node deps
         working-directory: .upstream/myreader
         shell: bash
-        run: pnpm install --frozen-lockfile
+        run: |
+          export PATH="$NODE24_BIN:$PATH"
+          pnpm install --frozen-lockfile
 
       - name: Build MyReader static export
         shell: bash
-        run: >
-          python desktop/tools/build_myreader_static.py
-          --source .upstream/myreader
-          --out build/myreader-static
-          --no-install
+        run: |
+          export PATH="$NODE24_BIN:$PATH"
+          python desktop/tools/build_myreader_static.py \
+            --source .upstream/myreader \
+            --out build/myreader-static \
+            --no-install
 
       - name: Install Linux build deps
         if: matrix.platform == 'linux'
@@ -200,30 +261,32 @@ jobs:
 
       - name: Build backend (PyInstaller onedir)
         shell: bash
-        run: >
-          python desktop/tools/build_backend.py
-          --mybooks .
-          --app-dist app/dist
-          --myreader-static build/myreader-static
-          --dist dist
-          --work build/pyinstaller
+        run: |
+          python desktop/tools/build_backend.py \
+            --mybooks . \
+            --app-dist app/dist \
+            --myreader-static build/myreader-static \
+            --dist dist \
+            --work build/pyinstaller
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Cache cargo
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: desktop/src-tauri
+        shell: bash
+        run: |
+          rustup default stable
+          rustc -V
 
       - name: Install Tauri CLI
         shell: bash
-        run: npm install -g @tauri-apps/cli@^2
+        run: |
+          export PATH="$NODE24_BIN:$PATH"
+          npm install -g @tauri-apps/cli@^2
 
       - name: Build Tauri shell
         working-directory: desktop/src-tauri
         shell: bash
-        run: tauri build --no-bundle
+        run: |
+          export PATH="$NODE24_BIN:$PATH"
+          tauri build --no-bundle
 
       - name: "Fetch vendor (Windows: calibre portable + ffmpeg + webview2)"
         if: matrix.platform == 'windows'
@@ -252,12 +315,12 @@ jobs:
 
       - name: Stage installer payload
         shell: bash
-        run: >
-          python desktop/tools/stage_release.py
-          --shell desktop/src-tauri/target/release
-          --backend dist/mybooks-backend
-          --vendor dist/vendor
-          --stage dist/stage
+        run: |
+          python desktop/tools/stage_release.py \
+            --shell desktop/src-tauri/target/release \
+            --backend dist/mybooks-backend \
+            --vendor dist/vendor \
+            --stage dist/stage
 
       - name: Install Inno Setup
         if: matrix.platform == 'windows'
@@ -273,46 +336,31 @@ jobs:
           if (-not (Test-Path $iscc)) { $iscc = "$env:ProgramFiles\Inno Setup 6\ISCC.exe" }
           & $iscc "/DMyAppVersion=$version" "/DSourceDir=$PWD\dist\stage" "desktop\installer\mybooks-desktop.iss"
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed: $LASTEXITCODE" }
-          Write-Output "INSTALLER_VERSION=$version" >> $env:GITHUB_ENV
 
       - name: Build installer (macOS / Linux)
         if: matrix.platform != 'windows'
         shell: bash
-        run: >
-          python desktop/tools/package_release.py
-          --version ${{ steps.version.outputs.version }}
-          --stage dist/stage
-          --out dist/installer
+        run: |
+          python desktop/tools/package_release.py \
+            --version ${{ steps.version.outputs.version }} \
+            --stage dist/stage \
+            --out dist/installer
 
-      - name: Upload installer
-        uses: actions/upload-artifact@v4
-        with:
-          name: MyBooks-Desktop-${{ steps.version.outputs.version }}-${{ matrix.platform }}-${{ matrix.arch }}
-          path: |
-            dist/installer/*.exe
-            dist/installer/*.dmg
-            dist/installer/*.deb
-            dist/installer/*.AppImage
-          retention-days: 14
-          if-no-files-found: error
-
-      - name: Attach installer to MyBooks release
-        if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/')
+      - name: Attach installer to release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name || github.ref_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
-          tag="$TAG"
-          if [ -z "$tag" ]; then
-            echo "release tag not resolved" >&2
-            exit 1
-          fi
-          # release 事件下 release 已存在，直接补传产物；手动/tag 触发时按需创建
-          if [ "${{ github.event_name }}" != "release" ]; then
+          if [ -n "$RELEASE_TAG" ]; then
+            tag="$RELEASE_TAG"
+          elif [ "${{ github.ref_type }}" = "tag" ]; then
+            tag="${{ github.ref_name }}"
+          else
+            tag="desktop-builds"
             gh release view "$tag" >/dev/null 2>&1 \
-              || gh release create "$tag" --title "MyBooks $tag" --prerelease --generate-notes \
-              || true
+              || gh release create "$tag" --title "MyBooks Desktop Builds" --prerelease \
+                   --notes "手动触发生成的桌面安装包" >/dev/null 2>&1 || true
           fi
           shopt -s nullglob
           files=(dist/installer/*.exe dist/installer/*.dmg dist/installer/*.deb dist/installer/*.AppImage)

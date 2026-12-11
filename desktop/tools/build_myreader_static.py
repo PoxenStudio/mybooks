@@ -3,11 +3,12 @@
 """Build MyReader's static export for the MyBooks desktop backend.
 
 The MyBooks desktop backend ships MyReader as plain static files served by a
-Python Tornado process (no Node runtime in the installer). Upstream MyReader
-can build this from its own `build-web-static` script. While that script is
-not yet in the selected MyReader release, the build applies the fallback
-patches under ``desktop/third-party/myreader/patches/`` (AGPL, temporary
-until MyReader PR #62 is merged), builds, and restores the checkout.
+Python Tornado process (no Node runtime in the installer). Recent MyReader
+releases provide `build-web-static` themselves and are used as-is. Older
+releases get the fallback patches under
+``desktop/third-party/myreader/patches/`` (AGPL, temporary until those
+releases are no longer supported); patch application is skipped automatically
+as soon as the source already has `build-web-static` + `app/.env.static`.
 
 Usage:
   python desktop/tools/build_myreader_static.py \
@@ -230,6 +231,11 @@ def build(source: str, out: str, no_install: bool, keep_changes: bool) -> None:
         if not has_static_export(source):
             raise SourceError(
                 "MyReader 缺少 build-web-static；fallback patch 也没有生效")
+        env_static = os.path.join(source, "app", ".env.static")
+        if not os.path.isfile(env_static):
+            raise SourceError(
+                "MyReader 提供了 build-web-static 但缺少 app/.env.static"
+                "（静态导出集成不完整，参考 desktop/third-party/myreader/patches/）")
 
         # 清掉 .next / public/vendor / 旧 service worker，保证产物来自本次构建
         # （stale sw.js / swe-worker-* 会把浏览器钉在旧 app shell 上）。
