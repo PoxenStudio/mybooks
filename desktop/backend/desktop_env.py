@@ -97,6 +97,7 @@ def _search_calibre(root: str) -> str:
         os.path.join(root, "Calibre"),
         os.path.join(root, "Calibre Portable", "Calibre"),
         os.path.join(root, "calibre", "Calibre"),
+        os.path.join(root, "calibre", "Contents", "MacOS"),
         os.path.join(root, "calibre.app", "Contents", "MacOS"),
     ]
     for cand in candidates:

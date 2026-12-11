@@ -339,7 +339,10 @@ jobs:
 
       - name: Build synthetic test fixture (calibre 7.6)
         shell: bash
-        run: python desktop/tools/make_test_fixture.py --calibre-bin dist/vendor/calibre
+        run: |
+          calibre_bin="$PWD/dist/vendor/calibre"
+          if [ -d "$calibre_bin/Contents/MacOS" ]; then calibre_bin="$calibre_bin/Contents/MacOS"; fi
+          python desktop/tools/make_test_fixture.py --calibre-bin "$calibre_bin"
 
       - name: Desktop tests against bundled calibre
         shell: bash
@@ -347,7 +350,9 @@ jobs:
           SHIM_SERVER_PORT: "0"
         run: |
           workspace=$(pwd -W 2>/dev/null || pwd)
-          export SHIM_CALIBRE_BIN="$workspace/dist/vendor/calibre"
+          calibre_bin="$workspace/dist/vendor/calibre"
+          if [ -d "$calibre_bin/Contents/MacOS" ]; then calibre_bin="$calibre_bin/Contents/MacOS"; fi
+          export SHIM_CALIBRE_BIN="$calibre_bin"
           export SHIM_CALIBRE_CONFIG_DIR="$workspace/dist/test-calibre-config"
           export SHIM_CALIBRE_CACHE_DIR="$workspace/dist/test-calibre-cache"
           python -m pytest desktop/tests -q

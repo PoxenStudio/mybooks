@@ -2,7 +2,8 @@
 """mybooks-desktop 安装包第三方组件获取（macOS / Linux；Windows 用 fetch_vendor.ps1）。
 
 产物（默认 dist/vendor，供 tools/stage_release.py 组装）：
-  calibre/    calibre 7.6（macOS 取自 dmg 里的 calibre.app/Contents/MacOS，
+  calibre/    calibre 7.6（macOS 取自 dmg 里 calibre.app 整包，保留 Contents/
+              MacOS + Frameworks + Resources，二进制在 Contents/MacOS；
               Linux 取自官方的 txz 包）
   ffmpeg/     ffmpeg + ffprobe（eugeneware/ffmpeg-static 静态构建）
   licenses/   GPL-3.0 全文 + 第三方来源说明
@@ -65,9 +66,13 @@ def _copy_calibre_tree(src: str, stage: str) -> None:
         shutil.rmtree(dst)
     shutil.copytree(src, dst, symlinks=True)
     for name in ("COPYRIGHT", "LICENSE", "LICENSE.txt", "COPYING"):
-        path = os.path.join(src, name)
-        if os.path.isfile(path):
-            shutil.copy2(path, os.path.join(stage, "licenses", "CALIBRE-" + name))
+        for base in (src, os.path.join(src, "Contents"),
+                     os.path.join(src, "Contents", "MacOS"),
+                     os.path.join(src, "Contents", "Resources")):
+            path = os.path.join(base, name)
+            if os.path.isfile(path):
+                shutil.copy2(path, os.path.join(stage, "licenses", "CALIBRE-" + name))
+                break
 
 
 def fetch_calibre_macos(version: str, stage: str, work: str) -> str:
@@ -79,8 +84,8 @@ def fetch_calibre_macos(version: str, stage: str, work: str) -> str:
                     "-mountpoint", mount, dmg], check=True,
                    stdout=subprocess.DEVNULL)
     try:
-        app_dir = os.path.join(mount, "calibre.app", "Contents", "MacOS")
-        if not os.path.isfile(os.path.join(app_dir, "calibre-server")):
+        app_dir = os.path.join(mount, "calibre.app")
+        if not os.path.isfile(os.path.join(app_dir, "Contents", "MacOS", "calibre-server")):
             raise SystemExit("calibre dmg 里找不到 calibre.app/Contents/MacOS/calibre-server")
         _copy_calibre_tree(app_dir, stage)
     finally:

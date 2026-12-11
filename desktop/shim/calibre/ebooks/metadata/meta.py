@@ -13,10 +13,9 @@ from .book.base import Metadata
 
 
 def _ebook_meta_bin():
-    from ..._shim.channel import find_calibre_bin
+    from ..._shim.channel import calibre_exe, find_calibre_bin
 
-    p = os.path.join(find_calibre_bin(), "ebook-meta.exe")
-    return p if os.path.exists(p) else "ebook-meta"
+    return calibre_exe(find_calibre_bin(), "ebook-meta")
 
 
 def _run_ebook_meta(args, timeout=120):

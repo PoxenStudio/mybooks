@@ -78,6 +78,14 @@ def find_calibre_bin(explicit=None):
     return "calibre-server"
 
 
+def calibre_exe(bin_dir, name):
+    for suffix in (".exe", ""):
+        exe = os.path.join(bin_dir, name + suffix)
+        if os.path.exists(exe):
+            return exe
+    return name
+
+
 _writable_cache = {}
 
 
@@ -604,9 +612,7 @@ class Channel:
                 sys.stderr.write(
                     "[shim] bridge 插件注册失败（customize.py.json 不可写？）："
                     "UTF-8 命名与回收站恢复/永久删除等命令不可用\n")
-            exe = os.path.join(self.calibre_bin, "calibre-server.exe")
-            if not os.path.exists(exe):
-                exe = "calibre-server"
+            exe = calibre_exe(self.calibre_bin, "calibre-server")
             args = [
                 exe, self.library,
                 "--port", str(self.port),
@@ -903,9 +909,7 @@ class Channel:
     # ---------- calibredb（本地建列 / Phase 2 远程写） ----------
 
     def _run_calibredb(self, args, timeout=120):
-        exe = os.path.join(self.calibre_bin, "calibredb.exe")
-        if not os.path.exists(exe):
-            exe = "calibredb"
+        exe = calibre_exe(self.calibre_bin, "calibredb")
         try:
             p = subprocess.run([exe] + [str(a) for a in args],
                                capture_output=True, timeout=timeout,
@@ -928,9 +932,7 @@ class Channel:
         → ptempfile.base_dir/mkdtemp 热循环）。因此**以 DB 里列是否真的出现为成功
         判据**：出现后给 5s 优雅退出，超时直接杀（写入已完成）。
         """
-        exe = os.path.join(self.calibre_bin, "calibredb.exe")
-        if not os.path.exists(exe):
-            exe = "calibredb"
+        exe = calibre_exe(self.calibre_bin, "calibredb")
         args = [exe, "--library-path", self.library, "add_custom_column",
                 label, name, datatype] + (["--is-multiple"] if is_multiple else [])
         self._custom_cols = None
