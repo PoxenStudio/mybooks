@@ -24,9 +24,27 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
+import urllib.parse
 import urllib.request
 
 FFMPEG_STATIC_TAG = os.environ.get("FFMPEG_STATIC_TAG", "b6.1.1")
+MIRROR_BASE = os.environ.get(
+    "VENDOR_MIRROR_BASE",
+    "https://github.com/PoxenStudio/vendor-binaries/releases/download")
+SHA256 = {
+    "calibre-7.6.0.dmg": "a7d6eaca6e3b8ff62b355da1cc897762d52ac148a1e1ce36a6eeb59006b240cb",
+    "calibre-7.6.0-x86_64.txz": "b5b617c01017526848276fbc2e031406a42ad922b242e6d35eb1e63f2eb28ae8",
+    "calibre-7.6.0-arm64.txz": "662b603d046165008a6f9dd535ce73eb262ba103e896a0d5cdf67aff36cf264d",
+    "ffmpeg-darwin-arm64.gz": "8923876afa8db5585022d7860ec7e589af192f441c56793971276d450ed3bbfa",
+    "ffmpeg-darwin-x64.gz": "929b375c1182d956c51f7ac25e0b2b0411fb01f6f407aa15c9758efeb4242106",
+    "ffmpeg-linux-arm64.gz": "754a678672298bc68156adff58aa7385a592c2b30b1d0ae8750c45c915c4bac0",
+    "ffmpeg-linux-x64.gz": "bfe8a8fc511530457b528c48d77b5737527b504a3797a9bc4866aeca69c2dffa",
+    "ffprobe-darwin-arm64.gz": "d986a8ec7b030899fe66a8a288ed809a3543338705a3ce178cfb85869c5d80be",
+    "ffprobe-darwin-x64.gz": "d4da574d6e2e197bd259b47d69cf262df9e312af24ad960444f6d806d3d4c186",
+    "ffprobe-linux-arm64.gz": "2ab6aba60ee84412dff9188720703376cb4e7aaf7e0b5e43aa8249f2acae5bf8",
+    "ffprobe-linux-x64.gz": "25d9b6ccb05e3d9de9e04e31e2506d8dd7f9f0418981965ac6df12e8d3afd067",
+}
 GPL_LOCAL = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                          "licenses", "GPL-3.0.txt")
 
@@ -35,7 +53,30 @@ def log(message: str) -> None:
     print("[vendor] %s" % message, flush=True)
 
 
-def download(url: str, out_file: str) -> str:
+RETRY_DELAYS = (5, 15, 30)
+
+
+def _asset_name(url: str) -> str:
+    return os.path.basename(urllib.parse.urlparse(url).path)
+
+
+def _verify_sha256(path: str, url: str) -> None:
+    name = _asset_name(url)
+    expected = SHA256.get(name)
+    if not expected:
+        log("no pinned sha256 for %s, skip verify" % name)
+        return
+    digest = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            digest.update(chunk)
+    actual = digest.hexdigest()
+    if actual != expected:
+        raise OSError("sha256 不匹配：%s（expected=%s actual=%s）"
+                      % (name, expected, actual))
+
+
+def _download_once(url: str, out_file: str) -> str:
     log("download %s" % url)
     digest = hashlib.sha256()
     with urllib.request.urlopen(url, timeout=120) as resp, \
@@ -47,8 +88,29 @@ def download(url: str, out_file: str) -> str:
             digest.update(chunk)
             fh.write(chunk)
     if os.path.getsize(out_file) <= 0:
-        raise SystemExit("下载失败（空文件）：%s" % url)
+        raise OSError("下载失败（空文件）：%s" % url)
+    try:
+        _verify_sha256(out_file, url)
+    except OSError:
+        os.remove(out_file)
+        raise
     return digest.hexdigest()
+
+
+def download(url: str, out_file: str, mirrors=()) -> str:
+    urls = [url] + [m for m in mirrors if m != url]
+    last = None
+    for attempt, delay in enumerate(RETRY_DELAYS, start=1):
+        for candidate in urls:
+            try:
+                return _download_once(candidate, out_file)
+            except Exception as exc:
+                last = exc
+                log("download failed: %s (%s)" % (candidate, exc))
+        if attempt < len(RETRY_DELAYS):
+            log("all urls failed, retry in %ss" % delay)
+            time.sleep(delay)
+    raise SystemExit("下载失败：%s（%s）" % (url, last))
 
 
 def calibre_arch() -> str:
@@ -76,9 +138,11 @@ def _copy_calibre_tree(src: str, stage: str) -> None:
 
 
 def fetch_calibre_macos(version: str, stage: str, work: str) -> str:
-    url = "https://download.calibre-ebook.com/%s/calibre-%s.dmg" % (version, version)
-    dmg = os.path.join(work, "calibre.dmg")
-    sha = download(url, dmg)
+    asset = "calibre-%s.dmg" % version
+    url = "https://download.calibre-ebook.com/%s/%s" % (version, asset)
+    mirror = "%s/calibre-%s/%s" % (MIRROR_BASE, version, asset)
+    dmg = os.path.join(work, asset)
+    sha = download(mirror, dmg, mirrors=(url,))
     mount = tempfile.mkdtemp(prefix="calibre-mnt-", dir=work)
     subprocess.run(["hdiutil", "attach", "-nobrowse", "-readonly",
                     "-mountpoint", mount, dmg], check=True,
@@ -95,10 +159,11 @@ def fetch_calibre_macos(version: str, stage: str, work: str) -> str:
 
 
 def fetch_calibre_linux(version: str, arch: str, stage: str, work: str) -> str:
-    url = "https://download.calibre-ebook.com/%s/calibre-%s-%s.txz" % (
-        version, version, arch)
-    archive = os.path.join(work, "calibre.txz")
-    sha = download(url, archive)
+    asset = "calibre-%s-%s.txz" % (version, arch)
+    url = "https://download.calibre-ebook.com/%s/%s" % (version, asset)
+    mirror = "%s/calibre-%s/%s" % (MIRROR_BASE, version, asset)
+    archive = os.path.join(work, asset)
+    sha = download(mirror, archive, mirrors=(url,))
     extract_dir = os.path.join(work, "calibre-extract")
     os.makedirs(extract_dir, exist_ok=True)
     with tarfile.open(archive, "r:xz") as tar:
@@ -125,13 +190,14 @@ def fetch_ffmpeg(stage: str, work: str) -> str:
         raise SystemExit("不支持的 CPU 架构：%s" % machine)
     base = ("https://github.com/eugeneware/ffmpeg-static/releases/download/%s/"
             % FFMPEG_STATIC_TAG)
+    mirror_base = "%s/ffmpeg-static-%s/" % (MIRROR_BASE, FFMPEG_STATIC_TAG)
     ffmpeg_dst = os.path.join(stage, "ffmpeg")
     os.makedirs(ffmpeg_dst, exist_ok=True)
     hashes = []
     for name in ("ffmpeg", "ffprobe"):
         asset = "%s-%s-%s.gz" % (name, os_name, arch)
         archive = os.path.join(work, asset)
-        sha = download(base + asset, archive)
+        sha = download(mirror_base + asset, archive, mirrors=(base + asset,))
         target = os.path.join(ffmpeg_dst, name)
         with gzip.open(archive, "rb") as src, open(target, "wb") as dst:
             shutil.copyfileobj(src, dst)
@@ -140,7 +206,8 @@ def fetch_ffmpeg(stage: str, work: str) -> str:
         hashes.append("%s  sha256=%s" % (base + asset, sha))
     license_asset = "%s-%s.LICENSE" % (os_name, arch)
     license_path = os.path.join(stage, "licenses", "FFMPEG-LICENSE.txt")
-    download(base + license_asset, license_path)
+    download(mirror_base + license_asset, license_path,
+             mirrors=(base + license_asset,))
     return "\n  ".join(hashes)
 
 
@@ -148,14 +215,17 @@ def write_sources(stage: str, calibre_line: str, ffmpeg_lines: str,
                   version: str) -> None:
     text = """calibre %s (unmodified, bundled as a separate program)
   binary:  %s
+  mirror:  %s/calibre-%s/
   source:  https://github.com/kovidgoyal/calibre/tree/v%s
   license: GPL-3.0 (see GPL-3.0.txt)
 
 FFmpeg (eugeneware/ffmpeg-static %s, static build)
   binary:  %s
+  mirror:  %s/ffmpeg-static-%s/
   license: GPL-3.0 (see FFMPEG-LICENSE.txt); invoked as a separate
            executable for WMA -> MP3 conversion.
-""" % (version, calibre_line, version, FFMPEG_STATIC_TAG, ffmpeg_lines)
+""" % (version, calibre_line, MIRROR_BASE, version, version,
+       FFMPEG_STATIC_TAG, ffmpeg_lines, MIRROR_BASE, FFMPEG_STATIC_TAG)
     with open(os.path.join(stage, "licenses", "THIRD-PARTY-SOURCES.txt"),
               "w", encoding="utf-8", newline="\n") as fh:
         fh.write(text)
