@@ -8,6 +8,7 @@ from webserver.base.homepage import (
     BUILTIN_SECTIONS,
     MAX_CUSTOM_CARDS,
     default_homepage,
+    get_homepage_booklist_count,
     homepage_from_legacy,
     normalize_homepage,
 )
@@ -156,6 +157,39 @@ class TestHomepageConfig(unittest.TestCase):
     def test_legacy_defaults_hide_booklists(self):
         config = homepage_from_legacy({})
         self.assertEqual(config["hidden"], ["index.booklistRecommendation"])
+
+    def test_booklist_count_clamped(self):
+        """首页书单推荐数量：默认 2，限制在 1..12，脏值回落默认。"""
+        self.assertEqual(get_homepage_booklist_count({}), 2)
+        self.assertEqual(get_homepage_booklist_count({"HOMEPAGE_BOOKLIST_COUNT": 5}), 5)
+        self.assertEqual(get_homepage_booklist_count({"HOMEPAGE_BOOKLIST_COUNT": 0}), 1)
+        self.assertEqual(get_homepage_booklist_count({"HOMEPAGE_BOOKLIST_COUNT": 99}), 12)
+        self.assertEqual(
+            get_homepage_booklist_count({"HOMEPAGE_BOOKLIST_COUNT": "oops"}), 2
+        )
+        self.assertEqual(
+            get_homepage_booklist_count({"HOMEPAGE_BOOKLIST_COUNT": None}), 2
+        )
+        self.assertEqual(
+            get_homepage_booklist_count({"HOMEPAGE_BOOKLIST_COUNT": float("inf")}), 2
+        )
+        self.assertEqual(
+            get_homepage_booklist_count({"HOMEPAGE_BOOKLIST_COUNT": float("nan")}), 2
+        )
+        # 有限小数不做静默截断；整数值的浮点仍可用（JSON 数字可能带 .0）
+        self.assertEqual(
+            get_homepage_booklist_count({"HOMEPAGE_BOOKLIST_COUNT": 3.9}), 2
+        )
+        self.assertEqual(
+            get_homepage_booklist_count({"HOMEPAGE_BOOKLIST_COUNT": 3.0}), 3
+        )
+        self.assertEqual(
+            get_homepage_booklist_count({"HOMEPAGE_BOOKLIST_COUNT": -5}), 1
+        )
+        # bool 是 int 的子类，但不能被当成 1
+        self.assertEqual(
+            get_homepage_booklist_count({"HOMEPAGE_BOOKLIST_COUNT": True}), 2
+        )
 
 
 class TestGetHomepageConfig(unittest.TestCase):

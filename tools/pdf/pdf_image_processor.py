@@ -251,7 +251,7 @@ class PdfImageProcessor:
             if options.max_brightness is not None:
                 img = _cleanup_gray_background(img, options.max_brightness)
             return img
-        return img if img.mode == "RGB" else img.convert("RGB")
+        return img if img.mode in ("RGB", "L") else img.convert("RGB")
 
     def process_file(
         self,

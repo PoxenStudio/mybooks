@@ -1331,6 +1331,7 @@ import HomepageCardsEditor from "~/components/HomepageCardsEditor.vue";
 import ModuleSettingsDialog from "~/components/ModuleSettingsDialog.vue";
 import { normalizeHomepageConfig } from "~/utils/homepage";
 import { languageOptions } from "~/utils/languageCodes";
+import { resolveLocale } from "~/utils/locale";
 import { isHexColor, DEFAULT_ACCENT } from "~/utils/appearance";
 import { siteBaseUrl } from "~/utils/siteUrl";
 
@@ -2013,6 +2014,7 @@ export default {
                 type: "select",
                 al: ["中文", "english", "繁體"],
                 items: [
+                  { text: this.$t('language.followSystem'), value: "auto" },
                   { text: this.$t('language.zh'), value: "zh" },
                   { text: this.$t('language.zh_TW'), value: "zh-TW" },
                   { text: this.$t('language.en'), value: "en" },
@@ -2105,6 +2107,17 @@ export default {
                   text: String(v),
                   value: v,
                 })),
+              },
+              {
+                icon: "mdi-format-list-bulleted-square",
+                key: "HOMEPAGE_BOOKLIST_COUNT",
+                label: "settings.homepage_booklist_count",
+                type: "select",
+                items: Array.from({ length: 12 }, (_, i) => ({
+                  text: String(i + 1),
+                  value: i + 1,
+                })),
+                module: "shared_reading",
               },
               { icon: "mdi-auto-fix", key: "RECOMMEND_ENABLE", label: "settings.recommend_enable", type: "checkbox", module: "shared_reading" },
               { icon: "mdi-account-group-outline", key: "RECOMMEND_USE_CROWD", label: "settings.recommend_use_crowd", type: "checkbox", module: "shared_reading" },
@@ -3016,7 +3029,7 @@ export default {
           normalizeHomepageConfig(this.settings["HOMEPAGE_CONFIG"])
         );
         if (this.settings["site_language"] === "") {
-          this.$set(this.settings, "site_language", this.$i18n.locale);
+          this.$set(this.settings, "site_language", "auto");
         }
         // 老 auto.py 里没有这一项：空值等于「跟随站点语言」，落到 select 上会显示空白
         if (!this.settings["site_timezone"]) {
@@ -4022,10 +4035,19 @@ export default {
       });
 
       if (payload["site_language"] === "") {
-        payload["site_language"] = "zh";
+        payload["site_language"] = "auto";
       }
       if (!payload["site_timezone"]) {
         payload["site_timezone"] = "auto";
+      }
+
+      // 首页书单数量：本页没改过就不提交，避免旧标签页用加载时的旧值覆盖
+      // 另一个标签页刚保存的新值（服务端 setdefault 会保留当前配置）。
+      if (
+        JSON.stringify(this.settings["HOMEPAGE_BOOKLIST_COUNT"]) ===
+        JSON.stringify(this.snapshot["HOMEPAGE_BOOKLIST_COUNT"])
+      ) {
+        delete payload["HOMEPAGE_BOOKLIST_COUNT"];
       }
 
       // 快照取提交时刻的值：保存期间的新编辑不会被视为已持久化
@@ -4071,6 +4093,28 @@ export default {
             savedSnapshot[key] = serverSettings[key];
           }
         });
+        // 首页书单数量由服务端夹到 1..12：回写确认值并记入快照，避免页面停在
+        // 未生效的输入（例如旧缓存页提交了 99）。请求期间改过则保留用户新值。
+        if ("HOMEPAGE_BOOKLIST_COUNT" in serverSettings) {
+          // 本页没改过时 payload 不提交该键（见 saveSettings），比较基准回退到
+          // 加载/上次保存值；请求期间的新编辑不会被旧响应覆盖。
+          const countBase =
+            "HOMEPAGE_BOOKLIST_COUNT" in payload
+              ? payload["HOMEPAGE_BOOKLIST_COUNT"]
+              : this.snapshot["HOMEPAGE_BOOKLIST_COUNT"];
+          if (
+            JSON.stringify(this.settings["HOMEPAGE_BOOKLIST_COUNT"]) ===
+            JSON.stringify(countBase)
+          ) {
+            this.$set(
+              this.settings,
+              "HOMEPAGE_BOOKLIST_COUNT",
+              serverSettings["HOMEPAGE_BOOKLIST_COUNT"]
+            );
+          }
+          savedSnapshot["HOMEPAGE_BOOKLIST_COUNT"] =
+            serverSettings["HOMEPAGE_BOOKLIST_COUNT"];
+        }
         this.$store.commit("refresh_sys");
         // 服务端确认后才把规范化结果落到本地状态与 localStorage；
         // 请求期间的新编辑不覆盖，留给 saveQueued 的下一轮保存。
@@ -4096,8 +4140,14 @@ export default {
           pendingLive.site_language
         ) {
           this.settings["site_language"] = payload["site_language"];
-          if (this.settings["site_language"] !== "") {
-            this.$i18n.locale = this.settings["site_language"];
+          if (typeof this.$applyLocale === "function") {
+            const storeUser = this.$store.state.user || {};
+            this.$applyLocale(
+              resolveLocale({
+                userLanguage: storeUser.language,
+                siteLanguage: this.settings["site_language"],
+              })
+            ).catch(() => {});
           }
         }
         if (process.client) {

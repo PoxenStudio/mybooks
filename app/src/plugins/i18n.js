@@ -1,5 +1,6 @@
 import Vue from 'vue';
 import VueI18n from 'vue-i18n';
+import { detectBrowserLanguage, normalizeLocale, resolveLocale } from '~/utils/locale';
 
 Vue.use(VueI18n);
 
@@ -18,19 +19,8 @@ function loadLocaleMessages(i18n, locale) {
   });
 }
 
-export default async ({ app }) => {
-  // 只在客户端环境使用navigator对象
-  let defaultLanguage = 'zh';
-  if (process.client) {
-    const browserLanguage = navigator.language || navigator.languages[0];
-    if (browserLanguage.toLowerCase().replace('_', '-').match(/^zh-(tw|hant|hk|mo)/i)) {
-      defaultLanguage = 'zh-TW';
-    } else if (browserLanguage.startsWith('zh')) {
-      defaultLanguage = 'zh';
-    } else {
-      defaultLanguage = 'en';
-    }
-  }
+export default async ({ app }, inject) => {
+  const defaultLanguage = resolveLocale();
 
   app.i18n = new VueI18n({
     locale: defaultLanguage,
@@ -38,7 +28,25 @@ export default async ({ app }) => {
     messages: {},
   });
 
-  // 首屏只等当前语言加载完成，避免阻塞渲染
+  const applyLocale = async (locale) => {
+    const target = normalizeLocale(locale) || detectBrowserLanguage();
+    await loadLocaleMessages(app.i18n, target);
+    app.i18n.locale = target;
+    const setVuetifyLang = (vm) => {
+      const instance = vm || app;
+      if (instance.$vuetify && instance.$vuetify.lang) {
+        instance.$vuetify.lang.current = VUETIFY_LOCALE_MAP[target] || 'en';
+      }
+    };
+    if (app.$vuetify && app.$vuetify.lang) {
+      setVuetifyLang();
+    } else if (process.client) {
+      window.onNuxtReady(setVuetifyLang);
+    }
+    return target;
+  };
+  inject('applyLocale', applyLocale);
+
   await loadLocaleMessages(app.i18n, defaultLanguage);
 
   // fallbackLocale('zh') 用于补齐缺失翻译 key，非阻塞地在空闲时预取，

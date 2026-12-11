@@ -75,7 +75,7 @@ from pathlib import Path
 from typing import Optional
 
 import fitz
-from PIL import Image
+from PIL import Image, ImageChops
 from PIL import features
 from tqdm import tqdm
 
@@ -353,6 +353,15 @@ def _page_options(args: argparse.Namespace, page: fitz.Page, skip_filters: bool)
     )
 
 
+def _is_gray_image(img: Image.Image) -> bool:
+    """True when every pixel has identical R, G and B values."""
+    red, green, blue = img.split()
+    return (
+        ImageChops.difference(red, green).getbbox() is None
+        and ImageChops.difference(red, blue).getbbox() is None
+    )
+
+
 def _render_page(page: fitz.Page, options: ImageProcessOptions, max_width: Optional[int]) -> Image.Image:
     src_width = float(page.rect.width)
     if max_width and src_width > 0:
@@ -365,6 +374,8 @@ def _render_page(page: fitz.Page, options: ImageProcessOptions, max_width: Optio
     pix = page.get_pixmap(matrix=matrix, alpha=False)
     mode = "RGB" if pix.n >= 3 else "L"
     img = Image.frombytes(mode, (pix.width, pix.height), pix.samples)
+    if mode == "RGB" and _is_gray_image(img):
+        img = img.convert("L")
 
     return PdfImageProcessor(options).process(img, has_dct_image=_page_has_dct_image(page))
 

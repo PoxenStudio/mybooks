@@ -1,0 +1,323 @@
+name: build-desktop
+
+# Desktop builds follow the MyBooks release: publishing a GitHub release (the
+# same release as the server) renders installers with the release's version and
+# attaches them back to that release. Windows uses Inno Setup; macOS and Linux
+# are packaged by desktop/tools/package_release.py (.dmg / .deb / AppImage).
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "安装包版本号（默认取当前 tag，否则 0.0.0-dev.<run>）"
+        required: false
+        default: ""
+      myreader_ref:
+        description: "MyReader tag/commit（默认最新 release）"
+        required: false
+        default: ""
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows
+            arch: x64
+            pnpm_store: ~/AppData/Local/pnpm/store
+          - os: macos-latest
+            platform: macos
+            arch: arm64
+            pnpm_store: ~/Library/pnpm/store
+          - os: macos-15-intel
+            platform: macos
+            arch: x64
+            pnpm_store: ~/Library/pnpm/store
+          - os: ubuntu-22.04
+            platform: linux
+            arch: x64
+            pnpm_store: ~/.local/share/pnpm/store
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - name: Checkout MyBooks
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Init audio submodules
+        shell: bash
+        run: git submodule update --init third-party/edge-tts webserver/epub_to_audio
+
+      - name: Resolve version
+        id: version
+        shell: bash
+        run: |
+          version="${{ inputs.version }}"
+          release_tag="${{ github.event.release.tag_name }}"
+          if [ -z "$version" ] && [ -n "$release_tag" ]; then
+            version="${release_tag#v}"
+          fi
+          if [ -z "$version" ]; then
+            if [ "${{ github.ref_type }}" = "tag" ]; then
+              version="${GITHUB_REF_NAME#v}"
+            else
+              version="0.0.0-dev.${GITHUB_RUN_NUMBER}"
+            fi
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Sync desktop version
+        shell: bash
+        env:
+          DESKTOP_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          python - <<'PY'
+          import os, re
+          version = os.environ["DESKTOP_VERSION"]
+          conf = "desktop/src-tauri/tauri.conf.json"
+          with open(conf, encoding="utf-8") as fh:
+              text = fh.read()
+          text = re.sub(r'"version": "[^"]+"', '"version": "%s"' % version, text, count=1)
+          with open(conf, "w", encoding="utf-8", newline="\n") as fh:
+              fh.write(text)
+          cargo = "desktop/src-tauri/Cargo.toml"
+          with open(cargo, encoding="utf-8") as fh:
+              text = fh.read()
+          text = re.sub(r'(?m)^version = "[^"]+"', 'version = "%s"' % version, text, count=1)
+          with open(cargo, "w", encoding="utf-8", newline="\n") as fh:
+              fh.write(text)
+          PY
+
+      - name: Resolve MyReader ref
+        id: myreader
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ref="${{ inputs.myreader_ref }}"
+          if [ -z "$ref" ]; then
+            ref=$(gh api repos/PoxenStudio/myreader/releases/latest --jq .tag_name 2>/dev/null || true)
+          fi
+          if [ -z "$ref" ]; then ref="develop"; fi
+          echo "using MyReader ref: $ref"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout MyReader
+        uses: actions/checkout@v4
+        with:
+          repository: PoxenStudio/myreader
+          ref: ${{ steps.myreader.outputs.ref }}
+          path: .upstream/myreader
+          fetch-depth: 0
+          fetch-tags: true
+          submodules: recursive
+
+      - name: Setup Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            desktop/requirements-desktop.txt
+
+      - name: Setup Node 18 (MyBooks Nuxt 2)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "18"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install Python deps
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r desktop/requirements-desktop.txt
+          python -m pip install ./third-party/edge-tts
+          python -m pip install "pyinstaller>=6.10"
+
+      - name: Build MyBooks frontend
+        working-directory: app
+        shell: bash
+        env:
+          NODE_OPTIONS: "--openssl-legacy-provider"
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build-spa
+
+      - name: Setup Node 24 + pnpm 11 (MyReader)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Setup pnpm 11
+        uses: pnpm/action-setup@v4
+        with:
+          version: "11"
+
+      - name: Cache pnpm store
+        uses: actions/cache@v4
+        with:
+          path: ${{ matrix.pnpm_store }}
+          key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.upstream/myreader/pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Install MyReader Node deps
+        working-directory: .upstream/myreader
+        shell: bash
+        run: pnpm install --frozen-lockfile
+
+      - name: Build MyReader static export
+        shell: bash
+        run: >
+          python desktop/tools/build_myreader_static.py
+          --source .upstream/myreader
+          --out build/myreader-static
+          --no-install
+
+      - name: Install Linux build deps
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev \
+            libjavascriptcoregtk-4.1-dev gir1.2-javascriptcoregtk-4.1 \
+            gir1.2-webkit2-4.1 libayatana-appindicator3-dev librsvg2-dev \
+            libssl-dev patchelf xdg-utils
+
+      - name: Build backend (PyInstaller onedir)
+        shell: bash
+        run: >
+          python desktop/tools/build_backend.py
+          --mybooks .
+          --app-dist app/dist
+          --myreader-static build/myreader-static
+          --dist dist
+          --work build/pyinstaller
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+
+      - name: Install Tauri CLI
+        shell: bash
+        run: npm install -g @tauri-apps/cli@^2
+
+      - name: Build Tauri shell
+        working-directory: desktop/src-tauri
+        shell: bash
+        run: tauri build --no-bundle
+
+      - name: "Fetch vendor (Windows: calibre portable + ffmpeg + webview2)"
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: ./desktop/installer/fetch_vendor.ps1 -Stage dist/vendor
+
+      - name: "Fetch vendor (macOS / Linux: calibre + ffmpeg)"
+        if: matrix.platform != 'windows'
+        shell: bash
+        run: python desktop/installer/fetch_vendor.py --stage dist/vendor
+
+      - name: Build synthetic test fixture (calibre 7.6)
+        shell: bash
+        run: python desktop/tools/make_test_fixture.py --calibre-bin dist/vendor/calibre
+
+      - name: Desktop tests against bundled calibre
+        shell: bash
+        env:
+          SHIM_SERVER_PORT: "0"
+        run: |
+          workspace=$(pwd -W 2>/dev/null || pwd)
+          export SHIM_CALIBRE_BIN="$workspace/dist/vendor/calibre"
+          export SHIM_CALIBRE_CONFIG_DIR="$workspace/dist/test-calibre-config"
+          export SHIM_CALIBRE_CACHE_DIR="$workspace/dist/test-calibre-cache"
+          python -m pytest desktop/tests -q
+
+      - name: Stage installer payload
+        shell: bash
+        run: >
+          python desktop/tools/stage_release.py
+          --shell desktop/src-tauri/target/release
+          --backend dist/mybooks-backend
+          --vendor dist/vendor
+          --stage dist/stage
+
+      - name: Install Inno Setup
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+
+      - name: Build installer (Windows)
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $version = "${{ steps.version.outputs.version }}"
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { $iscc = "$env:ProgramFiles\Inno Setup 6\ISCC.exe" }
+          & $iscc "/DMyAppVersion=$version" "/DSourceDir=$PWD\dist\stage" "desktop\installer\mybooks-desktop.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed: $LASTEXITCODE" }
+          Write-Output "INSTALLER_VERSION=$version" >> $env:GITHUB_ENV
+
+      - name: Build installer (macOS / Linux)
+        if: matrix.platform != 'windows'
+        shell: bash
+        run: >
+          python desktop/tools/package_release.py
+          --version ${{ steps.version.outputs.version }}
+          --stage dist/stage
+          --out dist/installer
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyBooks-Desktop-${{ steps.version.outputs.version }}-${{ matrix.platform }}-${{ matrix.arch }}
+          path: |
+            dist/installer/*.exe
+            dist/installer/*.dmg
+            dist/installer/*.deb
+            dist/installer/*.AppImage
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Attach installer to MyBooks release
+        if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || github.ref_name }}
+        run: |
+          tag="$TAG"
+          if [ -z "$tag" ]; then
+            echo "release tag not resolved" >&2
+            exit 1
+          fi
+          # release 事件下 release 已存在，直接补传产物；手动/tag 触发时按需创建
+          if [ "${{ github.event_name }}" != "release" ]; then
+            gh release view "$tag" >/dev/null 2>&1 \
+              || gh release create "$tag" --title "MyBooks $tag" --prerelease --generate-notes \
+              || true
+          fi
+          shopt -s nullglob
+          files=(dist/installer/*.exe dist/installer/*.dmg dist/installer/*.deb dist/installer/*.AppImage)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "no installer artifacts found for $tag" >&2
+            exit 1
+          fi
+          gh release upload "$tag" "${files[@]}" --clobber

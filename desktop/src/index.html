@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MyBooks 启动向导</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(1200px 600px at 20% 0%, #1d2a3a 0%, #12161c 55%, #0d1014 100%);
+    color: #e8edf3; font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  }
+  .card {
+    width: min(720px, 92vw); background: rgba(24, 30, 39, .92); border: 1px solid #2c3746;
+    border-radius: 16px; padding: 36px 40px 30px; box-shadow: 0 24px 80px rgba(0,0,0,.55);
+  }
+  h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: .5px; }
+  .sub { color: #93a2b5; margin: 0 0 26px; font-size: 14px; }
+  label { display: block; font-size: 13px; color: #a9b7c8; margin: 18px 0 6px; }
+  input[type=text], input[type=number] {
+    width: 100%; padding: 11px 13px; border-radius: 9px; border: 1px solid #344255;
+    background: #0f141a; color: #eef3f9; font-size: 14px; outline: none;
+  }
+  input:focus { border-color: #4f8cff; box-shadow: 0 0 0 3px rgba(79,140,255,.16); }
+  .row { display: grid; grid-template-columns: 1fr 180px; gap: 16px; }
+  .hint { color: #7f8ea1; font-size: 12px; margin-top: 6px; line-height: 1.55; }
+  .hint.warn { color: #e0b15c; }
+  .pathline { margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: #0f141a;
+              border: 1px solid #2a3644; font-size: 13px; color: #9fb0c4; }
+  .pathline code { color: #dbe6f3; font-family: Consolas, "Courier New", monospace;
+                   word-break: break-all; }
+  .check { display: flex; align-items: center; gap: 10px; margin-top: 22px; font-size: 14px; color: #c8d4e2; }
+  button {
+    margin-top: 28px; width: 100%; padding: 13px 18px; border: 0; border-radius: 10px;
+    background: linear-gradient(180deg, #4f8cff, #3d6fd8); color: #fff; font-size: 15px;
+    font-weight: 600; cursor: pointer;
+  }
+  button:disabled { opacity: .55; cursor: default; }
+  button.secondary { background: #222c39; border: 1px solid #344255; font-weight: 500; margin-top: 12px; }
+  .status { margin-top: 26px; padding: 16px 18px; border-radius: 10px; background: #10161d;
+            border: 1px solid #2a3644; font-size: 14px; color: #b9c6d6; line-height: 1.6; }
+  .error { border-color: #70343a; background: #241418; color: #f0a6ae; white-space: pre-wrap; }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid #3c4b5e;
+             border-top-color: #4f8cff; border-radius: 50%; animation: spin .8s linear infinite;
+             vertical-align: -2px; margin-right: 8px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .hidden { display: none !important; }
+  .footer { margin-top: 22px; color: #65758a; font-size: 12px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>MyBooks</h1>
+  <p class="sub">桌面版 · 无需 WSL / 无需单独安装 Calibre</p>
+
+  <div id="setup-form">
+    <div class="hint">数据和书库会自动保存在默认目录下，卸载程序不会删除：</div>
+    <div class="pathline">数据目录：<code id="data-dir-label"></code></div>
+    <div class="pathline">书库目录：<code id="library-label"></code></div>
+    <div class="hint">服务端口默认 8080，被占用时会自动改用空闲端口。</div>
+
+    <label class="check"><input id="autostart" type="checkbox"> 开机自动启动（最小化到托盘）</label>
+    <label class="check"><input id="lan" type="checkbox"> 允许局域网访问（手机/平板可打开）</label>
+    <label class="check"><input id="https" type="checkbox"> 启用 HTTPS（自签证书，浏览器需确认一次）</label>
+    <label class="check"><input id="prevent-sleep" type="checkbox"> 阻止系统休眠（后台常驻）</label>
+
+    <button id="start-btn">开始使用</button>
+  </div>
+
+  <div id="progress" class="hidden">
+    <div class="status"><span class="spinner"></span><span id="progress-text">正在启动服务…首次启动需要初始化数据库，可能需要 1–2 分钟。</span></div>
+    <div id="error-box" class="status error hidden"></div>
+    <button id="retry-btn" class="secondary hidden">重试</button>
+    <button id="quit-btn" class="secondary">退出</button>
+  </div>
+
+  <div class="footer">MyBooks Desktop · calibre 7.6 (GPL-3.0) 作为独立程序捆绑分发</div>
+</div>
+
+<script>
+  const invoke = window.__TAURI__.core.invoke;
+  const $ = (id) => document.getElementById(id);
+
+  let configured = false;
+  let bootstrap = null;
+
+  async function init() {
+    try {
+      const info = await invoke("get_bootstrap");
+      bootstrap = info;
+      configured = !!info.configured;
+      $("data-dir-label").textContent = info.dataDir || "";
+      $("library-label").textContent = info.library || "";
+      $("autostart").checked = !!info.autostart;
+      $("lan").checked = !!info.lan;
+      $("https").checked = !!info.https;
+      $("prevent-sleep").checked = !!info.preventSleep;
+      if (configured) {
+        showProgress();
+        if (info.error) showError(info.error);
+        poll();
+      }
+    } catch (err) {
+      showProgress();
+      showError(String(err));
+    }
+  }
+
+  function showProgress() {
+    $("setup-form").classList.add("hidden");
+    $("progress").classList.remove("hidden");
+  }
+
+  function showError(msg) {
+    const box = $("error-box");
+    box.textContent = String(msg);
+    box.classList.remove("hidden");
+    $("retry-btn").classList.remove("hidden");
+    const text = $("progress-text");
+    text.textContent = "启动失败";
+    const spinner = document.querySelector("#progress .spinner");
+    if (spinner) spinner.classList.add("hidden");
+  }
+
+  async function poll() {
+    try {
+      const status = await invoke("get_status");
+      if (status.error) showError(status.error);
+      else if (status.running) $("progress-text").textContent = "服务已启动，正在打开界面…";
+    } catch (_) { /* 壳尚未就绪时忽略 */ }
+    setTimeout(poll, 1200);
+  }
+
+  $("start-btn").addEventListener("click", async () => {
+    const dataDir = (bootstrap && bootstrap.dataDir) || "";
+    const library = (bootstrap && bootstrap.library) || "";
+    const port = (bootstrap && bootstrap.port) || 8080;
+    const autostart = $("autostart").checked;
+    const lan = $("lan").checked;
+    const https = $("https").checked;
+    const preventSleep = $("prevent-sleep").checked;
+    if (!dataDir || !library) {
+      alert("无法确定默认数据目录或书库目录，请重新启动程序。");
+      return;
+    }
+    if (library.length >= 75) {
+      alert("书库路径过长：calibre 要求少于 75 个字符。请把程序安装到更短的路径。");
+      return;
+    }
+    $("start-btn").disabled = true;
+    showProgress();
+    try {
+      await invoke("save_setup", { dataDir, library, port, autostart, lan, https, preventSleep });
+      configured = true;
+      poll();
+    } catch (err) {
+      $("start-btn").disabled = false;
+      showError(String(err));
+    }
+  });
+
+  $("retry-btn").addEventListener("click", async () => {
+    $("error-box").classList.add("hidden");
+    $("retry-btn").classList.add("hidden");
+    try {
+      await invoke("restart_backend");
+      const text = $("progress-text");
+      text.textContent = "正在重新启动服务…";
+      const spinner = document.querySelector("#progress .spinner");
+      if (spinner) spinner.classList.remove("hidden");
+    } catch (err) {
+      showError(String(err));
+    }
+  });
+
+  $("quit-btn").addEventListener("click", () => invoke("quit_app_command"));
+
+  init();
+</script>
+</body>
+</html>

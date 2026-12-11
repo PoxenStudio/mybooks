@@ -4246,7 +4246,7 @@ POST `tools/call` 响应（`text` 为工具结果的 JSON 字符串）：
 - **方法**：GET
 - **认证**：无需认证
 - **参数**：无
-- **说明**：最多返回 2 个书单；`ENABLE_HOMEPAGE_BOOKLISTS` 关闭时返回空数组。
+- **说明**：至多返回 `HOMEPAGE_BOOKLIST_COUNT` 个书单（默认 2，可配置范围 1-12）；置顶优先，置顶书单也占用名额。`ENABLE_HOMEPAGE_BOOKLISTS` 关闭时返回空数组。
 - **响应**：`booklists` (array): 书单对象
 
 ### 14.5 创建书单

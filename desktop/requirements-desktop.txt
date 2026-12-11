@@ -1,0 +1,16 @@
+# mybooks-desktop 额外依赖（mybooks requirements.txt 之外）
+# Docker 镜像里由 apt/系统包提供，桌面端（Windows venv / PyInstaller）用 pip 替代。
+watchdog>=4.0,<8          # shim/inotify_simple.py 的 Windows 后端（ReadDirectoryChangesW）
+opencc-python-reimplemented  # mybooks 繁简转换（Docker 用 apt python3-opencc）
+pypinyin                  # calibre.utils.icu/ascii_text 的 CJK 拼音转写
+# HTTPS 自签证书生成（证书上传后的热加载只用 stdlib ssl）。
+cryptography>=42
+# pydub (epub_to_audiobook 依赖) 在 Python 3.13 仍 import audioop；
+# 3.13 移除了该 stdlib 模块，audioop-lts 提供同名兼容实现。
+audioop-lts; python_version >= "3.13"
+# edge-tts 不在此列：CI/本地构建从上游 submodule third-party/edge-tts 安装
+# （GPL-3.0，独立包，不复制进本仓源码）。
+# djvu-rs 已在 mybooks requirements.txt（>=0.37,<0.40），Windows wheel 可用。
+# frozen calibre 子进程（ebook-meta）读不到它 → shim 的 get_file_type_metadata
+# 对 djvu 改由 backend 进程 djvu_rs 直读（_shim/djvu_meta.py），cbz/uvz 仍走
+# 纯 Python 元数据插件 + ebook-meta。

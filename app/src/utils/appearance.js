@@ -63,10 +63,7 @@ export function defaults() {
         accent: DEFAULT_ACCENT,
         radius: DEFAULT_RADIUS,
         background: DEFAULT_BACKGROUND,
-        // 默认「统一着色」：侧栏原本每行一个高饱和色（蓝/橙/绿/青/红/紫/琥珀…），
-        // 颜色不编码任何含义，却把品牌色淹掉。默认改为跟随强调色单色上色，
-        // 想要原来的多彩外观可在「外观 → 侧栏图标」里显式选回「多彩」。
-        sidebarIconMode: 'theme',
+        sidebarIconMode: 'multi',
         sidebarIconColor: null,
     };
 }

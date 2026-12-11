@@ -97,6 +97,8 @@ export const mutations = {
             kindle_email: "",
             avatar: "",
         };
+    }, set_user_language(state, language) {
+        state.user = Object.assign({}, state.user, { language });
     }, settings_title(state, v) {
         state.site_title_template = ' %s | ' + v;
     }, set_sys(state, sys) {

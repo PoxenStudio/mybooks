@@ -1,0 +1,14 @@
+{
+  "identifier": "remote-main",
+  "description": "Allow the local MyBooks web UI to restart the backend from the injected toolbar",
+  "windows": ["main"],
+  "remote": {
+    "urls": [
+      "http://127.0.0.1:*",
+      "http://localhost:*",
+      "https://127.0.0.1:*",
+      "https://localhost:*"
+    ]
+  },
+  "permissions": ["allow-restart-backend"]
+}

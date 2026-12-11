@@ -1,0 +1,296 @@
+# -*- coding: utf-8 -*-
+"""backend/desktop_env 单测（安装布局解析 / manual.py 生成 / 设置预装 / 建库判定）。"""
+import os
+import sqlite3
+import sys
+from types import SimpleNamespace
+
+import pytest
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(REPO, "backend"))
+
+import desktop_env  # noqa: E402
+
+
+def _touch(path, content=b""):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    mode = "wb" if isinstance(content, bytes) else "w"
+    with open(path, mode) as f:
+        f.write(content)
+
+
+def _make_frozen_tree(tmp_path):
+    bundle = tmp_path / "bundle"
+    app = tmp_path / "app"
+    _touch(str(bundle / "shim" / "calibre" / "__init__.py"), "")
+    _touch(str(bundle / "app" / "dist" / "index.html"), "<html></html>")
+    _touch(str(bundle / "webserver" / "resources" / "index.html"), "<html></html>")
+    _touch(str(bundle / "webserver" / "i18n" / "zh.json"), "{}")
+    _touch(str(bundle / "system-plugins" / "cbz_meta_reader.zip"), b"zip")
+    _touch(str(bundle / "fonts" / "Lato-Regular.ttf"), b"font")
+    _touch(str(bundle / "myreader-static" / "readerx" / "open.html"), "<html></html>")
+    _touch(str(app / "calibre" / "calibre-server.exe"), b"exe")
+    _touch(str(app / "calibre" / "calibredb.exe"), b"exe")
+    _touch(str(app / "ffmpeg" / "ffmpeg.exe"), b"exe")
+    _touch(str(app / "backend" / "mybooks-backend.exe"), b"exe")
+    return str(app), str(bundle)
+
+
+def test_resolve_layout_frozen(tmp_path):
+    app, bundle = _make_frozen_tree(tmp_path)
+    data = tmp_path / "data"
+    lib = r"C:\mb-short-lib"  # pytest tmp_path 往往超过 calibre 的 75 字符上限
+    env = {
+        "MYBOOKS_DATA_DIR": str(data),
+        "MYBOOKS_LIBRARY": lib,
+    }
+    layout = desktop_env.resolve_layout(
+        environ=env, frozen=True,
+        executable=os.path.join(app, "backend", "mybooks-backend.exe"),
+        bundle_dir=bundle)
+    assert layout.app_dir == os.path.abspath(app)
+    assert layout.runtime_root == os.path.abspath(bundle)
+    assert layout.shim_dir == os.path.abspath(os.path.join(bundle, "shim"))
+    # Windows 大小写不敏感：portable 布局是 Calibre/，我们建的是 calibre/
+    assert os.path.normcase(layout.calibre_dir) == os.path.normcase(
+        os.path.abspath(os.path.join(app, "calibre")))
+    assert layout.ffmpeg_dir == os.path.abspath(os.path.join(app, "ffmpeg"))
+    assert layout.html_dir == os.path.abspath(os.path.join(bundle, "app", "dist"))
+    assert layout.fonts_dir == os.path.abspath(os.path.join(bundle, "fonts"))
+    assert layout.library_dir == os.path.abspath(str(lib))
+    assert layout.system_plugins_dir == os.path.abspath(
+        os.path.join(bundle, "system-plugins"))
+    assert layout.myreader_static_dir == os.path.abspath(
+        os.path.join(bundle, "myreader-static"))
+    # 路径键全部是绝对路径
+    settings = layout.managed_settings(install_pending=True)
+    for key in ("html_path", "with_library", "user_database", "settings_path"):
+        assert settings[key], key
+    assert settings["user_database"].startswith("sqlite:///")
+    # 静态层未启动（reader_available=False）必须回退到 app/dist 自带阅读器
+    assert settings["EPUB_VIEWER"] == "epubjs.html"
+    assert settings["PDF_READER"] == "pdfjs.html"
+    # 静态层可用时默认 MyReader（EPUB/PDF/CBZ/FB2 同一个内嵌入口）
+    reader_settings = layout.managed_settings(install_pending=True, reader_available=True)
+    assert reader_settings["EPUB_VIEWER"] == "MyReader"
+    assert reader_settings["PDF_READER"] == "MyReader"
+    assert settings["static_url_prefix"] == "/__mybooks_static__/"
+
+
+def test_search_calibre_and_ffmpeg_accept_posix_names(tmp_path):
+    calibre = tmp_path / "calibre"
+    calibre.mkdir()
+    (calibre / "calibre-server").write_bytes(b"")
+    ffmpeg = tmp_path / "ffmpeg"
+    ffmpeg.mkdir()
+    (ffmpeg / "ffmpeg").write_bytes(b"")
+    assert desktop_env._search_calibre(str(tmp_path)) == os.path.abspath(str(calibre))
+    assert desktop_env._search_ffmpeg(str(ffmpeg)) == os.path.abspath(str(ffmpeg))
+
+
+def test_calibre_tool_prefers_existing_name(tmp_path):
+    tool = tmp_path / "calibredb"
+    tool.write_bytes(b"")
+    layout = SimpleNamespace(calibre_dir=str(tmp_path))
+    assert desktop_env.calibre_tool(layout, "calibredb") == str(tool)
+
+
+def test_spa_fallback_allowed():
+    assert desktop_env.spa_fallback_allowed("book/1")
+    assert desktop_env.spa_fallback_allowed("/author/foo")
+    # 分类/书系名常带点，不能按“带点”当静态文件拒绝
+    assert desktop_env.spa_fallback_allowed("series/Vol.1")
+    assert desktop_env.spa_fallback_allowed("series/Vol. 1")
+    assert desktop_env.spa_fallback_allowed("tag/C++ Primer 5.1")
+    assert not desktop_env.spa_fallback_allowed("read/1")
+    assert not desktop_env.spa_fallback_allowed("readerx/open")
+    assert not desktop_env.spa_fallback_allowed("api/read/1")
+    assert not desktop_env.spa_fallback_allowed("get/extract/1")
+    assert not desktop_env.spa_fallback_allowed("static/epubreader/missing")
+    assert not desktop_env.spa_fallback_allowed("assets/app.js")
+    assert not desktop_env.spa_fallback_allowed("_nuxt/11e7c2c.js")
+    assert not desktop_env.spa_fallback_allowed("")
+    assert not desktop_env.spa_fallback_allowed("foo/bar.js")
+    assert not desktop_env.spa_fallback_allowed("foo/bar.woff2")
+
+
+def test_disable_tornado_autoreload(monkeypatch):
+    import tornado.autoreload
+
+    calls = []
+    monkeypatch.setattr(tornado.autoreload, "start", lambda *a, **k: calls.append(1))
+    desktop_env.disable_tornado_autoreload()
+    tornado.autoreload.start()
+    assert calls == []  # 已替换成 no-op，不再启动文件监听/重启
+
+
+def test_resolve_layout_defaults_to_install_dirs(tmp_path):
+    """安装版默认 data/library 不需要用户填路径。"""
+    app, bundle = _make_frozen_tree(tmp_path)
+    layout = desktop_env.resolve_layout(
+        environ={}, frozen=True,
+        executable=os.path.join(app, "backend", "mybooks-backend.exe"),
+        bundle_dir=bundle)
+    if os.name == "nt":
+        assert layout.data_dir == os.path.abspath(os.path.join(app, "data"))
+    else:
+        assert layout.data_dir == os.path.join(
+            desktop_env._platform_data_base({}), "MyBooks")
+
+
+def test_patch_cover_font_binds_runtime_default(tmp_path):
+    """generate_cover 的 font_path 是 def 时绑定的：必须换掉类方法默认值。"""
+    import types
+
+    font = tmp_path / "HuiwenZhengKai.ttf"
+    font.write_bytes(b"stub")
+    docker_font = "/var/www/mybooks/app/dist/static/epubreader/assets/font/HuiwenZhengKai.ttf"
+
+    class FakeGenerator:
+        @classmethod
+        def generate_cover(cls, title, author, width=1200, height=1600,
+                           font_path=docker_font, bk_img_path=None,
+                           no_graident=False, debug=False, use_library=True):
+            return font_path
+
+    module = types.SimpleNamespace(
+        ImageGenerator=FakeGenerator, DEFAULT_FONT_PATH=docker_font)
+    assert desktop_env.patch_cover_font(module, str(font)) is True
+    assert FakeGenerator.generate_cover("t", "a") == str(font)
+    assert FakeGenerator.generate_cover("t", "a", 64, 64) == str(font)
+    assert FakeGenerator.generate_cover("t", "a", font_path="custom.ttf") == "custom.ttf"
+    # 幂等：重复调用不叠加包装层
+    assert desktop_env.patch_cover_font(module, str(font)) is True
+    assert FakeGenerator.generate_cover("t", "a") == str(font)
+    # 字体缺失时不改默认值（仍然能正常出封面，只是退回内置字体）
+    assert desktop_env.patch_cover_font(
+        types.SimpleNamespace(ImageGenerator=type("G", (), {
+            "generate_cover": classmethod(lambda cls, *a, **k: k.get("font_path"))})),
+        str(tmp_path / "missing.ttf")) is False
+
+
+@pytest.mark.skipif(os.name != "nt", reason="安装目录布局只在 Windows 使用")
+def test_default_dirs_follow_install_dir():
+    app = r"C:\mb-short-app"
+    assert desktop_env.default_data_dir({}, app_dir=app) == os.path.abspath(
+        os.path.join(app, "data"))
+    assert desktop_env.default_library_dir({}, app_dir=app) == os.path.abspath(
+        os.path.join(app, "library"))
+
+
+def test_default_dirs_use_user_data_dir_on_posix():
+    if os.name == "nt":
+        pytest.skip("POSIX 默认目录")
+    assert desktop_env.default_data_dir({}) == os.path.join(
+        desktop_env._platform_data_base({}), "MyBooks")
+    assert desktop_env.default_library_dir({}) == os.path.join(
+        os.path.expanduser("~"), "MyBooks Library")
+
+
+@pytest.mark.skipif(os.name != "nt", reason="calibre 的 75 字符限制只在 Windows 生效")
+def test_default_library_falls_back_when_install_path_too_long():
+    # calibre 7.6 硬限制 < 75 字符；安装目录过长时退回用户主目录
+    app = "C:\\" + "x" * 80
+    lib = desktop_env.default_library_dir({"USERPROFILE": r"C:\Users\u"}, app_dir=app)
+    assert lib == os.path.abspath(os.path.join(r"C:\Users\u", "MyBooks Library"))
+
+
+def test_resolve_layout_missing_calibre(tmp_path):
+    bundle = tmp_path / "bundle"
+    _touch(str(bundle / "shim" / "calibre" / "__init__.py"), "")
+    _touch(str(bundle / "app" / "dist" / "index.html"), "<html></html>")
+    with pytest.raises(desktop_env.BootstrapError, match="calibre-server"):
+        desktop_env.resolve_layout(
+            environ={"MYBOOKS_DATA_DIR": str(tmp_path / "d"),
+                     "MYBOOKS_LIBRARY": str(tmp_path / "l")},
+            frozen=True,
+            executable=str(tmp_path / "app" / "backend" / "b.exe"),
+            bundle_dir=str(bundle))
+
+
+def test_render_manual_settings_execable(tmp_path):
+    settings = {"a": r"C:\x\y", "b": 1, "l": [1, 2]}
+    path = desktop_env.write_manual_settings(str(tmp_path), settings)
+    ns = {}
+    exec(compile(open(path, encoding="utf-8").read(), path, "exec"), ns)
+    assert ns["settings"] == settings
+
+
+@pytest.mark.skipif(os.name != "nt", reason="calibre 的 75 字符限制只在 Windows 生效")
+def test_validate_library_path_length():
+    ok = "C:\\Users\\u\\MyBooks Library"
+    desktop_env.validate_library_path(ok)  # 不抛
+    with pytest.raises(desktop_env.BootstrapError):
+        desktop_env.validate_library_path("C:\\" + "x" * 80)
+
+
+def test_preload_settings_modules_isolation(tmp_path):
+    _touch(str(tmp_path / "manual.py"),
+           "settings = {'with_library': 'X'}\n")
+    _touch(str(tmp_path / "auto.py"), "this is not python !!!\n")
+    saved = {k: sys.modules.pop(k, None) for k in ("auto", "manual")}
+    try:
+        desktop_env.preload_settings_modules(str(tmp_path))
+        assert sys.modules["manual"].settings["with_library"] == "X"
+        assert sys.modules["auto"].settings == {}  # 坏配置 → 空（与上游 try/except 同）
+        assert desktop_env.detect_installed(str(tmp_path)) is False
+    finally:
+        for key, mod in saved.items():
+            sys.modules.pop(key, None)
+            if mod is not None:
+                sys.modules[key] = mod
+
+
+def test_library_ready(tmp_path):
+    assert not desktop_env._library_ready(str(tmp_path))
+    db = tmp_path / "metadata.db"
+    con = sqlite3.connect(str(db))
+    con.execute("CREATE TABLE books (id INTEGER)")
+    con.commit()
+    con.close()
+    assert desktop_env._library_ready(str(tmp_path))
+
+
+def test_apply_env(tmp_path):
+    layout = desktop_env.Layout(
+        app_dir=str(tmp_path), data_dir=str(tmp_path / "data"),
+        runtime_root=str(tmp_path), shim_dir=str(tmp_path / "shim"),
+        calibre_dir=str(tmp_path / "calibre"), ffmpeg_dir=str(tmp_path / "ffmpeg"),
+        html_dir=str(tmp_path), resource_dir=str(tmp_path),
+        i18n_dir=str(tmp_path), system_plugins_dir=str(tmp_path),
+        library_dir=str(tmp_path / "lib"), settings_dir=str(tmp_path / "settings"),
+        log_dir=str(tmp_path / "logs"))
+    env = {"PATH": r"C:\Windows"}
+    desktop_env.apply_env(layout, env)
+    assert env["SHIM_CALIBRE_BIN"] == layout.calibre_dir
+    assert env["CALIBRE_CONFIG_DIRECTORY"].endswith("calibre-config")
+    assert env["PATH"].startswith(layout.calibre_dir)
+    assert env["PYTHONUTF8"] == "1"
+
+
+def test_install_calibre_fonts(tmp_path):
+    src = tmp_path / "fonts"
+    src.mkdir()
+    (src / "Lato-Regular.ttf").write_bytes(b"font-v1")
+    (src / "OFL.txt").write_text("license", encoding="utf-8")
+    (src / "SOURCE.txt").write_text("ignored", encoding="utf-8")
+    data = tmp_path / "data"
+    layout = SimpleNamespace(fonts_dir=str(src), data_dir=str(data))
+
+    assert desktop_env.install_calibre_fonts(layout) == 2
+    target = data / "calibre-config" / "fonts"
+    assert (target / "Lato-Regular.ttf").read_bytes() == b"font-v1"
+    assert (target / "OFL.txt").read_text(encoding="utf-8") == "license"
+    assert not (target / "SOURCE.txt").exists()
+
+    # 同一份字体不重复复制
+    assert desktop_env.install_calibre_fonts(layout) == 0
+
+    # 大小变化时覆盖
+    (src / "Lato-Regular.ttf").write_bytes(b"font-v2-longer")
+    assert desktop_env.install_calibre_fonts(layout) == 1
+    assert (target / "Lato-Regular.ttf").read_bytes() == b"font-v2-longer"
+
+    layout.fonts_dir = str(tmp_path / "missing")
+    assert desktop_env.install_calibre_fonts(layout) == 0

@@ -1,0 +1,14 @@
+{
+  "identifier": "default",
+  "description": "mybooks desktop main window (local setup page)",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "allow-get-bootstrap",
+    "allow-get-status",
+    "allow-save-setup",
+    "allow-set-desktop-options",
+    "allow-restart-backend",
+    "allow-quit-app-command"
+  ]
+}

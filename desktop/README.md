@@ -1,0 +1,116 @@
+# MyBooks Desktop
+
+Windows / macOS / Linux 桌面版 MyBooks：不依赖 WSL2、Docker 或单独安装 calibre。安装包自带 calibre 7.6、FFmpeg 和 Python 后端，用 Tauri 2 承载 MyBooks 前端与 MyReader 静态阅读器。
+
+## 组成
+
+```text
+desktop/
+├── backend/            # PyInstaller 后端入口 + 桌面适配层
+├── src-tauri/          # Tauri 2 壳（托盘/单实例/健康检查/独立阅读窗口）
+├── web/                # 壳的本地加载页与页面注入脚本
+├── shim/               # calibre 的 clean-room 兼容层（path-calibre 挂载）
+├── installer/          # PyInstaller spec / Inno Setup / vendor 获取
+├── tools/              # 构建、MyReader 静态导出、打包脚本
+├── tests/              # 桌面端单测
+├── third-party/
+│   └── myreader/       # MyReader 静态导出的临时 fallback 补丁（AGPL-3.0）
+└── requirements-desktop.txt
+```
+
+## 构建（Windows）
+
+在仓库根目录执行：
+
+```powershell
+python -m pip install -r requirements.txt -r desktop/requirements-desktop.txt
+python -m pip install pyinstaller
+
+cd app
+npm ci
+$env:NODE_OPTIONS="--openssl-legacy-provider"
+npm run build-spa
+cd ..
+
+# MyReader 静态导出（构建时也可由 CI 拉取 MyReader 最新版本）
+python desktop/tools/build_myreader_static.py `
+  --source .upstream/myreader `
+  --out build/myreader-static
+
+# 后端（PyInstaller onedir）
+python desktop/tools/build_backend.py `
+  --mybooks . `
+  --app-dist app/dist `
+  --myreader-static build/myreader-static `
+  --dist dist `
+  --work build/pyinstaller
+
+# Tauri 壳
+cd desktop/src-tauri
+tauri build --no-bundle
+cd ../..
+
+# 第三方运行时（calibre / FFmpeg / WebView2 bootstrapper）
+./desktop/installer/fetch_vendor.ps1 -Stage dist/vendor
+
+# 组装安装器输入并编译 Inno Setup
+python desktop/tools/stage_release.py `
+  --shell desktop/src-tauri/target/release `
+  --backend dist/mybooks-backend `
+  --vendor dist/vendor `
+  --stage dist/stage
+
+ISCC.exe /DMyAppVersion=0.0.0 /DSourceDir="$PWD\dist\stage" `
+  desktop/installer/mybooks-desktop.iss
+```
+
+## 构建（macOS / Linux）
+
+前端、后端、MyReader 静态导出的命令与 Windows 相同，第三方运行时和打包换成跨平台脚本：
+
+```bash
+# 第三方运行时（calibre 7.6 + FFmpeg）
+python desktop/installer/fetch_vendor.py --stage dist/vendor
+
+# Tauri 壳（不需要 --bundle，打包由下面的脚本负责）
+cd desktop/src-tauri && tauri build --no-bundle && cd ../..
+
+# 组装 stage（--shell 可传目录，兼容 MyBooks / mybooks-desktop 两种产物名）
+python desktop/tools/stage_release.py \
+  --shell desktop/src-tauri/target/release \
+  --backend dist/mybooks-backend \
+  --vendor dist/vendor \
+  --stage dist/stage
+
+# macOS -> MyBooks.app + .dmg；Linux -> .deb + AppImage
+python desktop/tools/package_release.py \
+  --version 0.0.0 --stage dist/stage --out dist/installer
+```
+
+macOS 安装包未做 Apple 公证（ad-hoc 签名），首次打开需要在 Finder 里右键「打开」。
+Linux 构建需要 webkit2gtk-4.1 / gtk3 开发包，AppImage 目标机还需系统提供
+libwebkit2gtk-4.1 与 libayatana-appindicator3。
+
+## 数据与安装
+
+- Windows 程序：`%LOCALAPPDATA%\Programs\MyBooks`，数据 `<安装目录>\data`，书库 `<安装目录>\library`
+- macOS：程序 `MyBooks.app`，数据 `~/Library/Application Support/MyBooks`，书库 `~/MyBooks Library`
+- Linux：程序 `/usr/lib/mybooks-desktop`（`/usr/bin/mybooks-desktop` 软链），数据 `~/.local/share/MyBooks`，书库 `~/MyBooks Library`
+- 桌面端选项：`%APPDATA%\top.mybooks.desktop\desktop.json`（macOS 为 `~/Library/Application Support/top.mybooks.desktop`，Linux 为 `~/.config/top.mybooks.desktop`）
+
+卸载/升级不会删除 `data` 和 `library`。
+
+## 许可证
+
+`desktop/` 下的原创代码与主仓一致，按 **BSD-2-Clause** 发布（根 `LICENSE`）。安装包分发的第三方组件保持各自许可：
+
+- calibre：GPL-3.0
+- FFmpeg：GPL-3.0-or-later
+- MyReader 静态产物：AGPL-3.0
+- edge-tts：GPL-3.0
+- Lato 字体：SIL OFL 1.1
+- WebView2 Bootstrapper：Microsoft 许可
+
+完整来源与合规说明见 [`installer/licenses/NOTICE.txt`](installer/licenses/NOTICE.txt)。
+
+`desktop/third-party/myreader/patches/` 是 MyReader 静态导出能力的临时 fallback（MyReader PR #62），按 AGPL-3.0 授权；MyReader 合并并发布后应删除该目录，直接使用上游 `build-web-static`。

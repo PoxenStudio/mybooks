@@ -289,6 +289,27 @@
 
             <v-btn v-else icon class="d-flex d-sm-none" :aria-label="$t('appHeader.search')" @click="btn_search = !btn_search"> <v-icon>mdi-magnify</v-icon> </v-btn>
 
+            <v-menu v-model="languageMenu" offset-y bottom left :nudge-bottom="6">
+                <template v-slot:activator="{ on, attrs }">
+                    <v-btn icon class="mx-1" v-bind="attrs" v-on="on" :title="$t('language.menuTitle')">
+                        <v-icon>mdi-translate</v-icon>
+                    </v-btn>
+                </template>
+                <v-sheet class="language-menu">
+                    <v-list dense class="language-menu__list">
+                        <v-list-item
+                            v-for="opt in languageOptions"
+                            :key="opt.value"
+                            class="language-menu__item"
+                            :class="{ 'language-menu__item--active': selectedLanguage === opt.value }"
+                            @click="changeLanguage(opt.value)"
+                        >
+                            <v-list-item-title class="language-menu__label">{{ opt.label }}</v-list-item-title>
+                        </v-list-item>
+                    </v-list>
+                </v-sheet>
+            </v-menu>
+
             <appearance-menu />
 
             <template v-if="err == 'ok' && user.is_login">
@@ -459,6 +480,14 @@
 <script>
 import AppearanceMenu from "~/components/AppearanceMenu.vue";
 import { isLightBackground, resolveBrandColor, unifiedIconColor } from "~/utils/appearance";
+import {
+    FOLLOW_SYSTEM,
+    LOCALE_OPTIONS,
+    normalizePreference,
+    readCachedLanguage,
+    resolveLocale,
+    writeCachedLanguage,
+} from "~/utils/locale";
 
 export default {
     components: {
@@ -510,6 +539,8 @@ export default {
         ai_enabled: false,
         aiLoaded: false,
         ai_thinking: false,
+        languageMenu: false,
+        languagePref: readCachedLanguage(),
         user: { is_login: false },
         sys: {
             books: 0,
@@ -571,6 +602,20 @@ export default {
         /** 侧栏图标是否处于「统一着色」模式（此时颜色由 --app-sidebar-icon 驱动） */
         unifiedIconActive() {
             return Boolean(unifiedIconColor(this.appearanceSettings));
+        },
+        languageOptions() {
+            return LOCALE_OPTIONS.map((item) => ({
+                value: item.value,
+                label: this.$t(item.label),
+            }));
+        },
+        selectedLanguage() {
+            const storeUser = this.$store.state.user || {};
+            const userPref = normalizePreference(storeUser.language || this.user.language);
+            if (userPref) return userPref;
+            if (this.languagePref) return this.languagePref;
+            const site = normalizePreference(this.sys && this.sys.language);
+            return site || FOLLOW_SYSTEM;
         },
         appBarColor() {
             // 对话框/工具条沿用顶栏品牌色；深色主题下保持原来的 'dark'
@@ -659,8 +704,12 @@ export default {
                     color: "teal",
                     groups: [
                         { icon: "mdi-account-eye-outline", href: "/booklists/publics", text: "appHeader.publicBooklists", color: "blue darken-1" },
-                        { icon: "mdi-heart-multiple", href: "/booklists/liked", text: "appHeader.likedBooklists", color: "red" },
-                        { icon: "mdi-format-list-bulleted-square", href: "/booklists/mylists", text: "appHeader.myBooklists", color: "orange"}
+                        // 站点未开启「必须登录」时，公开书单对游客开放（/api/booklists/public 无 @auth）；
+                        // 收藏/我的书单需要登录，游客只保留公开书单入口，避免点进去被弹回登录页。
+                        ...(this.user.is_login ? [
+                            { icon: "mdi-heart-multiple", href: "/booklists/liked", text: "appHeader.likedBooklists", color: "red" },
+                            { icon: "mdi-format-list-bulleted-square", href: "/booklists/mylists", text: "appHeader.myBooklists", color: "orange"}
+                        ] : []),
                     ],
                 }
             ];
@@ -714,7 +763,8 @@ export default {
                 .concat(this.user.is_login ? userLinks : [])
                 .concat(this.user.is_admin ? adminLinks : [])
                 .concat(this.user.is_login ? readingLinks : [])
-                .concat(this.user.is_login && this.moduleOn("shared_reading") && showItem("booklists") ? booklistLinks: [])
+                // REQUIRE_LOGIN 下游客访问公开书单页会被登录闸弹回登录页，不渲染这个死入口。
+                .concat(this.moduleOn("shared_reading") && showItem("booklists") && (this.user.is_login || this.sys.allow.require_login !== true) ? booklistLinks: [])
                 .concat(navLinks)
                 .concat(this.moduleOn("community") && this.sys.allow.user_memos ? memoLink : [])
                 .concat(this.moduleOn("shared_reading") && showItem("friends") && this.sys.friends.length > 0 ? friendLinks : [])
@@ -749,12 +799,7 @@ export default {
             // 这五个字段必须走 mutation：dev 模式 store.strict=true，直接赋值会抛错
             this.$store.commit("sync_sys", rsp.sys);
             localStorage.setItem('sys_title', rsp.sys.title);
-            // 'auto' 是后端的出厂默认值，并不是一个可用的 locale：直接赋给
-            // $i18n.locale 会让 i18n 插件去 import('../../locales/auto.json')，
-            // 文件不存在 → 抛错 → 整页 error layout。auto 时保持插件的浏览器语言推断
-            if (rsp.sys.language && rsp.sys.language !== 'auto') {
-                this.$i18n.locale = rsp.sys.language;
-            }
+            this.applyLanguage(this.user, this.sys);
             // 对外链接的站点基地址（管理员可在设置里指定对外域名），
             // 缓存一份供首屏请求未返回时的分享/OPDS/WebDAV 地址兜底，见 utils/siteUrl.js
             if (process.client && typeof rsp.sys.siteUrl === 'string') {
@@ -834,6 +879,43 @@ export default {
                 if (!rsp || !rsp.sys) return;
                 this.sys = rsp.sys;
                 this.$store.commit("set_sys", rsp.sys);
+                this.applyLanguage(rsp.user, rsp.sys);
+            });
+        },
+        applyLanguage(user, sys) {
+            if (typeof this.$applyLocale !== "function") return;
+            this.$applyLocale(resolveLocale({
+                userLanguage: user && user.language,
+                siteLanguage: sys && sys.language,
+            })).catch(() => {});
+        },
+        async changeLanguage(value) {
+            const pref = normalizePreference(value) || FOLLOW_SYSTEM;
+            this.languagePref = pref;
+            writeCachedLanguage(pref);
+            if (typeof this.$applyLocale === "function") {
+                try {
+                    await this.$applyLocale(resolveLocale({
+                        userLanguage: pref,
+                        siteLanguage: this.sys.language,
+                    }));
+                } catch (e) {
+                    // 语言包加载失败时仍保存偏好
+                }
+            }
+            if (this.sys.footer === '') {
+                this.$store.commit("set_footer", this.$t('appHeader.defaultFooter'));
+            }
+            if (!this.user.is_login) return;
+            this.$store.commit("set_user_language", pref);
+            this.user = Object.assign({}, this.user, { language: pref });
+            this.$backend("/user/language", {
+                method: "POST",
+                body: JSON.stringify({ language: pref }),
+            }).then((rsp) => {
+                if (!rsp || rsp.err !== "ok") {
+                    this.$alert("error", (rsp && rsp.msg) || this.$t("settings.save_error"));
+                }
             });
         },
         isExternalLink(url) {
@@ -1579,5 +1661,49 @@ html[data-appearance-dark="1"] .v-application .v-navigation-drawer.app-navigatio
   filter: none !important;
   -webkit-appearance: none !important;
   appearance: none !important;
+}
+
+.language-menu {
+    width: max-content;
+    max-width: 260px;
+    padding: 4px;
+    background: var(--ds-canvas) !important;
+    border: 1px solid var(--ds-hairline);
+}
+
+.language-menu__list {
+    padding: 0;
+    background: transparent !important;
+}
+
+.language-menu__item {
+    min-height: 34px !important;
+    margin-bottom: 2px;
+    padding: 0 12px !important;
+    border-radius: calc(var(--app-radius, 8px) - 2px);
+    color: var(--ds-body);
+}
+
+.language-menu__item:last-child {
+    margin-bottom: 0;
+}
+
+.language-menu__item:hover {
+    background: var(--ds-surface);
+}
+
+.language-menu__item--active {
+    background: var(--ds-surface-strong);
+}
+
+.language-menu__item--active .language-menu__label {
+    color: var(--ds-primary-text);
+    font-weight: 500;
+}
+
+.language-menu__label {
+    font-size: 13px;
+    line-height: 1.4;
+    white-space: nowrap;
 }
 </style>

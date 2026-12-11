@@ -21,7 +21,13 @@ from sqlalchemy import inspect as sa_inspect
 from tornado import web
 from tornado.escape import utf8
 
-from webserver.i18n import _, choose_language, set_language
+from webserver.i18n import (
+    _,
+    choose_language,
+    normalize_language,
+    set_language,
+    SUPPORTED_LANGUAGES,
+)
 from webserver import loader, perf, site_time, utils
 from webserver.base import calibre_fast
 from webserver.base.book_data_cascade import cascade_delete_book_data
@@ -802,6 +808,10 @@ class BaseHandler(web.RequestHandler):
         self.should_be_logged_in()
 
     def set_i18n(self):
+        preferred = normalize_language(self.request.headers.get("X-MyBooks-Language", ""))
+        if preferred in SUPPORTED_LANGUAGES:
+            set_language(preferred)
+            return
         accept = self.request.headers.get("Accept-Language", "")
         site_lang = CONF.get("site_language", "")
         lang = choose_language(site_language=site_lang, accept_language=accept)
