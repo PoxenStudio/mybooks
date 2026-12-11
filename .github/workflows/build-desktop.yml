@@ -20,7 +20,6 @@ on:
           - all
           - windows
           - macos-arm64
-          - macos-x64
           - linux
       myreader_ref:
         description: "MyReader 分支/tag/commit（默认最新 release）"
@@ -47,13 +46,13 @@ jobs:
         run: |
           win='{"os":"windows-latest","platform":"windows","arch":"x64"}'
           mac_arm='{"os":"macos-latest","platform":"macos","arch":"arm64"}'
+          # macos-x64 暂停构建，保留矩阵项以便恢复
           mac_x64='{"os":"macos-15-intel","platform":"macos","arch":"x64"}'
           linux='{"os":"ubuntu-22.04","platform":"linux","arch":"x64"}'
           case "${{ inputs.platform }}" in
-            ""|all) include="[$win,$mac_arm,$mac_x64,$linux]" ;;
+            ""|all) include="[$win,$mac_arm,$linux]" ;;
             windows) include="[$win]" ;;
             macos-arm64) include="[$mac_arm]" ;;
-            macos-x64) include="[$mac_x64]" ;;
             linux) include="[$linux]" ;;
             *)
               echo "unknown platform: ${{ inputs.platform }}" >&2
