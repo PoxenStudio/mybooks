@@ -11,6 +11,17 @@ on:
         description: "安装包版本号（默认取当前 tag，否则 0.0.0-dev.<run>）"
         required: false
         default: ""
+      platform:
+        description: "构建平台"
+        required: false
+        default: all
+        type: choice
+        options:
+          - all
+          - windows
+          - macos-arm64
+          - macos-x64
+          - linux
       myreader_ref:
         description: "MyReader 分支/tag/commit（默认最新 release）"
         required: false
@@ -22,27 +33,41 @@ permissions:
   contents: write
 
 concurrency:
-  group: build-desktop-${{ github.ref }}
+  group: build-desktop-${{ github.ref }}-${{ inputs.platform }}
   cancel-in-progress: true
 
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      include: ${{ steps.matrix.outputs.include }}
+    steps:
+      - id: matrix
+        shell: bash
+        run: |
+          win='{"os":"windows-latest","platform":"windows","arch":"x64"}'
+          mac_arm='{"os":"macos-latest","platform":"macos","arch":"arm64"}'
+          mac_x64='{"os":"macos-15-intel","platform":"macos","arch":"x64"}'
+          linux='{"os":"ubuntu-22.04","platform":"linux","arch":"x64"}'
+          case "${{ inputs.platform }}" in
+            ""|all) include="[$win,$mac_arm,$mac_x64,$linux]" ;;
+            windows) include="[$win]" ;;
+            macos-arm64) include="[$mac_arm]" ;;
+            macos-x64) include="[$mac_x64]" ;;
+            linux) include="[$linux]" ;;
+            *)
+              echo "unknown platform: ${{ inputs.platform }}" >&2
+              exit 1
+              ;;
+          esac
+          echo "include=$include" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: prepare
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-latest
-            platform: windows
-            arch: x64
-          - os: macos-latest
-            platform: macos
-            arch: arm64
-          - os: macos-15-intel
-            platform: macos
-            arch: x64
-          - os: ubuntu-22.04
-            platform: linux
-            arch: x64
+        include: ${{ fromJSON(needs.prepare.outputs.include) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 180
     env:
@@ -70,7 +95,7 @@ jobs:
             linux)
               sudo add-apt-repository -y ppa:deadsnakes/ppa
               sudo apt-get update
-              sudo apt-get install -y python3.13 python3.13-venv
+              sudo apt-get install -y python3.13 python3.13-venv libpython3.13 libpython3.13-dev
               py=python3.13
               ;;
             macos)
@@ -78,10 +103,21 @@ jobs:
               py="$(brew --prefix python@3.13)/bin/python3.13"
               ;;
             windows)
-              choco install python313 --no-progress -y
-              py=$(ls /c/Python313/python.exe "/c/Program Files/Python313/python.exe" 2>/dev/null | head -1)
+              for candidate in /c/hostedtoolcache/windows/Python/3.13.*/x64/python.exe \
+                /c/Python313/python.exe "/c/Program Files/Python313/python.exe"; do
+                if [ -x "$candidate" ]; then
+                  py="$candidate"
+                  break
+                fi
+              done
               if [ -z "$py" ]; then
-                echo "python 3.13 not found after choco install" >&2
+                echo "python 3.13 missing, installing via choco" >&2
+                choco install python313 --no-progress -y || true
+                py=$(ls -d /c/hostedtoolcache/windows/Python/3.13.*/x64/python.exe \
+                  /c/Python313/python.exe 2>/dev/null | tail -1)
+              fi
+              if [ -z "$py" ]; then
+                echo "python 3.13 not found" >&2
                 exit 1
               fi
               ;;
@@ -119,6 +155,7 @@ jobs:
               version="0.0.0-dev.${GITHUB_RUN_NUMBER}"
             fi
           fi
+          version="${version#v}"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Sync desktop version
@@ -243,6 +280,8 @@ jobs:
 
       - name: Build MyReader static export
         shell: bash
+        env:
+          NODE_OPTIONS: "--max-old-space-size=4096"
         run: |
           export PATH="$NODE24_BIN:$PATH"
           python desktop/tools/build_myreader_static.py \
