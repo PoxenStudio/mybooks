@@ -4,6 +4,10 @@
 ![GitHub stars](https://img.shields.io/github/stars/PoxenStudio/mybooks.svg?logo=github)
 ![GitHub commit activity](https://img.shields.io/github/commit-activity/w/PoxenStudio/mybooks?logo=github)
 
+<p align="center">
+  <img src="document/mybooks.png" alt="logo" />
+</p>
+
 An enhanced personal books management webserver built on Calibre + Vue, beautiful and easy-to-use. ([English](document/README.en.md))
 
 ## 简单好用的个人图书管理系统
