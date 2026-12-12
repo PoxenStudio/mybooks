@@ -210,8 +210,9 @@ export default {
             row.seq += 1;
             const seq = row.seq;
             try {
+                const escaped = query.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
                 const rsp = await this.$backend(
-                    `/search?name=${encodeURIComponent(query)}&exclude=${this.book.id}&num=10`
+                    `/search?title=${encodeURIComponent(`title:"${escaped}"`)}&exclude=${this.book.id}&order=id&size=10`
                 );
                 if (seq !== row.seq) return;
                 row.options = rsp.err === 'ok' ? (rsp.books || []) : [];

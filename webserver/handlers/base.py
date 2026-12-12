@@ -2268,6 +2268,7 @@ class ListHandler(BaseHandler):
 
             if sort_fields == "id":
                 # 按照id从大到小排列（降序），直接对ids排序后再获取当前页
+                ids = sorted(ids, reverse=True)
                 books = await self.get_books_for_list_async(ids=ids[start : start + delta])
                 self.do_sort(books, "id", False)
             elif sort_fields == "title":
