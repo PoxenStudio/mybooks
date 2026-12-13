@@ -1301,7 +1301,13 @@ class EmailImportService(AsyncService):
             from webserver.services.scan_service import ScanService
         except Exception:
             return False
-        return ScanService.is_importing() or ScanService.is_bulk_deleting()
+        if ScanService.is_importing() or ScanService.is_bulk_deleting():
+            return True
+        try:
+            from webserver.services.baidu_pan import BaiduPanImportService
+        except Exception:
+            return False
+        return BaiduPanImportService.is_running()
 
     def _admin_user_id(self):
         row = (

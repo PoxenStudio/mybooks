@@ -521,6 +521,29 @@
                     type="number"
                     min="0"
                   ></v-text-field>
+                  <v-text-field
+                    v-else-if="f.type === 'password'"
+                    :prepend-icon="f.icon"
+                    v-model="settings[f.key]"
+                    :key="f.key + '-password'"
+                    :label="$t(f.label)"
+                    :type="passwordVisible[f.key] ? 'text' : 'password'"
+                    autocomplete="new-password"
+                    :append-icon="passwordVisible[f.key] ? 'mdi-eye-off' : 'mdi-eye'"
+                    @click:append="togglePasswordVisible(f.key)"
+                  ></v-text-field>
+                  <v-btn
+                    v-else-if="f.type === 'action'"
+                    :key="f.key + '-action'"
+                    color="primary"
+                    rounded
+                    class="settings-inline-action"
+                    :loading="isActionLoading(f.action)"
+                    :disabled="isActionLoading(f.action)"
+                    @click="run(f.action)"
+                  >
+                    <v-icon left>{{ f.icon }}</v-icon>{{ $t(f.label) }}
+                  </v-btn>
                   <v-select
                     small
                     v-else-if="f.type === 'select'"
@@ -539,6 +562,7 @@
                     :label="$t(f.label)"
                     type="text"
                   ></v-text-field>
+                  <div v-if="f.tips" class="text-caption grey--text ml-8">{{ $t(f.tips) }}</div>
                   </div>
                 </template>
                 </div>
@@ -2590,6 +2614,55 @@ export default {
             ],
           },
           {
+            id: "imp-baidu-pan",
+            icon: "mdi-cloud-download-outline",
+            title: "settings.sec_baidu_pan",
+            desc: "settings.sec_baidu_pan_desc",
+            fields: [],
+            groups: [
+              {
+                icon: "mdi-cloud-download-outline",
+                key: "ENABLE_BAIDU_PAN_IMPORT",
+                label: "settings.enable_baidu_pan_import",
+                al: ["网盘", "百度", "百度云", "分享链接"],
+                fields: [
+                  {
+                    icon: "mdi-cookie",
+                    key: "BAIDU_PAN_COOKIE",
+                    label: "settings.baidu_pan_cookie",
+                    type: "password",
+                    tips: "settings.baidu_pan_cookie_tips",
+                  },
+                  {
+                    type: "action",
+                    key: "test_baidu_pan_action",
+                    icon: "mdi-shield-check",
+                    label: "settings.test_baidu_pan_login",
+                    action: "testBaiduPanLogin",
+                  },
+                  {
+                    icon: "mdi-database",
+                    key: "BAIDU_PAN_MAX_TOTAL_MB",
+                    label: "settings.baidu_pan_max_total_mb",
+                    type: "number",
+                  },
+                  {
+                    icon: "mdi-file-document-outline",
+                    key: "BAIDU_PAN_MAX_FILE_MB",
+                    label: "settings.baidu_pan_max_file_mb",
+                    type: "number",
+                  },
+                  {
+                    icon: "mdi-file-multiple",
+                    key: "BAIDU_PAN_MAX_FILES",
+                    label: "settings.baidu_pan_max_files",
+                    type: "number",
+                  },
+                ],
+              },
+            ],
+          },
+          {
             id: "imp-store",
             icon: "mdi-folder-multiple-outline",
             title: "settings.sec_imp_store",
@@ -3166,6 +3239,7 @@ export default {
     saving: false,
     saveQueued: false,
     mailTestLoading: false,
+    baiduPanTestLoading: false,
     passwordVisible: {},
     restartConfirmDialog: false,
     unsavedLeaveDialog: false,
@@ -4349,6 +4423,52 @@ export default {
     },
     run: function (func) {
       this[func]();
+    },
+    isActionLoading(action) {
+      if (action === "testMailService") return this.mailTestLoading;
+      if (action === "testBaiduPanLogin") return this.baiduPanTestLoading;
+      return false;
+    },
+    testBaiduPanLogin() {
+      if (this.baiduPanTestLoading) {
+        return;
+      }
+      this.baiduPanTestLoading = true;
+      const cookie = (this.settings && this.settings["BAIDU_PAN_COOKIE"]) || "";
+      this.$backend("/admin/baidu_pan/test_login", {
+        method: "POST",
+        body: JSON.stringify({ cookie }),
+      })
+        .then((rsp) => {
+          if (rsp.err !== "ok") {
+            this.$alert("error", rsp.msg || this.$t("settings.baidu_pan_test_failed"));
+            return;
+          }
+          const account = rsp.account || {};
+          const quota = this.formatBaiduPanSize(account.quota || 0);
+          const used = this.formatBaiduPanSize(account.used || 0);
+          this.$alert(
+            "success",
+            this.$t("settings.baidu_pan_test_success", { used: used, quota: quota })
+          );
+        })
+        .catch(() => {
+          this.$alert("error", this.$t("settings.baidu_pan_test_failed"));
+        })
+        .finally(() => {
+          this.baiduPanTestLoading = false;
+        });
+    },
+    formatBaiduPanSize(bytes) {
+      const size = Number(bytes) || 0;
+      const units = ["B", "KB", "MB", "GB", "TB"];
+      let value = size;
+      let index = 0;
+      while (value >= 1024 && index < units.length - 1) {
+        value /= 1024;
+        index += 1;
+      }
+      return `${value.toFixed(index === 0 ? 0 : 1)} ${units[index]}`;
     },
     generateMCPToken: function () {
       // Call backend API to generate token

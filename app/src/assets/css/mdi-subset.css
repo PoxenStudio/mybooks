@@ -418,12 +418,24 @@
   content: "\F12CC";
 }
 
+.mdi-cloud-download::before {
+  content: "\F0162";
+}
+
+.mdi-cloud-download-outline::before {
+  content: "\F0B7D";
+}
+
 .mdi-cloud-outline::before {
   content: "\F0163";
 }
 
 .mdi-cloud-print-outline::before {
   content: "\F0166";
+}
+
+.mdi-cloud-sync::before {
+  content: "\F063F";
 }
 
 .mdi-cloud-sync-outline::before {
@@ -468,6 +480,10 @@
 
 .mdi-content-save::before {
   content: "\F0193";
+}
+
+.mdi-cookie::before {
+  content: "\F0198";
 }
 
 .mdi-copyright::before {
@@ -628,6 +644,10 @@
 
 .mdi-file-lock-outline::before {
   content: "\F1030";
+}
+
+.mdi-file-multiple::before {
+  content: "\F0222";
 }
 
 .mdi-file-pdf-box::before {
@@ -1112,6 +1132,10 @@
 
 .mdi-shield-account::before {
   content: "\F088F";
+}
+
+.mdi-shield-check::before {
+  content: "\F0565";
 }
 
 .mdi-shield-check-outline::before {

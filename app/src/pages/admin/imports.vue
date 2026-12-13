@@ -71,6 +71,29 @@
                         <span v-if="!$vuetify.breakpoint.xs">{{ $t('imports.import_audiobooks') }}</span>
                     </v-btn>
                     <v-btn
+                        v-if="baiduPanEnabled && !baiduPanImporting"
+                        :disabled="loading || bulkDeleting"
+                        :outlined="$vuetify.breakpoint.xs"
+                        color="blue darken-2"
+                        @click="openBaiduPanDialog"
+                        class="flex-shrink-0"
+                        :icon="$vuetify.breakpoint.xs"
+                    >
+                        <v-icon>mdi-cloud-download</v-icon>
+                        <span v-if="!$vuetify.breakpoint.xs">{{ $t('imports.baidu_pan_import') }}</span>
+                    </v-btn>
+                    <v-btn
+                        v-if="baiduPanEnabled && baiduPanImporting"
+                        :outlined="$vuetify.breakpoint.xs"
+                        color="blue darken-2"
+                        @click="baiduPanProgressDialog = true"
+                        class="flex-shrink-0"
+                        :icon="$vuetify.breakpoint.xs"
+                    >
+                        <v-icon>mdi-cloud-sync</v-icon>
+                        <span v-if="!$vuetify.breakpoint.xs">{{ $t('imports.baidu_pan_status') }}</span>
+                    </v-btn>
+                    <v-btn
                         v-if="allowPhysicalBooks"
                         :disabled="loading || bulkDeleting"
                         :outlined="$vuetify.breakpoint.xs"
@@ -208,6 +231,7 @@
             </template>
             <template v-slot:item.path="{ item }">
                 <v-icon v-if="item.import_type === 2" color="purple">mdi-headphones</v-icon>
+                <v-icon v-else-if="item.import_type === 3" color="blue">mdi-cloud</v-icon>
                 <v-icon v-else color="green">mdi-file-document</v-icon>
                 <span>{{ item.path }}</span>
             </template>
@@ -310,6 +334,116 @@
             <p v-if="bulkDeleteFiles" class="error--text mb-0">{{ $t('imports.bulk_delete_files_warn') }}</p>
             <p v-else class="grey--text mb-0">{{ $t('imports.bulk_delete_records_only') }}</p>
         </AppDialog>
+
+        <!-- Baidu pan import dialog -->
+        <AppDialog
+            v-model="baiduPanDialog"
+            :persistent="false"
+            type="action"
+            :title="$t('imports.baidu_pan_dialog_title')"
+            max-width="640px"
+            :confirm-text="baiduPanShare ? $t('imports.baidu_pan_start') : $t('imports.baidu_pan_check')"
+            :confirm-loading="baiduPanChecking || baiduPanStarting"
+            :confirm-disabled="!baiduPanForm.url || baiduPanChecking || baiduPanStarting"
+            :dismiss-disabled="baiduPanStarting"
+            @confirm="onBaiduPanConfirm"
+        >
+            <v-text-field
+                v-model="baiduPanForm.url"
+                :label="$t('imports.baidu_pan_link')"
+                outlined
+                dense
+                hide-details
+                @input="resetBaiduPanCheck"
+            ></v-text-field>
+            <v-text-field
+                v-model="baiduPanForm.pwd"
+                :label="$t('imports.baidu_pan_password')"
+                type="password"
+                outlined
+                dense
+                hide-details
+                class="mt-3"
+                @input="resetBaiduPanCheck"
+            ></v-text-field>
+            <v-checkbox
+                v-model="baiduPanForm.recursive"
+                :label="$t('imports.baidu_pan_recursive')"
+                hide-details
+                class="mt-2"
+                @change="resetBaiduPanCheck"
+            ></v-checkbox>
+            <v-alert type="warning" dense text class="mt-3 mb-0">
+                {{ $t('imports.baidu_pan_warning') }}
+            </v-alert>
+            <v-alert v-if="baiduPanError" type="error" dense text class="mt-2 mb-0">
+                {{ baiduPanError }}
+            </v-alert>
+            <v-alert v-if="baiduPanShare" type="info" dense text class="mt-2 mb-0">
+                {{ $t('imports.baidu_pan_check_result', { files: baiduPanShare.supported_files, size: baiduPanSizeText, skipped: baiduPanShare.already_imported }) }}
+                <span v-if="baiduPanShare.oversized_files > 0">
+                    {{ $t('imports.baidu_pan_oversized', { count: baiduPanShare.oversized_files }) }}
+                </span>
+            </v-alert>
+        </AppDialog>
+
+        <!-- Baidu pan progress dialog -->
+        <AppDialog
+            v-model="baiduPanProgressDialog"
+            :persistent="false"
+            type="progress"
+            :title="$t('imports.baidu_pan_progress_title')"
+            max-width="560px"
+        >
+            <p class="mb-3" role="status" aria-live="polite">{{ baiduPanStageText }}</p>
+            <v-progress-linear
+                :value="baiduPanPercent"
+                :indeterminate="baiduPanTask.stage === 'checking'"
+                height="18"
+                color="blue"
+                class="mb-3"
+            ></v-progress-linear>
+            <div class="text-body-2">
+                <div v-if="baiduPanTask.total_files">
+                    {{ $t('imports.baidu_pan_progress_files', { done: baiduPanTask.downloaded_files || 0, total: baiduPanTask.total_files }) }}
+                </div>
+                <div v-if="baiduPanTask.skipped_files">
+                    {{ $t('imports.baidu_pan_progress_skipped', { count: baiduPanTask.skipped_files }) }}
+                </div>
+                <div v-if="baiduPanTask.oversized_files">
+                    {{ $t('imports.baidu_pan_oversized', { count: baiduPanTask.oversized_files }) }}
+                </div>
+                <div v-if="baiduPanTask.failed_files">
+                    {{ $t('imports.baidu_pan_progress_failed', { count: baiduPanTask.failed_files }) }}
+                </div>
+                <div v-if="baiduPanTask.imported_books">
+                    {{ $t('imports.baidu_pan_progress_imported', { count: baiduPanTask.imported_books }) }}
+                </div>
+                <div v-if="baiduPanTask.current_file" class="text-truncate">
+                    {{ $t('imports.baidu_pan_current_file') }}{{ baiduPanTask.current_file }}
+                </div>
+                <div v-if="baiduPanTask.total_bytes">
+                    {{ $t('imports.baidu_pan_progress_bytes', { done: baiduPanBytesText(baiduPanTask.downloaded_bytes), total: baiduPanBytesText(baiduPanTask.total_bytes) }) }}
+                </div>
+            </div>
+            <v-alert v-if="baiduPanTask.stage === 'failed' && baiduPanTask.message" type="error" dense text class="mt-3 mb-0">
+                {{ baiduPanTask.message }}
+            </v-alert>
+            <template #actions>
+                <v-btn
+                    v-if="baiduPanImporting"
+                    text
+                    color="error"
+                    :loading="baiduPanCancelling"
+                    @click="cancelBaiduPan"
+                >
+                    {{ $t('imports.baidu_pan_cancel') }}
+                </v-btn>
+                <v-btn text @click="baiduPanProgressDialog = false">
+                    {{ $t('imports.baidu_pan_close') }}
+                </v-btn>
+            </template>
+        </AppDialog>
     </v-card>
 </template>
 
@@ -339,6 +473,16 @@ export default {
         bulkDeleteDialog: false,
         bulkDeleting: false,
         bulkDeleteFiles: false,
+        baiduPanImporting: false,
+        baiduPanDialog: false,
+        baiduPanProgressDialog: false,
+        baiduPanChecking: false,
+        baiduPanStarting: false,
+        baiduPanCancelling: false,
+        baiduPanError: "",
+        baiduPanShare: null,
+        baiduPanTask: {},
+        baiduPanForm: { url: "", pwd: "", recursive: true },
         importSole: false,
         statusCounts: {},
         scanScopeOptions: [
@@ -399,6 +543,27 @@ export default {
         audioModuleOn() {
             const mods = (this.$store.state.sys && this.$store.state.sys.modules) || {};
             return mods.audio !== false;
+        },
+        baiduPanEnabled() {
+            const allow = (this.$store.state.sys && this.$store.state.sys.allow) || {};
+            return !!allow.baidu_pan_import;
+        },
+        baiduPanPercent() {
+            const task = this.baiduPanTask || {};
+            if (task.stage === "completed" || task.stage === "cancelled") return 100;
+            if (task.stage === "importing") return task.percent || 0;
+            if (task.stage === "downloading") return task.percent || 0;
+            return 0;
+        },
+        baiduPanStageText() {
+            const stage = (this.baiduPanTask && this.baiduPanTask.stage) || "checking";
+            const key = "imports.baidu_pan_stage_" + stage;
+            const text = this.$t(key);
+            if (text && text !== key) return text;
+            return this.baiduPanTask.message || "";
+        },
+        baiduPanSizeText() {
+            return this.baiduPanShare ? this.baiduPanBytesText(this.baiduPanShare.total_bytes) : "";
         },
         pageCount: function () {
             return parseInt(this.total / 20);
@@ -471,6 +636,166 @@ export default {
         },
     },
     methods: {
+        baiduPanBytesText(bytes) {
+            const size = Number(bytes) || 0;
+            const units = ["B", "KB", "MB", "GB", "TB"];
+            let value = size;
+            let index = 0;
+            while (value >= 1024 && index < units.length - 1) {
+                value /= 1024;
+                index += 1;
+            }
+            return `${value.toFixed(index === 0 ? 0 : 1)} ${units[index]}`;
+        },
+        openBaiduPanDialog() {
+            this.baiduPanForm = { url: "", pwd: "", recursive: true };
+            this.baiduPanShare = null;
+            this.baiduPanError = "";
+            this.baiduPanChecking = false;
+            this.baiduPanStarting = false;
+            this.baiduPanDialog = true;
+        },
+        resetBaiduPanCheck() {
+            this.baiduPanShare = null;
+            this.baiduPanError = "";
+        },
+        onBaiduPanConfirm() {
+            if (this.baiduPanShare) {
+                return this.startBaiduPanImport();
+            }
+            return this.checkBaiduPanLink();
+        },
+        checkBaiduPanLink() {
+            if (this.baiduPanChecking || !this.baiduPanForm.url) {
+                return Promise.resolve(false);
+            }
+            this.baiduPanChecking = true;
+            this.baiduPanError = "";
+            return this.$backend("/admin/baidu_pan/check", {
+                method: "POST",
+                body: JSON.stringify({
+                    url: this.baiduPanForm.url.trim(),
+                    pwd: this.baiduPanForm.pwd,
+                    recursive: this.baiduPanForm.recursive,
+                }),
+            })
+                .then((rsp) => {
+                    if (rsp.err !== "ok") {
+                        this.baiduPanShare = null;
+                        this.baiduPanError = rsp.msg || rsp.err;
+                        return false;
+                    }
+                    this.baiduPanShare = rsp.share;
+                    return true;
+                })
+                .catch(() => {
+                    this.baiduPanShare = null;
+                    this.baiduPanError = this.$t("imports.baidu_pan_check_failed");
+                    return false;
+                })
+                .finally(() => {
+                    this.baiduPanChecking = false;
+                });
+        },
+        startBaiduPanImport() {
+            if (this.baiduPanStarting) {
+                return Promise.resolve(false);
+            }
+            this.baiduPanStarting = true;
+            this.baiduPanError = "";
+            return this.$backend("/admin/baidu_pan/run", {
+                method: "POST",
+                body: JSON.stringify({
+                    url: this.baiduPanForm.url.trim(),
+                    pwd: this.baiduPanForm.pwd,
+                    recursive: this.baiduPanForm.recursive,
+                }),
+            })
+                .then((rsp) => {
+                    if (rsp.err === "baidu_pan.running") {
+                        this.baiduPanDialog = false;
+                        this.baiduPanImporting = true;
+                        this.baiduPanProgressDialog = true;
+                        this.pollBaiduPanStatus();
+                        return false;
+                    }
+                    if (rsp.err !== "ok") {
+                        this.baiduPanError = rsp.msg || rsp.err;
+                        return false;
+                    }
+                    this.baiduPanDialog = false;
+                    this.baiduPanImporting = true;
+                    this.baiduPanTask = { stage: "checking" };
+                    this.baiduPanProgressDialog = true;
+                    this.loading = true;
+                    this.pollBaiduPanStatus();
+                    return true;
+                })
+                .catch(() => {
+                    this.baiduPanError = this.$t("imports.baidu_pan_start_failed");
+                    return false;
+                })
+                .finally(() => {
+                    this.baiduPanStarting = false;
+                });
+        },
+        cancelBaiduPan() {
+            if (this.baiduPanCancelling) {
+                return;
+            }
+            this.baiduPanCancelling = true;
+            this.$backend("/admin/baidu_pan/cancel", { method: "POST" })
+                .then((rsp) => {
+                    this.$alert(rsp.err === "ok" ? "success" : "warning", rsp.msg);
+                })
+                .catch(() => {
+                    this.$alert("error", this.$t("imports.baidu_pan_cancel_failed"));
+                })
+                .finally(() => {
+                    this.baiduPanCancelling = false;
+                });
+        },
+        pollBaiduPanStatus() {
+            setTimeout(() => {
+                this.$backend("/admin/baidu_pan/status")
+                    .then((rsp) => {
+                        if (rsp.err !== "ok") {
+                            this.baiduPanImporting = false;
+                            this.baiduPanTask = { stage: "failed", message: rsp.msg };
+                            this.loading = false;
+                            return;
+                        }
+                        this.baiduPanTask = rsp.task || {};
+                        this.baiduPanImporting = !!rsp.running;
+                        if (rsp.running) {
+                            this.loading = true;
+                            this.pollBaiduPanStatus();
+                            return;
+                        }
+                        this.loading = false;
+                        const stage = this.baiduPanTask.stage;
+                        if (stage === "completed") {
+                            this.$alert("success", this.$t("imports.baidu_pan_done", {
+                                imported: this.baiduPanTask.imported_books || 0,
+                                skipped: this.baiduPanTask.skipped_files || 0,
+                            }));
+                        } else if (stage === "failed") {
+                            this.$alert("error", this.baiduPanTask.message || this.$t("imports.baidu_pan_start_failed"));
+                        } else if (stage === "cancelled") {
+                            this.$alert("warning", this.$t("imports.baidu_pan_cancelled"));
+                        }
+                        this.getDataFromApi();
+                    })
+                    .catch(() => {
+                        this.baiduPanImporting = false;
+                        this.loading = false;
+                        this.baiduPanTask = {
+                            stage: "failed",
+                            message: this.$t("imports.baidu_pan_check_failed"),
+                        };
+                    });
+            }, 2000);
+        },
         getDataFromApi() {
             const { sortBy, sortDesc, page, itemsPerPage } = this.options;
 
@@ -503,7 +828,7 @@ export default {
                     this.count_todo = rsp.summary.todo;
                     this.statusCounts = rsp.summary.counts || {};
                     this.count_total = 0;
-                    this.importing = rsp.importing;
+                    this.importing = this.baiduPanImporting ? false : rsp.importing;
                     if (rsp.ignored_errors && rsp.ignored_errors.length > 0) {
                         this.ignored_errors = rsp.ignored_errors;
                     }
@@ -623,6 +948,7 @@ export default {
             const matches = this.items.filter(
                 (item) =>
                     item.import_type !== 2 &&
+                    item.import_type !== 3 &&
                     (this.bulkStatus === "todo" ? item.status !== "imported" : item.status === this.bulkStatus)
             );
             this.selected = matches;
@@ -764,6 +1090,30 @@ export default {
             }, 2000);
         },
         checkCurrentState() {
+            if (!this.baiduPanEnabled) {
+                this.checkOtherImportStates();
+                return;
+            }
+            // 先查网盘任务：运行中时按钮切为状态入口，并避免顶部再出现普通导入进度条
+            this.$backend("/admin/baidu_pan/status")
+                .then((rsp) => {
+                    if (rsp.err !== "ok" || !rsp.running) {
+                        return;
+                    }
+                    this.baiduPanTask = rsp.task || {};
+                    this.baiduPanImporting = true;
+                    this.baiduPanProgressDialog = true;
+                    this.loading = true;
+                    this.pollBaiduPanStatus();
+                })
+                .finally(() => {
+                    this.checkOtherImportStates();
+                });
+        },
+        checkOtherImportStates() {
+            if (this.baiduPanImporting) {
+                this.importing = false;
+            } else {
             // Check scan status first
             this.$backend("/admin/import/status")
                 .then((rsp) => {
@@ -800,6 +1150,7 @@ export default {
                         this.ignored_errors = [];
                     }
                 });
+            }
 
             // Check audio import status
             this.$backend("/admin/audio_import/status")

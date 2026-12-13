@@ -275,6 +275,13 @@ settings = {
     "EMAIL_IMPORT_AFTER_PROCESS": "mark_read",
     "EMAIL_IMPORT_MOVE_FOLDER": "MyBooks-Processed",
 
+    # 百度网盘分享链接导入：网页 Cookie（BDUSS + STOKEN），自动转存后下载。
+    "ENABLE_BAIDU_PAN_IMPORT": False,
+    "BAIDU_PAN_COOKIE": "",
+    "BAIDU_PAN_MAX_TOTAL_MB": 20480,
+    "BAIDU_PAN_MAX_FILE_MB": 20,
+    "BAIDU_PAN_MAX_FILES": 2000,
+
     "PDF_TILE_WITH_FILE_NAME": False,
 
     "TOOL_ROOT": "/data/books/tools/",

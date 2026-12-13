@@ -44,7 +44,12 @@ from webserver.models import Reader, Item, Authors, Reading, BookReview, Message
 from webserver.services.book_review_service import BookReviewService
 from webserver.base.formatter import SimpleBookFormatter
 from webserver.base import modules as feature_modules
-from webserver.base.setting_saver import ADMIN_SETTING_KEYS, EMAIL_IMPORT_SETTING_KEYS, SettingsSaver
+from webserver.base.setting_saver import (
+    ADMIN_SETTING_KEYS,
+    BAIDU_PAN_SETTING_KEYS,
+    EMAIL_IMPORT_SETTING_KEYS,
+    SettingsSaver,
+)
 from webserver.services.email_import_lib import (
     MAX_ATTACHMENT_SIZE_MB,
     as_bool,
@@ -746,6 +751,19 @@ class AdminSettings(BaseHandler):
         if args.get("EMAIL_IMPORT_AFTER_PROCESS") == "move" and not args.get("EMAIL_IMPORT_MOVE_FOLDER"):
             # 空目录会让 move 必然失败并静默退化成 mark_read，保存时补回默认值。
             args["EMAIL_IMPORT_MOVE_FOLDER"] = "MyBooks-Processed"
+        for _pan_key in BAIDU_PAN_SETTING_KEYS:
+            args.setdefault(_pan_key, CONF.get(_pan_key))
+        if "ENABLE_BAIDU_PAN_IMPORT" in args:
+            args["ENABLE_BAIDU_PAN_IMPORT"] = as_bool(args["ENABLE_BAIDU_PAN_IMPORT"])
+        if "BAIDU_PAN_COOKIE" in args:
+            args["BAIDU_PAN_COOKIE"] = str(args["BAIDU_PAN_COOKIE"] or "").strip()[:8192]
+        for _pan_key, _pan_default, _pan_min, _pan_max in (
+            ("BAIDU_PAN_MAX_TOTAL_MB", 20480, 100, 102400),
+            ("BAIDU_PAN_MAX_FILE_MB", 20, 1, 4096),
+            ("BAIDU_PAN_MAX_FILES", 2000, 1, 10000),
+        ):
+            if _pan_key in args:
+                args[_pan_key] = clamp_int(args[_pan_key], _pan_default, _pan_min, _pan_max)
         # 模块开关变化时同步主开关：关闭写安全默认值，开启恢复主功能开关；
         # 只动 MODULE_OFF_SWITCHES / MODULE_ON_SWITCHES 里的键，不碰数据与密钥。
         feature_modules.apply_module_switch_effects(args, CONF)
