@@ -26,6 +26,14 @@ EMAIL_IMPORT_SETTING_KEYS = (
     "EMAIL_IMPORT_MOVE_FOLDER",
 )
 
+BAIDU_PAN_SETTING_KEYS = (
+    "ENABLE_BAIDU_PAN_IMPORT",
+    "BAIDU_PAN_COOKIE",
+    "BAIDU_PAN_MAX_TOTAL_MB",
+    "BAIDU_PAN_MAX_FILE_MB",
+    "BAIDU_PAN_MAX_FILES",
+)
+
 # Keys that AdminSettings (app/src/pages/admin/settings.vue) persists to auto.py.
 # Kept in sync with the `KEYS` whitelist in webserver.handlers.admin.AdminSettings.post —
 # anything outside this set (e.g. computed path settings) must never be written to auto.py.
@@ -186,6 +194,7 @@ ADMIN_SETTING_KEYS = (
     "MYNEXUS_TOKEN",
     "MYNEXUS_URL",
     *EMAIL_IMPORT_SETTING_KEYS,
+    *BAIDU_PAN_SETTING_KEYS,
     *perf.setting_keys(),
 )
 

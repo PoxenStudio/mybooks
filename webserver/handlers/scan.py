@@ -21,6 +21,7 @@ from webserver.handlers.base import BaseHandler, auth, js, is_admin
 from webserver.models import ScanFile
 from webserver.services.scan_service import ScanService, SCAN_EXT as SERVER_SCAN_EXT, ImportOptions
 from webserver.services.audios_import import AudioBookImporter
+from webserver.services.baidu_pan import BaiduPanImportService
 
 CONF = loader.get_settings()
 SCAN_EXT = ["azw", "azw3", "epub", "mobi", "pdf", "txt"]
@@ -286,6 +287,8 @@ class ImportRun(BaseHandler):
                 return {"err": "empty", "msg": _("已有导入任务正在运行，请稍后再试")}
             if ScanService.is_bulk_deleting():
                 return {"err": "empty", "msg": _("已有批量删除任务正在运行，请稍后再试")}
+            if BaiduPanImportService.is_running():
+                return {"err": "empty", "msg": _("已有网盘导入任务正在运行，请稍后再试")}
             normalized = normalize_import_filelist(filelist)
             if normalized is None:
                 return {"err": "params.error", "msg": _("参数错误")}
@@ -476,6 +479,8 @@ class AudioImportRun(ModuleGateMixin, BaseHandler):
             return {"err": "running", "msg": _("有声书导入任务正在运行中，请稍候")}
         if ScanService.is_bulk_deleting():
             return {"err": "empty", "msg": _("已有批量删除任务正在运行，请稍后再试")}
+        if BaiduPanImportService.is_running():
+            return {"err": "empty", "msg": _("已有网盘导入任务正在运行，请稍后再试")}
 
         AudioBookImporter().do_import(self.user_id())
         return {"err": "ok", "msg": _("有声书导入任务已启动")}
@@ -603,6 +608,8 @@ class ImportBulkDelete(BaseHandler):
             return {"err": "empty", "msg": _("已有批量删除任务正在运行，请稍后再试")}
         if AudioBookImporter.is_running():
             return {"err": "empty", "msg": _("有声书导入任务正在运行，请稍后再试")}
+        if BaiduPanImportService.is_running():
+            return {"err": "empty", "msg": _("已有网盘导入任务正在运行，请稍后再试")}
         # 预检与实际删除必须同口径：复用 status_filter（内含电子书口径），
         # 手写 not_in/== 会与 ImportRun 预检及各解析入口漂移
         query = ScanService.status_filter(self.sqlite_session.query(ScanFile.id), status)
@@ -699,6 +706,8 @@ class ServerFileImport(BaseHandler):
             return {"err": "importing", "msg": _("有其它扫描任务正在运行，请稍后再试")}
         if ScanService.is_bulk_deleting():
             return {"err": "importing", "msg": _("已有批量删除任务正在运行，请稍后再试")}
+        if BaiduPanImportService.is_running():
+            return {"err": "importing", "msg": _("已有网盘导入任务正在运行，请稍后再试")}
         try:
             req = tornado.escape.json_decode(self.request.body or b"{}")
         except ValueError:

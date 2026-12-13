@@ -497,6 +497,7 @@ class BaseHandler(web.RequestHandler):
             "download_quota": CONF.get("ENABLE_DOWNLOAD_QUOTA", False),
             "guest_download_quota": bool(CONF.get("ENABLE_GUEST_DOWNLOAD_QUOTA", False)) and not self.current_user,
             "server_import": CONF.get("ENABLE_SERVER_FILE_IMPORT", False),
+            "baidu_pan_import": CONF.get("ENABLE_BAIDU_PAN_IMPORT", False),
             "sync": CONF.get("ENABLE_DATA_SYNC", False),
             "book_review": book_review,
             "user_memos": user_memos,

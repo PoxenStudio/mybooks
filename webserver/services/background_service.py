@@ -23,6 +23,7 @@ class BackgroundTask:
     SERVICE_TYPE_CATALOG_EXTRACT = "catalog_extract"  # 目录提取
     SERVICE_TYPE_WORD_COUNT = "word_count"  # 字数统计
     SERVICE_TYPE_BULK_DELETE = "bulk_delete"  # 批量删除导入记录
+    SERVICE_TYPE_BAIDU_PAN = "baidu_pan"  # 百度网盘分享导入
     SERVICE_TYPE_OTHER = "other"  # 其他任务类型
 
     # 任务状态
@@ -124,6 +125,7 @@ class BackgroundService:
                 BackgroundTask.SERVICE_TYPE_AUDIO_IMPORT,
                 BackgroundTask.SERVICE_TYPE_METADATA_UPDATE,
                 BackgroundTask.SERVICE_TYPE_BULK_DELETE,
+                BackgroundTask.SERVICE_TYPE_BAIDU_PAN,
             ]:
                 # 删除该类型的现有运行中任务
                 tasks_to_remove = [

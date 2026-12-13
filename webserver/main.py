@@ -477,6 +477,9 @@ def make_app():
     with substep("import_handler:email_import"):
         from webserver.handlers import email_import as email_import_handler
     app_routes += email_import_handler.routes()
+    with substep("import_handler:baidu_pan"):
+        from webserver.handlers import baidu_pan as baidu_pan_handler
+    app_routes += baidu_pan_handler.routes()
     app_routes += barcode.routes()
     app_routes += scan.routes()
     app_routes += opds.routes()
