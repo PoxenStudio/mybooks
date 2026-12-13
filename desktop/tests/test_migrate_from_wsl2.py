@@ -108,6 +108,7 @@ def _run(
         "-Source", str(data),
         "-TargetAppDir", str(app),
         "-NoWslStop",
+        "-SkipProcessCheck",
     ]
     if pin_paths:
         cmd += ["-DataDir", str(app / "data"), "-LibraryDir", str(library)]
@@ -215,3 +216,16 @@ def test_rewrites_auto_site_language(tmp_path: Path, short_library: Path) -> Non
     namespace: dict = {}
     exec(compile(text, "auto.py", "exec"), namespace)
     assert namespace["settings"]["site_language"] == "zh"
+
+
+def test_refuses_old_data_inside_target(tmp_path: Path, short_library: Path) -> None:
+    data = _make_old(tmp_path)
+    app = _make_target(tmp_path)
+
+    # 目标数据目录指到旧数据父目录：-Force 会先改名目标，把源目录一起搬走
+    proc = _run(app, data, short_library, "-Force",
+                "-DataDir", str(tmp_path / "old"), pin_paths=False)
+
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert "旧版数据目录不能放在桌面版数据目录里面" in (proc.stdout + proc.stderr)
+    assert (tmp_path / "old" / "data" / "books" / "library" / "metadata.db").is_file()

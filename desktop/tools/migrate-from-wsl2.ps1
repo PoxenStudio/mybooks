@@ -63,6 +63,10 @@
 .PARAMETER Pause
     结束前等待回车（双击启动时由 migrate-from-wsl2.cmd 传入）。
 
+.PARAMETER SkipProcessCheck
+    跳过「桌面版/自带 calibre-server 正在运行」的进程检查。仅供自动化测试使用；
+    正常运行不要加，否则可能复制到被占用的数据库。
+
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File .\migrate-from-wsl2.ps1 -DryRun
 
@@ -83,6 +87,7 @@ param(
     [switch]$SkipAudios,
     [switch]$NoWslStop,
     [switch]$VerifyLibrary,
+    [switch]$SkipProcessCheck,
     [switch]$Pause
 )
 
@@ -307,11 +312,23 @@ function Assert-SqliteHeader {
 }
 
 function Assert-NoMyBooksProcesses {
-    $names = @("MyBooks", "mybooks-desktop", "mybooks-backend", "calibre-server")
+    if ($SkipProcessCheck) {
+        Write-Log "已按 -SkipProcessCheck 跳过进程检查。" WARN
+        return
+    }
     $running = @()
-    foreach ($name in $names) {
-        $procs = Get-Process -Name $name -ErrorAction SilentlyContinue
-        if ($procs) { $running += $name }
+    foreach ($name in @("MyBooks", "mybooks-desktop", "mybooks-backend")) {
+        if (Get-Process -Name $name -ErrorAction SilentlyContinue) { $running += $name }
+    }
+    # calibre-server 只拦桌面版自带的那份：用户自己运行的 Calibre content server
+    # 不应阻塞迁移（它不持有目标目录里的文件）。
+    $bundledCalibre = Join-Path $appDir "calibre"
+    foreach ($proc in @(Get-Process -Name "calibre-server" -ErrorAction SilentlyContinue)) {
+        $path = ""
+        try { $path = [IO.Path]::GetFullPath($proc.Path) } catch { }
+        if ($path -and (Test-PathInside $path $bundledCalibre)) {
+            $running += "calibre-server"
+        }
     }
     if ($running.Count -gt 0) {
         throw (New-MigrationError (
@@ -377,7 +394,7 @@ function Copy-Database {
     }
     Assert-SqliteHeader $tmp
 
-    $sidecars = @("-wal", "-shm", "-journal")
+    $sidecars = @("-wal", "-journal")
     $copiedSidecars = @()
     foreach ($suffix in $sidecars) {
         $sourceSidecar = "$SourceDb$suffix"
@@ -387,6 +404,7 @@ function Copy-Database {
         }
     }
 
+    # 清理目标里的旧库与残留 sidecar（-shm 不复制，但目标上的陈旧 -shm 必须删）
     foreach ($suffix in @("", "-wal", "-shm", "-journal")) {
         $old = "$DestinationDb$suffix"
         if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Force }
@@ -569,6 +587,13 @@ function Invoke-Migration {
     if (Test-PathInside $targetData $targetLibrary) {
         throw (New-MigrationError ("桌面版数据目录不能放在书库目录里面：{0}" -f $targetData) 1)
     }
+    # 反向守卫：-Force 会改名目标路径，如果旧数据在目标里面，改名会把源一起搬走
+    if (Test-PathInside $oldData $targetData) {
+        throw (New-MigrationError ("旧版数据目录不能放在桌面版数据目录里面：{0}" -f $targetData) 1)
+    }
+    if (Test-PathInside $oldData $targetLibrary) {
+        throw (New-MigrationError ("旧版数据目录不能放在桌面版书库目录里面：{0}" -f $targetLibrary) 1)
+    }
 
     Write-Log ("桌面版安装目录：{0}" -f $appDir) STEP
     Write-Log ("桌面版数据目录：{0}" -f $targetData)
@@ -577,8 +602,9 @@ function Invoke-Migration {
     # 3. 迁移计划
     Add-DirPlan "书库" $oldLibrary $targetLibrary
     Add-DirPlan "站点设置" (Join-Path $oldBooks "settings") (Join-Path $targetData "settings") `
-        @("/XF", "manual.py", "*.pyc", "/XD", "__pycache__") $false
+        @("/XF", "manual.py", "auto.py", "*.pyc", "/XD", "__pycache__") $false
     Add-DirPlan "用户资源" (Join-Path $oldBooks "resources") (Join-Path $targetData "resources")
+    Add-DirPlan "用户头像" (Join-Path $oldBooks "avatar") (Join-Path $targetData "avatar")
     Add-DirPlan "站点图标" (Join-Path $oldBooks "logo") (Join-Path $targetData "logo")
     if (-not $SkipAudios) {
         Add-DirPlan "有声书音频" (Join-Path $oldBooks "audios") (Join-Path $targetData "audios")
@@ -659,7 +685,9 @@ function Invoke-Migration {
     }
 
     try {
-        $stream = [IO.File]::Open($oldDb, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+        # FileShare::None：WSL 里的 SQLite 仍持有句柄时，这个独占打开会失败；
+        # 只读共享（ReadWrite）无法区分「没有进程打开」和「WSL 正在写」。
+        $stream = [IO.File]::Open($oldDb, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::None)
         $stream.Dispose()
     } catch {
         throw (New-MigrationError (
@@ -695,22 +723,6 @@ function Invoke-Migration {
     }
 
     $targetAuto = Join-Path $targetData "settings\auto.py"
-    if (-not (Test-Path -LiteralPath $targetAuto)) {
-        if (Test-Path -LiteralPath $oldAuto) {
-            throw (New-MigrationError ("站点设置复制失败，缺少 auto.py：{0}" -f $targetAuto) 3)
-        }
-        Write-Log "旧版没有 settings\auto.py，写入最小安装标记（installed=True）。" WARN
-        $content = "# 由 MyBooks 迁移工具生成`r`nsettings = {'installed': True, 'site_language': 'zh'}`r`n"
-        [IO.File]::WriteAllText($targetAuto, $content, (New-Object Text.UTF8Encoding($false)))
-    } elseif (Test-Path -LiteralPath $oldAuto) {
-        $srcLen = (Get-Item -LiteralPath $oldAuto).Length
-        $dstLen = (Get-Item -LiteralPath $targetAuto).Length
-        if ($srcLen -ne $dstLen) {
-            throw (New-MigrationError ("站点设置校验不一致：auto.py 源 {0} 字节，目标 {1} 字节" -f $srcLen, $dstLen) 4)
-        }
-    }
-    Update-MigratedAutoSettings $targetAuto
-
     Copy-Database $oldDb (Join-Path $targetData "calibre-webserver.db")
 
     # 7. 校验
@@ -743,6 +755,22 @@ function Invoke-Migration {
             Write-Log "未找到 calibredb.exe，跳过书库校验。" WARN
         }
     }
+
+    # 安装标记（auto.py）最后落地：前面任何一步失败都不会留下 installed=True 的
+    # 半成品目标（否则桌面版会跳过安装页、用空库启动，用户又没有账号可登录）。
+    if (Test-Path -LiteralPath $oldAuto) {
+        Copy-Item -LiteralPath $oldAuto -Destination $targetAuto -Force
+        $srcLen = (Get-Item -LiteralPath $oldAuto).Length
+        $dstLen = (Get-Item -LiteralPath $targetAuto).Length
+        if ($srcLen -ne $dstLen) {
+            throw (New-MigrationError ("站点设置校验不一致：auto.py 源 {0} 字节，目标 {1} 字节" -f $srcLen, $dstLen) 4)
+        }
+    } else {
+        Write-Log "旧版没有 settings\auto.py，写入最小安装标记（installed=True）。" WARN
+        $content = "# 由 MyBooks 迁移工具生成`r`nsettings = {'installed': True, 'site_language': 'zh'}`r`n"
+        [IO.File]::WriteAllText($targetAuto, $content, (New-Object Text.UTF8Encoding($false)))
+    }
+    Update-MigratedAutoSettings $targetAuto
 
     # 8. 总结
     $elapsed = (Get-Date) - $started

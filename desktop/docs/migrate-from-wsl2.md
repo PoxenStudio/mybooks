@@ -25,8 +25,9 @@
 | `books\library\` | `<安装目录>\library\` | calibre 书库（书籍文件 + `metadata.db`） |
 | `books\calibre-webserver.db` | `data\calibre-webserver.db` | 用户、书单、阅读记录、权限等 |
 | `books\settings\auto.py` | `data\settings\auto.py` | 站点设置 + 安装完成标记 |
-| `books\resources\` | `data\resources\` | 头像、封面背景、好友资源 |
-| `books\logo\` | `data\logo\` | 站点图标/默认封面 |
+| `books\resources\` | `data\resources\` | 封面背景、好友资源等 |
+| `books\avatar\` | `data\avatar\` | 用户上传头像（桌面版启动时回灌到前端 avatar 目录） |
+| `books\logo\` | `data\logo\` | 站点图标图片与默认封面（启动时按 `site_icon` 回灌站点图标） |
 | `books\audios\` | `data\audios\` | 生成的有声书音频（可用 `-SkipAudios` 跳过） |
 | `books\ssl\` | `data\ssl\` | 自定义 HTTPS 证书 |
 | `books\upload\`、`books\imports\` | `data\upload\`、`data\imports\` | 上传/扫描暂存 |

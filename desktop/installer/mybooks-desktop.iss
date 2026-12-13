@@ -70,7 +70,7 @@ Source: "{#SourceDir}\calibre\*"; DestDir: "{app}\calibre"; Flags: ignoreversion
 Source: "{#SourceDir}\ffmpeg\*"; DestDir: "{app}\ffmpeg"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#SourceDir}\licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion recursesubdirs
 ; 旧版 WSL2 数据迁移工具（书库/账号/书单/阅读记录）
-Source: "{#SourceDir}\tools\*"; DestDir: "{app}\tools"; Flags: ignoreversion
+Source: "{#SourceDir}\tools\*"; DestDir: "{app}\tools"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; dontcopy：不会自动复制；[Code] 里用 ExtractTemporaryFile 解压到 {tmp}，
 ; 由 PrepareToInstall 在缺 WebView2 时静默安装
 Source: "{#SourceDir}\webview2\MicrosoftEdgeWebview2Setup.exe"; DestDir: "{tmp}"; Flags: dontcopy
@@ -80,12 +80,12 @@ Name: "{userdesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Comment: 
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Comment: "启动 MyBooks"
 Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
 ; 仅在检测到旧版 WSL2 数据时出现
-Name: "{group}\迁移旧版 WSL2 数据"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\tools\migrate-from-wsl2.ps1"" -Pause"; WorkingDir: "{app}"; Comment: "从旧版 MyBooks Service（WSL2）复制书库和账号"; Check: OldMyBooksDetected
+Name: "{group}\{cm:MigrateShortcutLabel}"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\tools\migrate-from-wsl2.ps1"" -Pause"; WorkingDir: "{app}"; Comment: "{cm:MigrateShortcutComment}"; Check: OldMyBooksDetected
 
 [Run]
-; 迁移必须在启动新版之前完成；waituntilterminated 让用户看到进度和结果
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\tools\migrate-from-wsl2.ps1"" -Pause"; Description: "迁移旧版 WSL2 数据（推荐）"; Flags: postinstall waituntilterminated skipifsilent; Check: OldMyBooksDetected
-Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent; Check: WebView2Installed
+; 迁移在 [Code] CurStepChanged(ssPostInstall) 里执行并检查退出码（[Run] 拿不到
+; 退出码）；迁移失败时不再自动启动新版，避免用户落到「空库 + 已初始化」状态。
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent; Check: CanLaunchApp
 
 [UninstallRun]
 ; 先结束托盘/后端/calibre-server，避免文件占用导致卸载残留
@@ -109,8 +109,29 @@ english.WebView2InstallFailedSilent=Failed to install the WebView2 Runtime autom
 english.WebView2InstallAborted=Installation cancelled: the WebView2 Runtime is missing.
 english.WebView2ExecFailed=Could not start the WebView2 installer.
 english.WebView2ManualHint=Download and install the WebView2 Runtime from https://developer.microsoft.com/microsoft-edge/webview2/
+chinesesimplified.MigrateShortcutLabel=迁移旧版 WSL2 数据
+chinesesimplified.MigrateShortcutComment=从旧版 MyBooks Service（WSL2）复制书库和账号
+chinesesimplified.MigrateStatus=正在迁移旧版 WSL2 数据...
+chinesesimplified.MigrateScriptMissing=未找到迁移脚本：%1。安装包可能不完整，请重新安装。
+chinesesimplified.MigrateExecFailed=无法启动迁移工具，旧版数据未迁移。可从开始菜单重新运行「迁移旧版 WSL2 数据」。
+chinesesimplified.MigrateFailed=旧版数据迁移未完成（退出码 %1）。书库和账号没有被改动；新版会以全新状态启动。排除问题后可从开始菜单重新运行「迁移旧版 WSL2 数据」。
+english.MigrateShortcutLabel=Migrate legacy WSL2 data
+english.MigrateShortcutComment=Copy the library and accounts from the legacy MyBooks Service (WSL2)
+english.MigrateStatus=Migrating legacy WSL2 data...
+english.MigrateScriptMissing=Migration script not found: %1. The installer may be incomplete; please reinstall.
+english.MigrateExecFailed=Could not start the migration tool. Legacy data was not migrated. You can retry from the Start menu: Migrate legacy WSL2 data.
+english.MigrateFailed=Legacy data migration did not finish (exit code %1). The library and accounts were not changed; MyBooks will start with a fresh setup. Fix the problem, then retry from the Start menu: Migrate legacy WSL2 data.
 
 [Code]
+// 迁移失败时不再自动启动新版，避免用户落到「空库 + 已初始化」状态。
+var
+  MigrationFailed: Boolean;
+
+function CanLaunchApp(): Boolean;
+begin
+  Result := WebView2Installed() and not MigrationFailed;
+end;
+
 // WebView2 Runtime 检测：微软官方的 EdgeUpdate Clients 注册表项。
 function ReadWebView2Version(RootKey: Integer; const SubKey: String): String;
 var
@@ -210,9 +231,45 @@ begin
     Result := ExpandConstant('{cm:WebView2InstallAborted}') + #13#10 + ExpandConstant('{cm:WebView2ManualHint}');
 end;
 
-// calibre 7.6 的 portable 目录/资源文件很多，安装进度显示更友好一些
+// calibre 7.6 的 portable 目录/资源文件很多，安装进度显示更友好一些。
+// 旧版 WSL2 数据迁移也放在这里：[Run] 无法拿到退出码，失败会被静默忽略。
 procedure CurStepChanged(CurStep: TSetupStep);
+var
+  ResultCode: Integer;
+  Script: String;
 begin
-  if CurStep = ssPostInstall then
-    Log('MyBooks Desktop installed to ' + ExpandConstant('{app}'));
+  if CurStep <> ssPostInstall then
+    Exit;
+  Log('MyBooks Desktop installed to ' + ExpandConstant('{app}'));
+
+  // 静默安装不自动复制（可能几十 GB）；开始菜单入口仍然保留，可手动迁移。
+  if WizardSilent then
+    Exit;
+  if not OldMyBooksDetected() then
+    Exit;
+
+  Script := ExpandConstant('{app}\tools\migrate-from-wsl2.ps1');
+  if not FileExists(Script) then
+  begin
+    MigrationFailed := True;
+    MsgBox(FmtMessage(CustomMessage('MigrateScriptMissing'), [Script]), mbError, MB_OK);
+    Exit;
+  end;
+
+  WizardForm.StatusLabel.Caption := CustomMessage('MigrateStatus');
+  WizardForm.Update;
+  if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+      '-NoProfile -ExecutionPolicy Bypass -File "' + Script + '"',
+      ExpandConstant('{app}'), SW_SHOW, ewWaitUntilTerminated, ResultCode) then
+  begin
+    MigrationFailed := True;
+    MsgBox(CustomMessage('MigrateExecFailed'), mbError, MB_OK);
+    Exit;
+  end;
+  if ResultCode <> 0 then
+  begin
+    MigrationFailed := True;
+    MsgBox(FmtMessage(CustomMessage('MigrateFailed'), [IntToStr(ResultCode)]),
+      mbError, MB_OK);
+  end;
 end;
