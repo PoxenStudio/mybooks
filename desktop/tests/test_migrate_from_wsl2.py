@@ -173,7 +173,9 @@ def test_optional_tools_cache_and_skip_audios(tmp_path: Path, short_library: Pat
     assert not (target_data / "audios").exists()
     # 旧版没有 auto.py 时写入最小安装标记，保证桌面版跳过安装页
     auto = (target_data / "settings" / "auto.py").read_text(encoding="utf-8")
-    assert "installed" in auto and "True" in auto
+    namespace: dict = {}
+    exec(compile(auto, "auto.py", "exec"), namespace)
+    assert namespace["settings"]["installed"] is True
 
 
 def test_reads_paths_from_desktop_json(tmp_path: Path, short_library: Path) -> None:
@@ -182,9 +184,11 @@ def test_reads_paths_from_desktop_json(tmp_path: Path, short_library: Path) -> N
     appdata = tmp_path / "appdata"
     config_dir = appdata / "top.mybooks.desktop"
     config_dir.mkdir(parents=True)
+    # 故意用与回退路径 <app>\data 不同的目录，确保 desktop.json 真的被读取
+    custom_data = tmp_path / "custom-data"
     (config_dir / "desktop.json").write_text(
         json.dumps({
-            "dataDir": str(app / "data"),
+            "dataDir": str(custom_data),
             "library": str(short_library),
         }),
         encoding="utf-8",
@@ -198,7 +202,8 @@ def test_reads_paths_from_desktop_json(tmp_path: Path, short_library: Path) -> N
 
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert (short_library / "metadata.db").is_file()
-    assert (app / "data" / "calibre-webserver.db").is_file()
+    assert (custom_data / "calibre-webserver.db").is_file()
+    assert not (app / "data" / "calibre-webserver.db").exists()
 
 
 def test_rewrites_auto_site_language(tmp_path: Path, short_library: Path) -> None:

@@ -107,13 +107,19 @@ def copy_release_assets(clone: str, dist_root: str) -> list:
 
 def write_build_info(dist_root: str, info: dict) -> str:
     """写构建标记：desktop/build/（开发运行用）与 _internal/（安装包用）。"""
-    version = (info.get("mybooks_version") or "").strip()
-    if not version:
-        return ""
-    text = json.dumps(info, ensure_ascii=False, indent=2) + "\n"
     targets = [os.path.join(REPO, "build", "desktop-build.json")]
     if dist_root:
         targets.append(os.path.join(dist_root, "_internal", "desktop-build.json"))
+    version = (info.get("mybooks_version") or "").strip()
+    if not version:
+        # 取不到版本时清掉旧标记，避免 apply_version 读到上一次构建的版本
+        for path in targets:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+        return ""
+    text = json.dumps(info, ensure_ascii=False, indent=2) + "\n"
     for path in targets:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8", newline="\n") as f:

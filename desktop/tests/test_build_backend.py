@@ -56,8 +56,10 @@ def test_write_build_info(tmp_path, monkeypatch):
                  dist_root / "_internal" / "desktop-build.json"):
         data = json.loads(path.read_text(encoding="utf-8"))
         assert data["mybooks_version"] == "v4.8.1"
-    # 取不到版本时不写（运行时继续用上游 webserver/version.py）
+    # 取不到版本时不写，并清掉旧标记（运行时继续用上游 webserver/version.py）
     assert build_backend.write_build_info(str(dist_root), {}) == ""
+    assert not (tmp_path / "build" / "desktop-build.json").exists()
+    assert not (dist_root / "_internal" / "desktop-build.json").exists()
 
 
 def test_copy_release_assets(tmp_path):

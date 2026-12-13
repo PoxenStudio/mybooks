@@ -172,10 +172,21 @@ var
   Location: String;
 begin
   Result := False;
+  // 与迁移脚本一致：HKCU / HKLM / HKLM32（WOW6432Node）都查
   if RegQueryStringValue(HKCU,
       'Software\Microsoft\Windows\CurrentVersion\Uninstall\MyBooks Service_is1',
       'InstallLocation', Location) then
     Result := FileExists(Location + '\data\books\library\metadata.db');
+  if not Result then
+    if RegQueryStringValue(HKLM,
+        'Software\Microsoft\Windows\CurrentVersion\Uninstall\MyBooks Service_is1',
+        'InstallLocation', Location) then
+      Result := FileExists(Location + '\data\books\library\metadata.db');
+  if not Result then
+    if RegQueryStringValue(HKLM32,
+        'Software\Microsoft\Windows\CurrentVersion\Uninstall\MyBooks Service_is1',
+        'InstallLocation', Location) then
+      Result := FileExists(Location + '\data\books\library\metadata.db');
   if not Result then
     Result := FileExists(ExpandConstant('{localappdata}\MyBooks Service\data\books\library\metadata.db'));
   // 桌面版已经初始化过（有 auto.py）时不再默认提供迁移，避免误覆盖新数据；

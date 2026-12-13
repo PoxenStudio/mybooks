@@ -676,10 +676,16 @@ function Invoke-Migration {
 
     if (-not $NoWslStop) {
         Write-Log ("停止旧版 WSL 实例 {0}（未运行会自动忽略）..." -f $WslDistro) STEP
+        $terminateCode = 0
         try {
             & wsl.exe --terminate $WslDistro 2>$null | Out-Null
+            $terminateCode = $LASTEXITCODE
         } catch {
             Write-Log ("wsl.exe 调用失败（可忽略）：{0}" -f $_.Exception.Message) WARN
+        }
+        if ($terminateCode -ne 0) {
+            Write-Log ("wsl --terminate 返回 {0}（发行版可能已不存在）；" -f $terminateCode +
+                "下面用独占打开确认旧数据库确实未被占用。") WARN
         }
         Start-Sleep -Seconds 3
     }
@@ -695,7 +701,38 @@ function Invoke-Migration {
         ) 1)
     }
 
-    Assert-FreeSpace $targetData $planBytes
+    # WSL 停掉后重新取源目录快照：计划阶段的统计可能还在被旧服务写入。
+    $planBytes = [long]0
+    foreach ($item in $script:Plan) {
+        $item.SourceStats = Get-TreeStats $item.Source
+        $planBytes += $item.SourceStats.Bytes
+    }
+    $dbBytes = [long]$dbSize
+    foreach ($suffix in @("-wal", "-journal")) {
+        $sidecar = "$oldDb$suffix"
+        if (Test-Path -LiteralPath $sidecar) {
+            $dbBytes += (Get-Item -LiteralPath $sidecar).Length
+        }
+    }
+    $planBytes += $dbBytes
+
+    # 分卷检查：书库与数据目录可能不在同一块盘，不能用合计值比较。
+    $libraryBytes = [long]0
+    $dataBytes = [long]$dbBytes
+    foreach ($item in $script:Plan) {
+        if (Test-PathInside $item.Destination $targetLibrary) {
+            $libraryBytes += $item.SourceStats.Bytes
+        } else {
+            $dataBytes += $item.SourceStats.Bytes
+        }
+    }
+    if (Test-PathInside $targetLibrary $targetData) {
+        $dataBytes += $libraryBytes
+        Assert-FreeSpace $targetData $dataBytes
+    } else {
+        Assert-FreeSpace $targetData $dataBytes
+        Assert-FreeSpace $targetLibrary $libraryBytes
+    }
 
     # 5. 备份目标
     $libraryInsideData = Test-PathInside $targetLibrary $targetData
@@ -796,23 +833,37 @@ function Invoke-Migration {
     Write-Log ("迁移日志：{0}" -f $script:LogFile)
 }
 
+# 互斥：安装器、开始菜单快捷方式和手动运行可能同时启动；WaitOne(0) 不排队。
+$script:Mutex = New-Object System.Threading.Mutex($false, "Local\MyBooksWsl2Migration")
+$script:MutexHeld = $false
+$exitCode = 0
 try {
-    Invoke-Migration
-    if ($Pause) {
-        Write-Host ""
-        Read-Host "按回车退出" | Out-Null
+    try {
+        $script:MutexHeld = $script:Mutex.WaitOne(0)
+    } catch [System.Threading.AbandonedMutexException] {
+        # 上一个迁移进程异常退出：锁由系统释放，按已获得处理
+        $script:MutexHeld = $true
     }
-    exit 0
+    if (-not $script:MutexHeld) {
+        throw (New-MigrationError "另一个迁移进程正在运行，请等待其结束后重试。" 1)
+    }
+    Invoke-Migration
 } catch {
-    $code = 1
+    $exitCode = 1
     if ($_.Exception.Data -and $_.Exception.Data.Contains("ExitCode")) {
-        $code = [int]$_.Exception.Data["ExitCode"]
+        $exitCode = [int]$_.Exception.Data["ExitCode"]
     }
     Write-Log ("迁移失败：{0}" -f $_.Exception.Message) ERROR
     Write-Log ("详细日志：{0}" -f $script:LogFile)
-    if ($Pause) {
-        Write-Host ""
-        Read-Host "按回车退出" | Out-Null
+} finally {
+    if ($script:MutexHeld) {
+        try { $script:Mutex.ReleaseMutex() } catch { }
     }
-    exit $code
+    $script:Mutex.Dispose()
 }
+
+if ($Pause) {
+    Write-Host ""
+    Read-Host "按回车退出" | Out-Null
+}
+exit $exitCode
