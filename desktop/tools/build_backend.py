@@ -137,7 +137,7 @@ def build_calibre_plugins(clone: str, out_dir: str) -> str:
 
 
 def verify(dist_root: str, require_myreader: bool = True,
-           require_release_notes: bool = False) -> None:
+           required_static: tuple = ()) -> None:
     exe = os.path.join(dist_root, BACKEND_EXE)
     internal = os.path.join(dist_root, "_internal")
     checks = {
@@ -178,12 +178,13 @@ def verify(dist_root: str, require_myreader: bool = True,
                 if name.startswith("swe-worker-"):
                     raise SystemExit("MyReader 静态产物含 stale swe-worker：%s" %
                                      os.path.join(dirpath, name))
-    # 有前端产物且上游自带更新公告时，它必须随包（页脚点击会读
-    # static/release_notes.txt）；老版本上游（如 4.7.1）没有该文件，不强制。
+    # 有前端产物时，上游自带的静态公告文件必须随包（页脚点击会读
+    # static/release_notes.txt 与 static/thanks_to.txt）；老版本上游没有
+    # 这些文件，不强制。
     app_dist = os.path.join(internal, "app", "dist")
-    if require_release_notes and os.path.isfile(os.path.join(app_dist, "index.html")):
-        checks[os.path.join(app_dist, "static", "release_notes.txt")] = \
-            "release notes (footer dialog)"
+    if os.path.isfile(os.path.join(app_dist, "index.html")):
+        for name in required_static:
+            checks[os.path.join(app_dist, "static", name)] = name
     missing = [label for path, label in checks.items() if not os.path.exists(path)]
     if missing:
         raise SystemExit("产物缺失：%s" % ", ".join(missing))
@@ -273,9 +274,11 @@ def main(argv=None) -> int:
     else:
         print("[build] 警告：release_notes.txt 未找到，页脚「更新公告」将为空")
     write_build_info(dist_root, build_info)
+    required_static = tuple(
+        name for name in ("release_notes.txt", "thanks_to.txt")
+        if os.path.isfile(os.path.join(clone, name)))
     verify(dist_root, require_myreader=not args.allow_missing_myreader,
-           require_release_notes=os.path.isfile(
-               os.path.join(clone, "release_notes.txt")))
+           required_static=required_static)
     return 0
 
 

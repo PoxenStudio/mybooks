@@ -385,3 +385,29 @@ def test_restore_site_icon_from_settings(tmp_path):
     assert desktop_env.restore_site_icon(str(tmp_path), "favicon_0") is False
     assert desktop_env.restore_site_icon(str(tmp_path), "") is False
     assert desktop_env.restore_site_icon(str(tmp_path), "favicon_99") is False
+
+
+def test_restore_site_icon_prefers_data_dir(tmp_path):
+    html = tmp_path / "html"
+    data = tmp_path / "data"
+    (html / "logo").mkdir(parents=True)
+    (data / "logo").mkdir(parents=True)
+    (data / "logo" / "favicon_5.ico").write_bytes(b"from-data")
+    assert desktop_env.restore_site_icon(str(html), "favicon_5", str(data)) is True
+    assert (html / "logo" / "favicon.ico").read_bytes() == b"from-data"
+
+
+def test_restore_user_avatars_from_data_dir(tmp_path):
+    data = tmp_path / "data"
+    html = tmp_path / "html"
+    (data / "avatar").mkdir(parents=True)
+    (html / "avatar").mkdir(parents=True)
+    (data / "avatar" / "1.png").write_bytes(b"migrated")
+    (html / "avatar" / "1.png").write_bytes(b"runtime-newer")
+    (data / "avatar" / "2.png").write_bytes(b"restored")
+    layout = SimpleNamespace(data_dir=str(data), html_dir=str(html))
+
+    # 只补缺失文件；已存在的（运行期上传的）不覆盖
+    assert desktop_env.restore_user_avatars(layout) == 1
+    assert (html / "avatar" / "1.png").read_bytes() == b"runtime-newer"
+    assert (html / "avatar" / "2.png").read_bytes() == b"restored"

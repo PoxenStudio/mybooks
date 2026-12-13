@@ -647,32 +647,69 @@ def ensure_release_assets(layout, log=logging) -> list:
     return copied
 
 
-def restore_site_icon(html_dir: str, site_icon: str) -> bool:
+def restore_site_icon(html_dir: str, site_icon: str, data_dir: str = "") -> bool:
     """按站点设置重建 ``logo/favicon.ico``。
 
     安装包升级会覆盖 ``_internal/app/dist``（含 logo/favicon.ico），而服务器版
     的 logo/ 在数据卷里不受镜像升级影响。桌面端启动时按持久化的 site_icon
     重新生成，避免用户选过的站点图标在升级后回到默认。
+
+    ``data_dir`` 用于旧版 WSL2 迁移：服务器版的站点图标在 ``data/logo``，
+    桌面端从 ``app/dist/logo`` 提供，优先从数据目录找源文件。
     """
     site_icon = (site_icon or "").strip()
     if not site_icon or site_icon == "favicon_0":
         return False
     logo_dir = os.path.join(html_dir, "logo")
     target = os.path.join(logo_dir, "favicon.ico")
-    for ext in (".ico", ".png"):
-        src = os.path.join(logo_dir, site_icon + ext)
-        if not os.path.isfile(src):
+    sources = []
+    if data_dir:
+        sources.append(os.path.join(data_dir, "logo"))
+    sources.append(logo_dir)
+    for base in sources:
+        for ext in (".ico", ".png"):
+            src = os.path.join(base, site_icon + ext)
+            if not os.path.isfile(src):
+                continue
+            try:
+                if ext == ".png":
+                    from PIL import Image
+                    Image.open(src).save(target, format="ICO", sizes=[(64, 64)])
+                else:
+                    shutil.copy2(src, target)
+                return True
+            except Exception:
+                return False
+    return False
+
+
+def restore_user_avatars(layout, log=logging) -> int:
+    """把数据目录里的用户头像补进前端静态目录。
+
+    旧版 WSL2 的用户头像属于服务器版 ``static_path/avatar``（迁移脚本复制到
+    ``data/avatar``）；桌面端从 ``app/dist/avatar`` 提供，安装包 payload 里只有
+    默认头像。启动时只补目标缺失的文件，不覆盖运行期新上传的头像。
+    """
+    src_dir = os.path.join(layout.data_dir, "avatar")
+    dst_dir = os.path.join(layout.html_dir, "avatar")
+    if not os.path.isdir(src_dir) or not os.path.isdir(dst_dir):
+        return 0
+    try:
+        names = os.listdir(src_dir)
+    except OSError:
+        return 0
+    copied = 0
+    for name in names:
+        src = os.path.join(src_dir, name)
+        dst = os.path.join(dst_dir, name)
+        if not os.path.isfile(src) or os.path.exists(dst):
             continue
         try:
-            if ext == ".png":
-                from PIL import Image
-                Image.open(src).save(target, format="ICO", sizes=[(64, 64)])
-            else:
-                shutil.copy2(src, target)
-            return True
-        except Exception:
-            return False
-    return False
+            shutil.copy2(src, dst)
+            copied += 1
+        except OSError as exc:
+            log.warning("恢复用户头像失败 %s：%s", name, exc)
+    return copied
 
 
 def install_calibre_fonts(layout: Layout, log=logging) -> int:
@@ -965,13 +1002,21 @@ def patch_upstream_paths(layout: Layout, reader_port: int = None,
         patch_cover_font(image_generator, font)
     except Exception:
         pass
-    try:
-        # 安装包升级会覆盖 logo/favicon.ico，按 site_icon 设置恢复
-        from webserver import loader as _loader
-        restore_site_icon(
-            layout.html_dir, _loader.get_settings().get("site_icon", ""))
-    except Exception:
-        logging.warning("恢复站点图标失败", exc_info=True)
+    # 仅 Windows：安装包升级会覆盖 payload 里的 logo/favicon.ico。macOS 的 .app
+    # 是 ad-hoc 签名（改 bundle 会破坏签名），Linux 的 payload 属 root，都不能写。
+    if os.name == "nt":
+        try:
+            from webserver import loader as _loader
+            restore_site_icon(
+                layout.html_dir, _loader.get_settings().get("site_icon", ""),
+                layout.data_dir)
+        except Exception:
+            logging.warning("恢复站点图标失败", exc_info=True)
+        try:
+            # 旧版 WSL2 迁移过来的头像在 data/avatar，桌面版从 app/dist/avatar 提供
+            restore_user_avatars(layout, log=logging)
+        except Exception:
+            logging.warning("恢复用户头像失败", exc_info=True)
 
     # MyReader 静态层经 /api/book/<id>/filepath 服务端到服务端取物理路径读流；
     # 上游白名单只有 epub/pdf/fb2，桌面端补 cbz（漫画包）。
