@@ -180,7 +180,9 @@ class Layout:
         epub.js / pdf.js（安装包在缺少静态产物时仍可阅读）。
         """
         settings = {
-            "STANDALONE": True,
+            # 页脚版本行与服务器版保持一致：只显示 mybooks 版本号
+            # （AppFooter 会在 STANDALONE=True 时追加 "(Standalone)"）。
+            "STANDALONE": False,
             # 桌面端由 Tauri 壳负责更新，关闭上游的版本检查/自动升级提示
             "AUTO_CHECKING_NEW_VERSION": False,
             # 上游 /read/<id> 在 EPUB_VIEWER=MyReader 时 302 到 /readerx/open，
@@ -526,6 +528,61 @@ def read_json(path: str) -> dict:
         return {}
 
 
+# ---------- 版本标识 ----------
+
+BUILD_INFO_NAME = "desktop-build.json"
+
+
+def build_info_candidates(layout) -> list:
+    """构建标记 ``desktop-build.json`` 的查找位置。
+
+    frozen：``_MEIPASS/desktop-build.json``（desktop/tools/build_backend.py 打进
+    ``_internal``）；开发运行：``desktop/build/desktop-build.json``（同一个构建
+    脚本顺手写一份，省得每次本地起后端都走 git）。
+    """
+    paths = []
+    runtime_root = getattr(layout, "runtime_root", "") or ""
+    if runtime_root:
+        paths.append(os.path.join(runtime_root, BUILD_INFO_NAME))
+    if not is_frozen():
+        repo_dir = os.path.dirname(os.path.dirname(_abspath(__file__)))
+        paths.append(os.path.join(repo_dir, "build", BUILD_INFO_NAME))
+    return paths
+
+
+def read_build_info(layout, candidates=None) -> dict:
+    """读取构建期写入的上游版本标记；缺失/损坏时返回空字典。"""
+    for path in (candidates if candidates is not None else
+                 build_info_candidates(layout)):
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(data, dict):
+            return data
+    return {}
+
+
+def apply_version(layout, version_module=None) -> str:
+    """在 import webserver.main 之前覆盖 ``webserver.version.VERSION``。
+
+    上游发布构建靠 Dockerfile 的 ``ARG GIT_VERSION`` 重写 version.py；桌面端
+    不走 Dockerfile，源码里的 ``v0.0.1`` 会原样出现在页脚，还会触发上游的
+    Tornado autoreload / DEBUG 日志分支。这里用构建标记里的 mybooks 版本
+    （即服务器版会显示的 v4.8.1）覆盖，保持页面完全一致。
+    """
+    if version_module is None:
+        import webserver.version as version_module  # noqa: PLC0415
+
+    info = read_build_info(layout)
+    version = str(info.get("mybooks_version") or "").strip()
+    if version:
+        version_module.VERSION = version
+        return version
+    return version_module.VERSION
+
+
 # ---------- 子进程环境 ----------
 
 def apply_env(layout: Layout, environ=None) -> dict:
@@ -557,6 +614,65 @@ def calibre_tool(layout: Layout, name: str) -> str:
         if os.path.isfile(path):
             return path
     return os.path.join(layout.calibre_dir, base + (".exe" if os.name == "nt" else ""))
+
+
+def ensure_release_assets(layout, log=logging) -> list:
+    """开发运行时把 release_notes/thanks_to 补进前端 static 目录。
+
+    安装包由 desktop/tools/build_backend.py 复制（对齐 Dockerfile:102）；源码直跑
+    没有打包步骤，开发预览里点页脚版本号会因为没有文件而看不到更新公告。只写
+    前端构建产物 ``<repo>/app/dist``，不往 webserver/resources 里落未跟踪文件。
+    """
+    if is_frozen() or not getattr(layout, "runtime_root", ""):
+        return []
+    app_dist = os.path.join(layout.runtime_root, "app", "dist")
+    if os.path.normcase(_abspath(getattr(layout, "html_dir", ""))) != \
+            os.path.normcase(_abspath(app_dist)):
+        return []
+    # 只写真正构建过的前端目录：不能凭空创建 app/dist，否则会被当成前端候选项
+    if not os.path.isfile(os.path.join(app_dist, "index.html")):
+        return []
+    target_dir = os.path.join(app_dist, "static")
+    copied = []
+    for name in ("release_notes.txt", "thanks_to.txt"):
+        src = os.path.join(layout.runtime_root, name)
+        if not os.path.isfile(src):
+            continue
+        try:
+            os.makedirs(target_dir, exist_ok=True)
+            shutil.copy2(src, os.path.join(target_dir, name))
+            copied.append(name)
+        except OSError as exc:
+            log.warning("复制 %s 到前端 static 失败：%s", name, exc)
+    return copied
+
+
+def restore_site_icon(html_dir: str, site_icon: str) -> bool:
+    """按站点设置重建 ``logo/favicon.ico``。
+
+    安装包升级会覆盖 ``_internal/app/dist``（含 logo/favicon.ico），而服务器版
+    的 logo/ 在数据卷里不受镜像升级影响。桌面端启动时按持久化的 site_icon
+    重新生成，避免用户选过的站点图标在升级后回到默认。
+    """
+    site_icon = (site_icon or "").strip()
+    if not site_icon or site_icon == "favicon_0":
+        return False
+    logo_dir = os.path.join(html_dir, "logo")
+    target = os.path.join(logo_dir, "favicon.ico")
+    for ext in (".ico", ".png"):
+        src = os.path.join(logo_dir, site_icon + ext)
+        if not os.path.isfile(src):
+            continue
+        try:
+            if ext == ".png":
+                from PIL import Image
+                Image.open(src).save(target, format="ICO", sizes=[(64, 64)])
+            else:
+                shutil.copy2(src, target)
+            return True
+        except Exception:
+            return False
+    return False
 
 
 def install_calibre_fonts(layout: Layout, log=logging) -> int:
@@ -613,8 +729,9 @@ def install_calibre_fonts(layout: Layout, log=logging) -> int:
 def disable_tornado_autoreload() -> None:
     """关闭 Tornado 的 autoreload（桌面端必须）。
 
-    上游 ``make_app`` 里 ``autoreload`` 被写成 ``VERSION == "v0.0.1"``；桌面端当前
-    版本正好是 v0.0.1，于是 Tornado 会监听所有已导入模块。保存设置会重写
+    上游 ``make_app`` 里 ``autoreload`` 被写成 ``VERSION == "v0.0.1"``；安装包
+    已由 :func:`apply_version` 注入 v4.8.1，但源码直跑（没有构建标记）仍可能
+    落在这个值上，于是 Tornado 会监听所有已导入模块。保存设置会重写
     settings/auto.py，触发 re-exec ``sys.executable + sys.argv``——frozen 后是
     ``mybooks-backend.exe`` 加上一组上游 tornado 参数，argparse 直接报未识别参数，
     进程退出、壳再做一次健康重启。这里把 autoreload.start 变成 no-op；少量确实
@@ -848,6 +965,13 @@ def patch_upstream_paths(layout: Layout, reader_port: int = None,
         patch_cover_font(image_generator, font)
     except Exception:
         pass
+    try:
+        # 安装包升级会覆盖 logo/favicon.ico，按 site_icon 设置恢复
+        from webserver import loader as _loader
+        restore_site_icon(
+            layout.html_dir, _loader.get_settings().get("site_icon", ""))
+    except Exception:
+        logging.warning("恢复站点图标失败", exc_info=True)
 
     # MyReader 静态层经 /api/book/<id>/filepath 服务端到服务端取物理路径读流；
     # 上游白名单只有 epub/pdf/fb2，桌面端补 cbz（漫画包）。

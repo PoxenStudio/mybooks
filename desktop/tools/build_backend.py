@@ -13,7 +13,9 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -34,6 +36,91 @@ def _run(cmd, **kwargs):
     return subprocess.run(cmd, check=True, **kwargs)
 
 
+def _git_short_commit(clone: str) -> str:
+    try:
+        proc = subprocess.run(
+            ["git", "-C", clone, "rev-parse", "--short", "HEAD"],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    except OSError:
+        return ""
+    return proc.stdout.strip() if proc.returncode == 0 else ""
+
+
+def _release_version(clone: str) -> str:
+    """上游 release_notes.txt 首行 ``<b>Rev: v4.8.1</b><br/>``（发布时更新）。"""
+    path = os.path.join(clone, "release_notes.txt")
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
+            head = f.read(2048)
+    except OSError:
+        return ""
+    match = re.search(r"Rev:\s*([^\s<]+)", head)
+    return match.group(1).strip() if match else ""
+
+
+def mybooks_build_info(clone: str) -> dict:
+    """桌面端页脚用的上游版本标记。
+
+    上游 Docker 发布靠 ``ARG GIT_VERSION`` 重写 webserver/version.py，源码树里
+    永远是 v0.0.1；桌面构建按 release_notes.txt 的 ``Rev:`` 打上同一个版本号
+    （例如 v4.8.1），运行时由 desktop_env.apply_version 覆盖 VERSION。
+    取不到 release 时才退回 commit，避免页脚又变回 v0.0.1。
+    """
+    release = _release_version(clone)
+    commit = _git_short_commit(clone)
+    return {
+        "schema": 1,
+        "mybooks_version": release or commit,
+        "mybooks_release": release,
+        "mybooks_commit": commit,
+    }
+
+
+def copy_release_assets(clone: str, dist_root: str) -> list:
+    """把 release_notes.txt / thanks_to.txt 放进前端的 static 目录。
+
+    上游 Dockerfile 发布时显式 ``COPY release_notes.txt …/app/dist/static/``
+    （Dockerfile:102）。PyInstaller 只搬 build-spa 产物，不带仓库根目录这两个
+    文件；页脚的「更新公告」会因为 ReleaseNotes 处理器读不到文件而什么都不
+    返回。目标目录不存在（未构建前端）时不创建，避免半成品 app/dist 抢在
+    webserver/resources 前面被当成前端目录。
+    """
+    targets = []
+    app_static = os.path.join(dist_root, "_internal", "app", "dist", "static")
+    if os.path.isfile(os.path.join(dist_root, "_internal", "app", "dist", "index.html")):
+        targets.append(app_static)
+    resources_static = os.path.join(
+        dist_root, "_internal", "webserver", "resources", "static")
+    if os.path.isdir(os.path.join(dist_root, "_internal", "webserver", "resources")):
+        targets.append(resources_static)
+    copied = []
+    for name in ("release_notes.txt", "thanks_to.txt"):
+        src = os.path.join(clone, name)
+        if not os.path.isfile(src):
+            continue
+        for target in targets:
+            os.makedirs(target, exist_ok=True)
+            shutil.copy2(src, os.path.join(target, name))
+        copied.append(name)
+    return copied
+
+
+def write_build_info(dist_root: str, info: dict) -> str:
+    """写构建标记：desktop/build/（开发运行用）与 _internal/（安装包用）。"""
+    version = (info.get("mybooks_version") or "").strip()
+    if not version:
+        return ""
+    text = json.dumps(info, ensure_ascii=False, indent=2) + "\n"
+    targets = [os.path.join(REPO, "build", "desktop-build.json")]
+    if dist_root:
+        targets.append(os.path.join(dist_root, "_internal", "desktop-build.json"))
+    for path in targets:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+    return version
+
+
 def build_calibre_plugins(clone: str, out_dir: str) -> str:
     builder = os.path.join(clone, "calibre", "plugins", "build.py")
     if not os.path.isfile(builder):
@@ -49,7 +136,8 @@ def build_calibre_plugins(clone: str, out_dir: str) -> str:
     return out_dir
 
 
-def verify(dist_root: str, require_myreader: bool = True) -> None:
+def verify(dist_root: str, require_myreader: bool = True,
+           require_release_notes: bool = False) -> None:
     exe = os.path.join(dist_root, BACKEND_EXE)
     internal = os.path.join(dist_root, "_internal")
     checks = {
@@ -90,6 +178,12 @@ def verify(dist_root: str, require_myreader: bool = True) -> None:
                 if name.startswith("swe-worker-"):
                     raise SystemExit("MyReader 静态产物含 stale swe-worker：%s" %
                                      os.path.join(dirpath, name))
+    # 有前端产物且上游自带更新公告时，它必须随包（页脚点击会读
+    # static/release_notes.txt）；老版本上游（如 4.7.1）没有该文件，不强制。
+    app_dist = os.path.join(internal, "app", "dist")
+    if require_release_notes and os.path.isfile(os.path.join(app_dist, "index.html")):
+        checks[os.path.join(app_dist, "static", "release_notes.txt")] = \
+            "release notes (footer dialog)"
     missing = [label for path, label in checks.items() if not os.path.exists(path)]
     if missing:
         raise SystemExit("产物缺失：%s" % ", ".join(missing))
@@ -160,14 +254,28 @@ def main(argv=None) -> int:
         "MYBOOKS_SYSTEM_PLUGINS": plugins,
         "MYBOOKS_MYREADER_STATIC": myreader_static,
     })
+    build_info = mybooks_build_info(clone)
+    if build_info["mybooks_version"]:
+        print("[build] mybooks 版本：%s" % build_info["mybooks_version"])
+    else:
+        print("[build] 警告：release_notes.txt 与 git 都取不到版本，"
+              "页脚将沿用上游 webserver/version.py（v0.0.1）")
     os.makedirs(args.dist, exist_ok=True)
     os.makedirs(args.work, exist_ok=True)
     _run(
         [sys.executable, "-m", "PyInstaller", os.path.join(REPO, "installer", "backend.spec"),
          "--noconfirm", "--clean", "--distpath", args.dist, "--workpath", args.work],
         env=env, cwd=REPO)
-    verify(os.path.join(args.dist, "mybooks-backend"),
-           require_myreader=not args.allow_missing_myreader)
+    dist_root = os.path.join(args.dist, "mybooks-backend")
+    copied = copy_release_assets(clone, dist_root)
+    if "release_notes.txt" in copied:
+        print("[build] 已写入更新公告：release_notes.txt")
+    else:
+        print("[build] 警告：release_notes.txt 未找到，页脚「更新公告」将为空")
+    write_build_info(dist_root, build_info)
+    verify(dist_root, require_myreader=not args.allow_missing_myreader,
+           require_release_notes=os.path.isfile(
+               os.path.join(clone, "release_notes.txt")))
     return 0
 
 
