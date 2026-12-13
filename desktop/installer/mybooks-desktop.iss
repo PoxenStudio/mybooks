@@ -114,23 +114,18 @@ chinesesimplified.MigrateShortcutComment=从旧版 MyBooks Service（WSL2）复�
 chinesesimplified.MigrateStatus=正在迁移旧版 WSL2 数据...
 chinesesimplified.MigrateScriptMissing=未找到迁移脚本：%1。安装包可能不完整，请重新安装。
 chinesesimplified.MigrateExecFailed=无法启动迁移工具，旧版数据未迁移。可从开始菜单重新运行「迁移旧版 WSL2 数据」。
-chinesesimplified.MigrateFailed=旧版数据迁移未完成（退出码 %1）。书库和账号没有被改动；新版会以全新状态启动。排除问题后可从开始菜单重新运行「迁移旧版 WSL2 数据」。
+chinesesimplified.MigrateFailed=旧版数据迁移未完成（退出码 %1）。书库和账号没有被改动；安装器不会自动启动新版。排除问题后可从开始菜单重新运行「迁移旧版 WSL2 数据」。
 english.MigrateShortcutLabel=Migrate legacy WSL2 data
 english.MigrateShortcutComment=Copy the library and accounts from the legacy MyBooks Service (WSL2)
 english.MigrateStatus=Migrating legacy WSL2 data...
 english.MigrateScriptMissing=Migration script not found: %1. The installer may be incomplete; please reinstall.
 english.MigrateExecFailed=Could not start the migration tool. Legacy data was not migrated. You can retry from the Start menu: Migrate legacy WSL2 data.
-english.MigrateFailed=Legacy data migration did not finish (exit code %1). The library and accounts were not changed; MyBooks will start with a fresh setup. Fix the problem, then retry from the Start menu: Migrate legacy WSL2 data.
+english.MigrateFailed=Legacy data migration did not finish (exit code %1). The library and accounts were not changed; the installer will not launch the app automatically. Fix the problem, then retry from the Start menu: Migrate legacy WSL2 data.
 
 [Code]
 // 迁移失败时不再自动启动新版，避免用户落到「空库 + 已初始化」状态。
 var
   MigrationFailed: Boolean;
-
-function CanLaunchApp(): Boolean;
-begin
-  Result := WebView2Installed() and not MigrationFailed;
-end;
 
 // WebView2 Runtime 检测：微软官方的 EdgeUpdate Clients 注册表项。
 function ReadWebView2Version(RootKey: Integer; const SubKey: String): String;
@@ -163,6 +158,13 @@ begin
   if not Result then Result := IsWebView2Version(V64x86);
   if not Result then Result := IsWebView2Version(V32);
   if not Result then Result := IsWebView2Version(VUser);
+end;
+
+// 迁移失败时不再自动启动新版（[Run] Check 调用）。Inno Pascal 是单遍编译，
+// 必须放在 WebView2Installed 之后。
+function CanLaunchApp(): Boolean;
+begin
+  Result := WebView2Installed() and not MigrationFailed;
 end;
 
 // 旧版 WSL2 安装器把 <安装目录>\data 绑定到容器 /data，书库在 data\books\library。

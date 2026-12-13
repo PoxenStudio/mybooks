@@ -41,13 +41,9 @@
 
 ## 使用方法
 
-### 方式一：安装器里直接勾选（推荐）
+### 方式一：安装器自动执行（推荐）
 
-新版安装器检测到旧版 `MyBooks Service` 时，会在安装完成页显示：
-
-> □ 迁移旧版 WSL2 数据（推荐）
-
-保持勾选，安装器会打开一个控制台窗口执行迁移；完成后会提示进入下一步。迁移会在启动 MyBooks 之前完成。
+新版安装器检测到旧版 `MyBooks Service` 时，会在文件复制完成后自动打开控制台窗口执行迁移，完成后才进入完成页；迁移失败时不会自动启动 MyBooks。静默安装（`/SILENT`）不会自动迁移，请用下面的开始菜单快捷方式或手动运行。
 
 ### 方式二：开始菜单快捷方式
 
@@ -104,12 +100,12 @@ powershell -ExecutionPolicy Bypass -File .\migrate-from-wsl2.ps1
 
 ## 注意事项
 
-- **先退出桌面版**。迁移工具会检查 `MyBooks`、`mybooks-backend`、`calibre-server` 进程；检测到就停止。
+- **先退出桌面版**。迁移工具会检查 `MyBooks`、`mybooks-backend` 和桌面版自带的 `calibre-server`；自己另开的 Calibre content server 不受影响。
 - 迁移工具默认会执行 `wsl --terminate MyBooksService`。如果旧版已经停止，加不加 `-NoWslStop` 都可以。
-- 目标目录已有内容（例如桌面版已经完成初始化）时，默认**拒绝覆盖**。确认要覆盖时加 `-Force`，工具会先改名备份，不会直接删除。
+- 目标目录已有内容且桌面版已经初始化过（存在 `settings\auto.py`）时，默认**拒绝覆盖**。确认要覆盖时加 `-Force`，工具会先改名备份，不会直接删除。目标非空但**没有** `auto.py` 时视为上次迁移中断，会自动备份后重试。
 - 书库路径在 Windows 上必须小于 75 个字符（calibre 的硬性限制）。路径过长时请用 `-LibraryDir` 指定更短的目录，并在启动桌面版前设置相同的 `MYBOOKS_LIBRARY`（或先完成迁移再启动）。
 - 迁移完成后旧的 WSL 实例和旧数据目录仍然存在，确认新版正常前不要删除。
-- 如果迁移失败，安装器随后仍可能启动桌面版。请先关闭它，按控制台/日志里的报错处理后重新运行迁移；失败时目标最多是空库或部分副本，旧数据始终不受影响。
+- 迁移失败时安装器**不会**自动启动桌面版。请按控制台/日志里的报错处理（例如关闭占用旧数据库的进程、释放磁盘空间）后，从开始菜单重新运行迁移；失败时目标最多是部分副本，旧数据始终不受影响。
 
 ## 常见问题
 
@@ -123,7 +119,7 @@ powershell -ExecutionPolicy Bypass -File .\migrate-from-wsl2.ps1
 
 **提示“桌面版目标目录已有内容”？**
 
-桌面版已经启动过（可能已经创建了空书库/管理员）。确认这些数据不再需要后加 `-Force`；工具会先把 `data` 和 `library` 改名为 `*.pre-migrate-<时间>` 备份。
+桌面版已经启动过（可能已经创建了空书库/管理员）。确认这些数据不再需要后加 `-Force`；工具会先把 `data` 和 `library` 改名为 `*.pre-migrate-<时间>` 备份。如果目标非空但不存在 `settings\auto.py`（多半是上次迁移中断），工具会自动按 `-Force` 处理，不需要手动加。
 
 **书库很大，复制很慢？**
 
@@ -139,7 +135,7 @@ powershell -ExecutionPolicy Bypass -File .\migrate-from-wsl2.ps1
 
 ## 发布方式（维护者）
 
-- **随安装包分发**：`tools/stage_release.py` 把脚本放进 `dist/stage/tools/`，安装器安装到 `{app}\tools\`；检测到旧版数据时，完成页出现迁移复选框，开始菜单出现「迁移旧版 WSL2 数据」快捷方式。
-- **随 Release 分发**：CI 生成 `dist/MyBooks-WSL2-Migration.zip`（脚本 + 双击启动器 + 本文档），打 `v*` tag 时和安装包一起挂到 GitHub Release。已经装过桌面版的用户可以只下载这个 zip。
+- **随安装包分发**：`tools/stage_release.py` 把脚本放进 `dist/stage/tools/`，安装器安装到 `{app}\tools\`；检测到旧版数据时，文件复制完成后自动执行迁移，开始菜单也会出现「迁移旧版 WSL2 数据」快捷方式。
+- **随 Release 分发**：CI 生成 `dist/installer/MyBooks-WSL2-Migration.zip`（脚本 + 双击启动器 + 本文档），打 `v*` tag 时和安装包一起挂到 GitHub Release。已经装过桌面版的用户可以只下载这个 zip。
 - **兼容性**：脚本按当前桌面版布局（`<安装目录>\data`、`<安装目录>\library`）编写；以后如果调整数据布局，需要同步修改脚本和 `tests/test_migrate_from_wsl2.py`。
 

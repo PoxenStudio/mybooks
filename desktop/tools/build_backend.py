@@ -191,6 +191,13 @@ def verify(dist_root: str, require_myreader: bool = True,
     if os.path.isfile(os.path.join(app_dist, "index.html")):
         for name in required_static:
             checks[os.path.join(app_dist, "static", name)] = name
+    # copy_release_assets 也会往 webserver/resources/static 放一份（未构建前端时
+    # 只有这份），verify 必须同时校验，否则漏拷不会被发现。
+    resources_static = os.path.join(
+        internal, "webserver", "resources", "static")
+    for name in required_static:
+        checks[os.path.join(resources_static, name)] = \
+            "resources static %s" % name
     missing = [label for path, label in checks.items() if not os.path.exists(path)]
     if missing:
         raise SystemExit("产物缺失：%s" % ", ".join(missing))

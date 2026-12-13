@@ -232,5 +232,40 @@ def test_refuses_old_data_inside_target(tmp_path: Path, short_library: Path) -> 
                 "-DataDir", str(tmp_path / "old"), pin_paths=False)
 
     assert proc.returncode == 1, proc.stdout + proc.stderr
-    assert "旧版数据目录不能放在桌面版数据目录里面" in (proc.stdout + proc.stderr)
+    # 不断言中文输出：PowerShell 5.1 在无控制台的 CI runner 上可能按 ACP 输出
     assert (tmp_path / "old" / "data" / "books" / "library" / "metadata.db").is_file()
+
+
+def test_retry_after_partial_copy(tmp_path: Path, short_library: Path) -> None:
+    data = _make_old(tmp_path)
+    app = _make_target(tmp_path)
+    # 模拟上次迁移中断：目标非空、但没有 settings\auto.py
+    (app / "data").mkdir()
+    (app / "data" / "calibre-webserver.db").write_bytes(b"partial")
+
+    proc = _run(app, data, short_library)
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert (app / "data" / "calibre-webserver.db").read_bytes() != b"partial"
+    assert list(app.glob("data.pre-migrate-*"))
+
+
+def test_refuses_junction_into_old_data(tmp_path: Path, short_library: Path) -> None:
+    data = _make_old(tmp_path)
+    app = _make_target(tmp_path)
+    link = tmp_path / "jlink"
+    created = subprocess.run(
+        ["cmd", "/c", "mklink", "/J", str(link), str(tmp_path / "old" / "data")],
+        capture_output=True, text=True)
+    if created.returncode != 0:
+        pytest.skip("无法创建 junction：%s" % (created.stdout + created.stderr))
+    try:
+        proc = _run(app, data, short_library, "-Force",
+                    "-DataDir", str(link / "sub"), pin_paths=False)
+        assert proc.returncode == 1, proc.stdout + proc.stderr
+        assert (tmp_path / "old" / "data" / "books" / "library" / "metadata.db").is_file()
+    finally:
+        try:
+            os.rmdir(link)
+        except OSError:
+            pass

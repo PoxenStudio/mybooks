@@ -679,7 +679,8 @@ def restore_site_icon(html_dir: str, site_icon: str, data_dir: str = "") -> bool
                     shutil.copy2(src, target)
                 return True
             except Exception:
-                return False
+                # 当前来源损坏/无法转换时继续尝试下一个扩展名/目录
+                continue
     return False
 
 

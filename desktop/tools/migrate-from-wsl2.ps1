@@ -273,6 +273,35 @@ function Test-PathInside {
     return $childFull.StartsWith($parentFull + $sep, [StringComparison]::OrdinalIgnoreCase)
 }
 
+function Resolve-ExistingPath {
+    # 把路径中已存在的前缀展开为 junction/符号链接的真实目标（可嵌套）。
+    param([string]$Path)
+    $full = [IO.Path]::GetFullPath($Path)
+    $sep = [IO.Path]::DirectorySeparatorChar
+    $root = [IO.Path]::GetPathRoot($full)
+    $parts = $full.Substring($root.Length).Split(
+        [char[]]@($sep), [StringSplitOptions]::RemoveEmptyEntries)
+    $current = $root
+    foreach ($part in $parts) {
+        $next = Join-Path $current $part
+        $item = Get-Item -LiteralPath $next -Force -ErrorAction SilentlyContinue
+        if (-not $item) { $current = $next; continue }
+        $target = $null
+        if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+            $target = @($item.Target) | Select-Object -First 1
+        }
+        if ($target) {
+            if (-not [IO.Path]::IsPathRooted($target)) {
+                $target = Join-Path (Split-Path -Parent $next) $target
+            }
+            $current = [IO.Path]::GetFullPath($target)
+        } else {
+            $current = $next
+        }
+    }
+    return $current
+}
+
 # ---------------------------------------------------------------- 统计 / 校验
 
 function Get-TreeStats {
@@ -578,20 +607,24 @@ function Invoke-Migration {
              "请把桌面版安装到更短的路径，或用 -LibraryDir 指定更短的书库目录。`r`n当前：{1}") -f $targetLibrary.Length, $targetLibrary
         ) 1)
     }
-    if (Test-PathInside $targetLibrary $oldData) {
+    # 解析已存在前缀中的 junction/符号链接，避免用链接绕开「源目录只读」守卫
+    $oldDataReal = Resolve-ExistingPath $oldData
+    $targetDataReal = Resolve-ExistingPath $targetData
+    $targetLibraryReal = Resolve-ExistingPath $targetLibrary
+    if (Test-PathInside $targetLibraryReal $oldDataReal) {
         throw (New-MigrationError ("桌面版书库不能放在旧版数据目录里面：{0}" -f $targetLibrary) 1)
     }
-    if (Test-PathInside $targetData $oldData) {
+    if (Test-PathInside $targetDataReal $oldDataReal) {
         throw (New-MigrationError ("桌面版数据目录不能放在旧版数据目录里面：{0}" -f $targetData) 1)
     }
-    if (Test-PathInside $targetData $targetLibrary) {
+    if (Test-PathInside $targetDataReal $targetLibraryReal) {
         throw (New-MigrationError ("桌面版数据目录不能放在书库目录里面：{0}" -f $targetData) 1)
     }
     # 反向守卫：-Force 会改名目标路径，如果旧数据在目标里面，改名会把源一起搬走
-    if (Test-PathInside $oldData $targetData) {
+    if (Test-PathInside $oldDataReal $targetDataReal) {
         throw (New-MigrationError ("旧版数据目录不能放在桌面版数据目录里面：{0}" -f $targetData) 1)
     }
-    if (Test-PathInside $oldData $targetLibrary) {
+    if (Test-PathInside $oldDataReal $targetLibraryReal) {
         throw (New-MigrationError ("旧版数据目录不能放在桌面版书库目录里面：{0}" -f $targetLibrary) 1)
     }
 
@@ -651,14 +684,19 @@ function Invoke-Migration {
     if ($dataHasContent -or $libraryHasContent) {
         if ($installedTarget) {
             Write-Log "桌面版目标目录已经完成过初始化（存在 settings\auto.py）。" WARN
-        }
-        if (-not $Force) {
-            throw (New-MigrationError (
-                ("桌面版目标目录已有内容，为避免误覆盖已停止。`r`n" +
-                 "  数据目录：{0}`r`n  书库目录：{1}`r`n`r`n" +
-                 "如果确认要覆盖，请加 -Force：会先把 data/library 改名为 *.pre-migrate-<时间> 备份。`r`n" +
-                 "如果桌面版已经创建了新书库/新账号，请先确认这些数据不再需要。") -f $targetData, $targetLibrary
-            ) 2)
+            if (-not $Force) {
+                throw (New-MigrationError (
+                    ("桌面版目标目录已有内容，为避免误覆盖已停止。`r`n" +
+                     "  数据目录：{0}`r`n  书库目录：{1}`r`n`r`n" +
+                     "如果确认要覆盖，请加 -Force：会先把 data/library 改名为 *.pre-migrate-<时间> 备份。`r`n" +
+                     "如果桌面版已经创建了新书库/新账号，请先确认这些数据不再需要。") -f $targetData, $targetLibrary
+                ) 2)
+            }
+        } elseif (-not $Force) {
+            # 没有 auto.py：通常是上一次迁移中断（auto.py 最后落地）。自动按 -Force
+            # 处理，先备份目标再复制，避免「重试仍报目标非空」的恢复死局。
+            Write-Log "目标目录非空但没有 settings\auto.py：按上次迁移中断处理，自动备份后重试。" WARN
+            $Force = $true
         }
     }
 
@@ -690,23 +728,34 @@ function Invoke-Migration {
         Start-Sleep -Seconds 3
     }
 
-    try {
-        # FileShare::None：WSL 里的 SQLite 仍持有句柄时，这个独占打开会失败；
-        # 只读共享（ReadWrite）无法区分「没有进程打开」和「WSL 正在写」。
-        $stream = [IO.File]::Open($oldDb, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::None)
-        $stream.Dispose()
-    } catch {
+    $dbLocked = $true
+    for ($attempt = 1; $attempt -le 5; $attempt++) {
+        try {
+            # FileShare::None：WSL 里的 SQLite 仍持有文件句柄时，这个独占打开会失败；
+            # 只读共享（ReadWrite）无法区分「没有进程打开」和「WSL 正在写」。
+            $stream = [IO.File]::Open($oldDb, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::None)
+            $stream.Dispose()
+            $dbLocked = $false
+            break
+        } catch {
+            if ($attempt -lt 5) {
+                Write-Log ("旧数据库仍被占用（{0}/5），1 秒后重试..." -f $attempt) WARN
+                Start-Sleep -Seconds 1
+            }
+        }
+    }
+    if ($dbLocked) {
         throw (New-MigrationError (
-            "旧数据库仍被占用：{0}`r`n请确认旧版 MyBooks 已停止（可手动执行 wsl --terminate {1}）后重试。" -f $oldDb, $WslDistro
+            ("旧数据库仍被占用：{0}`r`n请确认旧版 MyBooks 已停止（可手动执行 wsl --terminate {1}），" +
+             "并关闭可能正在扫描该目录的杀毒/索引软件后重试。") -f $oldDb, $WslDistro
         ) 1)
     }
 
-    # WSL 停掉后重新取源目录快照：计划阶段的统计可能还在被旧服务写入。
-    $planBytes = [long]0
+    # WSL 停掉后重新取源目录/数据库快照：计划阶段的统计可能还在被旧服务写入。
     foreach ($item in $script:Plan) {
         $item.SourceStats = Get-TreeStats $item.Source
-        $planBytes += $item.SourceStats.Bytes
     }
+    $dbSize = (Get-Item -LiteralPath $oldDb).Length
     $dbBytes = [long]$dbSize
     foreach ($suffix in @("-wal", "-journal")) {
         $sidecar = "$oldDb$suffix"
@@ -714,24 +763,23 @@ function Invoke-Migration {
             $dbBytes += (Get-Item -LiteralPath $sidecar).Length
         }
     }
-    $planBytes += $dbBytes
 
-    # 分卷检查：书库与数据目录可能不在同一块盘，不能用合计值比较。
-    $libraryBytes = [long]0
-    $dataBytes = [long]$dbBytes
+    # 空间检查按卷分组：data 与 library 可能在同一块盘的不同目录，
+    # 必须把两者的需求相加后再和该卷剩余空间比较。
+    $volumeNeeds = @{}
     foreach ($item in $script:Plan) {
-        if (Test-PathInside $item.Destination $targetLibrary) {
-            $libraryBytes += $item.SourceStats.Bytes
-        } else {
-            $dataBytes += $item.SourceStats.Bytes
-        }
+        $root = [IO.Path]::GetPathRoot($item.Destination)
+        if (-not $root) { continue }
+        if (-not $volumeNeeds.ContainsKey($root)) { $volumeNeeds[$root] = [long]0 }
+        $volumeNeeds[$root] = [long]$volumeNeeds[$root] + [long]$item.SourceStats.Bytes
     }
-    if (Test-PathInside $targetLibrary $targetData) {
-        $dataBytes += $libraryBytes
-        Assert-FreeSpace $targetData $dataBytes
-    } else {
-        Assert-FreeSpace $targetData $dataBytes
-        Assert-FreeSpace $targetLibrary $libraryBytes
+    $dataRoot = [IO.Path]::GetPathRoot($targetData)
+    if ($dataRoot) {
+        if (-not $volumeNeeds.ContainsKey($dataRoot)) { $volumeNeeds[$dataRoot] = [long]0 }
+        $volumeNeeds[$dataRoot] = [long]$volumeNeeds[$dataRoot] + [long]$dbBytes
+    }
+    foreach ($root in $volumeNeeds.Keys) {
+        Assert-FreeSpace $root $volumeNeeds[$root]
     }
 
     # 5. 备份目标
@@ -795,18 +843,22 @@ function Invoke-Migration {
 
     # 安装标记（auto.py）最后落地：前面任何一步失败都不会留下 installed=True 的
     # 半成品目标（否则桌面版会跳过安装页、用空库启动，用户又没有账号可登录）。
+    # 先写 .migrating 再 rename，避免断电/崩溃留下截断的 auto.py。
+    $tmpAuto = "$targetAuto.migrating"
+    if (Test-Path -LiteralPath $tmpAuto) { Remove-Item -LiteralPath $tmpAuto -Force }
     if (Test-Path -LiteralPath $oldAuto) {
-        Copy-Item -LiteralPath $oldAuto -Destination $targetAuto -Force
+        Copy-Item -LiteralPath $oldAuto -Destination $tmpAuto -Force
         $srcLen = (Get-Item -LiteralPath $oldAuto).Length
-        $dstLen = (Get-Item -LiteralPath $targetAuto).Length
+        $dstLen = (Get-Item -LiteralPath $tmpAuto).Length
         if ($srcLen -ne $dstLen) {
             throw (New-MigrationError ("站点设置校验不一致：auto.py 源 {0} 字节，目标 {1} 字节" -f $srcLen, $dstLen) 4)
         }
     } else {
         Write-Log "旧版没有 settings\auto.py，写入最小安装标记（installed=True）。" WARN
         $content = "# 由 MyBooks 迁移工具生成`r`nsettings = {'installed': True, 'site_language': 'zh'}`r`n"
-        [IO.File]::WriteAllText($targetAuto, $content, (New-Object Text.UTF8Encoding($false)))
+        [IO.File]::WriteAllText($tmpAuto, $content, (New-Object Text.UTF8Encoding($false)))
     }
+    Move-Item -LiteralPath $tmpAuto -Destination $targetAuto -Force
     Update-MigratedAutoSettings $targetAuto
 
     # 8. 总结
