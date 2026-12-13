@@ -28,11 +28,14 @@
 
 .PARAMETER DataDir
     桌面版数据目录。默认依次取环境变量 MYBOOKS_DATA_DIR、
-    %APPDATA%\top.mybooks.desktop\desktop.json 的 dataDir、<TargetAppDir>\data。
+    %APPDATA%\top.mybooks.desktop\desktop.json 的 dataDir（installRoot 属于
+    本安装，或 dataDir/library 同时等于本安装默认值；后者兼容无 installRoot
+    的旧配置）、<TargetAppDir>\data。
 
 .PARAMETER LibraryDir
     桌面版书库目录。默认依次取环境变量 MYBOOKS_LIBRARY、
-    desktop.json 的 library、<TargetAppDir>\library（过长时回退
+    desktop.json 的 library（同样要求 installRoot 属于本安装，或两条路径
+    同时等于本安装默认值）、<TargetAppDir>\library（过长时回退
     %USERPROFILE%\MyBooks Library）。
 
 .PARAMETER WslDistro
@@ -300,6 +303,29 @@ function Resolve-ExistingPath {
         }
     }
     return $current
+}
+
+function Test-SamePath {
+    # 与 Tauri 壳的 same_path 对齐：trim + 去尾分隔符 + Unicode 小写比较。
+    # Rust 用 to_lowercase()，这里用 ToLowerInvariant() 后做 Ordinal 比较。
+    param([string]$Left, [string]$Right)
+    $a = ([string]$Left).Trim().TrimEnd([char[]]@('\', '/'))
+    $b = ([string]$Right).Trim().TrimEnd([char[]]@('\', '/'))
+    if (-not $a -or -not $b) { return $false }
+    return [string]::Equals($a.ToLowerInvariant(), $b.ToLowerInvariant(),
+        [StringComparison]::Ordinal)
+}
+
+function Get-ScalarLength {
+    # Rust 的 chars().count() 按 Unicode 标量值计数；PowerShell 的 .Length
+    # 是 UTF-16 代码单元，增补平面字符会多算 1。
+    param([string]$Value)
+    $count = 0
+    foreach ($ch in ([string]$Value).ToCharArray()) {
+        if ([char]::IsHighSurrogate($ch)) { continue }
+        $count++
+    }
+    return $count
 }
 
 # ---------------------------------------------------------------- 统计 / 校验
@@ -574,14 +600,56 @@ function Invoke-Migration {
 
     $desktopCfg = Read-DesktopConfig
 
+    # 与 Tauri 壳 install_dir() 一致：MYBOOKS_APP_DIR 非空时原样使用
+    # （不做环境变量展开/GetFullPath 规范化），否则用 MyBooks.exe 所在目录。
+    $installRoot = $appDir
+    $appDirOverride = [string]$env:MYBOOKS_APP_DIR
+    if ($appDirOverride.Trim()) {
+        $installRoot = $appDirOverride.Trim()
+        if (-not [IO.Path]::IsPathRooted($installRoot)) {
+            Write-Log ("MYBOOKS_APP_DIR 是相对路径（{0}），将按当前目录解析；建议用绝对路径。" -f $installRoot) WARN
+        }
+    }
+    $defaultData = Join-Path $installRoot "data"
+    $defaultLibraryCandidate = Join-Path $installRoot "library"
+    if ((Get-ScalarLength $defaultLibraryCandidate) -lt 75) {
+        $defaultLibrary = $defaultLibraryCandidate
+    } elseif ($null -ne $env:USERPROFILE) {
+        # 与 Rust format!("{v}\\MyBooks Library") 一致：空值也按已设置处理
+        $defaultLibrary = "$($env:USERPROFILE)\MyBooks Library"
+    } else {
+        $defaultLibrary = "C:\MyBooks Library"
+    }
+
+    # desktop.json 按 Tauri identifier 存放，和安装目录无关。上游壳会给配置写
+    # installRoot：路径等于本安装默认值、或 installRoot 等于本安装时才会沿用，
+    # 否则视为上一个安装的配置并重建为 {app}\data / {app}\library。迁移脚本必须
+    # 用同一套判断，否则会把数据写到壳之后不会读取的旧目录。
+    $configUsable = $false
+    if ($desktopCfg) {
+        $cfgData = [string]$desktopCfg.dataDir
+        $cfgLibrary = [string]$desktopCfg.library
+        $cfgRoot = [string]$desktopCfg.installRoot
+        if ((Test-SamePath $cfgData $defaultData) -and
+            (Test-SamePath $cfgLibrary $defaultLibrary)) {
+            $configUsable = $true
+        } elseif (Test-SamePath $cfgRoot $installRoot) {
+            $configUsable = $true
+        } else {
+            $msg = ("desktop.json 属于另一个安装（installRoot='{0}'，当前='{1}'），" +
+                    "忽略其中的数据/书库路径，按本安装默认路径迁移。") -f $cfgRoot, $installRoot
+            Write-Log $msg WARN
+        }
+    }
+
     if ($DataDir) {
         $targetData = Resolve-InputPath $DataDir
     } elseif ($env:MYBOOKS_DATA_DIR) {
         $targetData = Resolve-InputPath $env:MYBOOKS_DATA_DIR
-    } elseif ($desktopCfg -and $desktopCfg.dataDir) {
+    } elseif ($configUsable -and $desktopCfg.dataDir) {
         $targetData = Resolve-InputPath ([string]$desktopCfg.dataDir)
     } else {
-        $targetData = Join-Path $appDir "data"
+        $targetData = $defaultData
     }
     $targetData = [IO.Path]::GetFullPath($targetData)
 
@@ -589,22 +657,18 @@ function Invoke-Migration {
         $targetLibrary = Resolve-InputPath $LibraryDir
     } elseif ($env:MYBOOKS_LIBRARY) {
         $targetLibrary = Resolve-InputPath $env:MYBOOKS_LIBRARY
-    } elseif ($desktopCfg -and $desktopCfg.library) {
+    } elseif ($configUsable -and $desktopCfg.library) {
         $targetLibrary = Resolve-InputPath ([string]$desktopCfg.library)
     } else {
-        $candidate = Join-Path $appDir "library"
-        if ($candidate.Length -lt 75) {
-            $targetLibrary = $candidate
-        } else {
-            $targetLibrary = Join-Path $env:USERPROFILE "MyBooks Library"
-        }
+        $targetLibrary = $defaultLibrary
     }
     $targetLibrary = [IO.Path]::GetFullPath($targetLibrary)
 
-    if ($targetLibrary.Length -ge 75) {
+    $targetLibraryChars = Get-ScalarLength $targetLibrary
+    if ($targetLibraryChars -ge 75) {
         throw (New-MigrationError (
             ("书库路径过长（{0} 字符）：calibre 在 Windows 要求路径小于 75 字符。`r`n" +
-             "请把桌面版安装到更短的路径，或用 -LibraryDir 指定更短的书库目录。`r`n当前：{1}") -f $targetLibrary.Length, $targetLibrary
+             "请把桌面版安装到更短的路径，或用 -LibraryDir 指定更短的书库目录。`r`n当前：{1}") -f $targetLibraryChars, $targetLibrary
         ) 1)
     }
     # 解析已存在前缀中的 junction/符号链接，避免用链接绕开「源目录只读」守卫

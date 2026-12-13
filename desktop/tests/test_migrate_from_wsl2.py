@@ -87,8 +87,8 @@ def _make_old(root: Path, with_settings: bool = True, auto_content: str | None =
     return data
 
 
-def _make_target(root: Path) -> Path:
-    app = root / "target"
+def _make_target(root: Path, name: str = "target") -> Path:
+    app = root / name
     (app / "backend").mkdir(parents=True)
     (app / "MyBooks.exe").write_bytes(b"exe")
     (app / "backend" / "mybooks-backend.exe").write_bytes(b"exe")
@@ -190,6 +190,8 @@ def test_reads_paths_from_desktop_json(tmp_path: Path, short_library: Path) -> N
         json.dumps({
             "dataDir": str(custom_data),
             "library": str(short_library),
+            # 同一安装目录下的自定义路径：Tauri 壳按 installRoot 判定为可用
+            "installRoot": str(app),
         }),
         encoding="utf-8",
     )
@@ -204,6 +206,41 @@ def test_reads_paths_from_desktop_json(tmp_path: Path, short_library: Path) -> N
     assert (short_library / "metadata.db").is_file()
     assert (custom_data / "calibre-webserver.db").is_file()
     assert not (app / "data" / "calibre-webserver.db").exists()
+
+
+def test_ignores_config_from_other_install(short_library: Path) -> None:
+    root = short_library.parent
+    data = _make_old(root)
+    # 用单字符目录名尽量缩短路径；默认书库要求 < 75 字符
+    app = _make_target(root, "a")
+    if len(str(app / "library")) >= 75:
+        pytest.skip("临时路径过长，默认书库会回退到用户目录")
+    appdata = root / "appdata"
+    config_dir = appdata / "top.mybooks.desktop"
+    config_dir.mkdir(parents=True)
+    old_data = root / "old-desktop-data"
+    old_lib = root / "old-desktop-lib"
+    (config_dir / "desktop.json").write_text(
+        json.dumps({
+            "dataDir": str(old_data),
+            "library": str(old_lib),
+            "installRoot": str(root / "other-install"),
+        }),
+        encoding="utf-8",
+    )
+    env = dict(os.environ)
+    env["APPDATA"] = str(appdata)
+    env.pop("MYBOOKS_DATA_DIR", None)
+    env.pop("MYBOOKS_LIBRARY", None)
+
+    proc = _run(app, data, short_library, env=env, pin_paths=False)
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    # 配置属于另一个安装：与 Tauri 壳一致，按本安装默认路径迁移
+    assert (app / "data" / "calibre-webserver.db").is_file()
+    assert (app / "library" / "metadata.db").is_file()
+    assert not old_data.exists()
+    assert not old_lib.exists()
 
 
 def test_rewrites_auto_site_language(tmp_path: Path, short_library: Path) -> None:
