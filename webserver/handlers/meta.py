@@ -21,13 +21,17 @@ MAX_KEYWORDS = 8
 # 首页自定义卡片（以及同源的分类页/关键词页）的 id 缓存。查询结果只取决于书库内容，
 # 与访问者无关：sole / 阅读范围过滤发生在 get_book_list -> _merge_books_full，
 # 那里才按当前用户过滤。因此这里缓存「排序后的 id 列表」可以跨用户共享。
-# 失效完全交给 library_version()（metadata.db + -wal 的 mtime_ns），库一有写入就
-# 全部失配，不需要在导入/编辑/删除路径上手工清缓存。
-_META_BOOKS_CACHE = VersionedCache(max_items=64)
-_KEYWORD_BOOKS_CACHE = VersionedCache(max_items=64)
+# 正常失效走 library_version()（metadata.db + -wal 的 mtime_ns），库一有写入就全部
+# 失配；ttl 只是兜底：文件系统时间戳粒度、保留 mtime 的外部替换、FTS 索引变化
+# （独立 full-text-search.db）都不保证触发 version 变化。
+# 容量按站点级配置估算：首页最多 30 张自定义卡，每张最多两个 key（配置的 sort +
+# 「查看全部」不带 sort 时的默认 sort），128 留足余量；满容量时 VersionedCache
+# 会整表清空，公开路由的随机 name 仍可能让它抖动，但每次 miss 的成本与无缓存相同。
+_META_BOOKS_CACHE = VersionedCache(ttl=300, max_items=128)
+_KEYWORD_BOOKS_CACHE = VersionedCache(ttl=300, max_items=128)
 
-# 单条缓存允许的最大 id 数：十万级书库的宽泛标签/关键词会命中整库，
-# 这种列表缓存收益低、内存占用高，超限就直接走原路径。
+# 单条缓存允许的最大 id 数：十万级书库的宽泛标签/关键词会命中整库，这种列表
+# 缓存收益低、内存占用高，超限就直接走原路径（靠 ttl/version 失效的短缓存）。
 _CACHE_MAX_IDS = 5000
 
 _META_SORTS = ("new", "title", "rating", "series", "random")
@@ -37,16 +41,28 @@ _KEYWORD_SORTS = ("new", "title", "rating", "random")
 def _normalize_card_sort(meta, sort):
     """把 URL 里的 sort 归一成固定枚举，避免缓存 key 被任意字符串放大。
 
-    默认值与 sort_book_ids() 保持一致：keyword 默认 new，series 默认 series，
-    其余默认 rating；未知值在 sort_book_ids() 里本来也会落到 rating。
+    必须与 sort_book_ids() 的旧语义逐格一致：keyword 的未知/空 sort 都是 new；
+    非 keyword 的空 sort 里 series 默认 series、其余默认 rating；非 keyword 的
+    未知非空 sort 一律 rating（包括 meta=series，不能因为默认值而误用 series）。
     """
     sort = (sort or "").strip().lower()
-    allowed = _KEYWORD_SORTS if meta == "keyword" else _META_SORTS
-    if sort in allowed:
-        return sort
     if meta == "keyword":
-        return "new"
-    return "series" if meta == "series" else "rating"
+        return sort if sort in _KEYWORD_SORTS else "new"
+    if sort in _META_SORTS:
+        return sort
+    if not sort and meta == "series":
+        return "series"
+    return "rating"
+
+
+def _cache_version(handler):
+    """缓存版本 = 书库路径 + library_version()。
+
+    library_version() 只含 metadata.db/-wal 的 mtime，单进程单库时足够；带上 dbpath
+    是为了避免「两个库 mtime 恰好相同」时串用 book id（book id 是库内编号）。
+    """
+    backend = getattr(getattr(handler, "calibre_db_cache", None), "backend", None)
+    return (getattr(backend, "dbpath", ""), handler.library_version())
 
 
 # Calibre 的 _matchkind 会把查询词首字符 = ~ ^ \ 当成精确/正则/忽略重音等特殊语义
@@ -376,17 +392,19 @@ class MetaBooks(ListHandler):
 
         # random 每次都要重新洗牌，不缓存排序结果；其余排序命中缓存时完全跳过
         # 分类查询与排序（自定义卡片每次打开首页都会重复走这条路径）。
+        # 超长 name（超过首页配置允许的 200 字符）不缓存：key 空间不应被任意 URL 放大。
+        cacheable = len(name) <= MAX_VALUE_LEN
         cache_key = (meta, name, sort)
-        version = self.library_version()
+        version = _cache_version(self)
         ids = None
-        if sort != "random":
+        if cacheable and sort != "random":
             cached = _META_BOOKS_CACHE.get(cache_key, version)
             if cached is not None:
                 ids = list(cached)
         if ids is None:
             ids = await self.run_calibre_async(self._book_ids, meta, name)
             ids = await self.run_calibre_read_async(self._sorted_ids, ids, meta, sort)
-            if sort != "random" and len(ids) <= _CACHE_MAX_IDS:
+            if cacheable and sort != "random" and len(ids) <= _CACHE_MAX_IDS:
                 _META_BOOKS_CACHE.put(cache_key, version, tuple(ids))
         return await self.get_book_list([], ids=ids, title=title, include_comments=not cover)
 
@@ -406,7 +424,7 @@ class KeywordBooks(ListHandler):
 
         title = _('书名含有"%(name)s"的书籍') % {"name": value}
         cache_key = (value, match, sort)
-        version = self.library_version()
+        version = _cache_version(self)
         ids = None
         if sort != "random":
             cached = _KEYWORD_BOOKS_CACHE.get(cache_key, version)
