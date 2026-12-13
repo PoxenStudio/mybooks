@@ -289,7 +289,7 @@
                 <template v-slot:item="{ item, attrs, on }">
                   <v-list-item v-on="on" v-bind="attrs">
                     <v-list-item-icon v-if="item.icon">
-                      <v-icon>{{ item.icon }}</v-icon>
+                      <v-icon :color="item.color">{{ item.icon }}</v-icon>
                     </v-list-item-icon>
                     <v-list-item-content>
                       <v-list-item-title>{{ item.text }}</v-list-item-title>
@@ -297,7 +297,7 @@
                   </v-list-item>
                 </template>
                 <template v-slot:selection="{ item }">
-                  <v-icon v-if="item.icon" left>{{ item.icon }}</v-icon>
+                  <v-icon v-if="item.icon" :color="item.color" left>{{ item.icon }}</v-icon>
                   {{ item.text }}
                 </template>
               </v-select>
@@ -2226,7 +2226,7 @@ export default {
                 type: "select",
                 items: [
                   { text: this.$t("settings.epubjs"), value: "epubjs.html", icon: "mdi-alpha-e-circle-outline" },
-                  { text: this.$t("settings.myreader"), value: "MyReader", icon: "mdi-water-outline" }
+                  { text: this.$t("settings.myreader"), value: "MyReader", icon: "mdi-book-open-variant" }
                 ],
               },
               {
@@ -2236,7 +2236,7 @@ export default {
                 type: "select",
                 items: [
                   { text: this.$t("settings.pdf_viewer_default"), value: PDF_READER_DEFAULT, icon: "mdi-file-pdf-box" },
-                  { text: this.$t("settings.myreader"), value: "MyReader", icon: "mdi-water-outline" }
+                  { text: this.$t("settings.myreader"), value: "MyReader", icon: "mdi-book-open-variant" }
                 ],
               },
               { icon: "mdi-sync", key: "ENABLE_DATA_SYNC", label: "settings.enable_data_sync", type: "checkbox" },
