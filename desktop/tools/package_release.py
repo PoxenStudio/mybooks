@@ -22,7 +22,7 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DESKTOP = os.path.dirname(HERE)
-ICON = os.path.join(DESKTOP, "installer", "mybooks.ico")
+ICON = os.path.join(DESKTOP, "src-tauri", "icons", "icon.png")
 APP_BUNDLE_ID = "top.mybooks.desktop"
 
 INFO_PLIST = """<?xml version="1.0" encoding="UTF-8"?>
