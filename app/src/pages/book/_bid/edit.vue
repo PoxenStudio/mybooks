@@ -17,7 +17,7 @@
                                 </v-col>
                                 <v-col class='py-4' cols=12 sm=6>
                                     <v-rating :label="$t('book.edit.fields.rating')" v-model="ratingStars" color="yellow accent-4" length="5"
-                                              dense></v-rating>
+                                              dense @click.native.capture="onRatingClick"></v-rating>
                                 </v-col>
                                 <v-col class='py-0' cols=12 sm=6>
                                     <!-- AUTHORS -->
@@ -290,6 +290,13 @@ export default {
         this.init(to, next);
     },
     methods: {
+        onRatingClick(event) {
+            const icons = Array.prototype.slice.call(event.currentTarget.children);
+            const index = icons.findIndex(el => el === event.target || el.contains(event.target));
+            if (this.ratingStars !== 1 || index !== 0) return;
+            event.stopPropagation();
+            this.book.rating = 0;
+        },
         cancel_edit() {
             if (this.cameFromBookDetail) {
                 this.$router.back();
