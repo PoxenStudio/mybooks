@@ -334,6 +334,7 @@ class TestKeywordBooks(unittest.TestCase):
             asyncio.run(KeywordBooks.get(handler, "三体"))
             self.assertEqual(handler.cached_search_async.await_count, 1)
             self.assertEqual(handler.run_calibre_read_async.await_count, 1)
+            self.assertEqual(handler.get_book_list.await_args.kwargs["ids"], [3, 2, 1])
             handler.library_version = lambda: ("test-lib", 2)
             asyncio.run(KeywordBooks.get(handler, "三体"))
         self.assertEqual(handler.cached_search_async.await_count, 2)
@@ -346,6 +347,8 @@ class TestKeywordBooks(unittest.TestCase):
             asyncio.run(KeywordBooks.get(handler, "三体"))
             asyncio.run(KeywordBooks.get(handler, "三体"))
         self.assertEqual(handler.cached_search_async.await_count, 2)
+        # 随机排序每次都重新排序，不能只重查而复用旧顺序
+        self.assertEqual(handler.run_calibre_read_async.await_count, 2)
 
     def test_keyword_search_failure_is_not_cached(self):
         handler = make_keyword_handler({})
