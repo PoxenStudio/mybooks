@@ -152,6 +152,10 @@ jobs:
         id: version
         shell: bash
         run: |
+          # 安装包版本必须是 semver（Tauri / deb 要求），页面页脚版本与 Docker
+          # 构建保持一致，直接取当前分支名（Release 触发时即 tag 名）。
+          app_version="${GITHUB_REF_NAME:-}"
+          echo "app_version=$app_version" >> "$GITHUB_OUTPUT"
           version="${{ inputs.version }}"
           release_tag="${{ github.event.release.tag_name }}"
           if [ -z "$version" ] && [ -n "$release_tag" ]; then
@@ -309,6 +313,8 @@ jobs:
 
       - name: Build backend (PyInstaller onedir)
         shell: bash
+        env:
+          MYBOOKS_VERSION: ${{ steps.version.outputs.app_version }}
         run: |
           python desktop/tools/build_backend.py \
             --mybooks . \

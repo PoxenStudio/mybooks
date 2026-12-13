@@ -34,6 +34,32 @@ def _run(cmd, **kwargs):
     return subprocess.run(cmd, check=True, **kwargs)
 
 
+def resolve_version(clone: str, explicit: str = "") -> str:
+    version = (explicit or os.environ.get("MYBOOKS_VERSION") or "").strip()
+    if version:
+        return version
+    try:
+        proc = subprocess.run(["git", "-C", clone, "branch", "--show-current"],
+                              capture_output=True, text=True, check=False)
+    except OSError:
+        return ""
+    return proc.stdout.strip()
+
+
+def write_version(clone: str, version: str) -> bytes:
+    path = os.path.join(clone, "webserver", "version.py")
+    with open(path, "rb") as fh:
+        original = fh.read()
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("VERSION = %r\n" % version)
+    return original
+
+
+def restore_version(clone: str, original: bytes) -> None:
+    with open(os.path.join(clone, "webserver", "version.py"), "wb") as fh:
+        fh.write(original)
+
+
 def build_calibre_plugins(clone: str, out_dir: str) -> str:
     builder = os.path.join(clone, "calibre", "plugins", "build.py")
     if not os.path.isfile(builder):
@@ -110,6 +136,9 @@ def main(argv=None) -> int:
                              "默认 build/myreader-static")
     parser.add_argument("--allow-missing-myreader", action="store_true",
                         help="允许不带 MyReader（仅开发用；发布包必须带）")
+    parser.add_argument("--version", default=os.environ.get("MYBOOKS_VERSION", ""),
+                        help="页面页脚显示的应用版本（默认取 mybooks 克隆的当前分支名，"
+                             "与 Docker 构建一致）")
     parser.add_argument("--dist", default=os.path.join(REPO, "dist"))
     parser.add_argument("--work", default=os.path.join(REPO, "build", "pyinstaller"))
     args = parser.parse_args(argv)
@@ -162,10 +191,21 @@ def main(argv=None) -> int:
     })
     os.makedirs(args.dist, exist_ok=True)
     os.makedirs(args.work, exist_ok=True)
-    _run(
-        [sys.executable, "-m", "PyInstaller", os.path.join(REPO, "installer", "backend.spec"),
-         "--noconfirm", "--clean", "--distpath", args.dist, "--workpath", args.work],
-        env=env, cwd=REPO)
+    version = resolve_version(clone, args.version)
+    if version:
+        print("[build] version:", version)
+    else:
+        print("[build] 警告：无法确定版本（detached HEAD 且未传 --version），"
+              "沿用 webserver/version.py 现值")
+    original = write_version(clone, version) if version else None
+    try:
+        _run(
+            [sys.executable, "-m", "PyInstaller", os.path.join(REPO, "installer", "backend.spec"),
+             "--noconfirm", "--clean", "--distpath", args.dist, "--workpath", args.work],
+            env=env, cwd=REPO)
+    finally:
+        if original is not None:
+            restore_version(clone, original)
     verify(os.path.join(args.dist, "mybooks-backend"),
            require_myreader=not args.allow_missing_myreader)
     return 0
