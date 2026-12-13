@@ -4,6 +4,7 @@
 // - 后端（mybooks webserver + shim calibre）由 PyInstaller 打成
 //   `<install>/backend/mybooks-backend.exe`，本壳只负责拉起/守护/优雅停止；
 // - 首启向导写 `<app_config>/desktop.json`（数据目录/书库/端口/开机自启）；
+//   配置里记录安装根目录，换目录安装后旧配置自动失效；
 // - 成功后窗口导航到 http://127.0.0.1:<port>/（内嵌 WebView2）；
 // - 后端正常退出来自 mybooks 安装页的 os._exit(0)（上游靠 supervisor 拉起），
 //   监控线程检测到进程退出/端口失联会自动重启。
@@ -47,6 +48,10 @@ struct DesktopConfig {
     /// 常驻：阻止系统休眠（网络/转换任务不中断）。
     #[serde(default)]
     prevent_sleep: bool,
+    /// 写入配置时的安装根目录。配置按 Tauri identifier 存在用户目录，不随安装
+    /// 位置变化；换目录安装后必须据此判定旧 data_dir/library 已不属于本次安装。
+    #[serde(default)]
+    install_root: String,
 }
 
 fn default_port() -> u16 {
@@ -165,26 +170,92 @@ fn config_path(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(dir.join("desktop.json"))
 }
 
+fn install_root_string() -> String {
+    install_dir()
+        .map(|dir| dir.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+/// Windows 路径不区分大小写；末尾分隔符与首尾空白不影响比较。
+fn same_path(left: &str, right: &str) -> bool {
+    fn norm(value: &str) -> String {
+        let trimmed = value.trim().trim_end_matches(|c| c == '\\' || c == '/');
+        if cfg!(windows) {
+            trimmed.to_lowercase()
+        } else {
+            trimmed.to_string()
+        }
+    }
+    let (a, b) = (norm(left), norm(right));
+    !a.is_empty() && a == b
+}
+
+/// 配置按 Tauri identifier 存放在用户目录，和安装位置无关：换目录安装后旧配置
+/// 仍会命中，并把后端拉到上一个安装的数据目录（新安装的 data 因此是空的）。
+/// 这里用安装根目录 + 本安装的默认路径判定配置归属；不属于本次安装就重建，
+/// 保证首启向导和后端使用的都是安装目录下的 {app}\data、{app}\library。
+fn reconcile_config(
+    mut cfg: DesktopConfig,
+    install_root: &str,
+    default_data: &str,
+    default_library: &str,
+) -> (DesktopConfig, bool) {
+    // 路径本来就是本安装默认值：只补记安装根目录（兼容无 installRoot 的旧配置）。
+    if same_path(&cfg.data_dir, default_data) && same_path(&cfg.library, default_library) {
+        cfg.install_root = install_root.to_string();
+        return (cfg, true);
+    }
+    // 同一安装目录下保留用户自定义路径。
+    if same_path(&cfg.install_root, install_root) {
+        return (cfg, true);
+    }
+    (
+        DesktopConfig {
+            data_dir: default_data.to_string(),
+            library: default_library.to_string(),
+            port: cfg.port,
+            autostart: cfg.autostart,
+            lan: cfg.lan,
+            https: cfg.https,
+            prevent_sleep: cfg.prevent_sleep,
+            install_root: install_root.to_string(),
+        },
+        false,
+    )
+}
+
 /// 读配置；环境变量（MYBOOKS_DATA_DIR / MYBOOKS_LIBRARY / MYBOOKS_PORT）可覆盖，
 /// 便于开发期直接 `cargo run` 而不走首启向导。
 fn load_config(app: &AppHandle) -> Result<Option<DesktopConfig>, String> {
     let path = config_path(app)?;
-    let mut cfg = if path.is_file() {
+    let install_root = install_root_string();
+    let default_data = default_data_dir();
+    let default_library = default_library();
+    let loaded = if path.is_file() {
         let text = fs::read_to_string(&path).map_err(|e| e.to_string())?;
         serde_json::from_str::<DesktopConfig>(&text).ok()
     } else {
         None
     };
-    let mut configured = cfg.is_some();
-    let mut base = cfg.take().unwrap_or_else(|| DesktopConfig {
-        data_dir: default_data_dir(),
-        library: default_library(),
-        port: default_port(),
-        autostart: false,
-        lan: false,
-        https: false,
-        prevent_sleep: false,
-    });
+    let mut configured = loaded.is_some();
+    let mut base = match loaded {
+        Some(existing) => {
+            let (cfg, usable) =
+                reconcile_config(existing, &install_root, &default_data, &default_library);
+            configured = usable;
+            cfg
+        }
+        None => DesktopConfig {
+            data_dir: default_data,
+            library: default_library,
+            port: default_port(),
+            autostart: false,
+            lan: false,
+            https: false,
+            prevent_sleep: false,
+            install_root,
+        },
+    };
     if let Ok(v) = std::env::var("MYBOOKS_DATA_DIR") {
         if !v.trim().is_empty() {
             base.data_dir = v;
@@ -202,16 +273,17 @@ fn load_config(app: &AppHandle) -> Result<Option<DesktopConfig>, String> {
             base.port = p;
         }
     }
-    cfg = Some(base);
-    Ok(if configured { cfg } else { None })
+    Ok(if configured { Some(base) } else { None })
 }
 
 fn save_config(app: &AppHandle, cfg: &DesktopConfig) -> Result<(), String> {
+    let mut cfg = cfg.clone();
+    cfg.install_root = install_root_string();
     let path = config_path(app)?;
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir).map_err(|e| format!("创建配置目录失败: {e}"))?;
     }
-    let text = serde_json::to_string_pretty(cfg).map_err(|e| e.to_string())?;
+    let text = serde_json::to_string_pretty(&cfg).map_err(|e| e.to_string())?;
     fs::write(&path, text).map_err(|e| format!("写配置失败: {e}"))
 }
 
@@ -983,6 +1055,7 @@ fn save_setup(
         lan,
         https,
         prevent_sleep,
+        install_root: install_root_string(),
     };
     fs::create_dir_all(&cfg.data_dir).map_err(|e| format!("创建数据目录失败: {e}"))?;
     save_config(&app, &cfg)?;
@@ -1168,6 +1241,19 @@ fn main() {
 mod tests {
     use super::*;
 
+    fn desktop_config(data_dir: &str, library: &str, install_root: &str) -> DesktopConfig {
+        DesktopConfig {
+            data_dir: data_dir.to_string(),
+            library: library.to_string(),
+            port: 8080,
+            autostart: false,
+            lan: false,
+            https: false,
+            prevent_sleep: false,
+            install_root: install_root.to_string(),
+        }
+    }
+
     #[test]
     fn reader_paths_are_detected() {
         assert!(is_reader_path("/read/1"));
@@ -1186,5 +1272,48 @@ mod tests {
         assert!(!is_reader_url(&lan));
         let external = Url::parse("https://example.com/read/1").unwrap();
         assert!(!is_reader_url(&external));
+    }
+
+    // 换目录安装后，旧安装留下的配置不能继续生效（否则后端仍读写旧数据目录）。
+    #[test]
+    fn config_from_previous_install_is_rebuilt() {
+        let (cfg, usable) = reconcile_config(
+            desktop_config("C:\\Old\\data", "C:\\Old\\library", ""),
+            "D:\\New",
+            "D:\\New\\data",
+            "D:\\New\\library",
+        );
+        assert!(!usable);
+        assert_eq!(cfg.data_dir, "D:\\New\\data");
+        assert_eq!(cfg.library, "D:\\New\\library");
+        assert_eq!(cfg.install_root, "D:\\New");
+        assert_eq!(cfg.port, 8080);
+    }
+
+    // 旧版本配置没有 installRoot，但路径正好是本安装默认值：原地升级，保留配置。
+    #[test]
+    fn legacy_config_at_same_default_paths_is_kept() {
+        let (cfg, usable) = reconcile_config(
+            desktop_config("D:\\New\\data\\", "D:\\New\\library", ""),
+            "D:\\New",
+            "D:\\New\\data",
+            "D:\\New\\library",
+        );
+        assert!(usable);
+        assert_eq!(cfg.install_root, "D:\\New");
+    }
+
+    // 同一安装目录下的自定义路径保留（installRoot 匹配）。
+    #[test]
+    fn same_install_keeps_custom_paths() {
+        let (cfg, usable) = reconcile_config(
+            desktop_config("E:\\Books\\data", "E:\\Books\\library", "D:\\New"),
+            "D:\\New",
+            "D:\\New\\data",
+            "D:\\New\\library",
+        );
+        assert!(usable);
+        assert_eq!(cfg.data_dir, "E:\\Books\\data");
+        assert_eq!(cfg.library, "E:\\Books\\library");
     }
 }
