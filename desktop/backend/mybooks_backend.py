@@ -33,10 +33,12 @@ from desktop_env import (  # noqa: E402
     BootstrapError,
     Layout,
     apply_env,
+    apply_version,
     calibre_tool,
     detect_installed,
     disable_tornado_autoreload,
     ensure_library,
+    ensure_release_assets,
     install_calibre_fonts,
     pick_port,
     preload_settings_modules,
@@ -406,6 +408,9 @@ def run(argv=None) -> int:
             install_pending, reader_available=reader_server is not None)
         write_manual_settings(layout.settings_dir, settings)
         apply_env(layout)
+        # 开发运行（非 frozen）把更新公告补进 clone/app/dist/static，安装包则
+        # 由 tools/build_backend.py 在打包时复制。
+        ensure_release_assets(layout, log=logging.getLogger("desktop"))
 
         # 设置目录必须先于 webserver 导入进入 sys.path：webserver.loader 在
         # import 时就会 `import auto` / `import manual`；shim 先于 mybooks 根，
@@ -418,6 +423,10 @@ def run(argv=None) -> int:
 
         import tornado.ioloop  # noqa: E402
         loop = tornado.ioloop.IOLoop.current()
+
+        # 版本串必须在 import webserver.main 之前覆盖：main 与各 handler 在
+        # 导入时就用 `from webserver.version import VERSION` 取走了常量。
+        _log("MyBooks 版本：%s" % apply_version(layout))
 
         import webserver.main as webmain  # noqa: E402
 

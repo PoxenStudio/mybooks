@@ -100,6 +100,10 @@ libwebkit2gtk-4.1 与 libayatana-appindicator3。
 
 卸载/升级不会删除 `data` 和 `library`。
 
+## 从旧版 WSL2 迁移
+
+如果你之前用过旧版 **MyBooks Service（WSL2 版）**，新版 Windows 安装器检测到旧数据后，会在文件复制完成后自动执行迁移（静默安装跳过）；也可以从开始菜单运行「迁移旧版 WSL2 数据」，或手动执行 `<安装目录>\tools\migrate-from-wsl2.ps1`。书库、账号、书单、阅读记录、站点设置和用户头像会复制到桌面版，旧数据保持不动。详细说明见 [docs/migrate-from-wsl2.md](docs/migrate-from-wsl2.md)。
+
 ## 许可证
 
 `desktop/` 下的原创代码与主仓一致，按 **BSD-2-Clause** 发布（根 `LICENSE`）。安装包分发的第三方组件保持各自许可：

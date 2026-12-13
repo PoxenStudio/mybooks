@@ -294,3 +294,120 @@ def test_install_calibre_fonts(tmp_path):
 
     layout.fonts_dir = str(tmp_path / "missing")
     assert desktop_env.install_calibre_fonts(layout) == 0
+
+
+def test_read_build_info(tmp_path):
+    info = tmp_path / "desktop-build.json"
+    info.write_text('{"mybooks_version": "v4.8.1"}', encoding="utf-8")
+    layout = SimpleNamespace(runtime_root=str(tmp_path))
+    assert desktop_env.read_build_info(layout)["mybooks_version"] == "v4.8.1"
+
+    # 坏文件/缺失文件都不抛异常，返回空字典由调用方回退
+    bad = tmp_path / "bad.json"
+    bad.write_text("{not-json", encoding="utf-8")
+    assert desktop_env.read_build_info(
+        layout, candidates=[str(bad), str(tmp_path / "missing.json")]) == {}
+    # 前面的候选不存在时必须继续找后面的（开发运行 runtime_root 无标记、
+    # desktop/build 有标记的场景）
+    assert desktop_env.read_build_info(
+        layout, candidates=[str(tmp_path / "missing.json"), str(info)]
+    )["mybooks_version"] == "v4.8.1"
+
+
+def test_apply_version_overrides_upstream_constant(tmp_path):
+    (tmp_path / "desktop-build.json").write_text(
+        '{"mybooks_version": "v4.8.1"}', encoding="utf-8")
+    layout = SimpleNamespace(runtime_root=str(tmp_path))
+    module = SimpleNamespace(VERSION="v0.0.1")
+    label = desktop_env.apply_version(layout, version_module=module)
+    assert label == "v4.8.1"
+    assert module.VERSION == "v4.8.1"
+
+
+def test_apply_version_keeps_default_without_info(tmp_path, monkeypatch):
+    monkeypatch.setattr(desktop_env, "build_info_candidates", lambda layout: [])
+    layout = SimpleNamespace(runtime_root=str(tmp_path))
+    module = SimpleNamespace(VERSION="v0.0.1")
+    assert desktop_env.apply_version(layout, version_module=module) == "v0.0.1"
+    assert module.VERSION == "v0.0.1"
+
+
+def test_ensure_release_assets_dev(tmp_path, monkeypatch):
+    clone = tmp_path / "mybooks"
+    app_dist = clone / "app" / "dist"
+    (app_dist / "static").mkdir(parents=True)
+    (app_dist / "index.html").write_text("<html></html>", encoding="utf-8")
+    (clone / "release_notes.txt").write_text("notes", encoding="utf-8")
+    (clone / "thanks_to.txt").write_text("A, B", encoding="utf-8")
+    layout = SimpleNamespace(runtime_root=str(clone), html_dir=str(app_dist))
+    monkeypatch.setattr(desktop_env, "is_frozen", lambda: False)
+    assert desktop_env.ensure_release_assets(layout) == [
+        "release_notes.txt", "thanks_to.txt"]
+    assert (app_dist / "static" / "release_notes.txt").read_text(encoding="utf-8") == "notes"
+
+
+def test_ensure_release_assets_skips_frozen_or_other_html(tmp_path, monkeypatch):
+    clone = tmp_path / "mybooks"
+    app_dist = clone / "app" / "dist"
+    app_dist.mkdir(parents=True)
+    layout = SimpleNamespace(runtime_root=str(clone), html_dir=str(app_dist))
+    (clone / "release_notes.txt").write_text("notes", encoding="utf-8")
+
+    monkeypatch.setattr(desktop_env, "is_frozen", lambda: True)
+    assert desktop_env.ensure_release_assets(layout) == []
+
+    # html_dir 是 webserver/resources（未构建前端）时不往源码树写文件
+    monkeypatch.setattr(desktop_env, "is_frozen", lambda: False)
+    layout.html_dir = str(clone / "webserver" / "resources")
+    assert desktop_env.ensure_release_assets(layout) == []
+    assert not (clone / "webserver").exists()
+
+
+def test_ensure_release_assets_requires_built_frontend(tmp_path, monkeypatch):
+    clone = tmp_path / "mybooks"
+    app_dist = clone / "app" / "dist"
+    app_dist.mkdir(parents=True)
+    (clone / "release_notes.txt").write_text("notes", encoding="utf-8")
+    layout = SimpleNamespace(runtime_root=str(clone), html_dir=str(app_dist))
+    monkeypatch.setattr(desktop_env, "is_frozen", lambda: False)
+    # 没有 index.html = 前端没构建：不能凭空创建 app/dist
+    assert desktop_env.ensure_release_assets(layout) == []
+    assert not (app_dist / "static").exists()
+
+
+def test_restore_site_icon_from_settings(tmp_path):
+    logo = tmp_path / "logo"
+    logo.mkdir()
+    (logo / "favicon_3.ico").write_bytes(b"icon3")
+    assert desktop_env.restore_site_icon(str(tmp_path), "favicon_3") is True
+    assert (logo / "favicon.ico").read_bytes() == b"icon3"
+    # favicon_0 / 空值 = 沿用当前图标；设置指向不存在的图标也不抛异常
+    assert desktop_env.restore_site_icon(str(tmp_path), "favicon_0") is False
+    assert desktop_env.restore_site_icon(str(tmp_path), "") is False
+    assert desktop_env.restore_site_icon(str(tmp_path), "favicon_99") is False
+
+
+def test_restore_site_icon_prefers_data_dir(tmp_path):
+    html = tmp_path / "html"
+    data = tmp_path / "data"
+    (html / "logo").mkdir(parents=True)
+    (data / "logo").mkdir(parents=True)
+    (data / "logo" / "favicon_5.ico").write_bytes(b"from-data")
+    assert desktop_env.restore_site_icon(str(html), "favicon_5", str(data)) is True
+    assert (html / "logo" / "favicon.ico").read_bytes() == b"from-data"
+
+
+def test_restore_user_avatars_from_data_dir(tmp_path):
+    data = tmp_path / "data"
+    html = tmp_path / "html"
+    (data / "avatar").mkdir(parents=True)
+    (html / "avatar").mkdir(parents=True)
+    (data / "avatar" / "1.png").write_bytes(b"migrated")
+    (html / "avatar" / "1.png").write_bytes(b"runtime-newer")
+    (data / "avatar" / "2.png").write_bytes(b"restored")
+    layout = SimpleNamespace(data_dir=str(data), html_dir=str(html))
+
+    # 只补缺失文件；已存在的（运行期上传的）不覆盖
+    assert desktop_env.restore_user_avatars(layout) == 1
+    assert (html / "avatar" / "1.png").read_bytes() == b"runtime-newer"
+    assert (html / "avatar" / "2.png").read_bytes() == b"restored"

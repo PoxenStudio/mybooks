@@ -399,6 +399,15 @@ jobs:
             --stage dist/stage \
             --out dist/installer
 
+      - name: Package WSL2 migration tool
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $out = "dist/migration-tool"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          Copy-Item "desktop/tools/migrate-from-wsl2.ps1", "desktop/tools/migrate-from-wsl2.cmd", "desktop/docs/migrate-from-wsl2.md" $out
+          Compress-Archive -Path "$out\*" -DestinationPath "dist/installer/MyBooks-WSL2-Migration.zip" -Force
+
       - name: Attach installer to release
         shell: bash
         env:
@@ -416,7 +425,7 @@ jobs:
                    --notes "手动触发生成的桌面安装包" >/dev/null 2>&1 || true
           fi
           shopt -s nullglob
-          files=(dist/installer/*.exe dist/installer/*.dmg dist/installer/*.deb dist/installer/*.AppImage)
+          files=(dist/installer/*.exe dist/installer/*.dmg dist/installer/*.deb dist/installer/*.AppImage dist/installer/*.zip)
           if [ ${#files[@]} -eq 0 ]; then
             echo "no installer artifacts found for $tag" >&2
             exit 1
