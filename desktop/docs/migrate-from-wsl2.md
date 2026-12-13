@@ -67,8 +67,8 @@ powershell -ExecutionPolicy Bypass -File .\migrate-from-wsl2.ps1
 |---|---|
 | `-Source <路径>` | 旧版安装目录、旧版 `data` 目录或 `data\books` 目录；默认自动检测 |
 | `-TargetAppDir <路径>` | 桌面版安装目录；默认从注册表/默认位置检测 |
-| `-DataDir <路径>` | 桌面版数据目录；默认读 `desktop.json` / `MYBOOKS_DATA_DIR` / `<安装目录>\data` |
-| `-LibraryDir <路径>` | 桌面版书库目录；默认读 `desktop.json` / `MYBOOKS_LIBRARY` / `<安装目录>\library` |
+| `-DataDir <路径>` | 桌面版数据目录；默认取 `MYBOOKS_DATA_DIR` > `desktop.json`（`installRoot` 属于本安装，或 `dataDir` 与 `library` 同时等于本安装默认值）> `<安装目录>\data` |
+| `-LibraryDir <路径>` | 桌面版书库目录；默认取 `MYBOOKS_LIBRARY` > `desktop.json`（同上，`installRoot` 属于本安装，或两条路径同时等于默认值）> `<安装目录>\library` |
 | `-Force` | 目标 `data`/`library` 非空时，先改名备份为 `*.pre-migrate-<时间>` 再覆盖 |
 | `-DryRun` | 只打印计划，不写文件 |
 | `-IncludeTools` | 同时迁移外置工具目录（可能不可用） |
