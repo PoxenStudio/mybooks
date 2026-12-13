@@ -6,6 +6,7 @@
 ;   calibre\...                  calibre portable（未修改的独立程序，GPL-3.0）
 ;   ffmpeg\ffmpeg.exe
 ;   licenses\...                 GPL-3.0 全文 / 第三方来源说明
+;   tools\migrate-from-wsl2.*    旧版 WSL2 数据迁移工具
 ;
 ; 编译（CI）：
 ;   ISCC.exe /DMyAppVersion=0.1.0 /DSourceDir=<abs dist\stage> desktop\installer\mybooks-desktop.iss
@@ -68,6 +69,8 @@ Source: "{#SourceDir}\backend\*"; DestDir: "{app}\backend"; Flags: ignoreversion
 Source: "{#SourceDir}\calibre\*"; DestDir: "{app}\calibre"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#SourceDir}\ffmpeg\*"; DestDir: "{app}\ffmpeg"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#SourceDir}\licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion recursesubdirs
+; 旧版 WSL2 数据迁移工具（书库/账号/书单/阅读记录）
+Source: "{#SourceDir}\tools\*"; DestDir: "{app}\tools"; Flags: ignoreversion
 ; dontcopy：不会自动复制；[Code] 里用 ExtractTemporaryFile 解压到 {tmp}，
 ; 由 PrepareToInstall 在缺 WebView2 时静默安装
 Source: "{#SourceDir}\webview2\MicrosoftEdgeWebview2Setup.exe"; DestDir: "{tmp}"; Flags: dontcopy
@@ -76,8 +79,12 @@ Source: "{#SourceDir}\webview2\MicrosoftEdgeWebview2Setup.exe"; DestDir: "{tmp}"
 Name: "{userdesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Comment: "启动 MyBooks"
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Comment: "启动 MyBooks"
 Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
+; 仅在检测到旧版 WSL2 数据时出现
+Name: "{group}\迁移旧版 WSL2 数据"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\tools\migrate-from-wsl2.ps1"" -Pause"; WorkingDir: "{app}"; Comment: "从旧版 MyBooks Service（WSL2）复制书库和账号"; Check: OldMyBooksDetected
 
 [Run]
+; 迁移必须在启动新版之前完成；waituntilterminated 让用户看到进度和结果
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\tools\migrate-from-wsl2.ps1"" -Pause"; Description: "迁移旧版 WSL2 数据（推荐）"; Flags: postinstall waituntilterminated skipifsilent; Check: OldMyBooksDetected
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent; Check: WebView2Installed
 
 [UninstallRun]
@@ -135,6 +142,25 @@ begin
   if not Result then Result := IsWebView2Version(V64x86);
   if not Result then Result := IsWebView2Version(V32);
   if not Result then Result := IsWebView2Version(VUser);
+end;
+
+// 旧版 WSL2 安装器把 <安装目录>\data 绑定到容器 /data，书库在 data\books\library。
+// 旧版未显式指定 AppId，Inno 默认用 AppName 作为 AppId，卸载键名即 "MyBooks Service_is1"。
+function OldMyBooksDetected(): Boolean;
+var
+  Location: String;
+begin
+  Result := False;
+  if RegQueryStringValue(HKCU,
+      'Software\Microsoft\Windows\CurrentVersion\Uninstall\MyBooks Service_is1',
+      'InstallLocation', Location) then
+    Result := FileExists(Location + '\data\books\library\metadata.db');
+  if not Result then
+    Result := FileExists(ExpandConstant('{localappdata}\MyBooks Service\data\books\library\metadata.db'));
+  // 桌面版已经初始化过（有 auto.py）时不再默认提供迁移，避免误覆盖新数据；
+  // 确需覆盖可手动运行 {app}\tools\migrate-from-wsl2.ps1 -Force。
+  if Result then
+    Result := not FileExists(ExpandConstant('{app}\data\settings\auto.py'));
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;

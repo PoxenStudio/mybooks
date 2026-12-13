@@ -140,6 +140,15 @@ def main(argv=None) -> int:
                 shutil.copy2(src, os.path.join(licenses_dst, name))
     _require(os.path.join(licenses_dst, "GPL-3.0.txt"), "GPL-3.0 文本")
 
+    # 旧版 WSL2 数据迁移工具（仅 Windows 安装器使用；保持 stage 自包含）
+    if WIN:
+        migration_dst = os.path.join(stage, "tools")
+        os.makedirs(migration_dst, exist_ok=True)
+        for name in ("migrate-from-wsl2.ps1", "migrate-from-wsl2.cmd"):
+            src = os.path.join(REPO, "tools", name)
+            _require(src, "WSL2 迁移工具 %s" % name)
+            shutil.copy2(src, os.path.join(migration_dst, name))
+
     total = 0
     for dp, _, files in os.walk(stage):
         for name in files:
