@@ -10,12 +10,59 @@ from webserver.i18n import _
 from webserver.handlers.base import ListHandler, js
 from webserver.models import StickyItem
 from webserver.base.homepage import MAX_VALUE_LEN
+from webserver.base.query_cache import VersionedCache
 from webserver import loader, constants, utils
 
 CONF = loader.get_settings()
 
 KEYWORD_SPLIT_RE = re.compile(r'"([^"]+)"|([^\s,，、;；]+)', re.UNICODE)
 MAX_KEYWORDS = 8
+
+# 首页自定义卡片（以及同源的分类页/关键词页）的 id 缓存。查询结果只取决于书库内容，
+# 与访问者无关：sole / 阅读范围过滤发生在 get_book_list -> _merge_books_full，
+# 那里才按当前用户过滤。因此这里缓存「排序后的 id 列表」可以跨用户共享。
+# 正常失效走 library_version()（metadata.db + -wal 的 mtime_ns），库一有写入就全部
+# 失配；ttl 只是兜底：文件系统时间戳粒度、保留 mtime 的外部替换、FTS 索引变化
+# （独立 full-text-search.db）都不保证触发 version 变化。
+# 容量按站点级配置估算：首页最多 30 张自定义卡，每张最多两个 key（配置的 sort +
+# 「查看全部」不带 sort 时的默认 sort），128 留足余量；满容量时 VersionedCache
+# 会整表清空，公开路由的随机 name 仍可能让它抖动，但每次 miss 的成本与无缓存相同。
+_META_BOOKS_CACHE = VersionedCache(ttl=300, max_items=128)
+_KEYWORD_BOOKS_CACHE = VersionedCache(ttl=300, max_items=128)
+
+# 单条缓存允许的最大 id 数：十万级书库的宽泛标签/关键词会命中整库，这种列表
+# 缓存收益低、内存占用高，超限就直接走原路径（靠 ttl/version 失效的短缓存）。
+_CACHE_MAX_IDS = 5000
+
+_META_SORTS = ("new", "title", "rating", "series", "random")
+_KEYWORD_SORTS = ("new", "title", "rating", "random")
+
+
+def _normalize_card_sort(meta, sort):
+    """把 URL 里的 sort 归一成固定枚举，避免缓存 key 被任意字符串放大。
+
+    必须与 sort_book_ids() 的旧语义逐格一致：keyword 的未知/空 sort 都是 new；
+    非 keyword 的空 sort 里 series 默认 series、其余默认 rating；非 keyword 的
+    未知非空 sort 一律 rating（包括 meta=series，不能因为默认值而误用 series）。
+    """
+    sort = (sort or "").strip().lower()
+    if meta == "keyword":
+        return sort if sort in _KEYWORD_SORTS else "new"
+    if sort in _META_SORTS:
+        return sort
+    if not sort and meta == "series":
+        return "series"
+    return "rating"
+
+
+def _cache_version(handler):
+    """缓存版本 = 书库路径 + library_version()。
+
+    library_version() 只含 metadata.db/-wal 的 mtime，单进程单库时足够；带上 dbpath
+    是为了避免「两个库 mtime 恰好相同」时串用 book id（book id 是库内编号）。
+    """
+    backend = getattr(getattr(handler, "calibre_db_cache", None), "backend", None)
+    return (getattr(backend, "dbpath", ""), handler.library_version())
 
 
 # Calibre 的 _matchkind 会把查询词首字符 = ~ ^ \ 当成精确/正则/忽略重音等特殊语义
@@ -340,10 +387,25 @@ class MetaBooks(ListHandler):
             "language": _(u'"%(name)s"语言的书籍'),
         }
         title = titles.get(meta, _(u"未知")) % vars()  # noqa: F841
-        sort = (self.get_argument("sort", "") or "").strip().lower()
+        sort = _normalize_card_sort(meta, self.get_argument("sort", ""))
         cover = self.get_argument("cover", "0") == "1"
-        ids = await self.run_calibre_async(self._book_ids, meta, name)
-        ids = await self.run_calibre_read_async(self._sorted_ids, ids, meta, sort)
+
+        # random 每次都要重新洗牌，不缓存排序结果；其余排序命中缓存时完全跳过
+        # 分类查询与排序（自定义卡片每次打开首页都会重复走这条路径）。
+        # 超长 name（超过首页配置允许的 200 字符）不缓存：key 空间不应被任意 URL 放大。
+        cacheable = len(name) <= MAX_VALUE_LEN
+        cache_key = (meta, name, sort)
+        version = _cache_version(self)
+        ids = None
+        if cacheable and sort != "random":
+            cached = _META_BOOKS_CACHE.get(cache_key, version)
+            if cached is not None:
+                ids = list(cached)
+        if ids is None:
+            ids = await self.run_calibre_async(self._book_ids, meta, name)
+            ids = await self.run_calibre_read_async(self._sorted_ids, ids, meta, sort)
+            if cacheable and sort != "random" and len(ids) <= _CACHE_MAX_IDS:
+                _META_BOOKS_CACHE.put(cache_key, version, tuple(ids))
         return await self.get_book_list([], ids=ids, title=title, include_comments=not cover)
 
 
@@ -357,22 +419,33 @@ class KeywordBooks(ListHandler):
         match = (self.get_argument("match", "any") or "").strip().lower()
         if match not in ("any", "all"):
             match = "any"
-        sort = (self.get_argument("sort", "") or "").strip().lower()
-        if sort not in ("new", "title", "rating", "random"):
-            sort = "new"
+        sort = _normalize_card_sort("keyword", self.get_argument("sort", ""))
         cover = self.get_argument("cover", "0") == "1"
 
         title = _('书名含有"%(name)s"的书籍') % {"name": value}
-        ids = []
-        try:
-            # 公开接口：查询构造失败（如 opencc 不可用）与查询执行失败一样
-            # 只降级为空列表，不把 traceback 回显给游客
-            query = build_keyword_query(value, match)
-            if query:
-                ids = await self.cached_search_async(query)
-        except Exception:
-            logging.exception("Keyword title search failed: %r", value)
-        ids = await self.run_calibre_read_async(self._sorted_keyword_ids, ids, sort)
+        cache_key = (value, match, sort)
+        version = _cache_version(self)
+        ids = None
+        if sort != "random":
+            cached = _KEYWORD_BOOKS_CACHE.get(cache_key, version)
+            if cached is not None:
+                ids = list(cached)
+        if ids is None:
+            ids = []
+            search_ok = False
+            try:
+                # 公开接口：查询构造失败（如 opencc 不可用）与查询执行失败一样
+                # 只降级为空列表，不把 traceback 回显给游客
+                query = build_keyword_query(value, match)
+                if query:
+                    ids = await self.cached_search_async(query)
+                    search_ok = True
+            except Exception:
+                logging.exception("Keyword title search failed: %r", value)
+            ids = await self.run_calibre_read_async(self._sorted_keyword_ids, ids, sort)
+            # 失败/空查询不写缓存：临时故障和「无关键词」不应该占住缓存槽位
+            if search_ok and sort != "random" and len(ids) <= _CACHE_MAX_IDS:
+                _KEYWORD_BOOKS_CACHE.put(cache_key, version, tuple(ids))
         return await self.get_book_list(
             [], ids=ids, title=title, include_comments=not cover
         )

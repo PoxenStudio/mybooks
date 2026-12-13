@@ -28,10 +28,36 @@ class FakeCache:
 def make_handler():
     handler = MetaBooks.__new__(MetaBooks)
     handler.calibre_db_cache = FakeCache()
+    handler.library_version = lambda: ("test-lib", 1)
     return handler
 
 
+def make_meta_get_handler(args, sorted_ids=None, version=None):
+    """构造只跑 MetaBooks.get 的最小 handler（缓存/查询全部 mock）。"""
+    versions = [version or ("test-lib", 1)]
+    handler = MetaBooks.__new__(MetaBooks)
+    handler.get_argument = lambda name, default=None: args.get(name, default)
+    handler.library_version = lambda: versions[0]
+    handler.run_calibre_async = mock.AsyncMock(return_value={1, 2, 3})
+    handler.run_calibre_read_async = mock.AsyncMock(
+        return_value=list(sorted_ids if sorted_ids is not None else [3, 2, 1])
+    )
+    handler.get_book_list = mock.AsyncMock(return_value={"err": "ok", "books": []})
+    handler.request = mock.Mock()
+    handler.request.headers = {}
+    handler.written = None
+    handler.set_header = lambda *args, **kwargs: None
+    handler.write = lambda rsp: setattr(handler, "written", rsp)
+    handler.finish = lambda: None
+    return handler, versions
+
+
 class TestMetaBooks(unittest.TestCase):
+
+    def setUp(self):
+        # 缓存是模块级的，用例之间必须清掉，否则会串味
+        meta._META_BOOKS_CACHE.clear()
+        meta._KEYWORD_BOOKS_CACHE.clear()
 
     def test_rating_sort_matches_rating_desc_then_id_desc(self):
         self.assertEqual(make_handler()._sorted_ids({1, 2, 3, 4}, "tag"), [4, 2, 1, 3])
@@ -110,8 +136,99 @@ class TestMetaBooks(unittest.TestCase):
         self.assertFalse(handler.get_book_list.await_args.kwargs["include_comments"])
         self.assertEqual(handler.get_book_list.await_args.args[0], [])
 
+    def test_get_reuses_cached_ids_until_library_version_changes(self):
+        handler, versions = make_meta_get_handler({"sort": "title", "cover": "1"})
+        with mock.patch.object(meta, "_", side_effect=lambda s: s):
+            asyncio.run(MetaBooks.get(handler, "author", "刘慈欣"))
+            asyncio.run(MetaBooks.get(handler, "author", "刘慈欣"))
+            # 同一书库版本：第二次不再查分类、不再排序，但仍按当前用户组装列表
+            self.assertEqual(handler.run_calibre_async.await_count, 1)
+            self.assertEqual(handler.run_calibre_read_async.await_count, 1)
+            self.assertEqual(handler.get_book_list.await_count, 2)
+            # 命中路径必须把缓存里的顺序原样交给列表组装
+            self.assertEqual(handler.get_book_list.await_args.kwargs["ids"], [3, 2, 1])
+            # 书库写入（metadata.db mtime 变化）后自动失配
+            versions[0] = ("test-lib", 2)
+            asyncio.run(MetaBooks.get(handler, "author", "刘慈欣"))
+        self.assertEqual(handler.run_calibre_async.await_count, 2)
+        self.assertEqual(handler.run_calibre_read_async.await_count, 2)
+
+    def test_cached_ids_are_copied_for_each_request(self):
+        handler, _ = make_meta_get_handler({"sort": "new"})
+        with mock.patch.object(meta, "_", side_effect=lambda s: s):
+            asyncio.run(MetaBooks.get(handler, "tag", "科幻"))
+            asyncio.run(MetaBooks.get(handler, "tag", "科幻"))
+            # 下游拿到的是副本：原地修改不能污染下一次命中
+            handler.get_book_list.await_args.kwargs["ids"].clear()
+            asyncio.run(MetaBooks.get(handler, "tag", "科幻"))
+        self.assertEqual(handler.get_book_list.await_args.kwargs["ids"], [3, 2, 1])
+
+    def test_cache_is_shared_across_handlers(self):
+        first, _ = make_meta_get_handler({"sort": "new"})
+        second, _ = make_meta_get_handler({"sort": "new"})
+        with mock.patch.object(meta, "_", side_effect=lambda s: s):
+            asyncio.run(MetaBooks.get(first, "tag", "科幻"))
+            asyncio.run(MetaBooks.get(second, "tag", "科幻"))
+        # 新请求/另一访客共享 id 缓存，但仍各自执行 get_book_list 做用户过滤
+        self.assertEqual(first.run_calibre_async.await_count, 1)
+        self.assertEqual(second.run_calibre_async.await_count, 0)
+        self.assertEqual(second.get_book_list.await_count, 1)
+        self.assertEqual(second.get_book_list.await_args.kwargs["ids"], [3, 2, 1])
+
+    def test_cache_key_includes_meta_name_and_sort(self):
+        args = {"sort": "new"}
+        handler, _ = make_meta_get_handler(args)
+        with mock.patch.object(meta, "_", side_effect=lambda s: s):
+            asyncio.run(MetaBooks.get(handler, "tag", "科幻"))
+            args["sort"] = "title"
+            asyncio.run(MetaBooks.get(handler, "tag", "科幻"))
+            asyncio.run(MetaBooks.get(handler, "tag", "奇幻"))
+        self.assertEqual(handler.run_calibre_async.await_count, 3)
+
+    def test_long_meta_name_is_not_cached(self):
+        handler, _ = make_meta_get_handler({"sort": "new"})
+        name = "x" * (meta.MAX_VALUE_LEN + 1)
+        with mock.patch.object(meta, "_", side_effect=lambda s: s):
+            asyncio.run(MetaBooks.get(handler, "tag", name))
+            asyncio.run(MetaBooks.get(handler, "tag", name))
+        self.assertEqual(handler.run_calibre_async.await_count, 2)
+
+    def test_normalize_card_sort_matches_sort_book_ids(self):
+        cases = (
+            ("keyword", "", "new"),
+            ("keyword", "series", "new"),
+            ("keyword", "TITLE", "title"),
+            ("series", "", "series"),
+            ("series", "bogus", "rating"),
+            ("tag", "", "rating"),
+            ("tag", "bogus", "rating"),
+            ("tag", "RANDOM", "random"),
+        )
+        for meta_name, raw, expected in cases:
+            self.assertEqual(meta._normalize_card_sort(meta_name, raw), expected, (meta_name, raw))
+
+    def test_random_sort_is_not_cached(self):
+        handler, _ = make_meta_get_handler({"sort": "random"})
+        with mock.patch.object(meta, "_", side_effect=lambda s: s):
+            asyncio.run(MetaBooks.get(handler, "tag", "科幻"))
+            asyncio.run(MetaBooks.get(handler, "tag", "科幻"))
+        # 每次都要重新洗牌，不能复用上一次的顺序
+        self.assertEqual(handler.run_calibre_read_async.await_count, 2)
+
+    def test_oversized_result_is_not_cached(self):
+        big = list(range(meta._CACHE_MAX_IDS + 1))
+        handler, _ = make_meta_get_handler({"sort": "new"}, sorted_ids=big)
+        with mock.patch.object(meta, "_", side_effect=lambda s: s):
+            asyncio.run(MetaBooks.get(handler, "tag", "宽泛标签"))
+            asyncio.run(MetaBooks.get(handler, "tag", "宽泛标签"))
+        self.assertEqual(handler.run_calibre_read_async.await_count, 2)
+
 
 class TestKeywordBooks(unittest.TestCase):
+
+    def setUp(self):
+        meta._META_BOOKS_CACHE.clear()
+        meta._KEYWORD_BOOKS_CACHE.clear()
 
     def test_split_keywords_separators_and_quotes(self):
         self.assertEqual(
@@ -208,6 +325,80 @@ class TestKeywordBooks(unittest.TestCase):
         handler.get_book_list.assert_awaited_once()
         self.assertEqual(handler.written, {"err": "ok", "books": [{"id": 3}]})
 
+    def test_keyword_get_reuses_cached_ids_until_library_version_changes(self):
+        handler = make_keyword_handler({})
+        with mock.patch.object(meta, "_", side_effect=lambda s: s), mock.patch.object(
+            meta, "build_keyword_query", return_value='(title:"三体")'
+        ):
+            asyncio.run(KeywordBooks.get(handler, "三体"))
+            asyncio.run(KeywordBooks.get(handler, "三体"))
+            self.assertEqual(handler.cached_search_async.await_count, 1)
+            self.assertEqual(handler.run_calibre_read_async.await_count, 1)
+            self.assertEqual(handler.get_book_list.await_args.kwargs["ids"], [3, 2, 1])
+            handler.library_version = lambda: ("test-lib", 2)
+            asyncio.run(KeywordBooks.get(handler, "三体"))
+        self.assertEqual(handler.cached_search_async.await_count, 2)
+
+    def test_keyword_random_sort_is_not_cached(self):
+        handler = make_keyword_handler({"sort": "random"})
+        with mock.patch.object(meta, "_", side_effect=lambda s: s), mock.patch.object(
+            meta, "build_keyword_query", return_value='(title:"三体")'
+        ):
+            asyncio.run(KeywordBooks.get(handler, "三体"))
+            asyncio.run(KeywordBooks.get(handler, "三体"))
+        self.assertEqual(handler.cached_search_async.await_count, 2)
+        # 随机排序每次都重新排序，不能只重查而复用旧顺序
+        self.assertEqual(handler.run_calibre_read_async.await_count, 2)
+
+    def test_keyword_search_failure_is_not_cached(self):
+        handler = make_keyword_handler({})
+        handler.cached_search_async = mock.AsyncMock(
+            side_effect=[RuntimeError("boom"), {1, 2, 3}]
+        )
+        with mock.patch.object(meta, "_", side_effect=lambda s: s), mock.patch.object(
+            meta, "build_keyword_query", return_value='(title:"三体")'
+        ):
+            asyncio.run(KeywordBooks.get(handler, "三体"))
+            asyncio.run(KeywordBooks.get(handler, "三体"))
+        # 临时失败不能把空结果写进缓存，第二次必须重新搜索
+        self.assertEqual(handler.cached_search_async.await_count, 2)
+
+    def test_keyword_cache_key_includes_match(self):
+        any_handler = make_keyword_handler({})
+        all_handler = make_keyword_handler({"match": "all"})
+        with mock.patch.object(meta, "_", side_effect=lambda s: s), mock.patch.object(
+            meta, "build_keyword_query", return_value='(title:"三体")'
+        ):
+            asyncio.run(KeywordBooks.get(any_handler, "三体"))
+            asyncio.run(KeywordBooks.get(all_handler, "三体"))
+        # match 不同必须各查一次，不能串用 any 的结果
+        any_handler.cached_search_async.assert_awaited_once()
+        all_handler.cached_search_async.assert_awaited_once()
+
+    def test_keyword_empty_result_is_cached(self):
+        handler = make_keyword_handler({})
+        handler.cached_search_async = mock.AsyncMock(return_value=set())
+        with mock.patch.object(meta, "_", side_effect=lambda s: s), mock.patch.object(
+            meta, "build_keyword_query", return_value='(title:"不存在")'
+        ):
+            asyncio.run(KeywordBooks.get(handler, "不存在"))
+            asyncio.run(KeywordBooks.get(handler, "不存在"))
+        # 合法查询但 0 命中是稳定结果，应该缓存（空 tuple 不能被当成未命中）
+        self.assertEqual(handler.cached_search_async.await_count, 1)
+        self.assertEqual(handler.run_calibre_read_async.await_count, 1)
+
+    def test_keyword_oversized_result_is_not_cached(self):
+        handler = make_keyword_handler({})
+        handler.run_calibre_read_async = mock.AsyncMock(
+            return_value=list(range(meta._CACHE_MAX_IDS + 1))
+        )
+        with mock.patch.object(meta, "_", side_effect=lambda s: s), mock.patch.object(
+            meta, "build_keyword_query", return_value='(title:"宽泛")'
+        ):
+            asyncio.run(KeywordBooks.get(handler, "宽泛"))
+            asyncio.run(KeywordBooks.get(handler, "宽泛"))
+        self.assertEqual(handler.cached_search_async.await_count, 2)
+
     def test_keyword_route_registered(self):
         paths = [rule[0] for rule in meta.routes()]
         self.assertIn(r"/api/keyword/(.*)", paths)
@@ -216,6 +407,7 @@ class TestKeywordBooks(unittest.TestCase):
 def make_keyword_handler(args):
     handler = KeywordBooks.__new__(KeywordBooks)
     handler.get_argument = lambda name, default=None: args.get(name, default)
+    handler.library_version = lambda: ("test-lib", 1)
     handler.cached_search_async = mock.AsyncMock(return_value={1, 2, 3})
     handler.run_calibre_read_async = mock.AsyncMock(return_value=[3, 2, 1])
     handler.get_book_list = mock.AsyncMock(
