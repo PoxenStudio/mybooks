@@ -654,7 +654,7 @@ class ScanService(AsyncService):
 
     @staticmethod
     def ebook_scan_filter(query):
-        """把查询限定在电子书扫描记录上（排除有声书记录）。
+        """把查询限定在电子书扫描记录上（排除有声书与网盘导入记录）。
 
         有声书导入复用同一张 scanfiles 表（import_type=2、path 是目录），它的 IMPORTED/
         EXIST/INVALID 记录是"该目录已处理过"的跳表：一旦被电子书侧的按状态导入/批量删除
@@ -666,7 +666,10 @@ class ScanService(AsyncService):
         return query.filter(
             or_(
                 ScanFile.import_type.is_(None),
-                ScanFile.import_type != constants.IMPORT_TYPE_AUDIOBOOK,
+                ScanFile.import_type.notin_([
+                    constants.IMPORT_TYPE_AUDIOBOOK,
+                    constants.IMPORT_TYPE_BAIDU_PAN,
+                ]),
             )
         )
 

@@ -54,6 +54,10 @@
   content: "\F0B58";
 }
 
+.mdi-account-key::before {
+  content: "\F000B";
+}
+
 .mdi-account-multiple-outline::before {
   content: "\F000F";
 }
@@ -702,6 +706,10 @@
   content: "\F0256";
 }
 
+.mdi-folder-search::before {
+  content: "\F0968";
+}
+
 .mdi-format-align-bottom::before {
   content: "\F0753";
 }
@@ -828,6 +836,10 @@
 
 .mdi-key-variant::before {
   content: "\F030B";
+}
+
+.mdi-lan-connect::before {
+  content: "\F0318";
 }
 
 .mdi-library-shelves::before {
@@ -1260,6 +1272,10 @@
 
 .mdi-text-recognition::before {
   content: "\F113D";
+}
+
+.mdi-theme-light-dark::before {
+  content: "\F050E";
 }
 
 .mdi-thumb-up::before {

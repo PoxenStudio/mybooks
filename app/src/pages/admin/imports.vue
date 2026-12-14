@@ -336,56 +336,7 @@
         </AppDialog>
 
         <!-- Baidu pan import dialog -->
-        <AppDialog
-            v-model="baiduPanDialog"
-            :persistent="false"
-            type="action"
-            :title="$t('imports.baidu_pan_dialog_title')"
-            max-width="640px"
-            :confirm-text="baiduPanShare ? $t('imports.baidu_pan_start') : $t('imports.baidu_pan_check')"
-            :confirm-loading="baiduPanChecking || baiduPanStarting"
-            :confirm-disabled="!baiduPanForm.url || baiduPanChecking || baiduPanStarting"
-            :dismiss-disabled="baiduPanStarting"
-            @confirm="onBaiduPanConfirm"
-        >
-            <v-text-field
-                v-model="baiduPanForm.url"
-                :label="$t('imports.baidu_pan_link')"
-                outlined
-                dense
-                hide-details
-                @input="resetBaiduPanCheck"
-            ></v-text-field>
-            <v-text-field
-                v-model="baiduPanForm.pwd"
-                :label="$t('imports.baidu_pan_password')"
-                type="password"
-                outlined
-                dense
-                hide-details
-                class="mt-3"
-                @input="resetBaiduPanCheck"
-            ></v-text-field>
-            <v-checkbox
-                v-model="baiduPanForm.recursive"
-                :label="$t('imports.baidu_pan_recursive')"
-                hide-details
-                class="mt-2"
-                @change="resetBaiduPanCheck"
-            ></v-checkbox>
-            <v-alert type="warning" dense text class="mt-3 mb-0">
-                {{ $t('imports.baidu_pan_warning') }}
-            </v-alert>
-            <v-alert v-if="baiduPanError" type="error" dense text class="mt-2 mb-0">
-                {{ baiduPanError }}
-            </v-alert>
-            <v-alert v-if="baiduPanShare" type="info" dense text class="mt-2 mb-0">
-                {{ $t('imports.baidu_pan_check_result', { files: baiduPanShare.supported_files, size: baiduPanSizeText, skipped: baiduPanShare.already_imported }) }}
-                <span v-if="baiduPanShare.oversized_files > 0">
-                    {{ $t('imports.baidu_pan_oversized', { count: baiduPanShare.oversized_files }) }}
-                </span>
-            </v-alert>
-        </AppDialog>
+        <BaiduPanImportDialog v-model="baiduPanDialog" @started="onBaiduPanStarted" />
 
         <!-- Baidu pan progress dialog -->
         <AppDialog
@@ -476,13 +427,9 @@ export default {
         baiduPanImporting: false,
         baiduPanDialog: false,
         baiduPanProgressDialog: false,
-        baiduPanChecking: false,
-        baiduPanStarting: false,
         baiduPanCancelling: false,
-        baiduPanError: "",
-        baiduPanShare: null,
         baiduPanTask: {},
-        baiduPanForm: { url: "", pwd: "", recursive: true },
+        baiduPanStatus: {},
         importSole: false,
         statusCounts: {},
         scanScopeOptions: [
@@ -561,9 +508,6 @@ export default {
             const text = this.$t(key);
             if (text && text !== key) return text;
             return this.baiduPanTask.message || "";
-        },
-        baiduPanSizeText() {
-            return this.baiduPanShare ? this.baiduPanBytesText(this.baiduPanShare.total_bytes) : "";
         },
         pageCount: function () {
             return parseInt(this.total / 20);
@@ -648,96 +592,14 @@ export default {
             return `${value.toFixed(index === 0 ? 0 : 1)} ${units[index]}`;
         },
         openBaiduPanDialog() {
-            this.baiduPanForm = { url: "", pwd: "", recursive: true };
-            this.baiduPanShare = null;
-            this.baiduPanError = "";
-            this.baiduPanChecking = false;
-            this.baiduPanStarting = false;
             this.baiduPanDialog = true;
         },
-        resetBaiduPanCheck() {
-            this.baiduPanShare = null;
-            this.baiduPanError = "";
-        },
-        onBaiduPanConfirm() {
-            if (this.baiduPanShare) {
-                return this.startBaiduPanImport();
-            }
-            return this.checkBaiduPanLink();
-        },
-        checkBaiduPanLink() {
-            if (this.baiduPanChecking || !this.baiduPanForm.url) {
-                return Promise.resolve(false);
-            }
-            this.baiduPanChecking = true;
-            this.baiduPanError = "";
-            return this.$backend("/admin/baidu_pan/check", {
-                method: "POST",
-                body: JSON.stringify({
-                    url: this.baiduPanForm.url.trim(),
-                    pwd: this.baiduPanForm.pwd,
-                    recursive: this.baiduPanForm.recursive,
-                }),
-            })
-                .then((rsp) => {
-                    if (rsp.err !== "ok") {
-                        this.baiduPanShare = null;
-                        this.baiduPanError = rsp.msg || rsp.err;
-                        return false;
-                    }
-                    this.baiduPanShare = rsp.share;
-                    return true;
-                })
-                .catch(() => {
-                    this.baiduPanShare = null;
-                    this.baiduPanError = this.$t("imports.baidu_pan_check_failed");
-                    return false;
-                })
-                .finally(() => {
-                    this.baiduPanChecking = false;
-                });
-        },
-        startBaiduPanImport() {
-            if (this.baiduPanStarting) {
-                return Promise.resolve(false);
-            }
-            this.baiduPanStarting = true;
-            this.baiduPanError = "";
-            return this.$backend("/admin/baidu_pan/run", {
-                method: "POST",
-                body: JSON.stringify({
-                    url: this.baiduPanForm.url.trim(),
-                    pwd: this.baiduPanForm.pwd,
-                    recursive: this.baiduPanForm.recursive,
-                }),
-            })
-                .then((rsp) => {
-                    if (rsp.err === "baidu_pan.running") {
-                        this.baiduPanDialog = false;
-                        this.baiduPanImporting = true;
-                        this.baiduPanProgressDialog = true;
-                        this.pollBaiduPanStatus();
-                        return false;
-                    }
-                    if (rsp.err !== "ok") {
-                        this.baiduPanError = rsp.msg || rsp.err;
-                        return false;
-                    }
-                    this.baiduPanDialog = false;
-                    this.baiduPanImporting = true;
-                    this.baiduPanTask = { stage: "checking" };
-                    this.baiduPanProgressDialog = true;
-                    this.loading = true;
-                    this.pollBaiduPanStatus();
-                    return true;
-                })
-                .catch(() => {
-                    this.baiduPanError = this.$t("imports.baidu_pan_start_failed");
-                    return false;
-                })
-                .finally(() => {
-                    this.baiduPanStarting = false;
-                });
+        onBaiduPanStarted() {
+            this.baiduPanImporting = true;
+            this.baiduPanTask = { stage: "checking" };
+            this.baiduPanProgressDialog = true;
+            this.loading = true;
+            this.pollBaiduPanStatus();
         },
         cancelBaiduPan() {
             if (this.baiduPanCancelling) {
@@ -765,9 +627,11 @@ export default {
                             this.loading = false;
                             return;
                         }
-                        this.baiduPanTask = rsp.task || {};
-                        this.baiduPanImporting = !!rsp.running;
-                        if (rsp.running) {
+                        const data = rsp.data || {};
+                        this.baiduPanStatus = data;
+                        this.baiduPanTask = data.task || {};
+                        this.baiduPanImporting = !!data.running;
+                        if (data.running) {
                             this.loading = true;
                             this.pollBaiduPanStatus();
                             return;
@@ -1097,10 +961,15 @@ export default {
             // 先查网盘任务：运行中时按钮切为状态入口，并避免顶部再出现普通导入进度条
             this.$backend("/admin/baidu_pan/status")
                 .then((rsp) => {
-                    if (rsp.err !== "ok" || !rsp.running) {
+                    if (rsp.err !== "ok") {
                         return;
                     }
-                    this.baiduPanTask = rsp.task || {};
+                    const data = rsp.data || {};
+                    this.baiduPanStatus = data;
+                    if (!data.running) {
+                        return;
+                    }
+                    this.baiduPanTask = data.task || {};
                     this.baiduPanImporting = true;
                     this.baiduPanProgressDialog = true;
                     this.loading = true;

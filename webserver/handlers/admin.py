@@ -19,7 +19,7 @@ from sqlalchemy import func, or_
 import tornado
 import tornado.ioloop
 
-from webserver import loader, utils
+from webserver import constants, loader, utils
 from webserver.services.autofill import AutoFillService
 from webserver.services.ai_fillinfo import AIFillInfoService
 from webserver.services.batch_convert import BatchConvertService
@@ -569,7 +569,10 @@ class AdminSettings(BaseHandler):
                 "link": "https://developers.weixin.qq.com/doc/offiaccount/OA_Web_Apps/Wechat_webpage_authorization.html",
             },
         ]
-        settings = dict(CONF)
+        settings = {
+            key: val for key, val in CONF.items()
+            if key not in constants.BAIDU_PAN_CREDENTIAL_KEYS
+        }
         # 旧配置可能把端口写在服务器地址里（甚至用中文冒号）。设置页统一拆成
         # 「地址 + 端口」两个输入框；这里只改返回副本，保存时再落盘。
         for host_key, port_key, default_port in (
@@ -753,17 +756,24 @@ class AdminSettings(BaseHandler):
             args["EMAIL_IMPORT_MOVE_FOLDER"] = "MyBooks-Processed"
         for _pan_key in BAIDU_PAN_SETTING_KEYS:
             args.setdefault(_pan_key, CONF.get(_pan_key))
-        if "ENABLE_BAIDU_PAN_IMPORT" in args:
-            args["ENABLE_BAIDU_PAN_IMPORT"] = as_bool(args["ENABLE_BAIDU_PAN_IMPORT"])
+        for _flag in ("ENABLE_BAIDU_PAN_IMPORT", "ENABLE_BAIDU_PAN_AUTO_TRANSFER"):
+            if _flag in args:
+                args[_flag] = as_bool(args[_flag])
         if "BAIDU_PAN_COOKIE" in args:
             args["BAIDU_PAN_COOKIE"] = str(args["BAIDU_PAN_COOKIE"] or "").strip()[:8192]
         for _pan_key, _pan_default, _pan_min, _pan_max in (
-            ("BAIDU_PAN_MAX_TOTAL_MB", 20480, 100, 102400),
+            ("BAIDU_PAN_MAX_TOTAL_MB", 100, 100, 102400),
             ("BAIDU_PAN_MAX_FILE_MB", 20, 1, 4096),
-            ("BAIDU_PAN_MAX_FILES", 2000, 1, 10000),
+            ("BAIDU_PAN_MAX_FILES", 200, 1, 10000),
         ):
             if _pan_key in args:
                 args[_pan_key] = clamp_int(args[_pan_key], _pan_default, _pan_min, _pan_max)
+        if "NETDISK_PROVIDER" in args:
+            _provider = str(args["NETDISK_PROVIDER"] or "").strip().lower() or "baidu"
+            args["NETDISK_PROVIDER"] = _provider if _provider == "baidu" else CONF.get("NETDISK_PROVIDER", "baidu")
+        if "NETDISK_RELAY_BASE" in args:
+            _relay = str(args["NETDISK_RELAY_BASE"] or "").strip().rstrip("/")
+            args["NETDISK_RELAY_BASE"] = _relay if _relay.startswith("https://") else CONF.get("NETDISK_RELAY_BASE", "https://mybooks.top")
         # 模块开关变化时同步主开关：关闭写安全默认值，开启恢复主功能开关；
         # 只动 MODULE_OFF_SWITCHES / MODULE_ON_SWITCHES 里的键，不碰数据与密钥。
         feature_modules.apply_module_switch_effects(args, CONF)
@@ -819,6 +829,8 @@ class AdminSettings(BaseHandler):
         if "site_language" in args:
             if args.get("site_language") not in ("auto", "zh", "zh-TW", "en"):
                 args["site_language"] = "auto"
+        if "site_theme" in args and args.get("site_theme") not in ("light", "dark"):
+            args["site_theme"] = "dark"
         # 系统时区：auto 或 IANA 时区名。只做形态校验、不查库——名字确实不存在时
         # webserver/site_time.py 会在运行时回退到站点语言默认并打 warning（精简镜像缺
         # tzdata 时合法名字也查不到，在这里拦会把对的也拒了）；这里挡的是空格、引号、
