@@ -219,11 +219,33 @@ def _config_int(key, default, minimum, maximum):
 
 _share_sessions = {}
 _share_lock = threading.Lock()
+_share_roots = {}
+_share_roots_lock = threading.Lock()
 
 
 def clear_share_sessions():
     with _share_lock:
         _share_sessions.clear()
+    with _share_roots_lock:
+        _share_roots.clear()
+
+
+def _share_root_get(shareid):
+    with _share_roots_lock:
+        entry = _share_roots.get(str(shareid))
+        if entry and entry["expires_at"] > time.time():
+            return entry["prefix"]
+    return None
+
+
+def _share_root_put(shareid, prefix):
+    with _share_roots_lock:
+        if len(_share_roots) > SHARE_SESSION_LIMIT:
+            _share_roots.clear()
+        _share_roots[str(shareid)] = {
+            "prefix": prefix,
+            "expires_at": time.time() + SHARE_SESSION_TTL,
+        }
 
 
 def _share_cache_key(normalized, pwd):
@@ -424,41 +446,6 @@ class BaiduPanClient(object):
         _raise_errno(data, "baidu_pan.login_failed")
         return data.get("list") or []
 
-    def make_dir(self, cloud_path):
-        current = ""
-        for part in [p for p in cloud_path.split("/") if p]:
-            current += "/" + part
-            self._mkdir_one(current)
-
-    def _mkdir_one(self, path):
-        resp = self._request(
-            "GET", self.PCS + "/file",
-            params={"method": "mkdir", "path": path, "app_id": 778750},
-            headers={"User-Agent": _PCS_UA},
-        )
-        try:
-            payload = resp.json()
-        except ValueError:
-            payload = {}
-        errno = _errno_of(payload)
-        if errno in (0, -8, 4):
-            return True
-        token = self.bdstoken()
-        if token:
-            resp = self._request(
-                "POST", self.BASE + "/api/create",
-                params={"a": "commit", "bdstoken": token},
-                data={"path": path, "isdir": 1, "block_list": "[]", "size": 0},
-            )
-            try:
-                payload = resp.json()
-            except ValueError:
-                payload = {}
-            if _errno_of(payload) in (0, -8):
-                return True
-        code = "baidu_pan.cloud_no_space" if errno == -32 else "baidu_pan.download_failed"
-        raise BaiduPanError(code, _("创建网盘目录失败"))
-
     def transfer(self, shareid, from_uk, fs_ids, target_dir):
         params = {
             "shareid": shareid, "from": from_uk, "ondup": "newcopy", "async": 1,
@@ -617,11 +604,51 @@ def selected_share_files(client, shareid, uk, files, recursive):
     return picked, truncated
 
 
+def share_root_prefix(items):
+    for item in items:
+        parts = [p for p in (item.get("path") or "").split("/") if p]
+        return parts[0] if len(parts) >= 2 else ""
+    return ""
+
+
+def detect_share_root(client, shareid, uk):
+    prefix = _share_root_get(shareid)
+    if prefix is not None:
+        return prefix
+    prefix = share_root_prefix(client.list_share(shareid, uk, "/", 1, LIST_PAGE_SIZE))
+    _share_root_put(shareid, prefix)
+    logging.info("[BAIDU_PAN] share root prefix=%s shareid=%s", prefix, shareid)
+    return prefix
+
+
+def share_breadcrumb(path, prefix):
+    crumbs = [{"name": "/", "path": "/"}]
+    parts = [p for p in path.split("/") if p]
+    cursor = ""
+    if prefix and parts and parts[0] == prefix:
+        cursor = "/" + prefix
+        parts = parts[1:]
+    for part in parts:
+        cursor += "/" + part
+        crumbs.append({"name": part, "path": cursor})
+    return crumbs
+
+
 def browse_share(url, pwd, dir_path, page, num):
     client = BaiduPanClient(CONF.get("BAIDU_PAN_COOKIE", ""))
     _, info = resolve_share_session(client, url, pwd, check_login=True)
+    shareid = info["shareid"]
+    uk = info["uk"]
     path = normalize_share_dir(dir_path)
-    items = client.list_share(info["shareid"], info["uk"], path, page, num)
+    if path == "/":
+        items = client.list_share(shareid, uk, path, page, num)
+        prefix = share_root_prefix(items)
+        _share_root_put(shareid, prefix)
+    else:
+        prefix = detect_share_root(client, shareid, uk)
+        if prefix and path == "/" + prefix:
+            path = "/"
+        items = client.list_share(shareid, uk, path, page, num)
     dirs = []
     ebooks = []
     for item in items:
@@ -636,21 +663,16 @@ def browse_share(url, pwd, dir_path, page, num):
                 "size": int(item.get("size") or 0),
                 "fs_id": int(item.get("fs_id") or 0),
             })
-    breadcrumb = [{"name": "/", "path": "/"}]
-    cursor = ""
-    for part in [p for p in path.split("/") if p]:
-        cursor += "/" + part
-        breadcrumb.append({"name": part, "path": cursor})
     logging.info(
-        "[BAIDU_PAN] browse share dir=%s page=%s dirs=%d ebooks=%d",
-        path, page, len(dirs), len(ebooks),
+        "[BAIDU_PAN] browse share dir=%s page=%s prefix=%s dirs=%d ebooks=%d",
+        path, page, prefix, len(dirs), len(ebooks),
     )
     return {
         "dir": path,
         "page": page,
         "num": num,
         "has_more": len(items) >= num,
-        "breadcrumb": breadcrumb,
+        "breadcrumb": share_breadcrumb(path, prefix),
         "dirs": dirs,
         "ebooks": ebooks,
     }
@@ -788,6 +810,17 @@ def summarize_files(source, files, truncated, existing, source_type):
 
 def summarize_share(share_url, files, truncated, existing):
     return summarize_files(share_url, files, truncated, existing, "share")
+
+
+def ensure_cloud_dirs(client, path):
+    base = app_dir()
+    if path != base and not path.startswith(base + "/"):
+        raise BaiduPanError("baidu_pan.invalid_dir", _("转存目录必须在应用目录下"))
+    current = base
+    for part in [p for p in path[len(base):].split("/") if p]:
+        current += "/" + part
+        client.create_dir(current)
+    logging.info("[BAIDU_PAN] ensured cloud dir %s", path)
 
 
 class BaiduPanImportService(AsyncService):
@@ -1015,8 +1048,9 @@ class BaiduPanImportService(AsyncService):
 
             if source_type == "share":
                 cloud_root = transfer_root() + "/" + str(import_id)
-                cookie_client.make_dir(cloud_root)
-                self._transfer_files(cookie_client, info, candidates, cloud_root)
+                oauth_client.ensure_app_dir()
+                ensure_cloud_dirs(oauth_client, cloud_root)
+                self._transfer_files(cookie_client, info, candidates, cloud_root, oauth_client)
                 if BaiduPanImportService.static_cancel:
                     raise _Cancelled()
                 self._wait_visible(oauth_client, cloud_root, candidates)
@@ -1127,14 +1161,15 @@ class BaiduPanImportService(AsyncService):
             logging.error("[BAIDU_PAN] cloud space insufficient free=%d need=%d", free, total_bytes)
             raise BaiduPanError("baidu_pan.cloud_no_space", _("网盘剩余空间不足"))
 
-    def _transfer_files(self, client, info, candidates, cloud_root):
+    def _transfer_files(self, client, info, candidates, cloud_root, dir_client=None):
+        dir_client = dir_client or client
         groups = {}
         for item in candidates:
             groups.setdefault(item["dir"].strip("/"), []).append(item)
         for rel_dir, items in groups.items():
             target = cloud_root + ("/" + rel_dir if rel_dir else "")
             if rel_dir:
-                client.make_dir(target)
+                ensure_cloud_dirs(dir_client, target)
             for start in range(0, len(items), TRANSFER_BATCH):
                 if BaiduPanImportService.static_cancel:
                     raise _Cancelled()

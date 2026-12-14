@@ -1,10 +1,11 @@
 <template>
   <AppDialog
     v-model="show"
-    :persistent="false"
     type="action"
     :title="$t('imports.baidu_pan_dialog_title')"
-    max-width="640px"
+    color="blue darken-4"
+    confirm-dark
+    max-width="640"
     :confirm-text="confirmText"
     :confirm-loading="checking || starting"
     :confirm-disabled="confirmDisabled"
@@ -25,7 +26,7 @@
 
     <template v-if="mode === 'netdisk'">
       <div class="d-flex align-center flex-wrap mb-2">
-        <v-chip small :color="dir ? '#003153' : 'amber darken-3'" dark class="mr-1" @click="openDir('')">
+        <v-chip small :color="dir ? 'blue darken-4' : 'amber darken-3'" dark class="mr-1" @click="openDir('')">
           <v-icon small>mdi-home</v-icon>
         </v-chip>
         <template v-for="(b, i) in browse.breadcrumb">
@@ -34,7 +35,7 @@
             :key="b.path"
             small
             dark
-            :color="i === browse.breadcrumb.length - 1 ? 'amber darken-3' : '#003153'"
+            :color="i === browse.breadcrumb.length - 1 ? 'amber darken-3' : 'blue darken-4'"
             class="mx-1"
             @click="openDir(b.path)"
           >{{ b.name }}</v-chip>
@@ -113,6 +114,8 @@
         data-lpignore="true"
         data-1p-ignore
         @input="onShareInput"
+        @blur="maybeBrowseShare"
+        @keydown.enter="maybeBrowseShare"
       ></v-text-field>
       <v-text-field
         v-model="form.pwd"
@@ -127,31 +130,19 @@
         data-lpignore="true"
         data-1p-ignore
         @input="onShareInput"
+        @blur="maybeBrowseShare"
+        @keydown.enter="maybeBrowseShare"
       ></v-text-field>
-      <div class="d-flex align-center mt-2">
-        <v-checkbox
-          v-model="form.recursive"
-          :label="$t('imports.baidu_pan_recursive')"
-          hide-details
-          class="mt-0 pt-0"
-          @change="resetCheck"
-        ></v-checkbox>
-        <v-spacer></v-spacer>
-        <v-btn
-          small
-          text
-          color="#003153"
-          :loading="share.loading"
-          :disabled="!canBrowseShare"
-          @click="browseShare('/')"
-        >
-          <v-icon left small>mdi-folder-search</v-icon>{{ $t('imports.baidu_pan_share_browse') }}
-        </v-btn>
-      </div>
+      <v-progress-linear
+        v-if="share.loading && !share.browsed"
+        indeterminate
+        height="2"
+        class="mt-3"
+      ></v-progress-linear>
 
       <template v-if="share.browsed">
         <div class="d-flex align-center flex-wrap mb-2 mt-1">
-          <v-chip small :color="share.dir === '/' ? 'amber darken-3' : '#003153'" dark class="mr-1" @click="openShareDir('/')">
+          <v-chip small :color="share.dir === '/' ? 'amber darken-3' : 'blue darken-4'" dark class="mr-1" @click="openShareDir('/')">
             <v-icon small>mdi-home</v-icon>
           </v-chip>
           <template v-for="(b, i) in share.breadcrumb.slice(1)">
@@ -160,7 +151,7 @@
               :key="b.path"
               small
               dark
-              :color="i === share.breadcrumb.length - 2 ? 'amber darken-3' : '#003153'"
+              :color="i === share.breadcrumb.length - 2 ? 'amber darken-3' : 'blue darken-4'"
               class="mx-1"
               @click="openShareDir(b.path)"
             >{{ b.name }}</v-chip>
@@ -189,7 +180,7 @@
           <v-divider></v-divider>
           <div class="baidu-pan-file-body">
             <v-progress-linear v-if="share.loading" indeterminate height="2"></v-progress-linear>
-            <v-list-item v-if="share.dir !== '/'" @click="openShareDir(shareParentDir)">
+            <v-list-item v-if="share.breadcrumb.length > 1" @click="openShareDir(shareParentDir)">
               <v-list-item-action class="mr-2"><v-icon color="amber darken-3">mdi-folder-arrow-up</v-icon></v-list-item-action>
               <v-list-item-content><v-list-item-title>..</v-list-item-title></v-list-item-content>
             </v-list-item>
@@ -232,7 +223,7 @@
               {{ $t('imports.baidu_pan_empty') }}
             </div>
             <div v-if="share.has_more" class="text-center py-2">
-              <v-btn small text color="#003153" :loading="share.loading" @click="loadMoreShare">
+              <v-btn small text color="blue darken-4" :loading="share.loading" @click="loadMoreShare">
                 {{ $t('imports.baidu_pan_load_more') }}
               </v-btn>
             </div>
@@ -245,6 +236,14 @@
           {{ $t('imports.baidu_pan_share_all_hint') }}
         </div>
       </template>
+
+      <v-checkbox
+        v-model="form.recursive"
+        :label="$t('imports.baidu_pan_recursive')"
+        hide-details
+        class="mt-2"
+        @change="resetCheck"
+      ></v-checkbox>
 
       <v-alert type="warning" dense text class="mt-3 mb-0">
         {{ $t('imports.baidu_pan_warning') }}
@@ -336,8 +335,8 @@ export default {
       return this.share.ebooks || [];
     },
     shareParentDir() {
-      const parts = (this.share.dir || "/").split("/").filter(Boolean);
-      return "/" + parts.slice(0, -1).join("/");
+      const crumbs = this.share.breadcrumb || [];
+      return crumbs.length > 1 ? crumbs[crumbs.length - 2].path : "/";
     },
     canBrowseShare() {
       return !!(this.form.url && this.shareReady);
@@ -462,6 +461,9 @@ export default {
       })
         .then((rsp) => {
           if (rsp.err !== "ok") {
+            if (rsp.err === "baidu_pan.password_required" && !this.form.pwd) {
+              return false;
+            }
             this.error = rsp.msg || rsp.err;
             return false;
           }
@@ -489,6 +491,12 @@ export default {
     openShareDir(path) {
       this.resetCheck();
       return this.browseShare(path, 1);
+    },
+    maybeBrowseShare() {
+      if (!this.canBrowseShare || this.share.loading || this.share.browsed) {
+        return Promise.resolve(false);
+      }
+      return this.browseShare("/");
     },
     loadMoreShare() {
       return this.browseShare(this.share.dir, this.share.page + 1);
@@ -654,7 +662,7 @@ export default {
 
 <style scoped>
 .baidu-pan-file-body {
-  max-height: 320px;
+  max-height: 360px;
   overflow-y: auto;
 }
 

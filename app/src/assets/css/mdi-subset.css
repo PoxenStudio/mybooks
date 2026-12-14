@@ -706,10 +706,6 @@
   content: "\F0256";
 }
 
-.mdi-folder-search::before {
-  content: "\F0968";
-}
-
 .mdi-format-align-bottom::before {
   content: "\F0753";
 }
