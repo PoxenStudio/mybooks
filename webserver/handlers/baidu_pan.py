@@ -27,6 +27,7 @@ from webserver.services.baidu_pan import (
 from webserver.services.baidu_pan_open import (
     BaiduPanOpenClient,
     app_dir,
+    bookbarn_ready,
     normalize_app_dir,
     transfer_root,
 )
@@ -250,6 +251,8 @@ class BaiduPanAuthorizeStart(BaseHandler):
     async def post(self):
         if not _same_origin(self):
             return _err("permission.cross_origin", _("跨域请求被拒绝"))
+        if not bookbarn_ready():
+            return _err("bookbarn.token_required", _("请先启用书栈服务并获取有效的 Token，再发起网盘授权"))
         data = _payload(self) or {}
         loop = asyncio.get_running_loop()
         try:
@@ -265,6 +268,8 @@ class BaiduPanAuthorizeExchange(BaseHandler):
     async def post(self):
         if not _same_origin(self):
             return _err("permission.cross_origin", _("跨域请求被拒绝"))
+        if not bookbarn_ready():
+            return _err("bookbarn.token_required", _("请先启用书栈服务并获取有效的 Token，再发起网盘授权"))
         data = _payload(self) or {}
         bind_code = str(data.get("bind_code") or "").strip()
         if not bind_code or len(bind_code) > 128:

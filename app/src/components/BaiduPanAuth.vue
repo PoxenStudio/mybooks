@@ -42,6 +42,9 @@
 <script>
 export default {
   name: "BaiduPanAuth",
+  props: {
+    settings: { type: Object, default: () => ({}) },
+  },
   data() {
     return {
       auth: { authorized: false, account: "", token_expires_at: 0, token_expires_text: "" },
@@ -66,6 +69,14 @@ export default {
     this.load();
   },
   methods: {
+    ensureBookbarn() {
+      const s = this.settings || {};
+      if (s.ENABLE_BOOKBARN && String(s.BOOKBARN_TOKEN || "").trim()) {
+        return true;
+      }
+      this.$alert("warning", this.$t("settings.baidu_pan_need_bookbarn"));
+      return false;
+    },
     load() {
       return this.$backend("/admin/baidu_pan/status")
         .then((rsp) => {
@@ -82,7 +93,7 @@ export default {
         .catch(() => this.auth);
     },
     authorize() {
-      if (this.loading) {
+      if (this.loading || !this.ensureBookbarn()) {
         return;
       }
       this.loading = true;
@@ -104,7 +115,7 @@ export default {
     },
     exchange() {
       const code = (this.bindCode || "").trim();
-      if (!code || this.loading) {
+      if (!code || this.loading || !this.ensureBookbarn()) {
         return;
       }
       this.loading = true;

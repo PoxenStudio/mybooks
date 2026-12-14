@@ -757,6 +757,7 @@
     "baidu_pan_bind_code": "Bind code",
     "baidu_pan_bind": "Bind",
     "baidu_pan_auth_hint": "Authorization opens the Baidu consent page. Paste the bind code shown there within 5 minutes.",
+    "baidu_pan_need_bookbarn": "Netdisk authorization goes through the BookBarn relay. Enable the BookBarn service and apply a valid token first, then save settings before authorizing.",
     "baidu_pan_revoke_hint": "Revoking only clears local credentials. To fully revoke, remove this app in Baidu account authorization management.",
     "netdisk_relay_base": "Authorization relay URL",
     "netdisk_relay_base_tips": "Relay used for authorization and token refresh. Defaults to https://mybooks.top; re-authorize after changing it.",

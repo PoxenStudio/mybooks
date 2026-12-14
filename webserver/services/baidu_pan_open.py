@@ -18,7 +18,9 @@ import requests
 
 from webserver import constants, loader
 from webserver.i18n import _
+from webserver.services.email_import_lib import as_bool
 from webserver.services.netdisk_provider import NetdiskError, resolve_provider
+from webserver.version import VERSION
 
 CONF = loader.get_settings()
 
@@ -55,6 +57,7 @@ _RELAY_ERRORS = {
     "provider_unsupported": "netdisk.provider_unsupported",
     "baidu_unreachable": "baidu_pan.relay_unreachable",
     "instance_invalid": "baidu_pan.instance_invalid",
+    "token_invalid": "bookbarn.token_invalid",
     "params_invalid": "baidu_pan.relay_error",
     "method_not_allowed": "baidu_pan.relay_error",
 }
@@ -79,6 +82,16 @@ def relay_base():
     if not base.startswith("https://"):
         raise NetdiskError("baidu_pan.relay_unreachable", _("授权服务地址需为 HTTPS，请检查系统设置"))
     return base
+
+
+def bookbarn_token():
+    return str(CONF.get("BOOKBARN_TOKEN") or "").strip()
+
+
+def bookbarn_ready():
+    if not as_bool(CONF.get("ENABLE_BOOKBARN", False), False):
+        return False
+    return bool(bookbarn_token())
 
 
 def normalize_app_dir(raw):
@@ -132,10 +145,19 @@ def ensure_instance_id():
     return value
 
 
+def client_headers():
+    return {
+        "MyBooks-Client": "MyBooks/%s" % VERSION,
+        "Server": "https://mybooks.top",
+    }
+
+
 def relay_post(path, payload, timeout=REQUEST_TIMEOUT):
     url = relay_base() + path
+    body = dict(payload)
+    body.setdefault("token", bookbarn_token())
     try:
-        resp = requests.post(url, json=payload, timeout=timeout)
+        resp = requests.post(url, json=body, headers=client_headers(), timeout=timeout)
     except requests.RequestException as err:
         logging.error("[BAIDU_PAN] relay unreachable %s: %s", path, err)
         raise NetdiskError("baidu_pan.relay_unreachable", _("授权服务不可达，请稍后重试"))
@@ -158,7 +180,11 @@ def relay_post(path, payload, timeout=REQUEST_TIMEOUT):
 def authorize_url(provider=None):
     provider = resolve_provider(provider)
     instance = ensure_instance_id()
-    query = urllib.parse.urlencode({"instance_id": instance, "provider": provider})
+    query = urllib.parse.urlencode({
+        "instance_id": instance,
+        "provider": provider,
+        "token": bookbarn_token(),
+    })
     return "%s/nsauth/authorize?%s" % (relay_base(), query)
 
 
