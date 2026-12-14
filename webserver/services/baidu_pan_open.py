@@ -40,6 +40,7 @@ TOKEN_KEYS = constants.BAIDU_PAN_CREDENTIAL_KEYS
 _INSTANCE_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 _TOKEN_ERRNOS = (-6, 110, 111, 31045, 31061)
 _ERRNO_CODES = {
+    -8: "baidu_pan.dir_exists",
     -9: "baidu_pan.app_dir_missing",
     -10: "baidu_pan.cloud_no_space",
     -32: "baidu_pan.cloud_no_space",
@@ -302,7 +303,13 @@ class BaiduPanOpenClient(object):
                 "method": "create", "access_token": self.ensure_token(),
             }, data={"path": path, "isdir": 1, "rtype": 1})
 
-        self._with_retry(call)
+        try:
+            self._with_retry(call)
+        except NetdiskError as err:
+            if err.code == "baidu_pan.dir_exists":
+                return False
+            logging.error("[BAIDU_PAN] create dir failed path=%s err=%s", path, err)
+            raise
         return True
 
     def file_metas(self, fs_ids):

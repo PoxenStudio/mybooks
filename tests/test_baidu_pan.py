@@ -321,6 +321,7 @@ class FakeOpenClient(object):
         self.cookie_client = cookie_client
         self.root_files = root_files or []
         self.downloads = []
+        self.created_dirs = []
         self.download_hook = None
         self._authorized = authorized
 
@@ -329,6 +330,10 @@ class FakeOpenClient(object):
 
     def ensure_app_dir(self):
         return "/apps/MyBooks"
+
+    def create_dir(self, path):
+        self.created_dirs.append(path)
+        return True
 
     def refresh(self):
         return "token"
@@ -468,9 +473,9 @@ class TestServiceFlow(unittest.TestCase):
         self.assertEqual(1, status["total_files"])
         self.assertEqual(1, status["downloaded_files"])
 
-        task_dir = [d for d in self.client.dirs if "MyBooks-Import" in d]
-        self.assertTrue(task_dir, self.client.dirs)
-        cloud_root = task_dir[0]
+        task_dir = [d for d in self.open_client.created_dirs if "MyBooks-Import" in d]
+        self.assertTrue(task_dir, self.open_client.created_dirs)
+        cloud_root = task_dir[-1]
         self.assertEqual([([7], cloud_root)], self.client.transfers)
         self.assertTrue(self.open_client.downloads)
         self.assertEqual([cloud_root], self.client.removed)
@@ -907,13 +912,24 @@ class TestShareSelection(unittest.TestCase):
 
 class TestBrowseShare(unittest.TestCase):
 
-    def make_client(self):
+    def setUp(self):
+        bp.clear_share_sessions()
+
+    def tearDown(self):
+        bp.clear_share_sessions()
+
+    def make_client(self, listing=None):
         client = mock.Mock()
-        client.list_share.return_value = [
-            {"path": "/合集", "server_filename": "合集", "isdir": True, "size": 0, "fs_id": 1},
-            {"path": "/书.epub", "server_filename": "书.epub", "isdir": False, "size": 9, "fs_id": 2},
-            {"path": "/封面.jpg", "server_filename": "封面.jpg", "isdir": False, "size": 1, "fs_id": 3},
-        ]
+        listing = listing or {
+            "/": [
+                {"path": "/合集", "server_filename": "合集", "isdir": True, "size": 0, "fs_id": 1},
+                {"path": "/书.epub", "server_filename": "书.epub", "isdir": False, "size": 9, "fs_id": 2},
+                {"path": "/封面.jpg", "server_filename": "封面.jpg", "isdir": False, "size": 1, "fs_id": 3},
+            ],
+        }
+        client.list_share.side_effect = (
+            lambda shareid, uk, dir_path="/", page=1, num=100: list(listing.get(dir_path, []))
+        )
         return client
 
     def browse(self, client, dir_path="/", page=1, num=100):
@@ -934,15 +950,37 @@ class TestBrowseShare(unittest.TestCase):
         self.assertFalse(result["has_more"])
 
     def test_breadcrumb_and_has_more(self):
-        client = self.make_client()
-        client.list_share.return_value = [
-            {"path": "/合集/子/%d.epub" % i, "server_filename": "%d.epub" % i,
-             "isdir": False, "size": 1, "fs_id": i}
-            for i in range(2)
-        ]
+        client = self.make_client({
+            "/": [{"path": "/合集", "server_filename": "合集", "isdir": True, "size": 0, "fs_id": 1}],
+            "/合集/子": [
+                {"path": "/合集/子/%d.epub" % i, "server_filename": "%d.epub" % i,
+                 "isdir": False, "size": 1, "fs_id": i}
+                for i in range(2)
+            ],
+        })
         result = self.browse(client, "/合集/子/", num=2)
         self.assertEqual(["/", "/合集", "/合集/子"], [b["path"] for b in result["breadcrumb"]])
         self.assertTrue(result["has_more"])
+
+    def test_virtual_share_root_is_hidden(self):
+        client = self.make_client({
+            "/": [
+                {"path": "/Share/1204", "server_filename": "1204", "isdir": True, "size": 0, "fs_id": 1},
+            ],
+            "/Share/1204": [
+                {"path": "/Share/1204/书.epub", "server_filename": "书.epub",
+                 "isdir": False, "size": 9, "fs_id": 2},
+            ],
+        })
+        root = self.browse(client, "/")
+        self.assertEqual([{"name": "1204", "path": "/Share/1204"}], root["dirs"])
+        detail = self.browse(client, "/Share/1204")
+        self.assertEqual([{"name": "/", "path": "/"}, {"name": "1204", "path": "/Share/1204"}],
+                         detail["breadcrumb"])
+        self.assertEqual(["/Share/1204/书.epub"], [f["path"] for f in detail["ebooks"]])
+        fallback = self.browse(client, "/Share")
+        self.assertEqual("/", fallback["dir"])
+        self.assertEqual([{"name": "1204", "path": "/Share/1204"}], fallback["dirs"])
 
     def test_normalize_share_dir(self):
         self.assertEqual("/", bp.normalize_share_dir(""))
@@ -992,6 +1030,54 @@ class TestShareArgs(unittest.TestCase):
         args = self.args({"url": "https://pan.baidu.com/s/1abc", "pwd": "abcd"})
         self.assertEqual([], args[3])
         self.assertTrue(args[2])
+
+
+class TestEnsureCloudDirs(unittest.TestCase):
+
+    def test_creates_segments_under_app_dir(self):
+        client = mock.Mock()
+        with mock.patch.dict(bp.CONF, {"BAIDU_PAN_APP_DIR": "/apps/MyBooks"}):
+            bp.ensure_cloud_dirs(client, "/apps/MyBooks/MyBooks-Import/7")
+        self.assertEqual(
+            [mock.call("/apps/MyBooks/MyBooks-Import"), mock.call("/apps/MyBooks/MyBooks-Import/7")],
+            client.create_dir.call_args_list,
+        )
+
+    def test_rejects_path_outside_app_dir(self):
+        client = mock.Mock()
+        with mock.patch.dict(bp.CONF, {"BAIDU_PAN_APP_DIR": "/apps/MyBooks"}):
+            with self.assertRaises(bp.BaiduPanError) as ctx:
+                bp.ensure_cloud_dirs(client, "/other/7")
+        self.assertEqual("baidu_pan.invalid_dir", ctx.exception.code)
+        client.create_dir.assert_not_called()
+
+
+class TestOpenClientCreateDir(unittest.TestCase):
+
+    def make_client(self):
+        with mock.patch.dict(bp_open.CONF, {"NETDISK_PROVIDER": "baidu"}):
+            return bp_open.BaiduPanOpenClient("baidu")
+
+    def test_existing_dir_is_tolerated(self):
+        client = self.make_client()
+        with mock.patch.object(client, "ensure_token", return_value="t"), \
+                mock.patch.object(
+                    client, "_json", side_effect=bp.NetdiskError("baidu_pan.dir_exists", "exists"),
+                ):
+            self.assertFalse(client.create_dir("/apps/MyBooks/MyBooks-Import"))
+
+    def test_other_errors_raise(self):
+        client = self.make_client()
+        with mock.patch.object(client, "ensure_token", return_value="t"), \
+                mock.patch.object(
+                    client, "_json", side_effect=bp.NetdiskError("baidu_pan.login_failed", "denied"),
+                ):
+            with self.assertRaises(bp.NetdiskError) as ctx:
+                client.create_dir("/apps/MyBooks/x")
+        self.assertEqual("baidu_pan.login_failed", ctx.exception.code)
+
+    def test_errno_minus_eight_maps_to_exists(self):
+        self.assertEqual("baidu_pan.dir_exists", bp_open._ERRNO_CODES[-8])
 
 
 if __name__ == "__main__":
