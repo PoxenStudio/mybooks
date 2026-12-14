@@ -22,7 +22,7 @@ desktop/
 
 点开图书会打开独立的阅读窗口，主窗口停留在书库/详情页。阅读窗口支持：
 
-- `F11` 或 `Alt+Enter` 进入/退出全屏（`Esc` 退出由系统 WebView 处理）；
+- `F11` / `Alt+Enter`，或阅读窗口右上角工具栏的全屏按钮，进入/退出全屏（`Esc` 退出由系统 WebView 处理）；
 - 焦点在正文里时同样有效：`desktop/src/reader-init.js` 会注入到 EPUB 内容 iframe；
 - Windows 下由 Tauri/wry 转成原生无边框窗口，macOS/Linux 交给系统 WebView；静态导出的 MyReader 无需额外配置。
 

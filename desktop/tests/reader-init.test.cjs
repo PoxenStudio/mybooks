@@ -134,4 +134,82 @@ run(crossWin, crossDoc);
 key(crossWin, { key: "F11" }); // must not throw
 assert.strictEqual(crossDoc.requestCalls, 0, "cross-origin iframe should not request fullscreen");
 
+// --- injected header button ---
+function makeUiDocument() {
+  const doc = makeDoc();
+  doc.readyState = "complete";
+  const docListeners = {};
+  doc.addEventListener = function (type, fn) {
+    (docListeners[type] || (docListeners[type] = [])).push(fn);
+  };
+  doc.__docListeners = docListeners;
+
+  const header = {
+    child: null,
+    lastElementChild: { sentinel: "view-menu" },
+    insertBefore(node, before) {
+      assert.strictEqual(before, this.lastElementChild, "button inserted before the last header child");
+      this.child = node;
+      node.parentElement = this;
+    },
+    appendChild(node) {
+      this.child = node;
+      node.parentElement = this;
+    },
+    removeChild(node) {
+      if (this.child === node) this.child = null;
+    },
+  };
+  doc.header = header;
+  doc.querySelector = function (sel) {
+    if (sel === ".header-tools-end") return header;
+    if (sel === "[data-mybooks-fullscreen]") return header.child;
+    return null;
+  };
+  doc.createElement = function (tag) {
+    assert.strictEqual(tag, "button");
+    const attrs = {};
+    return {
+      style: {},
+      parentElement: null,
+      __listeners: {},
+      addEventListener(type, fn) {
+        (this.__listeners[type] || (this.__listeners[type] = [])).push(fn);
+      },
+      setAttribute(name, value) {
+        attrs[name] = String(value);
+      },
+      getAttribute(name) {
+        return attrs[name];
+      },
+    };
+  };
+  return doc;
+}
+
+const uiDoc = makeUiDocument();
+const uiWin = makeWindow(uiDoc);
+uiWin.top = uiWin;
+run(uiWin, uiDoc);
+assert.ok(uiDoc.header.child, "fullscreen button should be injected into the header");
+assert.strictEqual(uiDoc.header.child.getAttribute("data-mybooks-fullscreen"), "1");
+assert.ok(/Fullscreen \(F11\)/.test(uiDoc.header.child.title), "button should be labelled");
+
+const clickEvent = {
+  preventDefault() {
+    this.prevented = true;
+  },
+  stopPropagation() {
+    this.stopped = true;
+  },
+};
+for (const fn of uiDoc.header.child.__listeners.click || []) fn(clickEvent);
+assert.strictEqual(uiDoc.requestCalls, 1, "button click should request fullscreen");
+assert.ok(clickEvent.prevented && clickEvent.stopped, "button click should not bubble");
+
+uiDoc.fullscreenElement = uiDoc.documentElement;
+for (const fn of uiDoc.__docListeners.fullscreenchange || []) fn();
+assert.ok(/Exit Fullscreen \(F11\)/.test(uiDoc.header.child.title), "button should switch to exit label");
+assert.ok(uiDoc.header.child.innerHTML.indexOf("M9 4v5H4") >= 0, "button should switch to compress icon");
+
 console.log("reader-init.test: ok");

@@ -38,6 +38,9 @@ class ReaderFullscreenInitTest(unittest.TestCase):
             "exitFullscreen",
             "isTrusted",
             "__MYBOOKS_READER_OWNS_FULLSCREEN__",
+            "header-tools-end",
+            "data-mybooks-fullscreen",
+            "btn btn-ghost",
         ):
             self.assertIn(needle, source)
 
