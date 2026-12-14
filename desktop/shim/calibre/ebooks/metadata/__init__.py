@@ -42,6 +42,18 @@ def check_isbn(isbn):
     return None
 
 
+def rating_to_stars(value, allow_half_stars=False, star='\u2605', half='\u2be8'):
+    """评分数值（0-10）→ 星级串（真值 calibre.ebooks.metadata.rating_to_stars）。
+
+    公式：r = max(0, min(int(value or 0), 10))；
+    star * (r // 2) + (half if allow_half_stars and r % 2 else '')。
+    半星字符真值 7.6 是 U+2BE8（STAR WITH LEFT HALF BLACK），不是 U+00BD。
+    自定义 rating 分类的条目 name/sort 都用它（P2-1）。
+    """
+    r = max(0, min(int(value or 0), 10))
+    return star * (r // 2) + (half if allow_half_stars and r % 2 else '')
+
+
 def authors_to_string(authors):
     """作者列表 → 'A & B' 形态；作者名内 & 按真值转义为 &&。"""
     if isinstance(authors, str):
