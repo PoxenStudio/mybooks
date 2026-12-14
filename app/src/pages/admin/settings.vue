@@ -187,7 +187,7 @@
 
             <div class="pl-6" v-if="s.fields && s.fields.length" :class="{ 'settings-fields-2col': s.fields.some((x) => x.half) }">
             <template v-for="f in s.fields">
-              <div :key="'w-' + f.key" :id="'f-' + f.key" :class="f.half ? 'settings-field-half' : 'settings-field-full'">
+              <div :key="'w-' + f.key" :id="'f-' + f.key" v-if="fieldVisible(f)" :class="f.half ? 'settings-field-half' : 'settings-field-full'">
               <template v-if="f.type === 'checkbox'">
                 <v-checkbox
                   small
@@ -263,6 +263,7 @@
                 <v-icon small class="mr-2" :color="f.color">{{ f.icon }}</v-icon>
                 <span class="text-body-1">{{ $t(f.label) }}</span>
               </div>
+              <baidu-pan-auth v-else-if="f.type === 'baidu_auth'" :key="f.key + '-auth'"></baidu-pan-auth>
               <v-textarea
                 outlined
                 v-else-if="f.type === 'textarea'"
@@ -481,11 +482,12 @@
               <template v-if="(isCheckboxInputValue(grp) || forceOpen[grp.key]) && !isFieldLockedBy(grp)">
                 <div class="pl-6" :key="grp.key + '-fields'">
                 <template v-for="f in grp.fields">
-                  <div :key="'w-' + f.key" :id="'f-' + f.key">
+                  <div :key="'w-' + f.key" :id="'f-' + f.key" v-if="fieldVisible(f)">
+                  <baidu-pan-auth v-if="f.type === 'baidu_auth'" :key="f.key + '-auth'"></baidu-pan-auth>
                   <v-checkbox
                     small
                     hide-details
-                    v-if="f.type === 'checkbox'"
+                    v-else-if="f.type === 'checkbox'"
                     :prepend-icon="f.icon"
                     v-model="settings[f.key]"
                     :key="f.key + '-checkbox'"
@@ -1474,6 +1476,7 @@ const SEARCH_ALIASES = {
     // 站点与外观 · 站点标识
     站名: ["site_title"], 站点名称: ["site_title"], 网站标题: ["site_title"], 名称: ["site_title", "DEVICES"], 标题: ["site_title", "push_title"],
     图标: ["site_icon"], 网站图标: ["site_icon"], favicon: ["site_icon"], logo: ["site_icon"], 徽标: ["site_icon"],
+    页面样式: ["site_theme"], 默认样式: ["site_theme"], 深浅色: ["site_theme"], 深色: ["site_theme"], 浅色: ["site_theme"], 暗黑: ["site_theme"], 明亮: ["site_theme"], 配色: ["site_theme"], 配色方案: ["site_theme"],
     默认链接: ["SITE_URL"], 访问链接: ["SITE_URL"], 分享链接: ["SITE_URL", "ENABLE_SHARE_LINK"], 分享地址: ["SITE_URL"], 对外地址: ["SITE_URL"], 外网: ["SITE_URL"], 内网: ["SITE_URL"], 二维码: ["SITE_URL"],
     公告: ["HEADER"], 告示: ["HEADER"], 通知: ["HEADER", "SEND_MAIL_FOR_NEW_BOOKS"],
     脚注: ["FOOTER"], 页脚: ["FOOTER"], 页尾: ["FOOTER"], 底部: ["FOOTER"], 版权: ["FOOTER"],
@@ -1629,6 +1632,7 @@ const SEARCH_ALIASES = {
     // 網站與外觀 · 網站標識
     站名: ["site_title"], 網站標題: ["site_title"], 網站名稱: ["site_title"], 名稱: ["site_title", "DEVICES"], 標題: ["site_title", "push_title"],
     圖示: ["site_icon"], 網站圖示: ["site_icon"], favicon: ["site_icon"], logo: ["site_icon"], 徽標: ["site_icon"],
+    頁面樣式: ["site_theme"], 預設樣式: ["site_theme"], 深淺色: ["site_theme"], 深色: ["site_theme"], 淺色: ["site_theme"], 暗黑: ["site_theme"], 明亮: ["site_theme"], 配色: ["site_theme"], 配色方案: ["site_theme"],
     公告: ["HEADER"], 告示: ["HEADER"], 通知: ["HEADER", "SEND_MAIL_FOR_NEW_BOOKS"],
     頁尾: ["FOOTER"], 頁腳: ["FOOTER"], 腳註: ["FOOTER"], 底部: ["FOOTER"], 版權: ["FOOTER"],
     浮水印: ["FOOTER_WATERMARK"], 水印: ["FOOTER_WATERMARK"],
@@ -1780,6 +1784,7 @@ const SEARCH_ALIASES = {
     // Site & Appearance · site identity
     "site name": ["site_title"], "site title": ["site_title"], "website name": ["site_title"], name: ["site_title", "DEVICES"], title: ["site_title", "push_title"], subject: ["push_title", "RESET_MAIL_TITLE", "SIGNUP_MAIL_TITLE"],
     icon: ["site_icon"], favicon: ["site_icon"], logo: ["site_icon"], brand: ["site_icon"],
+    theme: ["site_theme"], "page theme": ["site_theme"], "default theme": ["site_theme"], "color scheme": ["site_theme"], "colour scheme": ["site_theme"], dark: ["site_theme"], light: ["site_theme"], "dark mode": ["site_theme"], "light mode": ["site_theme"], appearance: ["site_theme"],
     "default url": ["SITE_URL"], "site url": ["SITE_URL"], "share link": ["SITE_URL", "ENABLE_SHARE_LINK"], "share url": ["SITE_URL"], "external url": ["SITE_URL"], "public url": ["SITE_URL"], "base url": ["SITE_URL"], qrcode: ["SITE_URL"], "qr code": ["SITE_URL"], lan: ["SITE_URL"],
     header: ["HEADER"], announcement: ["HEADER"], notice: ["HEADER"], "site header": ["HEADER"],
     footer: ["FOOTER"], copyright: ["FOOTER"], watermark: ["FOOTER_WATERMARK"],
@@ -2026,6 +2031,16 @@ export default {
                     value: "favicon_" + (i + 9).toString(),
                     ext: "png",
                   })),
+                ],
+              },
+              {
+                icon: "mdi-theme-light-dark",
+                key: "site_theme",
+                label: "settings.site_theme",
+                type: "select",
+                items: [
+                  { text: this.$t("settings.site_theme_light"), value: "light" },
+                  { text: this.$t("settings.site_theme_dark"), value: "dark" },
                 ],
               },
               { icon: "mdi-copyright", key: "HEADER", label: "settings.site_header", type: "textarea" },
@@ -2627,11 +2642,24 @@ export default {
                 al: ["网盘", "百度", "百度云", "分享链接"],
                 fields: [
                   {
+                    type: "baidu_auth",
+                    key: "baidu_pan_auth",
+                    label: "settings.baidu_pan_auth",
+                  },
+                  {
+                    icon: "mdi-swap-horizontal",
+                    key: "ENABLE_BAIDU_PAN_AUTO_TRANSFER",
+                    label: "settings.enable_baidu_pan_auto_transfer",
+                    type: "checkbox",
+                    tips: "settings.enable_baidu_pan_auto_transfer_tips",
+                  },
+                  {
                     icon: "mdi-cookie",
                     key: "BAIDU_PAN_COOKIE",
                     label: "settings.baidu_pan_cookie",
                     type: "password",
                     tips: "settings.baidu_pan_cookie_tips",
+                    visibleWhen: "ENABLE_BAIDU_PAN_AUTO_TRANSFER",
                   },
                   {
                     type: "action",
@@ -2639,6 +2667,22 @@ export default {
                     icon: "mdi-shield-check",
                     label: "settings.test_baidu_pan_login",
                     action: "testBaiduPanLogin",
+                    visibleWhen: "ENABLE_BAIDU_PAN_AUTO_TRANSFER",
+                  },
+                  {
+                    icon: "mdi-lan-connect",
+                    key: "NETDISK_RELAY_BASE",
+                    label: "settings.netdisk_relay_base",
+                    type: "text",
+                    tips: "settings.netdisk_relay_base_tips",
+                  },
+                  {
+                    icon: "mdi-cloud-outline",
+                    key: "NETDISK_PROVIDER",
+                    label: "settings.netdisk_provider",
+                    type: "select",
+                    items: [{ text: "百度网盘", value: "baidu" }],
+                    tips: "settings.netdisk_provider_tips",
                   },
                   {
                     icon: "mdi-database",
@@ -4429,13 +4473,16 @@ export default {
       if (action === "testBaiduPanLogin") return this.baiduPanTestLoading;
       return false;
     },
+    fieldVisible(f) {
+      return !f || !f.visibleWhen || !!(this.settings && this.settings[f.visibleWhen]);
+    },
     testBaiduPanLogin() {
       if (this.baiduPanTestLoading) {
         return;
       }
       this.baiduPanTestLoading = true;
       const cookie = (this.settings && this.settings["BAIDU_PAN_COOKIE"]) || "";
-      this.$backend("/admin/baidu_pan/test_login", {
+      this.$backend("/admin/baidu_pan/test_cookie", {
         method: "POST",
         body: JSON.stringify({ cookie }),
       })
@@ -4444,7 +4491,7 @@ export default {
             this.$alert("error", rsp.msg || this.$t("settings.baidu_pan_test_failed"));
             return;
           }
-          const account = rsp.account || {};
+          const account = rsp.data || {};
           const quota = this.formatBaiduPanSize(account.quota || 0);
           const used = this.formatBaiduPanSize(account.used || 0);
           this.$alert(

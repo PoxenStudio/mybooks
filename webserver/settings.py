@@ -275,12 +275,23 @@ settings = {
     "EMAIL_IMPORT_AFTER_PROCESS": "mark_read",
     "EMAIL_IMPORT_MOVE_FOLDER": "MyBooks-Processed",
 
-    # 百度网盘分享链接导入：网页 Cookie（BDUSS + STOKEN），自动转存后下载。
+    # 百度网盘导入：OAuth 为主路径，Cookie 仅用于「自动转存」后的分享链接导入。
     "ENABLE_BAIDU_PAN_IMPORT": False,
+    "ENABLE_BAIDU_PAN_AUTO_TRANSFER": False,
     "BAIDU_PAN_COOKIE": "",
-    "BAIDU_PAN_MAX_TOTAL_MB": 20480,
+    "BAIDU_PAN_MAX_TOTAL_MB": 100,
     "BAIDU_PAN_MAX_FILE_MB": 20,
-    "BAIDU_PAN_MAX_FILES": 2000,
+    "BAIDU_PAN_MAX_FILES": 200,
+    "NETDISK_PROVIDER": "baidu",
+    "NETDISK_RELAY_BASE": "https://mybooks.top",
+    "BAIDU_PAN_APP_DIR": "/apps/MyBooks",
+    "BAIDU_PAN_TRANSFER_ROOT": "/apps/MyBooks/MyBooks-Import",
+    # token 与实例标识只由授权接口写配置文件，不进入管理端保存白名单。
+    "BAIDU_PAN_INSTANCE_ID": "",
+    "BAIDU_PAN_REFRESH_TOKEN": "",
+    "BAIDU_PAN_ACCESS_TOKEN": "",
+    "BAIDU_PAN_ACCESS_TOKEN_EXPIRES_AT": 0,
+    "BAIDU_PAN_ACCOUNT": "",
 
     "PDF_TILE_WITH_FILE_NAME": False,
 

@@ -5,11 +5,15 @@ import traceback
 import threading
 
 
-from webserver import loader, perf
+from webserver import constants, loader, perf
 from webserver.i18n import _
 from webserver.version import VERSION
 
 CONF = loader.get_settings()
+
+
+def public_settings():
+    return {key: val for key, val in CONF.items() if key not in constants.BAIDU_PAN_CREDENTIAL_KEYS}
 
 EMAIL_IMPORT_SETTING_KEYS = (
     "ENABLE_EMAIL_IMPORT",
@@ -28,10 +32,13 @@ EMAIL_IMPORT_SETTING_KEYS = (
 
 BAIDU_PAN_SETTING_KEYS = (
     "ENABLE_BAIDU_PAN_IMPORT",
+    "ENABLE_BAIDU_PAN_AUTO_TRANSFER",
     "BAIDU_PAN_COOKIE",
     "BAIDU_PAN_MAX_TOTAL_MB",
     "BAIDU_PAN_MAX_FILE_MB",
     "BAIDU_PAN_MAX_FILES",
+    "NETDISK_PROVIDER",
+    "NETDISK_RELAY_BASE",
 )
 
 # Keys that AdminSettings (app/src/pages/admin/settings.vue) persists to auto.py.
@@ -100,6 +107,7 @@ ADMIN_SETTING_KEYS = (
     "google_analytics_id",
     "site_language",
     "site_timezone",
+    "site_theme",
     "site_icon",
     "ENABLE_BOOKBARN",
     "ENABLE_PHYSICAL_BOOKS",
@@ -207,7 +215,7 @@ PERSISTABLE_KEYS = frozenset(ADMIN_SETTING_KEYS) | frozenset({
     "scan_upload_path", "convert_timeout", "douban_apikey", "douban_baseurl", "douban_max_count",
     "auto_fill_meta", "push_title", "push_content", "site_title", "smtp_password", "smtp_server",
     "smtp_port", "smtp_username", "smtp_encryption", "static_host", "xsrf_cookies", "settings_path",
-    "avatar_service", "google_analytics_id", "site_language", "site_timezone", "site_theme", "site_icon",
+    "avatar_service", "google_analytics_id", "site_language", "site_timezone", "site_icon",
     "ENABLE_BOOKBARN", "ENABLE_PHYSICAL_BOOKS", "BOOKBARN_COLLECTION_HOUR", "BOOKBARN_TOKEN",
     "ENABLE_MODULE_MULTIUSER",
     "ENABLE_MODULE_COMMUNITY",
@@ -328,6 +336,8 @@ TITLE_TEMPLATE="%%s | %(site_title)s"
         return self.save_extra_settings(args)
 
     def save_extra_settings(self, args):
+        for key in constants.BAIDU_PAN_CREDENTIAL_KEYS:
+            args.setdefault(key, CONF.get(key, ""))
         # Must check before CONF.update() so we can compare old vs. new values.
         restart_needed = self._check_restart_needed(args)
 
@@ -362,6 +372,6 @@ TITLE_TEMPLATE="%%s | %(site_title)s"
                 self.restart_async()
                 return {"err": "ok", "msg": _("保存成功！可能需要5~10秒钟生效！")}
             else:
-                return {"err": "ok", "rsp": CONF, "msg": _("设置已保存！")}
+                return {"err": "ok", "rsp": public_settings(), "msg": _("设置已保存！")}
         else:
-            return {"err": "ok", "rsp": CONF, "msg": _("设置已保存，请重启服务生效！")}
+            return {"err": "ok", "rsp": public_settings(), "msg": _("设置已保存，请重启服务生效！")}

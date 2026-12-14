@@ -390,7 +390,7 @@ class MonitorService:
                     files |= self._merge_pending
                     self._merge_pending.clear()
 
-            if ScanService.is_importing() or ScanService.is_bulk_deleting():
+            if ScanService.is_importing() or ScanService.is_bulk_deleting() or _netdisk_busy():
                 logging.info(
                     "[Monitor] ScanService busy (importing or bulk deleting), retrying in %ds (current pending files: %d)",
                     poll_interval(),
@@ -409,6 +409,14 @@ class MonitorService:
         logging.info("[Monitor] Starting automatic scan and import, number of files: %d", len(files))
         user_id = CONF.get("ADMIN_ID", 1)
         ScanService().do_import(list(files), user_id)
+
+
+def _netdisk_busy():
+    try:
+        from webserver.services.baidu_pan import BaiduPanImportService
+        return BaiduPanImportService.is_running()
+    except Exception:
+        return False
 
 
 def get_monitor_service() -> MonitorService:
