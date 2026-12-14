@@ -880,19 +880,33 @@ class Channel:
         return json.loads(data.decode("utf-8"))
 
     def ajax_search(self, query):
-        """搜索表达式透传。返回 list[int]；非法表达式=空（与真 calibre 一致不报错）。"""
-        try:
-            st, data = self.http_raw(
-                "/ajax/search/%s?query=%s" % (_urlquote(self.lib_name, safe=""),
-                                              urlquote(query)))
-        except urllib.error.HTTPError:
-            return []
-        if st != 200:
-            return []
-        body = json.loads(data.decode("utf-8"))
-        if isinstance(body, dict):  # 9.x: dict{book_ids}
-            return list(body.get("book_ids") or [])
-        return list(body or [])
+        """搜索表达式透传。返回 list[int]；非法表达式=空（与真 calibre 一致不报错）。
+
+        /ajax/search 的 num 默认 100（calibre srv.ajax.get_pagination），必须显式
+        分页拉全量，否则搜索结果永远截断在 100 条。
+        """
+        page_size = 1000
+        ids = []
+        offset = 0
+        while True:
+            try:
+                st, data = self.http_raw(
+                    "/ajax/search/%s?query=%s&num=%d&offset=%d"
+                    % (_urlquote(self.lib_name, safe=""), urlquote(query),
+                       page_size, offset))
+            except urllib.error.HTTPError:
+                return ids
+            if st != 200:
+                return ids
+            body = json.loads(data.decode("utf-8"))
+            batch = (body.get("book_ids") if isinstance(body, dict)  # 9.x: dict{book_ids}
+                     else body) or []
+            batch = list(batch)
+            ids.extend(batch)
+            if len(batch) < page_size:
+                break
+            offset += len(batch)
+        return ids
 
     def ajax_book(self, book_id):
         return self.http_json("/ajax/book/%d/%s"
