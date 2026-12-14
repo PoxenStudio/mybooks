@@ -8,7 +8,7 @@ Windows / macOS / Linux 桌面版 MyBooks：不依赖 WSL2、Docker 或单独安
 desktop/
 ├── backend/            # PyInstaller 后端入口 + 桌面适配层
 ├── src-tauri/          # Tauri 2 壳（托盘/单实例/健康检查/独立阅读窗口）
-├── web/                # 壳的本地加载页与页面注入脚本
+├── src/                # 壳的本地加载页与页面注入脚本
 ├── shim/               # calibre 的 clean-room 兼容层（path-calibre 挂载）
 ├── installer/          # PyInstaller spec / Inno Setup / vendor 获取
 ├── tools/              # 构建、MyReader 静态导出、打包脚本
@@ -17,6 +17,14 @@ desktop/
 │   └── myreader/       # MyReader 静态导出的临时 fallback 补丁（AGPL-3.0）
 └── requirements-desktop.txt
 ```
+
+## 阅读窗口
+
+点开图书会打开独立的阅读窗口，主窗口停留在书库/详情页。阅读窗口支持：
+
+- `F11` 或 `Alt+Enter` 进入/退出全屏（`Esc` 退出由系统 WebView 处理）；
+- 焦点在正文里时同样有效：`desktop/src/reader-init.js` 会注入到 EPUB 内容 iframe；
+- Windows 下由 Tauri/wry 转成原生无边框窗口，macOS/Linux 交给系统 WebView；静态导出的 MyReader 无需额外配置。
 
 ## 构建（Windows）
 
