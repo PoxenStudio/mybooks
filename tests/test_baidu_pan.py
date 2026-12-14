@@ -665,6 +665,7 @@ class TestRelayMapping(unittest.TestCase):
             "provider_unsupported": "netdisk.provider_unsupported",
             "baidu_unreachable": "baidu_pan.relay_unreachable",
             "instance_invalid": "baidu_pan.instance_invalid",
+            "token_invalid": "bookbarn.token_invalid",
             "params_invalid": "baidu_pan.relay_error",
             "state_failed": "baidu_pan.relay_error",
         }
@@ -1078,6 +1079,43 @@ class TestOpenClientCreateDir(unittest.TestCase):
 
     def test_errno_minus_eight_maps_to_exists(self):
         self.assertEqual("baidu_pan.dir_exists", bp_open._ERRNO_CODES[-8])
+
+
+class TestBookbarnGuard(unittest.TestCase):
+
+    def test_disabled(self):
+        with mock.patch.dict(bp_open.CONF, {"ENABLE_BOOKBARN": False, "BOOKBARN_TOKEN": "tok"}):
+            self.assertFalse(bp_open.bookbarn_ready())
+
+    def test_token_missing(self):
+        with mock.patch.dict(bp_open.CONF, {"ENABLE_BOOKBARN": True, "BOOKBARN_TOKEN": "   "}):
+            self.assertFalse(bp_open.bookbarn_ready())
+
+    def test_ready(self):
+        with mock.patch.dict(bp_open.CONF, {"ENABLE_BOOKBARN": True, "BOOKBARN_TOKEN": "tok"}):
+            self.assertTrue(bp_open.bookbarn_ready())
+
+    def test_authorize_url_carries_token(self):
+        with mock.patch.dict(bp_open.CONF, {
+            "BAIDU_PAN_INSTANCE_ID": "inst-12345678",
+            "BOOKBARN_TOKEN": "barn-token",
+            "NETDISK_RELAY_BASE": "https://relay.example.com",
+        }):
+            url = bp_open.authorize_url("baidu")
+        self.assertIn("token=barn-token", url)
+        self.assertIn("instance_id=inst-12345678", url)
+
+    def test_relay_post_carries_token(self):
+        resp = mock.Mock(status_code=200)
+        resp.json.return_value = {"err": "ok", "data": {}}
+        with mock.patch.object(bp_open.requests, "post", return_value=resp) as post, \
+                mock.patch.dict(bp_open.CONF, {
+                    "NETDISK_RELAY_BASE": "https://relay.example.com",
+                    "BOOKBARN_TOKEN": "barn-token",
+                }):
+            bp_open.relay_post("/nsauth/refresh", {"refresh_token": "r", "instance_id": "inst-12345678"})
+        self.assertEqual("barn-token", post.call_args.kwargs["json"]["token"])
+        self.assertTrue(post.call_args.kwargs["headers"]["MyBooks-Client"].startswith("MyBooks/"))
 
 
 if __name__ == "__main__":

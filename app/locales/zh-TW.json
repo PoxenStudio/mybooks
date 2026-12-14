@@ -1086,6 +1086,7 @@
     "baidu_pan_bind_code": "綁定碼",
     "baidu_pan_bind": "完成綁定",
     "baidu_pan_auth_hint": "點擊授權會開啟百度授權頁，完成後把頁面上的綁定碼貼到這裡。綁定碼 5 分鐘內有效。",
+    "baidu_pan_need_bookbarn": "網盤授權需要透過書棧服務中轉，請先在「書棧」中啟用書棧服務並取得有效的 Token，儲存設定後再授權。",
     "baidu_pan_revoke_hint": "解除授權只清除本機憑據；如需徹底解除，請到百度帳號的「授權管理」中移除本應用。",
     "netdisk_relay_base": "授權中轉位址",
     "netdisk_relay_base_tips": "授權與刷新 token 的中轉服務位址，預設 https://mybooks.top，修改後需重新授權。",

@@ -263,7 +263,7 @@
                 <v-icon small class="mr-2" :color="f.color">{{ f.icon }}</v-icon>
                 <span class="text-body-1">{{ $t(f.label) }}</span>
               </div>
-              <baidu-pan-auth v-else-if="f.type === 'baidu_auth'" :key="f.key + '-auth'"></baidu-pan-auth>
+              <baidu-pan-auth v-else-if="f.type === 'baidu_auth'" :key="f.key + '-auth'" :settings="settings"></baidu-pan-auth>
               <v-textarea
                 outlined
                 v-else-if="f.type === 'textarea'"
@@ -483,7 +483,7 @@
                 <div class="pl-6" :key="grp.key + '-fields'">
                 <template v-for="f in grp.fields">
                   <div :key="'w-' + f.key" :id="'f-' + f.key" v-if="fieldVisible(f)">
-                  <baidu-pan-auth v-if="f.type === 'baidu_auth'" :key="f.key + '-auth'"></baidu-pan-auth>
+                  <baidu-pan-auth v-if="f.type === 'baidu_auth'" :key="f.key + '-auth'" :settings="settings"></baidu-pan-auth>
                   <v-checkbox
                     small
                     hide-details

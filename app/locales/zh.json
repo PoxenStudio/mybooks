@@ -1096,6 +1096,7 @@
     "netdisk_provider": "网盘类型",
     "netdisk_provider_tips": "当前仅支持百度网盘。",
     "baidu_pan_auth_open_tip": "已打开百度授权页，完成授权后请复制绑定码并粘贴回来。",
+    "baidu_pan_need_bookbarn": "网盘授权需要通过书栈服务中转，请先在「书栈」中启用书栈服务并获取有效的 Token，保存设置后再授权。",
     "baidu_pan_auth_failed": "发起授权失败，请稍后重试",
     "baidu_pan_bind_success": "授权绑定成功",
     "baidu_pan_bind_failed": "绑定失败，请检查绑定码是否有效",
