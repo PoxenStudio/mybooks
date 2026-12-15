@@ -86,6 +86,8 @@ python3 -m pytest tests/test_epub_extension_builder.py tests/test_epub_variant_s
 - `c9efbfc7 docs(epub): record G2 review fixes`
 - `1174fdcd feat(epub): deliver in-place revision chain`
 - `0f81b6f0 fix(epub): address G2 round 2 review findings`
+- `bc21833b docs(epub): record G2 round 2 fixes`
+- `475274fa fix(epub): anonymize notes and harden rollback verification`
 
 ## G2 第 1 轮修复（2026-12-15）
 
@@ -128,7 +130,7 @@ python3 webserver/test/epub_variants/run_sample.py
 - 修订日志与备份的清理目前只在成功覆盖后按数量裁剪；删书级联仍未接入 `cascade_delete_book_data`。
 - `EPUB_VARIANT_ENABLED` / `EPUB_REVISION_ENABLED` 默认关闭，部署后需显式开启才能使用管理接口与清理器。
 - `needs_confirm` 等待确认期间后台任务停在 99%，`BackgroundService` 无独立「待确认」状态，只在 `progress_data.stage` 区分。
-- `include.profiles=false` 时协议要求评论与漂流瓶必须有作者档案，当前返回 `params.profiles_required`，管理端需同时关闭评论与漂流瓶。
+- `include.profiles=false` 与评论/漂流瓶互斥（返回 `params.profiles_required`），管理端需同时关闭这两项；批注与章末脚注已匿名。
 - `span.mbk-rev` 目前只做文本级包裹；若后续在修订后的书上再叠加批注，需要保证「外层批注、内层修订」的嵌套顺序。
 
 ## G2 第 2 轮修复（R2，2026-12-15）
@@ -158,3 +160,27 @@ python3 webserver/test/epub_variants/run_sample.py
 ```
 
 新增用例：`test_include_profiles_false_hides_profiles_and_author`、`test_include_profiles_false_rejects_social_authors`、`test_output_writes_dcterms_modified`（含 `mybooks:source-modified`）、`test_cancel_clears_pending_and_marks_canceled`、`test_check_control_rejects_cancel_and_timeout`、`test_discard_finishes_background_task`、`test_executor_respects_concurrency_config`、`test_apply_rejects_too_many_rules`；修订用例断言 `mbk-rev--id-rv-0001/0002`。
+
+## G2 第 3 轮修复（R3，2026-12-15）
+
+| 编号 | 处理 | 落点 |
+| --- | --- | --- |
+| R3-01 | 已修复：`include.profiles=false` 时批注渲染器只收到空昵称映射，章末 `mbk-note` 只保留日期与留言，不再泄漏真实昵称；用例断言章节不含真实昵称且脚注文本仍在 | `builder.py` `profile_names`、`tests/test_epub_extension_builder.py` |
+| R3-02 | 已补用例：`prepare` 从 Calibre `last_modified` 取 `sourceModified`，并在 `sourceStamp` 一致时复用记录哈希 | `tests/test_epub_variant_service.py` `test_prepare_passes_source_modified_and_reuses_stamp` |
+| R3-03 | 已修复：`discard` 结束后台任务时带上 `bookId` 与标题，避免出现「《》派生版」 | `epub_variant_service.py` `discard` |
+| R3-04 | 已修复：回滚后若无法解析产物路径或文件缺失，直接抛 `revision.verify_failed`，不再跳过校验写 `rolled_back` | `epub_revision_service.py` `_rollback_locked` |
+| R3-05 | 已修复：执行器并发用例结束前 `shutdown`，避免测试间共享 1 worker 执行器 | `tests/test_epub_variant_service.py` |
+| R3-06 | 已同步：方案 §3.5.1 写明 `include.profiles` 与评论/漂流瓶互斥、脚注匿名；本文件同步该语义 | 方案 v0.6、04-impl |
+
+### 验证（R3 修复后）
+
+```bash
+python3 -m pytest tests/test_epub_extension_builder.py tests/test_epub_variant_service.py tests/test_epub_revision_service.py tests/test_guest_download_quota.py -q
+# 61 passed
+python3 -m pytest tests/test_epub_extension_builder.py tests/test_epub_variant_service.py tests/test_epub_revision_service.py tests/test_guest_download_quota.py tests/test_lite_download_chunk.py tests/test_download_sign.py -q
+# 67 passed
+python3 webserver/test/epub_variants/run_sample.py
+# 输出 sample-variant.epub：annotations=6 bottles=2 reviews=2 unlocated=1，ZIP 校验通过
+```
+
+实测 `include.profiles=false` 产物：`social.profiles=[]`、批注无 `author`、章节不含真实昵称，脚注 meta 为 `2026-11-20`。
