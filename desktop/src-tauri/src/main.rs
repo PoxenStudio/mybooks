@@ -622,6 +622,7 @@ fn open_reader_window(app: &AppHandle, url: Url) {
     .inner_size(1180.0, 860.0)
     .min_inner_size(720.0, 560.0)
     .center()
+    .initialization_script_for_all_frames(READER_INIT_SCRIPT)
     .on_new_window(move |url, _features| {
         let host = url.host_str().unwrap_or("").to_ascii_lowercase();
         let internal = host == "127.0.0.1" || host == "localhost" || url.scheme() == "tauri";
@@ -1108,6 +1109,12 @@ fn quit_app_command(app: AppHandle) {
 /// 注入到 mybooks 页面：target="_blank" 链接 + 桌面导航工具条。
 /// 脚本源文件独立放在 `desktop/src/desktop-init.js`，便于浏览器侧单测。
 const PAGE_INIT_SCRIPT: &str = include_str!("../../src/desktop-init.js");
+
+/// 注入到阅读器窗口的所有 frame：F11 / Alt+Enter 切换全屏。静态导出的
+/// MyReader 是 web 构建，自身只保留了 Tauri 平台的全屏分支；这里用 HTML5
+/// Fullscreen（Windows 由 wry 同步成原生无边框窗口，macOS/Linux 交给系统
+/// WebView）。全 frame 注入是为了让焦点在 EPUB 正文 iframe 里时也能生效。
+const READER_INIT_SCRIPT: &str = include_str!("../../src/reader-init.js");
 
 
 fn main() {
