@@ -11,6 +11,8 @@
   结果会被调用方误标为 Google/Amazon；显式空集合 = 一个插件都不允许；
 - `_html4_parse` 必须返回 lxml 元素（opds.py:235-237 直接放进 Atom feed）。
 """
+import codecs
+import importlib.util
 import os
 import subprocess
 import sys
@@ -82,10 +84,12 @@ def test_search_best_survives_without_cached_cover_url(monkeypatch):
         from webserver.plugins.meta.calibre import api as meta_api
         from webserver.plugins.meta.calibre.plugin import CalibreMetaPlugin
     except ModuleNotFoundError as exc:
-        # 仅「环境确实没有 webserver」时 skip；其它导入异常必须让测试失败。
-        if (exc.name or "").split(".")[0] != "webserver":
-            raise
-        pytest.skip("webserver 不可导入: %s" % exc)
+        # 仅顶层 webserver 包不存在时 skip；webserver 内部模块缺失必须失败。
+        missing_top = exc.name == "webserver"
+        missing_pkg = importlib.util.find_spec("webserver") is None
+        if missing_top or missing_pkg:
+            pytest.skip("webserver 不可导入: %s" % exc)
+        raise
 
     def fake_identify(cls, **kwargs):
         return [Metadata("到灯塔去", ["Unknown"])]
@@ -235,10 +239,33 @@ def test_html4_parse_returns_lxml_element():
     assert etree.tostring(root).startswith(b"<div")
     assert "x" in root.text_content()
     assert isinstance(_html4_parse("<div>t</div>"), etree._Element)
-    # bytes 直接交给 lxml 嗅探编码（不再 UTF-8/replace 丢字）
+    # 无编码声明的 UTF-8 bytes 回退 UTF-8/replace（lxml 默认按 Latin-1）
+    assert _html4_parse('<div>中文</div>'.encode("utf-8")).text_content() == "中文"
+    # mybooks opds.py 的真实形态：etree.tostring(..., encoding="utf-8")
+    opds_bytes = etree.tostring(
+        etree.fromstring('<div><p>中文</p></div>'.encode("utf-8")),
+        encoding="utf-8")
+    assert _html4_parse(opds_bytes).text_content() == "中文"
+    # 带 meta charset 声明的 GBK：交给 lxml 按声明解码
     gbk = ('<html><head><meta charset="gbk"></head><body>'
            '<div>中文</div></body></html>').encode("gbk")
     assert "中文" in _html4_parse(gbk).text_content()
+    # http-equiv Content-Type 声明
+    gbk_http = ('<html><head><meta http-equiv="Content-Type" '
+                'content="text/html; charset=gbk"></head><body>'
+                '<div>中文</div></body></html>').encode("gbk")
+    assert "中文" in _html4_parse(gbk_http).text_content()
+    # XML 声明：按声明编码解码成 str 后解析
+    gbk_xml = ('<?xml version="1.0" encoding="gbk"?>'
+               '<div>中文</div>').encode("gbk")
+    assert "中文" in _html4_parse(gbk_xml).text_content()
+    # UTF-8 BOM 声明
+    bom_utf8 = codecs.BOM_UTF8 + '<div>中文</div>'.encode("utf-8")
+    assert "中文" in _html4_parse(bom_utf8).text_content()
+    # str 带 encoding 声明：lxml 拒收，去掉声明后按已解码文本解析
+    assert _html4_parse(
+        '<?xml version="1.0" encoding="gbk"?><div>中文</div>'
+    ).text_content() == "中文"
     # 空/纯空白是有意偏离：真 7.6 抛 ParserError("Document is empty")，
     # shim 返回空 <div> 保持 opds 的 append 语义。
     for empty in ("", "   ", b""):
