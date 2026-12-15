@@ -65,14 +65,31 @@ def urlquote(s):
     return _urlquote(s)
 
 
+def _calibre_bin_dir(value):
+    """规范 calibre bin 参数：相对路径转绝对；指向可执行文件时取所在目录。
+
+    `calibre_exe(dir, name)` 与 `_start_server` 只接受目录；shim 的调用方
+    偶尔会把 `.../calibre-server.exe` 传给 explicit/SHIM_CALIBRE_BIN。
+    """
+    path = os.path.abspath(value)
+    if os.path.isdir(path):
+        return path
+    if os.path.isfile(path):
+        return os.path.dirname(path)
+    # 不存在但带扩展名（如指向尚未挂载的 calibre-server.exe）也按文件处理
+    if os.path.splitext(os.path.basename(path))[1]:
+        return os.path.dirname(path)
+    return path
+
+
 def find_calibre_bin(explicit=None):
     if explicit:
-        return explicit
+        return _calibre_bin_dir(explicit)
     env = os.environ.get("SHIM_CALIBRE_BIN")
     if env and (os.path.isdir(env) or os.path.isfile(env)):
         # 相对路径必须转绝对：_start_server 会校验 os.path.isabs(exe)，
         # 相对 bin 目录会被丢弃后再去 shutil.which（P2-5）。
-        return os.path.abspath(env)
+        return _calibre_bin_dir(env)
     candidates = [
         r"C:\Program Files\Calibre2",
         "/Applications/calibre.app/Contents/MacOS",
@@ -89,9 +106,12 @@ def find_calibre_bin(explicit=None):
 
 
 def calibre_exe(bin_dir, name):
+    # 兼容直接传可执行文件路径：取所在目录再拼 name，保证找到 sibling 工具
+    if bin_dir and os.path.isfile(bin_dir):
+        bin_dir = os.path.dirname(bin_dir)
     for suffix in (".exe", ""):
         exe = os.path.join(bin_dir, name + suffix)
-        if os.path.exists(exe):
+        if os.path.isfile(exe):
             return exe
     return name
 
@@ -665,6 +685,7 @@ class Channel:
                 self._kill_stale_server()
             # 端口上已有 server（例：上个测试进程的残留/外部启动）→ 校验书库后复用
             foreign_confirmed = False
+            foreign_lm = None
             try:
                 st, data = self.http_raw("/ajax/library-info", timeout=2)
                 if st == 200:
@@ -689,45 +710,78 @@ class Channel:
                                 or str(name).lower() == base.lower().replace(" ", "_")):
                             mine = name
                             break
-                    if mine is not None and self._same_library(mine):
+                    same_library = False
+                    if mine is not None:
+                        try:
+                            same_library = bool(self._same_library(mine))
+                        except Exception:
+                            same_library = False
+                    if mine is not None and same_library:
                         self.lib_name = mine
                         self._proc = None
                         self._external = True
-                        self.bridge_available = self._probe_bridge()
-                        if not self.bridge_available:
+                        bridge_state = self._probe_bridge_compat(timeout=10)
+                        if bridge_state is None:
+                            # 连接异常/超时：保持 None，后续可再探测（不永久禁用）
+                            self.bridge_available = None
+                            self.bridge_version = 0
+                        else:
+                            self.bridge_available = bool(bridge_state)
+                        if self.bridge_available is False:
                             sys.stderr.write(
                                 "[shim] 复用的外部 calibre-server 未加载 mybooks "
                                 "bridge 插件：书库命名保持 stock，回收站恢复/"
                                 "永久删除/prefs 写入不可用\n")
                         return True
-                    # library_map 明确不含本书库 → 确认是其它书库的 server
-                    foreign_confirmed = bool(lm) and mine is None
-                    # 端口被其它书库/不同库占用：钉死端口则报错，否则换端口重试
-                    if os.environ.get("SHIM_SERVER_PORT"):
-                        raise ChannelError(
-                            "端口 %d 上已有其它书库的 calibre-server（%r），"
-                            "拒绝复用以免读写错库" % (self.port, lm))
-                    self.port = self._pick_port()
-                    self.base_url = "http://127.0.0.1:%d" % self.port
+                    # library-info 成功且 library_map 非空、但复用校验未通过
+                    # （mine is None，或同名 basename 但 _same_library 为
+                    # False/瞬时失败）→ 端口上的 server 已确认不是本书库
+                    # （P1-1a）。不能只认 mine is None。
+                    foreign_confirmed = bool(lm)
+                    foreign_lm = lm if foreign_confirmed else None
             except ChannelError:
                 raise
             except Exception:
                 pass
             if alive_port is not None:
                 # 恢复路径 spawn 前二次确认：原端口仍可连就绝不回收（可能是
-                # 外部 server 或 library-info 校验暂态失败）；只有确认是别的
-                # 书库或端口已不可连才回收孤儿（不改全局 orphan 回收语义，
-                # P1-1d）。归属不确定时直接拒绝 spawn，避免误杀存活的外部
-                # server（也避免递归 conflict 重试走回收把旧端口 server 杀掉）。
+                # 外部 server 或 library-info 校验暂态失败）；只有端口已不可连
+                # 才回收孤儿（不改全局 orphan 回收语义，P1-1d）。归属不确定时
+                # 在换端口之前直接拒绝 spawn（保持 self.port 不变），避免误杀
+                # 存活的外部 server，也避免再次调用走新端口死端口分支回收旧
+                # 进程（P1-1b/1c）。
                 if self._server_port_alive(port=alive_port):
                     if not foreign_confirmed:
                         raise ChannelError(
                             "端口 %d 上仍有存活的 calibre-server 但无法确认"
                             "书库归属，拒绝回收/启动新 server 以免误杀"
                             % alive_port)
-                    self._kill_stale_server()
+                    # 已确认是其它库的 server：换端口继续，绝不 kill 旧进程
+                    # （全局单实例冲突让 spawn 自己报错暴露）。
+                    if os.environ.get("SHIM_SERVER_PORT"):
+                        raise ChannelError(
+                            "端口 %d 上已有其它书库的 calibre-server（%r），"
+                            "拒绝复用以免读写错库" % (alive_port, foreign_lm))
+                    self.port = self._pick_port()
+                    self.base_url = "http://127.0.0.1:%d" % self.port
                 else:
+                    # 旧端口已不可连：回收孤儿
                     self._kill_stale_server()
+                    if foreign_confirmed:
+                        if os.environ.get("SHIM_SERVER_PORT"):
+                            raise ChannelError(
+                                "端口 %d 上已有其它书库的 calibre-server（%r），"
+                                "拒绝复用以免读写错库" % (alive_port, foreign_lm))
+                        self.port = self._pick_port()
+                        self.base_url = "http://127.0.0.1:%d" % self.port
+            elif foreign_confirmed:
+                # 首次端口探测未活、但 library-info 命中了其它书库（竞态）
+                if os.environ.get("SHIM_SERVER_PORT"):
+                    raise ChannelError(
+                        "端口 %d 上已有其它书库的 calibre-server（%r），"
+                        "拒绝复用以免读写错库" % (self.port, foreign_lm))
+                self.port = self._pick_port()
+                self.base_url = "http://127.0.0.1:%d" % self.port
             self._external = False
             # server 侧 bridge 插件（路径命名 + /cdb 命令）必须在 spawn 前注册
             bridge_path = ensure_bridge_plugin()
@@ -880,18 +934,20 @@ class Channel:
                 return False
         return True
 
-    def _probe_bridge(self):
-        """探测外部 server 的 bridge；记录协议版本（P2-8）。
+    def _probe_bridge_state(self, timeout=10):
+        """探测 server 侧 bridge，返回 True/False/None（P1-2）。
 
-        v1 只有写命令没有 composite_values；只判 truthy 会把 v1 当可用，导致
-        composite RPC 404 被吞成空分类。bridge_version < 2 时 composite_values
-        直接返回 {}（其它 bridge 命令仍可用）。
+        True=有 bridge（已记录协议版本）；False=明确无 bridge（HTTP 404/400、
+        响应缺少 bridge_version 等）；None=连接异常/超时等未知状态——不能
+        据此永久禁用 bridge，调用方应保持 None 以便后续重试。
         """
         try:
             # ping 是只读命令：走 cdb_read_cmd（不占 write_lock——探测可能在
             # 持 _lock 时发生，写队列会造成 ABBA，M4 同理）
-            ans = self.cdb_read_cmd("mybooks_ping", [], timeout=10)
-        except Exception:
+            ans = self.cdb_read_cmd("mybooks_ping", [], timeout=timeout)
+        except Exception as e:
+            if Channel._comp_connection_error(e):
+                return None
             self.bridge_version = 0
             return False
         if not isinstance(ans, dict) or not ans.get("bridge_version"):
@@ -902,6 +958,47 @@ class Channel:
         except (TypeError, ValueError):
             self.bridge_version = 0
         return True
+
+    def _probe_bridge(self):
+        """探测外部 server 的 bridge；记录协议版本（P2-8）。
+
+        v1 只有写命令没有 composite_values；只判 truthy 会把 v1 当可用，导致
+        composite RPC 404 被吞成空分类。bridge_version < 2 时 composite_values
+        直接返回 {}（其它 bridge 命令仍可用）。
+
+        保留 bool 语义供旧调用：未知状态（None）按 False 处理；需要区分
+        未知/明确无 bridge 的调用方用 `_probe_bridge_state`。
+        """
+        return self._probe_bridge_state() is True
+
+    def _probe_bridge_compat(self, timeout=10):
+        """探测 bridge 并保留 None（未知）语义，兼容覆盖 `_probe_bridge` 的
+        子类/测试替身（P1-2）。
+
+        标准实现走 `_probe_bridge_state`（True/False/None）；若实例
+        monkeypatch 或子类/测试替身覆盖了 `_probe_bridge`，沿用其返回值
+        （None 透传，其余转 bool）。
+        """
+        inst_override = "_probe_bridge" in (getattr(self, "__dict__", None) or {})
+        cls_probe = getattr(type(self), "_probe_bridge", None)
+        if inst_override or cls_probe is not _DEFAULT_PROBE_BRIDGE:
+            probe = getattr(self, "_probe_bridge", None)
+            if probe is not None:
+                try:
+                    val = probe()
+                except Exception:
+                    return None
+                if val is None:
+                    return None
+                return bool(val)
+        probe_state = getattr(self, "_probe_bridge_state", None)
+        if probe_state is None:
+            return None
+        try:
+            return probe_state(timeout=timeout)
+        except TypeError:
+            # 兼容不接受 timeout 参数的无参测试替身
+            return probe_state()
 
     def _write_server_pid(self, pid):
         with _LIVE_SERVER_LOCK:
@@ -1288,7 +1385,11 @@ class Channel:
                         _busy_retries - 1, _busy_deadline)
             raise ChannelError(
                 "写端点 HTTP %s %s: %s" % (e.code, path, text[:600]))
-        except urllib.error.URLError as e:
+        except (urllib.error.URLError, ConnectionError, TimeoutError,
+                http.client.HTTPException, OSError) as e:
+            # 请求发出后 socket 断开/超时可能抛原始 ConnectionError/
+            # TimeoutError/RemoteDisconnected（http.client.HTTPException），
+            # 不只 URLError：统一触发外部恢复 + ChannelError 包装（P1-3）。
             # 复用到的外部 server 可能已退出：只有端口确实不可连才清
             # _external 后自启重试；端口仍可连则保持 external，只重探
             # bridge，绝不 kill 存活的外部 server（P1-1）。
@@ -1507,7 +1608,7 @@ class Channel:
     def is_server_running(self):
         if getattr(self, "_external", False):
             if self.bridge_available is None:
-                self.bridge_available = self._probe_bridge()
+                self.bridge_available = self._probe_bridge_compat()
             return True
         proc = getattr(self, "_proc", None)
         return bool(proc is not None and proc.poll() is None)
@@ -1571,7 +1672,7 @@ class Channel:
         if getattr(self, "bridge_available", None) is False:
             return False
         if getattr(self, "_external", False) and self.bridge_available is None:
-            self.bridge_available = self._probe_bridge()
+            self.bridge_available = self._probe_bridge_compat()
         return int(getattr(self, "bridge_version", 0) or 0) >= 2
 
     def _comp_log_failure(self, exc, expected, key):
@@ -1629,8 +1730,9 @@ class Channel:
         预热/重试启动）；False=保持 external（端口仍可连或非连接异常）。
 
         流程：先轻量探端口（TCP connect）。端口仍可连 → 保持 _external，
-        只在 _lock 下复位 bridge_available/bridge_version 并重探一次
-        bridge，不 spawn/kill；端口不可连 → 持 _lock 二次确认后清状态。
+        复位 bridge 状态后在**锁外**用短超时重探一次 bridge（连接异常/
+        超时时保持 None 以便后续重试，不永久禁用），不 spawn/kill；端口
+        不可连 → 持 _lock 二次确认后清状态。
         """
         if not getattr(self, "_external", False):
             return False
@@ -1642,13 +1744,42 @@ class Channel:
         with lock:
             if not getattr(self, "_external", False):
                 return False
-            # 持 _lock 内完成探测+状态变更，避免与 start/stop 并发交错
-            if self._server_port_alive():
-                # 端口仍可连：server 还活着，只复位并重探一次 bridge，
-                # 不 spawn/kill（P1-1b）
+        if self._server_port_alive():
+            with lock:
+                if not getattr(self, "_external", False):
+                    return False
                 self.bridge_available = None
                 self.bridge_version = 0
-                self.bridge_available = self._probe_bridge()
+            # 锁外做 HTTP 探测（短超时 3s），不持 _lock 阻塞 start/stop
+            probe_compat = getattr(self, "_probe_bridge_compat", None)
+            if probe_compat is not None:
+                state = probe_compat(timeout=3)
+            else:
+                # 兼容仅实现 `_probe_bridge` 的测试替身/裸对象
+                probe = getattr(self, "_probe_bridge", None)
+                if probe is None:
+                    state = None
+                else:
+                    try:
+                        state = probe()
+                    except Exception:
+                        state = None
+                    if state is not None:
+                        state = bool(state)
+            with lock:
+                if not getattr(self, "_external", False):
+                    return False
+                if state is None:
+                    # 未知（连接异常/超时）：保持 None，后续可再探测
+                    self.bridge_available = None
+                    self.bridge_version = 0
+                else:
+                    self.bridge_available = bool(state)
+                    if state is False:
+                        self.bridge_version = 0
+            return False
+        with lock:
+            if not getattr(self, "_external", False):
                 return False
             # 端口不可连：才清 external 状态交由调用方预热/重启
             self._external = False
@@ -2547,6 +2678,8 @@ class Channel:
 
 
 _singletons = {}
+# 保存原始 `_probe_bridge` 引用，供 `_probe_bridge_compat` 识别测试 monkeypatch
+_DEFAULT_PROBE_BRIDGE = Channel._probe_bridge
 _singleton_lock = threading.Lock()
 
 
