@@ -9,7 +9,7 @@ from PIL import Image
 from webserver.epub_extension.builder import EpubExtensionBuilder
 from webserver.epub_extension.epub import EpubArchive
 from webserver.epub_extension.errors import PayloadError, PreflightError
-from webserver.epub_extension.models import BuildOptions
+from webserver.epub_extension.models import BuildOptions, ExtensionBuildInput
 from webserver.epub_extension.xhtml import TextIndex, XhtmlDocument
 
 REAL_BOOK = (
@@ -140,7 +140,7 @@ def build(tmp_path: Path, payload: dict | None = None, *, epub3: bool = False):
         source_title="示例书籍",
         avatars={"avatar-2": avatar_bytes()},
     )
-    result = EpubExtensionBuilder().build(source, output, payload, options)
+    result = EpubExtensionBuilder().build(ExtensionBuildInput(source, output, payload, options))
     return source, output, result, href
 
 
@@ -207,13 +207,13 @@ def test_fingerprint_stable_across_rebuilds(tmp_path):
     href, quote = make_epub(source)
     payload = base_payload(href, quote)
     options = BuildOptions(book_id=7, source_sha256="abc", created_at="2026-12-15T00:00:00+00:00")
-    first = EpubExtensionBuilder().build(source, tmp_path / "one.epub", payload, options)
-    second = EpubExtensionBuilder().build(source, tmp_path / "two.epub", payload, options)
+    first = EpubExtensionBuilder().build(ExtensionBuildInput(source, tmp_path / "one.epub", payload, options))
+    second = EpubExtensionBuilder().build(ExtensionBuildInput(source, tmp_path / "two.epub", payload, options))
     assert first.input_fingerprint == second.input_fingerprint
     assert first.variant_id == second.variant_id
     changed = json.loads(json.dumps(payload))
     changed["bottles"][1]["message"] = "另一条留言"
-    third = EpubExtensionBuilder().build(source, tmp_path / "three.epub", changed, options)
+    third = EpubExtensionBuilder().build(ExtensionBuildInput(source, tmp_path / "three.epub", changed, options))
     assert third.variant_id != first.variant_id
 
 
@@ -222,7 +222,7 @@ def test_missing_quote_becomes_unlocated(tmp_path):
     href, _quote = make_epub(source)
     payload = base_payload(href, "不会出现在书里的句子")
     output = tmp_path / "variant.epub"
-    result = EpubExtensionBuilder().build(source, output, payload, BuildOptions(book_id=1))
+    result = EpubExtensionBuilder().build(ExtensionBuildInput(source, output, payload, BuildOptions(book_id=1)))
     assert result.stats.unlocated == 1
     with zipfile.ZipFile(output) as zf:
         chapter = zf.read(href).decode("utf-8")
@@ -237,7 +237,7 @@ def test_bottle_requires_consent(tmp_path):
     payload = base_payload(href, quote)
     payload["bottles"][0]["addressConsent"] = False
     with pytest.raises(PayloadError) as exc:
-        EpubExtensionBuilder().build(source, tmp_path / "x.epub", payload, BuildOptions())
+        EpubExtensionBuilder().build(ExtensionBuildInput(source, tmp_path / "x.epub", payload, BuildOptions()))
     assert exc.value.code == "bottle.consent_required"
 
 
@@ -247,8 +247,73 @@ def test_signed_epub_rejected(tmp_path):
     with zipfile.ZipFile(source, "a") as zf:
         zf.writestr("META-INF/signatures.xml", "<signatures/>")
     with pytest.raises(PreflightError) as exc:
-        EpubExtensionBuilder().build(source, tmp_path / "x.epub", {}, BuildOptions())
+        EpubExtensionBuilder().build(ExtensionBuildInput(source, tmp_path / "x.epub", {}, BuildOptions()))
     assert exc.value.code == "epub.signed"
+
+
+def _rewrite_epub(source: Path, target: Path, extra: dict[str, bytes]) -> None:
+    with zipfile.ZipFile(source) as zf:
+        files = {name: zf.read(name) for name in zf.namelist()}
+    files.update(extra)
+    with zipfile.ZipFile(target, "w") as zf:
+        zf.writestr(zipfile.ZipInfo("mimetype"), files.pop("mimetype"), compress_type=zipfile.ZIP_STORED)
+        for name, data in files.items():
+            zf.writestr(name, data, compress_type=zipfile.ZIP_DEFLATED)
+
+
+def test_fixed_layout_rejected(tmp_path):
+    source = tmp_path / "source.epub"
+    make_epub(source)
+    opf = '''<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:identifier id="uid">urn:test:epub</dc:identifier>
+    <dc:title>固定版式</dc:title>
+    <meta property="rendition:layout">pre-paginated</meta>
+  </metadata>
+  <manifest><item id="ch1" href="Text/ch1.xhtml" media-type="application/xhtml+xml"/></manifest>
+  <spine><itemref idref="ch1"/></spine>
+</package>'''
+    fixed = tmp_path / "fixed.epub"
+    _rewrite_epub(source, fixed, {"OEBPS/content.opf": opf.encode()})
+    with pytest.raises(PreflightError) as exc:
+        EpubExtensionBuilder().build(ExtensionBuildInput(fixed, tmp_path / "x.epub", {}, BuildOptions()))
+    assert exc.value.code == "epub.fixed_layout"
+
+
+def test_encrypted_content_rejected(tmp_path):
+    source = tmp_path / "source.epub"
+    make_epub(source)
+    encryption = b'''<?xml version="1.0"?>
+<encryption xmlns="urn:oasis:names:tc:opendocument:xmlns:container"
+  xmlns:enc="http://www.w3.org/2001/04/xmlenc#">
+  <enc:EncryptedData>
+    <enc:EncryptionMethod Algorithm="http://www.w3.org/2001/04/xmlenc#aes128-cbc"/>
+  </enc:EncryptedData>
+</encryption>'''
+    encrypted = tmp_path / "encrypted.epub"
+    _rewrite_epub(source, encrypted, {"META-INF/encryption.xml": encryption})
+    with pytest.raises(PreflightError) as exc:
+        EpubExtensionBuilder().build(ExtensionBuildInput(encrypted, tmp_path / "x.epub", {}, BuildOptions()))
+    assert exc.value.code == "epub.encrypted"
+
+
+def test_payload_accepts_json_text(tmp_path):
+    source = tmp_path / "source.epub"
+    href, quote = make_epub(source)
+    payload = json.dumps(base_payload(href, quote), ensure_ascii=False)
+    result = EpubExtensionBuilder().build(
+        ExtensionBuildInput(source, tmp_path / "text.epub", payload, BuildOptions(book_id=8502))
+    )
+    assert result.stats.annotations == 1
+    assert (tmp_path / "text.epub").is_file()
+
+
+def test_output_writes_dcterms_modified(tmp_path):
+    _source, output, _result, _href = build(tmp_path)
+    with zipfile.ZipFile(output) as zf:
+        opf = zf.read("OEBPS/content.opf").decode("utf-8")
+    assert "dcterms:modified" in opf
 
 
 @pytest.mark.skipif(not REAL_BOOK.exists(), reason="仓库内真实 EPUB 不存在")
@@ -269,10 +334,12 @@ def test_real_book_end_to_end(tmp_path):
     payload = base_payload(href, quote)
     output = tmp_path / "real-variant.epub"
     result = EpubExtensionBuilder().build(
-        REAL_BOOK,
-        output,
-        payload,
-        BuildOptions(book_id=10, source_title="老人与海", source_hash="cloud-10-epub"),
+        ExtensionBuildInput(
+            REAL_BOOK,
+            output,
+            payload,
+            BuildOptions(book_id=10, source_title="老人与海", source_hash="cloud-10-epub"),
+        )
     )
     assert result.stats.annotations == 1
     assert result.stats.unlocated == 0

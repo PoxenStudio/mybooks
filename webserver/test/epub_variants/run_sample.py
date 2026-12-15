@@ -11,7 +11,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from webserver.epub_extension.builder import EpubExtensionBuilder
-from webserver.epub_extension.models import BuildOptions
+from webserver.epub_extension.models import BuildOptions, ExtensionBuildInput
 
 
 def parse_args() -> argparse.Namespace:
@@ -89,16 +89,18 @@ def main() -> int:
 
     payload = json.loads(payload_path.read_text(encoding="utf-8"))
     result = EpubExtensionBuilder().build(
-        source,
-        output,
-        payload,
-        BuildOptions(
-            book_id=args.book_id,
-            source_title=source.stem,
-            source_hash=f"cloud-{args.book_id}-epub",
-            label=args.label,
-            description="webserver/test/epub_variants 本地合成测试",
-        ),
+        ExtensionBuildInput(
+            source,
+            output,
+            payload,
+            BuildOptions(
+                book_id=args.book_id,
+                source_title=source.stem,
+                source_hash=f"cloud-{args.book_id}-epub",
+                label=args.label,
+                description="webserver/test/epub_variants 本地合成测试",
+            ),
+        )
     )
     inspection = inspect_output(output)
     digest = hashlib.sha256(output.read_bytes()).hexdigest()

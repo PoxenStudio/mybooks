@@ -10,7 +10,7 @@ if str(ROOT) not in sys.path:
 
 from webserver.epub_extension.builder import EpubExtensionBuilder
 from webserver.epub_extension.epub import EpubArchive
-from webserver.epub_extension.models import BuildOptions
+from webserver.epub_extension.models import BuildOptions, ExtensionBuildInput
 from webserver.epub_extension.xhtml import TextIndex, XhtmlDocument
 
 
@@ -96,10 +96,12 @@ def main() -> int:
         ],
     }
     result = EpubExtensionBuilder().build(
-        source,
-        output,
-        payload,
-        BuildOptions(book_id=args.book_id, source_title=source.stem, label="本地测试共读版"),
+        ExtensionBuildInput(
+            source,
+            output,
+            payload,
+            BuildOptions(book_id=args.book_id, source_title=source.stem, label="本地测试共读版"),
+        )
     )
     with zipfile.ZipFile(output) as zf:
         bad = zf.testzip()

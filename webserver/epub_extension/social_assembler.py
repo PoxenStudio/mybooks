@@ -118,10 +118,10 @@ def json_bytes(data: dict) -> bytes:
     return json.dumps(data, ensure_ascii=False, separators=(",", ":"), sort_keys=False).encode("utf-8")
 
 
-def validate_social(social: dict) -> None:
+def validate_social(social: dict, max_bytes: int = 24 * 1024 * 1024) -> None:
     raw = json_bytes(social)
-    if len(raw) > 24 * 1024 * 1024:
-        raise PreflightError("social.too_large", "social.json 超过 24MB")
+    if len(raw) > max_bytes:
+        raise PreflightError("social.too_large", "social.json 超过体积上限")
     profile_ids = {item["id"] for item in social.get("profiles", [])}
     for collection in ("annotations", "bottles", "reviews"):
         for item in social.get(collection, []):

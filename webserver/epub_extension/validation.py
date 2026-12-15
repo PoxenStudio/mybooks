@@ -1,14 +1,41 @@
+import html
 import json
+import re
 import zipfile
+import xml.etree.ElementTree as ET
 
 from bs4 import BeautifulSoup
 
 from .errors import PreflightError
 from .social_assembler import validate_social
 
+XML_BUILTIN_ENTITIES = {"amp", "lt", "gt", "quot", "apos"}
+NAMED_ENTITY_RE = re.compile(r"&([a-zA-Z][a-zA-Z0-9]+);")
+DOCTYPE_RE = re.compile(r"<!DOCTYPE[^>]*>", re.IGNORECASE)
+
+
+def _xml_safe(data: bytes) -> bytes:
+    text = DOCTYPE_RE.sub("", data.decode("utf-8", "ignore"))
+
+    def replace(match: re.Match) -> str:
+        name = match.group(1)
+        if name in XML_BUILTIN_ENTITIES:
+            return match.group(0)
+        return html.unescape(match.group(0))
+
+    return NAMED_ENTITY_RE.sub(replace, text).encode("utf-8")
+
 
 class OutputValidator:
-    def validate(self, path, opf_path: str, expected_files: set[str]) -> dict:
+    def validate(
+        self,
+        path,
+        opf_path: str,
+        expected_files: set[str],
+        *,
+        max_social_bytes: int = 24 * 1024 * 1024,
+        strict_chapters: list[str] | None = None,
+    ) -> dict:
         try:
             with zipfile.ZipFile(path, "r") as zf:
                 bad = zf.testzip()
@@ -45,16 +72,17 @@ class OutputValidator:
                     if name.startswith("mybooks/") and name not in manifest_hrefs:
                         raise PreflightError("output.manifest", f"扩展资源未注册: {name}")
                 social = json.loads(zf.read("mybooks/social.json").decode("utf-8"))
-                validate_social(social)
+                validate_social(social, max_social_bytes)
                 for name in names:
                     if not name.lower().endswith((".xhtml", ".html", ".htm")):
                         continue
-                    if not name.startswith(("OEBPS/", "Text/", "chapter")) and "mybooks/" in name:
-                        continue
-                    soup = BeautifulSoup(zf.read(name), "html.parser")
+                    data = zf.read(name)
+                    soup = BeautifulSoup(data, "html.parser")
                     ids = [tag.get("id") for tag in soup.find_all(attrs={"id": True})]
                     if len(ids) != len(set(ids)):
                         raise PreflightError("output.duplicate_id", f"章节存在重复 id: {name}")
+                    if strict_chapters and name in strict_chapters:
+                        self._validate_xhtml(name, data)
                 return {
                     "entries": len(infos),
                     "socialBytes": len(zf.read("mybooks/social.json")),
@@ -66,3 +94,10 @@ class OutputValidator:
             raise PreflightError("output.missing_entry", str(exc)) from exc
         except (zipfile.BadZipFile, json.JSONDecodeError, UnicodeDecodeError) as exc:
             raise PreflightError("output.invalid", f"产物自检失败: {exc}") from exc
+
+    @staticmethod
+    def _validate_xhtml(name: str, data: bytes) -> None:
+        try:
+            ET.fromstring(_xml_safe(data))
+        except ET.ParseError as exc:
+            raise PreflightError("output.invalid_xhtml", f"{name} 不是合法 XHTML: {exc}") from exc

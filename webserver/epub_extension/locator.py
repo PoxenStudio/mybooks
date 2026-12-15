@@ -1,13 +1,16 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .models import Locator
 from .xhtml import TextIndex, TextRange, XhtmlDocument
 
 
 @dataclass
-class LocatedRange:
-    chapter_href: str
-    range: TextRange
+class LocateResult:
+    ranges: list[TextRange] = field(default_factory=list)
+    ambiguous: bool = False
+
+    def __bool__(self) -> bool:
+        return bool(self.ranges)
 
 
 class TextLocator:
@@ -17,22 +20,23 @@ class TextLocator:
         locator: Locator,
         *,
         all_occurrences: bool = False,
-    ) -> list[TextRange]:
+        weak_anchor: bool = False,
+    ) -> LocateResult:
         index = TextIndex(document)
         if locator.quote_text:
             ranges = index.find(
                 locator.quote_text,
                 locator.quote_prefix,
                 locator.quote_suffix,
-                all_occurrences=all_occurrences,
+                all_occurrences=all_occurrences or weak_anchor,
             )
             if ranges:
-                return ranges
+                return LocateResult(ranges if all_occurrences else ranges[:1], len(ranges) > 1)
         if locator.position is not None and 0 <= locator.position <= 1 and not locator.quote_text:
             total = len(index.text)
             point = int(total * locator.position)
-            return [TextRange(point, min(total, point + 1))] if total else []
-        return []
+            return LocateResult([TextRange(point, min(total, point + 1))] if total else [])
+        return LocateResult()
 
     def position(self, document: XhtmlDocument, range_: TextRange) -> float:
         return TextIndex(document).position_ratio(range_.start)

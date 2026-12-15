@@ -95,6 +95,8 @@ class Annotation:
     created_at: str = ""
     updated_at: str = ""
     global_match: bool = False
+    weak_anchor: bool = False
+    ambiguous: bool = False
     unlocated: bool = False
     chapter_href: str = ""
     fragments: int = 0
@@ -118,6 +120,10 @@ class Annotation:
             result["locator"] = locator
         if self.unlocated:
             result["unlocated"] = True
+        if self.weak_anchor:
+            result["weakAnchor"] = True
+        if self.ambiguous:
+            result["ambiguous"] = True
         if self.created_at:
             result["createdAt"] = self.created_at
         if self.updated_at:
@@ -198,6 +204,13 @@ class BuildOptions:
     max_annotations: int = 2000
     max_reviews: int = 50
     max_profiles: int = 1000
+    max_social_bytes: int = 24 * 1024 * 1024
+    max_source_bytes: int = 500 * 1024 * 1024
+    max_output_bytes: int = 600 * 1024 * 1024
+    max_entries: int = 20000
+    max_zip_ratio: int = 100
+    strip_signature: bool = False
+    unlocated_max_ratio: float = 0.2
     avatars: dict[str, bytes] = field(default_factory=dict)
     operator_id: int = 0
     progress_callback: Callable[[str, int, dict[str, Any]], None] | None = None
@@ -226,6 +239,14 @@ class BuildStats:
 
 
 @dataclass
+class ExtensionBuildInput:
+    source_path: Path | str = ""
+    output_path: Path | str = ""
+    payload: dict[str, Any] = field(default_factory=dict)
+    options: BuildOptions = field(default_factory=BuildOptions)
+
+
+@dataclass
 class BuildResult:
     output_path: Path
     variant_id: str
@@ -236,3 +257,5 @@ class BuildResult:
     issues: list[dict[str, Any]]
     dropped_issues: int = 0
     social: dict[str, Any] = field(default_factory=dict)
+    requires_confirm: bool = False
+    report: dict[str, Any] = field(default_factory=dict)
