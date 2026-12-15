@@ -18,9 +18,8 @@
 * 兼容 Calibre 书库，已有书籍、元数据和封面直接可用；也可以交给 [MyReader](https://github.com/PoxenStudio/MyReader)、KoReader、静读天下（OPDS）来读
 
 ## 视频演示
-<p align="center">
+
 https://github.com/user-attachments/assets/70d50bce-e184-463b-b159-8ecd95c7359c
-</p>
 
 高清视频在 B 站：[MyBooks-强大自由的个人电子书库](https://www.bilibili.com/video/BV1AdUFz1EKN)。
 
