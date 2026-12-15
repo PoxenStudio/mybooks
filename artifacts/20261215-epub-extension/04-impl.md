@@ -81,6 +81,11 @@ python3 -m pytest tests/test_epub_extension_builder.py tests/test_epub_variant_s
 - `5abcccbda fix(epub): isolate background task database session`
 - `9806cadf test(epub): add local variant smoke script`
 - `9aad7325 test(epub): add self-contained variant sample runner`
+- `d473b8e3 refactor(epub): split packaging and extend build contract`
+- `2a224b0d fix(epub): enforce variant lifecycle, idempotency and http contract`
+- `c9efbfc7 docs(epub): record G2 review fixes`
+- `1174fdcd feat(epub): deliver in-place revision chain`
+- `0f81b6f0 fix(epub): address G2 round 2 review findings`
 
 ## G2 第 1 轮修复（2026-12-15）
 
@@ -102,7 +107,7 @@ python3 -m pytest tests/test_epub_extension_builder.py tests/test_epub_variant_s
 | G2-12 | 已修复：新增 `package.py` 承担 OPF 注册与打包；`build(ExtensionBuildInput)` 收敛入口；回写 `dcterms:modified`；`BuildResult` 补 `requires_confirm`/`report` | `epub_extension/package.py`、`models.py`、`builder.py` |
 | G2-13 | 已交付最小闭环：`revisions.py` 规则解析/字面量与整词替换、`revision_builder.py` 预检/改写/`dcterms:modified`/结构自检、`epub_revision_service.py` 备份、Calibre 覆盖后哈希校验、回滚、日志、后台执行、按书互斥、超时与启动对账、`handlers/epub_revision.py` 四个接口 + 审计 | `epub_extension/revisions.py`、`revision_builder.py`、`services/epub_revision_service.py`、`handlers/epub_revision.py`、`main.py`、`settings.py`、`background_service.py` |
 | G2-14 | 部分修复：`ParserSet.parse` 接受 JSON `str`/`bytes`；`MIN_ANCHOR_CHARS=4` 标 `weak_anchor`，多处命中标 `ambiguous`；未拆 `LocatorParser`/`RevisionParser` 独立类 | `parsers.py`、`locator.py`、`models.py` |
-| G2-15 | 未改文档：实现保持 `merged/queuePosition` 合并排队与 `collect/preflight/render/social/pack/validate` 阶段名；`background_service.update_task` 白名单未加入 `epub_variant`（避免多书互相覆盖） | `epub_variant_service.py`、`background_service.py` |
+| G2-15 | 已关闭：架构师在 G2 第 2 轮把方案同步到 v0.6（合并排队、派生下载不占配额、阶段枚举、错误码、按书复用后台任务）；实现保持 `merged/queuePosition` 合并排队与现有阶段名 | 方案 v0.6、`epub_variant_service.py`、`background_service.py` |
 | G2-16 | 部分修复：在现有两个测试文件补充 A19 命中、清理活跃保护、启动对账、needs_confirm 确认/放弃、下载统计不扣配额、固定版式/加密/JSON 文本/`dcterms:modified` 用例；其余 A 编号仍按现有文件归并 | `tests/test_epub_extension_builder.py`、`tests/test_epub_variant_service.py` |
 
 ### 验证（G2 修复后）
@@ -120,9 +125,36 @@ python3 webserver/test/epub_variants/run_sample.py
 
 ### 剩余风险
 
-- G2-13 只交付最小闭环：未写 `span.mbk-rev` 标记，未实现 `EPUB_REVISION_KEEP_BACKUPS` 之外的历史浏览；回滚只支持最近一次可回滚日志。
 - 修订日志与备份的清理目前只在成功覆盖后按数量裁剪；删书级联仍未接入 `cascade_delete_book_data`。
 - `EPUB_VARIANT_ENABLED` / `EPUB_REVISION_ENABLED` 默认关闭，部署后需显式开启才能使用管理接口与清理器。
 - `needs_confirm` 等待确认期间后台任务停在 99%，`BackgroundService` 无独立「待确认」状态，只在 `progress_data.stage` 区分。
-- `include.profiles=false` 只清空显式档案；批注仍需最小作者信息才能生成 `social.json`，与方案「完全不写作者档案」存在差异。
-- 方案文档尚未同步合并排队语义、阶段枚举与无 DELETE，架构师复核前文档与实现仍会互相判错。
+- `include.profiles=false` 时协议要求评论与漂流瓶必须有作者档案，当前返回 `params.profiles_required`，管理端需同时关闭评论与漂流瓶。
+- `span.mbk-rev` 目前只做文本级包裹；若后续在修订后的书上再叠加批注，需要保证「外层批注、内层修订」的嵌套顺序。
+
+## G2 第 2 轮修复（R2，2026-12-15）
+
+| 编号 | 处理 | 落点 |
+| --- | --- | --- |
+| R2-01 | 已修复：`include.profiles=false` 时产物不写 `profiles`、批注去掉 `author`，统计 `profiles=0`；评论/漂流瓶需要作者档案时返回 `params.profiles_required` | `social_assembler.py` `assemble`、`models.py` `BuildOptions.include_profiles`、`epub_variant_service.py` 选项接线 |
+| R2-02 | 已修复：`source_modified` 从 Calibre `last_modified` 传入 `extension.json.book.sourceModified`；打包时把原 OPF `dcterms:modified` 原值写入 `mybooks:source-modified`（EPUB 3 用 `property`，EPUB 2 用 `name/content`） | `epub_variant_service.py` `prepare`/`_execute`、`builder.py`、`package.py` |
+| R2-03 | 已修复：修订命中按规则 id 包 `span.mbk-rev mbk-rev--id-<ruleId>`，非命中文本保持原节点，命中统计不变 | `revisions.py` `RevisionApplier._replace_node` |
+| R2-04 | 已修复：提交时先比 `sourceStamp`，一致复用 `variant.json.sourceSha256`，仅不一致才重算全书哈希 | `epub_variant_service.py` `prepare` |
+| R2-05 | 已修复：取消运行中任务时一并清空 `pending`，合并进来的请求不会在取消后继续执行 | `epub_variant_service.py` `cancel` |
+| R2-06 | 已修复：`discard` 结束对应 `BackgroundTask`（写 `variant.discarded` 失败态），不再停在 99% | `epub_variant_service.py` `discard` |
+| R2-07 | 已修复：删除派生下载分支中从未读取的 `_download_cache` 写入 | `handlers/book.py` `parse_url_path` |
+| R2-08 | 已修复：回滚覆盖后校验文件哈希与 `sourceSha256` 一致，不一致抛 `revision.verify_failed`，不写 `rolled_back` | `epub_revision_service.py` `_rollback_locked` |
+| R2-09 | 已修复：规则条数上限下沉到 `EpubRevisionService.submit/apply`，脚本与内部调用同样受限 | `epub_revision_service.py` `_parse_rules` |
+| R2-10 | 已修复：删除 `PackageWriter` 未使用的 `issues` 参数 | `package.py`、`builder.py` |
+| R2-11 | 已修复：补取消清 pending、取消/超时安全点、discard 结束后台任务、执行器并发上限、规则条数上限用例 | `tests/test_epub_variant_service.py`、`tests/test_epub_revision_service.py` |
+| R2-12 | 已修复：`derived_download` 在 `succeeded` 但产物文件缺失时返回空，详情与下载行为一致 | `epub_variant_service.py` `derived_download` |
+
+### 验证（R2 修复后）
+
+```bash
+python3 -m pytest tests/test_epub_extension_builder.py tests/test_epub_variant_service.py tests/test_epub_revision_service.py tests/test_guest_download_quota.py -q
+# 59 passed
+python3 webserver/test/epub_variants/run_sample.py
+# 输出 sample-variant.epub：annotations=6 bottles=2 reviews=2 unlocated=1，ZIP 校验通过
+```
+
+新增用例：`test_include_profiles_false_hides_profiles_and_author`、`test_include_profiles_false_rejects_social_authors`、`test_output_writes_dcterms_modified`（含 `mybooks:source-modified`）、`test_cancel_clears_pending_and_marks_canceled`、`test_check_control_rejects_cancel_and_timeout`、`test_discard_finishes_background_task`、`test_executor_respects_concurrency_config`、`test_apply_rejects_too_many_rules`；修订用例断言 `mbk-rev--id-rv-0001/0002`。
