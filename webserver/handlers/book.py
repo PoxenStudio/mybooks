@@ -478,24 +478,11 @@ class BookDetail(BaseHandler):
             if ai_module_on and can_read_ai_data and analysis and analysis.status == "completed"
             else ""
         )
-        from webserver.services.epub_variant_service import VariantStore
+        from webserver.services.epub_variant_service import EpubVariantService
 
-        variant_state = VariantStore().read_state(book_id)
-        formated_book["derivedDownload"] = None
-        if variant_state.get("status") == "succeeded":
-            formated_book["derivedDownload"] = {
-                key: variant_state.get(key)
-                for key in (
-                    "variantId",
-                    "label",
-                    "size",
-                    "sha256",
-                    "sourceSha256",
-                    "createdAt",
-                    "expiresAt",
-                    "downloadUrl",
-                )
-            }
+        formated_book["derivedDownload"] = EpubVariantService().derived_download(
+            book_id, book.get("fmt_epub") if isinstance(book, dict) else None
+        )
         if self.is_admin():
             mynexus_configured = False
             if ai_module_on and CONF.get("ENABLE_MYNEXUS") and CONF.get("MYNEXUS_URL") and CONF.get("MYNEXUS_TOKEN"):
@@ -2685,8 +2672,7 @@ class BookDownload(BaseHandler, web.StaticFileHandler):
 
     def _charge_download(self, bid, fmt):
         """同一用户同一本书同一格式在窗口期内的多次请求（分段、续传、重试）只扣一次配额；HEAD 与分享链接不扣。"""
-        if getattr(self, "_is_variant_download", False):
-            return
+        variant = bool(getattr(self, "_is_variant_download", False))
         try:
             book_id = int(bid)
         except (TypeError, ValueError):
@@ -2694,12 +2680,20 @@ class BookDownload(BaseHandler, web.StaticFileHandler):
         if self.request.method == "HEAD" or BookAccessService.share_download_granted(self, book_id):
             return
         if not self.current_user:
+            if variant:
+                return
             result = GuestDownloadQuotaService.charge(self.request.remote_ip, bid)
             if not result.allowed:
                 raise web.HTTPError(429, reason=_("访客今日下载次数已达上限(%d/%d)，请明天再试") % (result.used, result.quota))
             return
         protocol = Reading.PROTOCOL_OPDS if self.is_opds else Reading.PROTOCOL_WEB
-        result = DownloadQuotaService.charge(self.current_user, bid, fmt, protocol)
+        result = DownloadQuotaService.charge(
+            self.current_user,
+            bid,
+            "epub-variant" if variant else fmt,
+            protocol,
+            consume_quota=not variant,
+        )
         if not result.allowed:
             raise web.HTTPError(429, reason=_("今日下载次数已达上限(%d/%d)，请明天再试") % (result.used, result.quota))
 
@@ -2711,9 +2705,12 @@ class BookDownload(BaseHandler, web.StaticFileHandler):
             variant = self.get_argument("variant", "")
         except (TypeError, AttributeError):
             variant = ""
+        uid = self.current_user.id if self.current_user else 0
+        now = time.time()
         if variant:
             if variant != "current" or fmt != "epub":
                 raise web.HTTPError(404, reason=_("派生文件不存在或已过期"))
+            from webserver.services import audit
             from webserver.services.epub_variant_service import VariantStore
 
             store = VariantStore()
@@ -2722,17 +2719,29 @@ class BookDownload(BaseHandler, web.StaticFileHandler):
             if state.get("status") != "succeeded" or not path.is_file():
                 raise web.HTTPError(404, reason=_("派生文件不存在或已过期"))
             self._is_variant_download = True
+            self._charge_download(bid, "epub-variant")
+            self._download_cache[(uid, bid, fmt, self.is_opds, "current")] = (
+                now + self.DOWNLOAD_CACHE_TTL,
+                str(path),
+                "",
+            )
             title = urllib.parse.quote_plus(str(state.get("label") or "共读版")[:128])
             fname = f"{bid}-{title}.epub"
             att = f"attachment; filename=\"{bid}-variant.epub\"; filename*=UTF-8''{fname}"
             self.set_header("Content-Disposition", att.encode("UTF-8"))
             self.set_header("Content-Type", "application/epub+zip")
+            self.set_header("Cache-Control", "no-store")
+            audit.log_event(
+                "variant.download",
+                operator_id=getattr(self.current_user, "id", 0) or 0,
+                book_id=int(bid),
+                ip=self.request.remote_ip,
+                variant_id=state.get("variantId"),
+            )
             logging.info("[EPUB_VARIANT] download book_id=%s variant=%s reader=%s", bid, state.get("variantId"), getattr(self.current_user, "id", 0))
             return str(path)
         logging.debug("download %s bid=%s, fmt=%s", filename, bid, fmt)
-        uid = self.current_user.id if self.current_user else 0
         key = (uid, bid, fmt, self.is_opds)
-        now = time.time()
         ttl = 600 if perf.lite_on("LITE_DOWNLOAD_PATH_CACHE") else self.DOWNLOAD_CACHE_TTL
         hit = BookDownload._download_cache.get(key)
         if hit and hit[0] > now and os.path.exists(hit[1]):

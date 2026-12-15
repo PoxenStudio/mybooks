@@ -8,7 +8,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from webserver.models import Base, BookReview, Reader, ReadingRecord
-from webserver.epub_extension.models import BuildOptions
+from webserver.epub_extension.models import BuildOptions, ExtensionBuildInput
 from webserver.services.background_service import BackgroundService, BackgroundTask
 from webserver.services.epub_variant_service import EpubVariantService, VariantStore
 
@@ -18,9 +18,11 @@ pytestmark = pytest.mark.filterwarnings("ignore::sqlalchemy.exc.SAWarning")
 
 
 @pytest.fixture(autouse=True)
-def reset_task_registry():
+def reset_task_registry(monkeypatch):
+    from webserver.services import epub_variant_service
     from webserver.services.background_service import BackgroundService
 
+    monkeypatch.setitem(epub_variant_service.CONF, "EPUB_VARIANT_ENABLED", True)
     with BackgroundService()._tasks_lock:
         BackgroundService()._tasks.clear()
     EpubVariantService._shared_tasks.clear()
@@ -130,6 +132,85 @@ def test_service_collects_db_content_and_writes_current_variant(db, tmp_path):
         assert "mbk-anno--id-" in chapter
 
 
+def test_store_cleanup_skips_active_books(tmp_path):
+    store = VariantStore(tmp_path / "variants", ttl_sec=-1)
+    store.write_state(8502, {"status": "succeeded", "updatedAt": "2000-01-01T00:00:00+00:00"})
+    assert store.cleanup({8502})["removed"] == 0
+    assert store.book_dir(8502).is_dir()
+    assert store.cleanup()["removed"] == 1
+    assert not store.book_dir(8502).exists()
+
+
+def test_boot_cleanup_reconciles_running_state(tmp_path):
+    store = VariantStore(tmp_path / "variants")
+    now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    store.write_state(8502, {"status": "running", "updatedAt": now})
+    store.tmp_path(8502).write_bytes(b"partial")
+    result = store.boot_cleanup()
+    assert result["reconciled"] == 1
+    assert store.read_raw(8502)["status"] == "failed"
+    assert not store.tmp_path(8502).exists()
+
+
+def test_create_task_hits_identical_input(db, tmp_path):
+    source = tmp_path / "source.epub"
+    href, quote = make_epub(source)
+    record = db.query(ReadingRecord).one()
+    record.payload = {**record.payload, "text": quote, "href": href}
+    db.commit()
+    store = VariantStore(tmp_path / "variants", ttl_sec=3600)
+    service = EpubVariantService(db, store)
+    first = service.generate(8502, {"label": "共读版"}, source_path=source, source_title="测试书")
+    assert first["status"] == "succeeded", first.get("error")
+    hit = service.create_task(8502, {"label": "换个名字"}, source_path=source, source_title="测试书")
+    assert hit["hit"] is True
+    assert hit["downloadUrl"].endswith("?variant=current")
+    assert hit["variantId"] == first["variantId"]
+
+
+def test_create_task_rebuilds_after_content_change(db, tmp_path):
+    source = tmp_path / "source.epub"
+    href, quote = make_epub(source)
+    record = db.query(ReadingRecord).one()
+    record.payload = {**record.payload, "text": quote, "href": href}
+    db.commit()
+    store = VariantStore(tmp_path / "variants", ttl_sec=3600)
+    service = EpubVariantService(db, store)
+    first = service.generate(8502, {}, source_path=source, source_title="测试书")
+    assert first["status"] == "succeeded", first.get("error")
+    record.payload = {**record.payload, "note": "修改后的笔记"}
+    db.commit()
+    task = service.create_task(8502, {}, source_path=source, source_title="测试书")
+    assert task["hit"] is False
+    assert task["status"] in {"queued", "running"}
+
+
+def test_needs_confirm_confirm_and_discard(db, tmp_path, monkeypatch):
+    from webserver.services import epub_variant_service
+
+    monkeypatch.setitem(epub_variant_service.CONF, "EPUB_VARIANT_UNLOCATED_MAX_RATIO", 0.2)
+    source = tmp_path / "source.epub"
+    make_epub(source)
+    store = VariantStore(tmp_path / "variants", ttl_sec=3600)
+    service = EpubVariantService(db, store)
+    state = service.generate(8502, {}, source_path=source, source_title="测试书")
+    assert state["status"] == "needs_confirm", state.get("error")
+    assert state["downloadUrl"] == ""
+    assert state["report"]["requiresConfirm"] is True
+    assert store.tmp_path(8502).is_file()
+    assert not store.output_path(8502).exists()
+    confirmed = service.confirm(8502, operator_id=1)
+    assert confirmed["status"] == "succeeded"
+    assert store.output_path(8502).is_file()
+    assert not store.tmp_path(8502).exists()
+
+    service.generate(8502, {}, source_path=source, source_title="测试书")
+    assert store.tmp_path(8502).is_file()
+    assert service.discard(8502, operator_id=1)["status"] == "none"
+    assert not store.tmp_path(8502).exists()
+    assert service.current(8502) is None
+
+
 def test_store_expiry_and_cleanup(db, tmp_path):
     store = VariantStore(tmp_path / "variants", ttl_sec=-1)
     store.write_state(8502, {"status": "succeeded", "updatedAt": "2000-01-01T00:00:00+00:00"})
@@ -155,7 +236,10 @@ def test_async_task_uses_worker_session_and_hides_request_payload(db, tmp_path, 
     session_factory = sessionmaker(bind=db.bind)
     monkeypatch.setattr(ReadingRecord, "_session", classmethod(lambda cls: session_factory()))
     source = tmp_path / "source.epub"
-    make_epub(source)
+    href, quote = make_epub(source)
+    record = db.query(ReadingRecord).one()
+    record.payload = {**record.payload, "text": quote, "href": href}
+    db.commit()
     store = VariantStore(tmp_path / "variants", ttl_sec=3600)
     service = EpubVariantService(store=store)
     task = service.create_task(
@@ -204,7 +288,7 @@ def test_background_progress_reports_real_stages(db, tmp_path):
         source_sha256="abc",
         progress_callback=lambda stage, progress, data: stages.append((stage, progress)),
     )
-    result = EpubExtensionBuilder().build(source, tmp_path / "out.epub", payload, options)
+    result = EpubExtensionBuilder().build(ExtensionBuildInput(source, tmp_path / "out.epub", payload, options))
     assert result.stats.annotations == 1
     assert [stage for stage, _ in stages] == ["preflight", "render", "social", "pack", "validate"]
     assert [progress for _, progress in stages] == sorted(progress for _, progress in stages)
@@ -227,6 +311,7 @@ def test_failed_task_updates_background_error(db, tmp_path):
 def test_book_download_dispatches_current_variant_without_quota(db, tmp_path, monkeypatch):
     from types import SimpleNamespace
 
+    from webserver.handlers import book as book_module
     from webserver.handlers.book import BookDownload
     from webserver.services import epub_variant_service
 
@@ -244,17 +329,79 @@ def test_book_download_dispatches_current_variant_without_quota(db, tmp_path, mo
         },
     )
     monkeypatch.setattr(epub_variant_service, "VariantStore", lambda: store)
+    charged = []
+    audit_events = []
+    from webserver.services import audit as audit_module
+
+    monkeypatch.setattr(audit_module, "log_event", lambda action, **fields: audit_events.append(action))
 
     handler = object.__new__(BookDownload)
     headers = {}
     handler.get_argument = lambda name, default="": "current" if name == "variant" else default
     handler.set_header = lambda name, value: headers.__setitem__(name, value)
     handler.current_user = SimpleNamespace(id=1)
-    handler.request = SimpleNamespace(method="GET")
+    handler.request = SimpleNamespace(method="GET", remote_ip="127.0.0.1")
+    handler.is_opds = False
+    handler._charge_download = lambda bid, fmt: charged.append((bid, fmt))
     assert handler.parse_url_path("/api/book/8502.epub") == str(output)
     assert headers["Content-Type"] == "application/epub+zip"
+    assert headers["Cache-Control"] == "no-store"
     disposition = headers["Content-Disposition"]
     if isinstance(disposition, bytes):
         disposition = disposition.decode("utf-8")
     assert "attachment" in disposition
+    assert charged == [("8502", "epub-variant")]
+    assert audit_events == ["variant.download"]
+    assert (1, "8502", "epub", False, "current") in BookDownload._download_cache
+
+def test_variant_download_charges_statistics_without_quota(monkeypatch):
+    from types import SimpleNamespace
+
+    from webserver.handlers import book as book_module
+    from webserver.handlers.book import BookDownload
+
+    calls = []
+    monkeypatch.setattr(
+        book_module.BookAccessService,
+        "share_download_granted",
+        staticmethod(lambda handler, book_id: False),
+    )
+
+    def fake_charge(reader, book_id, fmt, protocol, consume_quota=True):
+        calls.append((book_id, fmt, protocol, consume_quota))
+        return SimpleNamespace(allowed=True, used=0, quota=0)
+
+    monkeypatch.setattr(book_module.DownloadQuotaService, "charge", staticmethod(fake_charge))
+    handler = object.__new__(BookDownload)
+    handler.current_user = SimpleNamespace(id=1)
+    handler.request = SimpleNamespace(method="GET", remote_ip="127.0.0.1")
+    handler.is_opds = False
+    handler._is_variant_download = True
     handler._charge_download("8502", "epub")
+    assert calls == [("8502", "epub-variant", book_module.Reading.PROTOCOL_WEB, False)]
+
+
+def test_variant_download_guest_skips_quota(monkeypatch):
+    from types import SimpleNamespace
+
+    from webserver.handlers import book as book_module
+    from webserver.handlers.book import BookDownload
+
+    monkeypatch.setattr(
+        book_module.BookAccessService,
+        "share_download_granted",
+        staticmethod(lambda handler, book_id: False),
+    )
+    calls = []
+    monkeypatch.setattr(
+        book_module.GuestDownloadQuotaService,
+        "charge",
+        classmethod(lambda cls, ip, bid: calls.append((ip, bid))),
+    )
+    handler = object.__new__(BookDownload)
+    handler.current_user = None
+    handler.request = SimpleNamespace(method="GET", remote_ip="127.0.0.1")
+    handler.is_opds = False
+    handler._is_variant_download = True
+    handler._charge_download("8502", "epub")
+    assert calls == []
