@@ -478,6 +478,24 @@ class BookDetail(BaseHandler):
             if ai_module_on and can_read_ai_data and analysis and analysis.status == "completed"
             else ""
         )
+        from webserver.services.epub_variant_service import VariantStore
+
+        variant_state = VariantStore().read_state(book_id)
+        formated_book["derivedDownload"] = None
+        if variant_state.get("status") == "succeeded":
+            formated_book["derivedDownload"] = {
+                key: variant_state.get(key)
+                for key in (
+                    "variantId",
+                    "label",
+                    "size",
+                    "sha256",
+                    "sourceSha256",
+                    "createdAt",
+                    "expiresAt",
+                    "downloadUrl",
+                )
+            }
         if self.is_admin():
             mynexus_configured = False
             if ai_module_on and CONF.get("ENABLE_MYNEXUS") and CONF.get("MYNEXUS_URL") and CONF.get("MYNEXUS_TOKEN"):
@@ -2667,6 +2685,8 @@ class BookDownload(BaseHandler, web.StaticFileHandler):
 
     def _charge_download(self, bid, fmt):
         """同一用户同一本书同一格式在窗口期内的多次请求（分段、续传、重试）只扣一次配额；HEAD 与分享链接不扣。"""
+        if getattr(self, "_is_variant_download", False):
+            return
         try:
             book_id = int(bid)
         except (TypeError, ValueError):
@@ -2687,6 +2707,25 @@ class BookDownload(BaseHandler, web.StaticFileHandler):
         filename = url_path.split("/")[-1]
         bid, fmt = filename.split(".")
         fmt = fmt.lower()
+        variant = self.get_argument("variant", "")
+        if variant:
+            if variant != "current" or fmt != "epub":
+                raise web.HTTPError(404, reason=_("派生文件不存在或已过期"))
+            from webserver.services.epub_variant_service import VariantStore
+
+            store = VariantStore()
+            state = store.read_state(int(bid))
+            path = store.output_path(int(bid))
+            if state.get("status") != "succeeded" or not path.is_file():
+                raise web.HTTPError(404, reason=_("派生文件不存在或已过期"))
+            self._is_variant_download = True
+            title = urllib.parse.quote_plus(str(state.get("label") or "共读版")[:128])
+            fname = f"{bid}-{title}.epub"
+            att = f"attachment; filename=\"{bid}-variant.epub\"; filename*=UTF-8''{fname}"
+            self.set_header("Content-Disposition", att.encode("UTF-8"))
+            self.set_header("Content-Type", "application/epub+zip")
+            logging.info("[EPUB_VARIANT] download book_id=%s variant=%s reader=%s", bid, state.get("variantId"), getattr(self.current_user, "id", 0))
+            return str(path)
         logging.debug("download %s bid=%s, fmt=%s", filename, bid, fmt)
         uid = self.current_user.id if self.current_user else 0
         key = (uid, bid, fmt, self.is_opds)

@@ -126,3 +126,39 @@ def test_cleanup_never_touches_non_numeric_revision_dirs(db, tmp_path):
     (revision_dir / "rev-1.json").write_text("{}", encoding="utf-8")
     store.cleanup()
     assert (revision_dir / "rev-1.json").is_file()
+
+
+def test_book_download_dispatches_current_variant_without_quota(db, tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from webserver.handlers.book import BookDownload
+    from webserver.services import epub_variant_service
+
+    store = VariantStore(tmp_path / "variants", ttl_sec=3600)
+    output = store.output_path(8502)
+    output.parent.mkdir(parents=True)
+    output.write_bytes(b"epub")
+    store.write_state(
+        8502,
+        {
+            "status": "succeeded",
+            "variantId": "share-test",
+            "label": "共读版",
+            "updatedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        },
+    )
+    monkeypatch.setattr(epub_variant_service, "VariantStore", lambda: store)
+
+    handler = object.__new__(BookDownload)
+    headers = {}
+    handler.get_argument = lambda name, default="": "current" if name == "variant" else default
+    handler.set_header = lambda name, value: headers.__setitem__(name, value)
+    handler.current_user = SimpleNamespace(id=1)
+    handler.request = SimpleNamespace(method="GET")
+    assert handler.parse_url_path("/api/book/8502.epub") == str(output)
+    assert headers["Content-Type"] == "application/epub+zip"
+    disposition = headers["Content-Disposition"]
+    if isinstance(disposition, bytes):
+        disposition = disposition.decode("utf-8")
+    assert "attachment" in disposition
+    handler._charge_download("8502", "epub")

@@ -111,6 +111,38 @@ class VariantStore:
         return {"scanned": scanned, "removed": removed, "bytes": bytes_removed}
 
 
+class VariantCleaner:
+    def __init__(self, store: VariantStore | None = None, interval_sec: int = 3600):
+        self.store = store or VariantStore()
+        self.interval_sec = interval_sec
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def start(self) -> None:
+        if self._thread and self._thread.is_alive():
+            return
+        self._thread = threading.Thread(target=self._run, name="epub-variant-cleaner", daemon=True)
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+
+    def _run(self) -> None:
+        while not self._stop.wait(self.interval_sec):
+            try:
+                self.store.cleanup()
+            except Exception:
+                logger.exception("[EPUB_VARIANT_CLEANUP] failed")
+
+
+def install_cleaner() -> VariantCleaner | None:
+    if not CONF.get("EPUB_VARIANT_CLEANUP_ENABLED", True):
+        return None
+    cleaner = VariantCleaner(interval_sec=int(CONF.get("EPUB_VARIANT_CLEAN_INTERVAL_SEC", 3600)))
+    cleaner.start()
+    return cleaner
+
+
 class EpubVariantService:
     def __init__(self, db=None, store: VariantStore | None = None, calibre_db=None):
         self._db = db
@@ -292,7 +324,7 @@ class EpubVariantService:
                 "stats": result.stats.as_dict(),
                 "issues": result.issues,
                 "droppedIssues": result.dropped_issues,
-                "createdAt": task["createdAt"],
+                "createdAt": task.get("createdAt") or utc_now(),
                 "updatedAt": utc_now(),
                 "expiresAt": datetime.fromtimestamp(time.time() + self.store.ttl_sec, timezone.utc).isoformat(),
                 "downloadUrl": f"/api/book/{book_id}.epub?variant=current",
