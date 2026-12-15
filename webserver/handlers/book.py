@@ -2707,7 +2707,10 @@ class BookDownload(BaseHandler, web.StaticFileHandler):
         filename = url_path.split("/")[-1]
         bid, fmt = filename.split(".")
         fmt = fmt.lower()
-        variant = self.get_argument("variant", "")
+        try:
+            variant = self.get_argument("variant", "")
+        except (TypeError, AttributeError):
+            variant = ""
         if variant:
             if variant != "current" or fmt != "epub":
                 raise web.HTTPError(404, reason=_("派生文件不存在或已过期"))
