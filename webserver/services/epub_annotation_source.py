@@ -8,6 +8,15 @@ from webserver.services.sync_service import ShareAnnotationsCache
 CONF = loader.get_settings()
 
 
+def note_quote_text(note: dict[str, Any]) -> str:
+    ranges = note.get("ranges") if isinstance(note.get("ranges"), list) else []
+    for item in ranges:
+        if isinstance(item, dict) and item.get("text"):
+            return str(item["text"])
+    quote = note.get("quote") if isinstance(note.get("quote"), dict) else {}
+    return str(quote.get("text") or note.get("quoteText") or note.get("text") or "")
+
+
 class EpubAnnotationSource:
     def __init__(self, db):
         self.db = db
@@ -20,10 +29,15 @@ class EpubAnnotationSource:
         include_reviews: bool = True,
         max_annotations: int = 2000,
         max_reviews: int = 50,
+        reader_ids: list[int] | None = None,
+        min_length: int = 0,
+        max_readers: int = 20,
     ) -> tuple[dict[str, Any], dict[str, bytes]]:
-        payload: dict[str, Any] = {"annotations": [], "reviews": []}
+        payload: dict[str, Any] = {"profiles": [], "annotations": [], "reviews": []}
         readers: dict[int, Reader] = {}
         avatars: dict[str, bytes] = {}
+        requested = {int(item) for item in reader_ids or []}
+        max_readers = max(1, int(max_readers))
         if include_annotations:
             rows = (
                 self.db.query(ReadingRecord)
@@ -39,8 +53,13 @@ class EpubAnnotationSource:
             for row in rows:
                 if row.reader_id in allowed:
                     continue
+                if requested and row.reader_id not in requested:
+                    continue
+                if len(allowed) >= max_readers:
+                    break
                 if not ShareAnnotationsCache.is_disabled(self.db, row.reader_id):
                     allowed.add(row.reader_id)
+            used_readers: set[int] = set()
             for row in rows:
                 if row.reader_id not in allowed:
                     continue
@@ -50,11 +69,16 @@ class EpubAnnotationSource:
                 note_type = str(note.get("type") or "annotation").lower()
                 if note_type in {"bookmark", "ink", "excerpt"}:
                     continue
+                if min_length and len(note_quote_text(note).strip()) < min_length:
+                    continue
                 note["noteId"] = str(note.get("id") or row.record_id)
                 note["author"] = self._author(row.reader_id, readers, avatars)
+                used_readers.add(row.reader_id)
                 payload["annotations"].append(note)
                 if len(payload["annotations"]) >= max_annotations:
                     break
+        else:
+            used_readers = set()
         if include_reviews:
             rows = (
                 self.db.query(BookReview)
@@ -68,6 +92,11 @@ class EpubAnnotationSource:
                 .all()
             )
             for row in rows:
+                if requested and row.reader_id not in requested:
+                    continue
+                if row.reader_id not in used_readers and len(used_readers) >= max_readers:
+                    continue
+                used_readers.add(row.reader_id)
                 payload["reviews"].append(
                     {
                         "id": f"rv-{row.id}",
@@ -80,6 +109,15 @@ class EpubAnnotationSource:
                         "updatedAt": row.update_time.isoformat() if row.update_time else "",
                     }
                 )
+        for reader_id in sorted(used_readers):
+            author = self._author(reader_id, readers, avatars)
+            payload["profiles"].append(
+                {
+                    "readerId": reader_id,
+                    "nickname": author["nickname"],
+                    "avatar": author["avatar"],
+                }
+            )
         return payload, avatars
 
     def _author(
