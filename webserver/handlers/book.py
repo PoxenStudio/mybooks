@@ -2720,11 +2720,6 @@ class BookDownload(BaseHandler, web.StaticFileHandler):
                 raise web.HTTPError(404, reason=_("派生文件不存在或已过期"))
             self._is_variant_download = True
             self._charge_download(bid, "epub-variant")
-            self._download_cache[(uid, bid, fmt, self.is_opds, "current")] = (
-                now + self.DOWNLOAD_CACHE_TTL,
-                str(path),
-                "",
-            )
             title = urllib.parse.quote_plus(str(state.get("label") or "共读版")[:128])
             fname = f"{bid}-{title}.epub"
             att = f"attachment; filename=\"{bid}-variant.epub\"; filename*=UTF-8''{fname}"

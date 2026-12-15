@@ -75,6 +75,8 @@ def test_builder_applies_literal_and_whole_word_rules(tmp_path):
         assert zf.testzip() is None
         chapter = zf.read("OEBPS/Text/ch1.xhtml").decode("utf-8")
         assert "fisher" in chapter and "ocean" in chapter
+        assert 'mbk-rev--id-rv-0001">ocean</span>' in chapter
+        assert 'mbk-rev--id-rv-0002">fisher</span>' in chapter
         assert "mbk-annot" not in chapter
         opf = zf.read("OEBPS/content.opf").decode("utf-8")
         assert "dcterms:modified" in opf
@@ -162,3 +164,13 @@ def test_logs_are_listed_newest_first(tmp_path):
     logs = store.list_logs(8502)
     assert [item["revisionId"] for item in logs] == ["20261215-0002-bbbbbb", "20261215-0001-aaaaaa"]
     assert json.loads(json.dumps(logs[0]))["revisionId"] == logs[0]["revisionId"]
+
+
+def test_apply_rejects_too_many_rules(tmp_path, monkeypatch):
+    from webserver.services import epub_revision_service
+
+    monkeypatch.setitem(epub_revision_service.CONF, "EPUB_REVISION_MAX_RULES", 1)
+    service = EpubRevisionService(NoDb(), RevisionStore(tmp_path / "logs", tmp_path / "backups"), None)
+    with pytest.raises(ExtensionError) as exc:
+        service.apply(8502, [{"from": "甲", "to": "乙"}, {"from": "丙", "to": "丁"}])
+    assert exc.value.code == "revision.too_many_rules"

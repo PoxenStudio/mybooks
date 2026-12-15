@@ -201,6 +201,7 @@ class BuildOptions:
     include_bottles: bool = True
     include_reviews: bool = True
     include_avatars: bool = True
+    include_profiles: bool = True
     max_annotations: int = 2000
     max_reviews: int = 50
     max_profiles: int = 1000

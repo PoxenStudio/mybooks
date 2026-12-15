@@ -465,6 +465,8 @@ class EpubVariantService:
         if not state:
             return None
         status = state.get("status")
+        if status == "succeeded" and not self.store.output_path(book_id).is_file():
+            return None
         result = {
             "status": status,
             "label": state.get("label") or "",
@@ -578,7 +580,8 @@ class EpubVariantService:
         operator_id: int = 0,
     ) -> dict[str, Any]:
         params = normalized_request(request)
-        path = Path(source_path) if source_path else self._find_epub(book_id)
+        book = self._calibre_book(book_id)
+        path = Path(source_path) if source_path else self._find_epub(book_id, book)
         if not path or not path.is_file():
             raise ExtensionError("book.no_epub", "原书 EPUB 不存在", 404)
         if not self._reader_exists(params["annotation"]["readerIds"]):
@@ -588,14 +591,21 @@ class EpubVariantService:
             payload["profiles"] = []
             avatars = {}
         payload["bottles"] = params["bottles"]
-        source_sha = file_sha256(path)
+        stamp = file_stamp(path)
+        state = self.store.read_raw(book_id)
+        source_sha = ""
+        if state.get("status") == "succeeded" and state.get("sourceStamp") == stamp:
+            source_sha = state.get("sourceSha256") or ""
+        if not source_sha:
+            source_sha = file_sha256(path)
         return {
             "bookId": book_id,
             "sourcePath": path,
-            "sourceTitle": source_title or self._book_title(book_id),
+            "sourceTitle": source_title or str(book.get("title") or ""),
             "sourceHash": source_hash or f"cloud-{book_id}-epub",
             "sourceSha256": source_sha,
-            "sourceStamp": file_stamp(path),
+            "sourceModified": self._source_modified(book),
+            "sourceStamp": stamp,
             "payload": payload,
             "avatars": avatars,
             "params": params,
@@ -914,6 +924,7 @@ class EpubVariantService:
                 source_title=context.get("sourceTitle") or "",
                 source_hash=context.get("sourceHash") or "",
                 source_sha256=context.get("sourceSha256") or "",
+                source_modified=context.get("sourceModified") or "",
                 label=context["params"].get("label") or "共读版",
                 description=context["params"].get("description") or "",
                 task_id=task.get("taskId") or "",
@@ -922,6 +933,7 @@ class EpubVariantService:
                 include_bottles=context["params"]["include"]["bottles"],
                 include_reviews=context["params"]["include"]["reviews"],
                 include_avatars=context["params"]["include"]["avatars"],
+                include_profiles=context["params"]["include"]["profiles"],
                 max_annotations=context["params"]["limits"]["maxAnnotations"],
                 max_reviews=context["params"]["limits"]["maxReviews"],
                 max_profiles=context["params"]["limits"]["maxProfiles"],
@@ -1063,9 +1075,16 @@ class EpubVariantService:
             state = self.store.read_raw(book_id)
             if state.get("status") != "needs_confirm":
                 raise ExtensionError("variant.not_confirmable", "当前没有待确认的产物", 409)
+            task = self._tasks().get(book_id)
+            background_id = (task or {}).get("backgroundTaskId") or state.get("backgroundTaskId")
             self.store.remove_tmp(book_id)
             self.store.remove_work(book_id)
             self.store.remove_state(book_id)
+        if background_id:
+            self._background_finished(
+                {"backgroundTaskId": background_id},
+                {"status": "canceled", "error": {"code": "variant.discarded", "message": "管理员放弃产物"}},
+            )
         audit.log_event(
             "variant.discard",
             operator_id=operator_id,
@@ -1082,6 +1101,7 @@ class EpubVariantService:
             if not task or task.get("status") not in {"queued", "running"}:
                 raise ExtensionError("task.not_cancelable", "没有运行中的任务", 409)
             task["cancelEvent"].set()
+            task.pop("pending", None)
             if task.get("status") == "queued":
                 state = dict(task.get("state") or {})
                 state.update(
@@ -1106,8 +1126,8 @@ class EpubVariantService:
         books = self.calibre_db.get_data_as_dict(ids=[int(book_id)])
         return books[0] if books else {}
 
-    def _find_epub(self, book_id: int) -> Path | None:
-        book = self._calibre_book(book_id)
+    def _find_epub(self, book_id: int, book: dict[str, Any] | None = None) -> Path | None:
+        book = book if book is not None else self._calibre_book(book_id)
         candidate = book.get("fmt_epub")
         if candidate and str(candidate).lower().endswith(".epub"):
             path = Path(str(candidate))
@@ -1117,6 +1137,13 @@ class EpubVariantService:
 
     def _book_title(self, book_id: int) -> str:
         return str(self._calibre_book(book_id).get("title") or "")
+
+    @staticmethod
+    def _source_modified(book: dict[str, Any]) -> str:
+        value = book.get("last_modified") or book.get("timestamp")
+        if isinstance(value, datetime):
+            return value.isoformat()
+        return str(value or "")
 
     def _reader_exists(self, reader_ids: list[int]) -> bool:
         if not reader_ids:
