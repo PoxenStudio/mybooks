@@ -8,11 +8,26 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from webserver.models import Base, BookReview, Reader, ReadingRecord
+from webserver.epub_extension.models import BuildOptions
+from webserver.services.background_service import BackgroundService, BackgroundTask
 from webserver.services.epub_variant_service import EpubVariantService, VariantStore
 
 from .test_epub_extension_builder import make_epub
 
 pytestmark = pytest.mark.filterwarnings("ignore::sqlalchemy.exc.SAWarning")
+
+
+@pytest.fixture(autouse=True)
+def reset_task_registry():
+    from webserver.services.background_service import BackgroundService
+
+    with BackgroundService()._tasks_lock:
+        BackgroundService()._tasks.clear()
+    EpubVariantService._shared_tasks.clear()
+    yield
+    with BackgroundService()._tasks_lock:
+        BackgroundService()._tasks.clear()
+    EpubVariantService._shared_tasks.clear()
 
 
 @pytest.fixture()
@@ -151,12 +166,62 @@ def test_async_task_uses_worker_session_and_hides_request_payload(db, tmp_path, 
     )
     assert "request" not in task
     for _ in range(100):
-        state = service.get_state(8502)
+        state = EpubVariantService(store=store).get_state(8502)
         if state.get("status") in {"succeeded", "failed"}:
             break
         time.sleep(0.05)
     assert state["status"] == "succeeded", state.get("error")
     assert "request" not in state
+    background = state["backgroundTask"]
+    assert background["status"] == "completed"
+    assert background["progress"] == 100
+    assert background["progress_data"]["stage"] == "done"
+    assert background["progress_data"]["variantId"] == state["variantId"]
+    assert background["progress_data"]["downloadUrl"].endswith("?variant=current")
+    assert "批注" in background["service_item"]
+
+
+def test_background_progress_reports_real_stages(db, tmp_path):
+    from webserver.epub_extension.builder import EpubExtensionBuilder
+
+    source = tmp_path / "source.epub"
+    href, quote = make_epub(source)
+    payload = {
+        "profiles": [{"id": "p-0001", "nickname": "阿澈"}],
+        "annotations": [
+            {
+                "id": "an-progress01",
+                "author": "p-0001",
+                "style": "highlight",
+                "color": "yellow",
+                "locator": {"href": href, "quote": {"text": quote}},
+            }
+        ],
+    }
+    stages = []
+    options = BuildOptions(
+        book_id=1,
+        source_sha256="abc",
+        progress_callback=lambda stage, progress, data: stages.append((stage, progress)),
+    )
+    result = EpubExtensionBuilder().build(source, tmp_path / "out.epub", payload, options)
+    assert result.stats.annotations == 1
+    assert [stage for stage, _ in stages] == ["preflight", "render", "social", "pack", "validate"]
+    assert [progress for _, progress in stages] == sorted(progress for _, progress in stages)
+
+
+def test_failed_task_updates_background_error(db, tmp_path):
+    from webserver.services.background_service import BackgroundTask
+
+    store = VariantStore(tmp_path / "variants", ttl_sec=3600)
+    service = EpubVariantService(db, store)
+    state = service.generate(8502, {}, source_path=tmp_path / "missing.epub", source_title="缺失书")
+    assert state["status"] == "failed"
+    records = list(BackgroundService()._tasks.values())
+    assert len(records) == 1
+    assert records[0].status == BackgroundTask.STATUS_FAILED
+    assert records[0].error_message
+    assert records[0].progress_data["stage"] == "failed"
 
 
 def test_book_download_dispatches_current_variant_without_quota(db, tmp_path, monkeypatch):

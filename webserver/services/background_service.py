@@ -24,6 +24,7 @@ class BackgroundTask:
     SERVICE_TYPE_WORD_COUNT = "word_count"  # 字数统计
     SERVICE_TYPE_BULK_DELETE = "bulk_delete"  # 批量删除导入记录
     SERVICE_TYPE_BAIDU_PAN = "baidu_pan"  # 百度网盘分享导入
+    SERVICE_TYPE_EPUB_VARIANT = "epub_variant"  # EPUB 派生版本生成
     SERVICE_TYPE_OTHER = "other"  # 其他任务类型
 
     # 任务状态
@@ -159,7 +160,8 @@ class BackgroundService:
 
     def update_progress(self, task_id: int, progress: int,
                         progress_data: Optional[Dict] = None,
-                        error_message: Optional[str] = None) -> bool:
+                        error_message: Optional[str] = None,
+                        service_item: Optional[str] = None) -> bool:
         """
         更新任务进度
 
@@ -184,6 +186,9 @@ class BackgroundService:
 
             if progress_data:
                 task.progress_data = progress_data
+
+            if service_item:
+                task.service_item = service_item
 
             if error_message:
                 task.error_message = error_message

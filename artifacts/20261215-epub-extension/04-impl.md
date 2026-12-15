@@ -29,6 +29,7 @@
 | 管理接口 | `handlers/epub_variant.py` | `GET/POST/DELETE /api/admin/book/<id>/epub-variant`，`@is_admin` |
 | 下载与详情 | `handlers/book.py` | `?variant=current` 分派书库外产物；跳过下载配额；详情返回 `derivedDownload` |
 | 启动挂载 | `main.py` | 注册 handler 路由，启动 TTL 清理线程 |
+| 后台状态 | `BackgroundService` + `SERVICE_TYPE_EPUB_VARIANT` | 登记任务、真实阶段进度、完成/失败结果；顶栏显示书名、阶段、章节数、批注/漂流瓶/评论统计；`GET` 返回 `backgroundTask` |
 
 ### 未完成
 
@@ -38,7 +39,7 @@
 - 取消/确认/放弃接口、全局并发上限、超时、重启恢复、按书互斥与严格 compare-and-set。
 - `derivedDownload.stale` 与原书哈希两级判定；当前只返回基础字段。
 - 远程头像下载与 SSRF 防护；当前仅读取站内本地头像。
-- 审计、BackgroundService 进度、后台设置白名单。
+- 审计、后台设置白名单。
 - 测试专家验收、架构师 G2 review。
 
 ## 关键实现决定
@@ -77,3 +78,8 @@ python3 -m pytest tests/test_epub_extension_builder.py tests/test_epub_variant_s
 
 - `c592accb6 feat(epub): add variant builder core`
 - `4c36a6667 feat(epub): collect reading data and store variant outputs`
+- `cdd503a4d feat(epub): expose variant generation and download`
+- `25350996 fix(epub): tolerate mocked request arguments in download`
+- `5abcccbda fix(epub): isolate background task database session`
+- `9806cadf test(epub): add local variant smoke script`
+- `9aad7325 test(epub): add self-contained variant sample runner`

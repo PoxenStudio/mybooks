@@ -55,6 +55,11 @@ class EpubExtensionBuilder:
         style_chapters = 0
         located_ids: set[str] = set()
 
+        def report(stage: str, progress: int, **data: Any) -> None:
+            if options.progress_callback:
+                options.progress_callback(stage, progress, data)
+
+        report("preflight", 15)
         with EpubArchive(source_path) as archive:
             opf = archive.find_opf()
             if archive.has("META-INF/signatures.xml"):
@@ -87,7 +92,15 @@ class EpubExtensionBuilder:
                     continue
                 by_chapter.setdefault(target_href, []).append(annotation)
 
-            for href, annotations in by_chapter.items():
+            total_chapters = max(1, len(by_chapter))
+            for chapter_number, (href, annotations) in enumerate(by_chapter.items(), start=1):
+                report(
+                    "render",
+                    25 + int(45 * chapter_number / total_chapters),
+                    done=chapter_number - 1,
+                    total=total_chapters,
+                    chapter=href,
+                )
                 raw = archive.read(href)
                 document = XhtmlDocument(raw, href, opf.epub3)
                 for annotation in annotations:
@@ -114,6 +127,7 @@ class EpubExtensionBuilder:
                     style_chapters += 1
 
             assembler = SocialAssembler(self.issues)
+            report("social", 75)
             social = assembler.assemble(parsed, options, stats)
             extension = assembler.extension(options, variant_id, stats, has_style=style_chapters > 0)
             additions: dict[str, bytes] = {
@@ -143,8 +157,10 @@ class EpubExtensionBuilder:
             opf.add_meta("mybooks:extension-version", "1.0")
             opf.add_meta("mybooks:variant", variant_id)
             replacements[opf.path] = opf.serialize()
+            report("pack", 85)
             sha256 = archive.write(output_path, replacements, additions)
 
+        report("validate", 95)
         validation = OutputValidator().validate(output_path, opf.path, expected)
         stats.annotations = validation["annotations"]
         stats.bottles = validation["bottles"]

@@ -1143,6 +1143,7 @@ export default {
                 'save_meta': this.$t('appHeader.taskTypeSaveMeta'),
                 'bulk_delete': this.$t('appHeader.taskTypeBulkDelete'),
                 'word_count': this.$t('appHeader.taskTypeWordCount'),
+                'epub_variant': this.$t('appHeader.taskTypeEpubVariant'),
             };
             return typeMap[serviceType] || "";
         },

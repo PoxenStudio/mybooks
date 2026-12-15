@@ -1764,6 +1764,7 @@
     "taskTypeBulkDelete": "批量删除导入记录",
     "taskTypeSaveMeta": "同步元数据到文件",
     "taskTypeWordCount": "统计字数",
+    "taskTypeEpubVariant": "生成 EPUB 派生版",
     "aiConnectionError": "AI连接失败，请检查服务器配置或登录状态",
     "memo": "站内留言",
     "memoDialogTitle": "留言",
