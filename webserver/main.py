@@ -461,12 +461,12 @@ def make_app():
     # WebDAV must come before files.routes() because files has a catch-all (r"/(.*)")
     # We need to get routes from handlers module without files, add webdav, then add files
     import importlib
-    names = ["assistant", "mcp", "admin", "barcode", "scan", "opds", "book", "mynexus", "book_review", "booklist", "share", "user", "meta", "audio", "toolbox", "sync", "tts", "folder", "reader_dict", "koreader", "cover_background"]
+    names = ["assistant", "mcp", "admin", "barcode", "scan", "opds", "book", "mynexus", "book_review", "booklist", "share", "user", "meta", "audio", "toolbox", "sync", "tts", "folder", "reader_dict", "koreader", "cover_background", "epub_variant"]
     mods = {}
     for name in names:
         with substep("import_handler:" + name):
             mods[name] = importlib.import_module("webserver.handlers." + name)
-    assistant, mcp, admin, barcode, scan, opds, book, mynexus, book_review, booklist, share, user, meta, audio, toolbox, sync, tts, folder, reader_dict, koreader, cover_background = (mods[n] for n in names)
+    assistant, mcp, admin, barcode, scan, opds, book, mynexus, book_review, booklist, share, user, meta, audio, toolbox, sync, tts, folder, reader_dict, koreader, cover_background, epub_variant = (mods[n] for n in names)
 
     app_routes = []
     app_routes += social_routes.SOCIAL_AUTH_ROUTES
@@ -474,6 +474,7 @@ def make_app():
     app_routes += assistant.routes()
     app_routes += mcp.routes()
     app_routes += admin.routes()
+    app_routes += epub_variant.routes()
     with substep("import_handler:email_import"):
         from webserver.handlers import email_import as email_import_handler
     app_routes += email_import_handler.routes()
@@ -567,6 +568,11 @@ def make_app():
         cache_clean_service = get_cache_clean_service()
         cache_clean_service.setup(cache)
         cache_clean_service.start()
+
+    with substep("epub_variant_cleaner"):
+        from webserver.services.epub_variant_service import install_cleaner
+
+        install_cleaner()
 
     if CONF.get("IMPORT_BY_INOTIFY", False):
         from webserver.services.monitor_service import get_monitor_service
