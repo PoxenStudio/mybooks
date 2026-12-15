@@ -33,14 +33,12 @@
 
 ### 未完成
 
-- `revisions.py` 与链路 A 原地修订、备份、回滚、Calibre 覆盖。
+- 链路 A 原地修订（G2-13）：`revisions.py`、`revision_builder.py`、`epub_revision_service.py`、`handlers/epub_revision.py` 与 M4 全部退出标准未交付，需领域专家确认是否移出本期。
 - 跨段落最多 20 片段、链接内引用位置优化、全局批注多脚注去重的完整边界。
 - CFI 解析、`chapterIndex + position` 的完整回退链。
-- 取消/确认/放弃接口、全局并发上限、超时、重启恢复、按书互斥与严格 compare-and-set。
-- `derivedDownload.stale` 与原书哈希两级判定；当前只返回基础字段。
-- 远程头像下载与 SSRF 防护；当前仅读取站内本地头像。
-- 审计、后台设置白名单。
-- 测试专家验收、架构师 G2 review。
+- 远程头像下载与 SSRF 防护；当前仅读取站内本地头像与请求体 `avatars` 路径覆盖。
+- 方案 §3.5/§5/§7.2/§7.3/§10 的合并排队语义、阶段枚举与「无 DELETE」需由架构师同步到 v0.6（G2-15 的文档部分）。
+- 测试专家验收。
 
 ## 关键实现决定
 
@@ -83,3 +81,45 @@ python3 -m pytest tests/test_epub_extension_builder.py tests/test_epub_variant_s
 - `5abcccbda fix(epub): isolate background task database session`
 - `9806cadf test(epub): add local variant smoke script`
 - `9aad7325 test(epub): add self-contained variant sample runner`
+
+## G2 第 1 轮修复（2026-12-15）
+
+按 `03-arch-review.md` 第 5 轮 G2 结论逐项处理；只改代码与测试，未改需求文档与技术方案。
+
+| 编号 | 处理 | 落点 |
+| --- | --- | --- |
+| G2-01 | 已修复：`create_task` 先读 `variant.json`，`succeeded` 且指纹一致返回 `hit=true` 与原 `downloadUrl`；先比 `sourceStamp`，不一致再算 `source_sha256` | `epub_variant_service.py` `create_task`/`_hit_state` |
+| G2-02 | 已修复：清理器传活跃集合；删除先改名到 `.trash` 再删；启动回收 `.work/*`、`.trash/*`、无主 `.tmp`、非成功态无主产物 | `VariantStore.cleanup`/`boot_cleanup`/`_discard_path`、`VariantCleaner`、`install_cleaner` |
+| G2-03 | 已修复：改为复数 `/epub-variants` + `/current` + confirm/discard/cancel；`GET` 无任务返回 404；删除方案外 `DELETE` | `handlers/epub_variant.py`、`main.py` |
+| G2-04 | 已修复：`BuildResult.requires_confirm` 与未定位占比；产物停 `.tmp`、状态 `needs_confirm`；确认 `os.replace`、放弃删除 | `builder.py`、`epub_variant_service.py` `confirm`/`discard` |
+| G2-05 | 已修复：`ThreadPoolExecutor(EPUB_VARIANT_MAX_CONCURRENT)`、任务超时、取消事件与安全点检查、取消后清理 | `EpubVariantService.executor`/`_check_control`/`cancel` |
+| G2-06 | 已修复：派生下载缓存键追加 `"current"`、`Cache-Control: no-store`；登录用户走 `consume_quota=False` 保留下载统计，访客只做鉴权不扣次数 | `handlers/book.py` `parse_url_path`/`_charge_download` |
+| G2-07 | 已修复：`derivedDownload` 固定返回 `status/label/size/sha256/sourceSha256/stale/createdAt/expiresAt/downloadUrl`，按原书 `(size, mtime)` 比对 `sourceStamp` | `EpubVariantService.derived_download`、`handlers/book.py` |
+| G2-08 | 已修复：任务开始与阶段切换原子写 `variant.json`，补 `stage/params/sourceStamp/operatorId/durationMs/outputBytes/finishedAt`；启动残留 `running` 置 `failed` 并清临时文件 | `epub_variant_service.py` `_new_task`/`_report_progress`/`_execute`/`_fail`、`VariantStore.boot_cleanup` |
+| G2-09 | 已修复：请求体只接受 `label/include/annotation/limits/avatars/bottles`，删除明文 profiles 入口；补 `include.profiles`、`annotation.readerIds/minLength`、`limits.maxProfiles`、`operatorId`；共享人数复用 `SYNC_SHARED_NOTES_MAX_USERS` | `epub_variant_service.normalized_request`/`_collect`、`epub_annotation_source.py` |
+| G2-10 | 已修复：预检加密内容、固定版式、原书 500MB、产物 600MB、`EPUB_VARIANT_ENABLED` 总开关、错误码 `book.no_epub`、改写章节严格 XHTML 校验 | `builder.py` `_preflight_*`、`package.py`、`validation.py`、`settings.py` |
+| G2-11 | 已修复：新增 `services/audit.py`，提交/命中/确认/放弃/取消/派生下载写 `mybooks.audit` JSON 行 | `services/audit.py`、`epub_variant_service.py`、`handlers/book.py` |
+| G2-12 | 已修复：新增 `package.py` 承担 OPF 注册与打包；`build(ExtensionBuildInput)` 收敛入口；回写 `dcterms:modified`；`BuildResult` 补 `requires_confirm`/`report` | `epub_extension/package.py`、`models.py`、`builder.py` |
+| G2-13 | 未交付：DS-13 整链与 M4 退出标准仍需实现或由领域专家调整出本期范围 | 无 |
+| G2-14 | 部分修复：`ParserSet.parse` 接受 JSON `str`/`bytes`；`MIN_ANCHOR_CHARS=4` 标 `weak_anchor`，多处命中标 `ambiguous`；未拆 `LocatorParser`/`RevisionParser` 独立类 | `parsers.py`、`locator.py`、`models.py` |
+| G2-15 | 未改文档：实现保持 `merged/queuePosition` 合并排队与 `collect/preflight/render/social/pack/validate` 阶段名；`background_service.update_task` 白名单未加入 `epub_variant`（避免多书互相覆盖） | `epub_variant_service.py`、`background_service.py` |
+| G2-16 | 部分修复：在现有两个测试文件补充 A19 命中、清理活跃保护、启动对账、needs_confirm 确认/放弃、下载统计不扣配额、固定版式/加密/JSON 文本/`dcterms:modified` 用例；其余 A 编号仍按现有文件归并 | `tests/test_epub_extension_builder.py`、`tests/test_epub_variant_service.py` |
+
+### 验证（G2 修复后）
+
+```bash
+python3 -m pytest tests/test_epub_extension_builder.py tests/test_epub_variant_service.py tests/test_guest_download_quota.py -q
+# 46 passed
+python3 -m pytest tests/test_lite_download_chunk.py tests/test_download_sign.py tests/test_guest_download_quota.py -q
+# 27 passed
+python3 webserver/test/epub_variants/run_sample.py
+# 输出 sample-variant.epub：annotations=6 bottles=2 reviews=2 unlocated=1，ZIP 校验通过
+```
+
+### 剩余风险
+
+- G2-13 未交付，M4 验收仍无法执行。
+- `EPUB_VARIANT_ENABLED` 默认关闭，部署后需显式开启才能使用管理接口与清理器。
+- `needs_confirm` 等待确认期间后台任务停在 99%，`BackgroundService` 无独立「待确认」状态，只在 `progress_data.stage` 区分。
+- `include.profiles=false` 只清空显式档案；批注仍需最小作者信息才能生成 `social.json`，与方案「完全不写作者档案」存在差异。
+- 方案文档尚未同步合并排队语义、阶段枚举与无 DELETE，架构师复核前文档与实现仍会互相判错。
