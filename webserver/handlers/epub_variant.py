@@ -6,7 +6,7 @@ from webserver.services.epub_variant_service import EpubVariantService, VariantS
 
 class EpubVariantHandler(BaseHandler):
     def service(self) -> EpubVariantService:
-        return EpubVariantService(self.sqlite_session, calibre_db=self.calibre_db)
+        return EpubVariantService(calibre_db=self.calibre_db)
 
     @js
     @is_admin
