@@ -8,7 +8,6 @@ allowed_plugins 必须透传给 CLI（`--allowed-plugin`），否则任意源的
 调用方标成选定的 Google/Amazon；identifiers 里除 isbn 外也原样透传
 （`--identifier type:value`），供 ASIN/Goodreads id 等查询使用。
 """
-import re
 import subprocess
 
 from .base import create_log
@@ -114,8 +113,10 @@ def identify(log=None, abort=None, result=None, title=None, authors=None,
         return []
     mi = Metadata(fields["title"])
     if fields.get("author(s)"):
-        mi.authors = [a.strip() for a in re.split(r" & |,", fields["author(s)"])
-                      if a.strip()]
+        from calibre.ebooks.metadata import string_to_authors
+
+        # CLI 的 Author(s) 是 authors_to_string 形态：&& 表示字面 &。
+        mi.authors = string_to_authors(fields["author(s)"])
     if fields.get("publisher"):
         mi.publisher = fields["publisher"]
     mi.comments = fields.get("comments")

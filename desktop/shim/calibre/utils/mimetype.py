@@ -1,8 +1,11 @@
 # -*- coding: utf-8 -*-
-"""guess_type：mybooks 用的 extension-or-URL 辅助函数（非完整 calibre 契约）。
+"""guess_type：对齐 calibre.guess_type 的薄封装（等价 mimetypes.guess_type）。
 
-返回形状对齐真值：`calibre.guess_type` 等价于 `mimetypes.guess_type()`，返回
-`(mimetype, encoding)` 二元组，未识别时 `(None, None)`；调用方普遍写
+真 7.6 `calibre.guess_type` 就是 `mimetypes.guess_type(*args, **kwargs)`；
+Python 3.13 的 mimetypes 自己处理 URL query/fragment、大小写 scheme 与复合
+后缀（a.tar.gz），因此这里只做空值保护，不再手写路径/扩展名提取。
+返回 `(mimetype, encoding)` 二元组，未识别时 `(None, None)`；裸格式名
+`guess_type("epub")` 与真值一样返回 `(None, None)`，调用方普遍写
 `guess_type('a.' + fmt)[0]`（mybooks webserver/handlers/opds.py:315）。
 
 与真 calibre 7.6（calibre-debug 实测）相比，下列扩展名→MIME 是有意保留的
@@ -18,8 +21,8 @@ mybooks/浏览器友好值，不要误以为本表已与真值逐项对齐：
 - kfx:  application/vnd.amazon.mobi8-ebook （真值 (None, None)）
 epub/mobi/pdf/djvu 与真值一致。
 
-无扩展名/None 返回 `(None, None)` 是有意宽容：本函数不是纯扩展名工具，还接受
-URL（忽略 query/fragment），供 OPDS acquisition link 等场景直接调用。
+空/None 返回 `(None, None)` 是调用方便利保护（mimetypes 对空串也会返回
+`(None, None)`）。
 """
 import mimetypes
 
@@ -41,11 +44,4 @@ mimetypes.add_type("application/x-lrf", ".lrf")
 def guess_type(ext_or_url):
     if not ext_or_url:
         return (None, None)
-    if ext_or_url.startswith("http:") or ext_or_url.startswith("https:"):
-        path = ext_or_url.split("?")[0].split("#")[0]
-    else:
-        path = ext_or_url
-    ext = path.rpartition(".")[2].lower()
-    if not ext:
-        return (None, None)
-    return mimetypes.guess_type("x." + ext, strict=False)
+    return mimetypes.guess_type(str(ext_or_url), strict=False)

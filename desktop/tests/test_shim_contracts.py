@@ -16,6 +16,8 @@ import subprocess
 import sys
 import types
 
+import pytest
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # desktop/
 WORKTREE = os.path.dirname(REPO)
 sys.path.insert(0, os.path.join(REPO, "shim"))
@@ -36,8 +38,13 @@ def test_guess_type_returns_two_tuple():
     assert guess_type("a.epub")[0] == "application/epub+zip"  # OPDS 用法
     mt, enc = guess_type("https://example.com/books/BOOK.EPUB?token=abc")
     assert mt == "application/epub+zip" and enc is None
+    # 大写 scheme + query + fragment 由 Python 3.13 mimetypes 自行处理
+    assert guess_type("HTTPS://example.com/A.EPUB?x=1#f") == (
+        "application/epub+zip", None)
+    assert guess_type("a.tar.gz") == ("application/x-tar", "gzip")
     assert guess_type("a.mobi")[0] == "application/x-mobipocket-ebook"
     assert guess_type("a.unknownext") == (None, None)
+    assert guess_type("epub") == (None, None)  # 裸格式名 = 真值 (None, None)
     assert guess_type("a.") == (None, None)
     assert guess_type("") == (None, None)
     assert guess_type(None) == (None, None)
@@ -63,17 +70,6 @@ def test_all_identify_plugins_expose_cached_cover_url_api():
     assert "Google Books" not in by_name  # 真插件名 = "Google"
 
 
-def _assert_plugin_consumer_semantics():
-    """复刻 api.py:126-127 + plugin.py:64 两行语义（无 webserver 环境时）。"""
-    amazon = {p.name: p for p in metadata_plugins({"identify"})}["Amazon.com"]
-    result = Metadata("到灯塔去", ["Unknown"])
-    if amazon.cached_cover_url_is_reliable:
-        result.cover_url = amazon.get_cached_cover_url(result.identifiers)
-    # plugin.py:64 语义：无条件读取 cover_url（flag 回退时这里抛 AttributeError）
-    result.cover_data = ("jpg", b"cover") if result.cover_url else None
-    assert result.cover_data is None
-
-
 def test_search_best_survives_without_cached_cover_url(monkeypatch):
     """消费方级回归（P1）：真实走 mybooks 的 search_best 链路。
 
@@ -85,10 +81,11 @@ def test_search_best_survives_without_cached_cover_url(monkeypatch):
     try:
         from webserver.plugins.meta.calibre import api as meta_api
         from webserver.plugins.meta.calibre.plugin import CalibreMetaPlugin
-    except Exception:
-        # webserver/CONF 依赖在本机不可导入时退化为语义复刻（仍能抓住 flag 回退）
-        _assert_plugin_consumer_semantics()
-        return
+    except ModuleNotFoundError as exc:
+        # 仅「环境确实没有 webserver」时 skip；其它导入异常必须让测试失败。
+        if (exc.name or "").split(".")[0] != "webserver":
+            raise
+        pytest.skip("webserver 不可导入: %s" % exc)
 
     def fake_identify(cls, **kwargs):
         return [Metadata("到灯塔去", ["Unknown"])]
@@ -201,13 +198,29 @@ def test_identify_authors_use_authors_to_string_escaping(monkeypatch):
     assert args[args.index("--authors") + 1] == "A&&B"
 
 
+def test_identify_parses_escaped_authors_from_cli(monkeypatch):
+    # CLI 输出是 authors_to_string 形态：&& 表示作者名内的字面 &
+    stdout = b"Title: Probe Book\nAuthor(s): A && B & C\n"
+    _install_fake_cli(monkeypatch, _FakeProc(stdout=stdout))
+    out = identify_mod.identify(title="X", timeout=5)
+    assert out and out[0].authors == ["A & B", "C"]
+
+    stdout = b"Title: Probe Book\nAuthor(s): A & B\n"
+    _install_fake_cli(monkeypatch, _FakeProc(stdout=stdout))
+    out = identify_mod.identify(title="X", timeout=5)
+    assert out and out[0].authors == ["A", "B"]
+
+
 def test_identify_nonzero_exit_returns_empty_and_logs(monkeypatch):
     calls = _install_fake_cli(
-        monkeypatch, _FakeProc(returncode=1, stdout=b"", stderr=b"boom"))
+        monkeypatch,
+        _FakeProc(returncode=1, stdout=b"", stderr=b"mock stderr text"))
     log = _CaptureLog()
     assert identify_mod.identify(title="X", timeout=5, log=log) == []
     assert "args" in calls  # 确实 spawn 了
     assert log.warnings  # 失败路径有日志
+    rendered = " ".join(str(a) for a in log.warnings[0])
+    assert "mock stderr text" in rendered
 
 
 # ---------- C. _html4_parse 返回 lxml 元素 ----------
@@ -222,6 +235,10 @@ def test_html4_parse_returns_lxml_element():
     assert etree.tostring(root).startswith(b"<div")
     assert "x" in root.text_content()
     assert isinstance(_html4_parse("<div>t</div>"), etree._Element)
+    # bytes 直接交给 lxml 嗅探编码（不再 UTF-8/replace 丢字）
+    gbk = ('<html><head><meta charset="gbk"></head><body>'
+           '<div>中文</div></body></html>').encode("gbk")
+    assert "中文" in _html4_parse(gbk).text_content()
     # 空/纯空白是有意偏离：真 7.6 抛 ParserError("Document is empty")，
     # shim 返回空 <div> 保持 opds 的 append 语义。
     for empty in ("", "   ", b""):

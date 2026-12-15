@@ -9,7 +9,8 @@ feed（`E.content(extra, type="xhtml")`），必须是可 append/可序列化的
 - 空/纯空白输入：真 7.6 抛 `lxml.etree.ParserError: Document is empty`；
   这里返回空 `<div>` 保持 append 语义；
 - 保留输入里的 xmlns 属性（HTML 解析器按普通属性原样保留，不剥离）；
-- bytes 一律按 UTF-8/replace 解码（真值走 lxml 自己的编码嗅探）。
+- bytes 直接交给 lxml.html.fromstring（由 lxml 嗅探声明编码，不再按
+  UTF-8/replace 解码导致非 UTF-8 内容丢字）；str 保持原逻辑。
 """
 import lxml.etree
 import lxml.html
@@ -18,7 +19,14 @@ import lxml.html
 def _html4_parse(data_or_string):
     raw = data_or_string
     if isinstance(raw, bytes):
-        raw = raw.decode("utf-8", "replace")
+        if not raw.strip():
+            return lxml.html.fromstring("<div></div>")
+        try:
+            # bytes 直接交给 lxml：保留其编码嗅探（meta charset 等声明），
+            # 避免 UTF-8/replace 解码把 GBK 等非 UTF-8 文本吃掉。
+            return lxml.html.fromstring(raw)
+        except (lxml.etree.ParserError, ValueError):
+            return lxml.html.fromstring("<div></div>")
     if not raw or not raw.strip():
         # lxml 对空文档抛 ParserError；给调用方一个空的 <div> 保持 append 语义。
         return lxml.html.fromstring("<div></div>")
