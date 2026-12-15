@@ -174,6 +174,7 @@ class EpubRevisionService:
 
     def submit(self, book_id: int, rules: Any, operator_id: int = 0, fmt: str = "EPUB", source_path=None) -> dict:
         self._ensure_enabled()
+        rules = self._parse_rules(rules)
         book_id = int(book_id)
         with self.lock_for(book_id):
             self._ensure_idle(book_id)
@@ -211,6 +212,7 @@ class EpubRevisionService:
 
     def apply(self, book_id: int, rules: Any, operator_id: int = 0, fmt: str = "EPUB", source_path=None) -> dict:
         self._ensure_enabled()
+        rules = self._parse_rules(rules)
         book_id = int(book_id)
         with self.lock_for(book_id):
             self._ensure_idle(book_id)
@@ -272,6 +274,17 @@ class EpubRevisionService:
     def _ensure_enabled(self) -> None:
         if not CONF.get("EPUB_REVISION_ENABLED", False):
             raise ExtensionError("revision.disabled", "原地修订功能未开启", 403)
+
+    @staticmethod
+    def _parse_rules(value: Any) -> list:
+        from webserver.epub_extension.models import RevisionRule
+
+        rules = value if isinstance(value, list) and all(isinstance(item, RevisionRule) for item in value) else RevisionParser().parse(value)
+        if not rules:
+            raise ExtensionError("revision.no_match", "没有可执行的修订规则", 422)
+        if len(rules) > int(CONF.get("EPUB_REVISION_MAX_RULES", 200)):
+            raise ExtensionError("revision.too_many_rules", "规则条数超过上限", 400)
+        return sorted(rules, key=lambda item: (item.order, item.id))
 
     def _ensure_idle(self, book_id: int) -> None:
         if EpubRevisionService._running.get(book_id):
@@ -392,7 +405,7 @@ class EpubRevisionService:
             "startedAt": utc_now(),
         }
         try:
-            rules_parsed = RevisionParser().parse(rules)
+            rules_parsed = self._parse_rules(rules)
             base_log["rules"] = [rule.__dict__ for rule in rules_parsed]
             source = Path(source_path) if source_path else self._format_path(self.calibre_db, book_id, fmt)
             if not source or not Path(source).is_file():
@@ -520,6 +533,10 @@ class EpubRevisionService:
         except Exception as exc:
             logger.exception("[EPUB_REVISION] rollback failed book_id=%s revision_id=%s", book_id, revision_id)
             raise ExtensionError("revision.apply_failed", f"回滚失败: {exc}", 500) from exc
+        current = self._format_path(self.calibre_db, book_id, fmt)
+        if current and current.is_file() and log.get("sourceSha256"):
+            if file_sha256(current) != log.get("sourceSha256"):
+                raise ExtensionError("revision.verify_failed", "回滚后哈希不一致", 500)
         log.update(
             status=STATUS_ROLLED_BACK,
             rolledBackAt=utc_now(),

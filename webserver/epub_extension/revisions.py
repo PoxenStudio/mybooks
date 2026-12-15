@@ -2,7 +2,7 @@ import json
 import re
 from typing import Any
 
-from bs4 import NavigableString, Tag
+from bs4 import BeautifulSoup, NavigableString, Tag
 
 from .errors import ExtensionError, IssueCollector, PayloadError
 from .models import RevisionRule, RevisionStats
@@ -80,6 +80,7 @@ class RevisionParser:
 class RevisionApplier:
     def __init__(self, issues: IssueCollector | None = None):
         self.issues = issues or IssueCollector()
+        self._soup = BeautifulSoup("", "html.parser")
 
     def apply(
         self,
@@ -97,11 +98,8 @@ class RevisionApplier:
             for node in list(document.body.find_all(string=True)):
                 if not isinstance(node, NavigableString) or self._skipped(node):
                     continue
-                text = str(node)
-                replaced, hits = pattern.subn(rule.replacement, text)
-                if hits:
-                    node.replace_with(replaced)
-                    rule_hits += hits
+                hits = self._replace_node(node, pattern, rule)
+                rule_hits += hits
                 count += hits
                 stats.matches += hits
                 if stats.matches > max_matches:
@@ -111,6 +109,32 @@ class RevisionApplier:
             document.changed = True
         stats.rules = len(rules)
         return count
+
+    def _replace_node(self, node: NavigableString, pattern: re.Pattern, rule: RevisionRule) -> int:
+        text = str(node)
+        matches = list(pattern.finditer(text))
+        if not matches:
+            return 0
+        parts: list[Any] = []
+        cursor = 0
+        for match in matches:
+            if match.start() > cursor:
+                parts.append(NavigableString(text[cursor:match.start()]))
+            span = self._soup.new_tag("span")
+            span["class"] = ["mbk-rev", f"mbk-rev--id-{rule.id}"]
+            if rule.replacement:
+                span.string = rule.replacement
+            parts.append(span)
+            cursor = match.end()
+        if cursor < len(text):
+            parts.append(NavigableString(text[cursor:]))
+        first = parts[0]
+        node.replace_with(first)
+        current = first
+        for part in parts[1:]:
+            current.insert_after(part)
+            current = part
+        return len(matches)
 
     @staticmethod
     def _pattern(rule: RevisionRule, default_case_sensitive: bool) -> re.Pattern:

@@ -71,6 +71,9 @@ class EpubExtensionBuilder:
             self._preflight_archive(archive, options)
             opf = archive.find_opf()
             self._preflight_opf(opf)
+            original_modified = opf.meta_properties.get("dcterms:modified") or opf.meta_names.get("dcterms:modified")
+            if not options.source_modified:
+                options.source_modified = original_modified or ""
             chapter_index = {href: index for index, href in enumerate(opf.spine_hrefs())}
             by_chapter: dict[str, list] = {}
             for annotation in parsed.annotations:
@@ -156,7 +159,7 @@ class EpubExtensionBuilder:
             for name, (_path, data, _media_type) in assembler.avatars.items():
                 additions[name] = data
             report("pack", 85)
-            writer = PackageWriter(archive, opf, options, self.issues)
+            writer = PackageWriter(archive, opf, options)
             expected = writer.register(additions)
             modified_at = self._modified_stamp(options.created_at)
             sha256, size, validation = writer.write(

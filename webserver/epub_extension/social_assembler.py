@@ -3,7 +3,7 @@ import json
 import posixpath
 from datetime import datetime, timezone
 
-from .errors import IssueCollector, PreflightError
+from .errors import IssueCollector, PayloadError, PreflightError
 from .models import BuildOptions, BuildStats
 from .parsers import ParsedPayload
 from .social import AvatarProcessor
@@ -23,7 +23,14 @@ class SocialAssembler:
         profiles: list[dict] = []
         avatar_processor = AvatarProcessor(self.issues) if options.include_avatars else None
         avatar_by_source: dict[str, str] = {}
+        needs_author = (options.include_reviews and parsed.reviews) or (
+            options.include_bottles and parsed.bottles
+        )
+        if not options.include_profiles and needs_author:
+            raise PayloadError("params.profiles_required", "关闭作者档案时不能导出评论或漂流瓶")
         for profile in parsed.profiles.values():
+            if not options.include_profiles:
+                break
             source = profile.avatar
             if avatar_processor and source:
                 raw = options.avatars.get(source) or options.avatars.get(profile.id) or b""
@@ -43,6 +50,9 @@ class SocialAssembler:
         stats.profiles = len(profiles)
         stats.avatars = len(self.avatars)
         annotations = [item.as_dict() for item in parsed.annotations] if options.include_annotations else []
+        if not options.include_profiles:
+            for item in annotations:
+                item.pop("author", None)
         bottles = [item.as_dict() for item in parsed.bottles] if options.include_bottles else []
         reviews = [item.as_dict() for item in parsed.reviews] if options.include_reviews else []
         stats.annotations = len(annotations)

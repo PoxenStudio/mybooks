@@ -1,5 +1,7 @@
 import datetime
 import json
+import threading
+import time
 import zipfile
 from pathlib import Path
 
@@ -8,6 +10,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from webserver.models import Base, BookReview, Reader, ReadingRecord
+from webserver.epub_extension.errors import ExtensionError
 from webserver.epub_extension.models import BuildOptions, ExtensionBuildInput
 from webserver.services.background_service import BackgroundService, BackgroundTask
 from webserver.services.epub_variant_service import EpubVariantService, VariantStore
@@ -352,7 +355,7 @@ def test_book_download_dispatches_current_variant_without_quota(db, tmp_path, mo
     assert "attachment" in disposition
     assert charged == [("8502", "epub-variant")]
     assert audit_events == ["variant.download"]
-    assert (1, "8502", "epub", False, "current") in BookDownload._download_cache
+    assert (1, "8502", "epub", False, "current") not in BookDownload._download_cache
 
 def test_variant_download_charges_statistics_without_quota(monkeypatch):
     from types import SimpleNamespace
@@ -405,3 +408,58 @@ def test_variant_download_guest_skips_quota(monkeypatch):
     handler._is_variant_download = True
     handler._charge_download("8502", "epub")
     assert calls == []
+
+
+def test_cancel_clears_pending_and_marks_canceled(tmp_path):
+    store = VariantStore(tmp_path / "variants", ttl_sec=3600)
+    service = EpubVariantService(store=store)
+    task = {
+        "taskId": "t1",
+        "bookId": 8502,
+        "status": "queued",
+        "stage": "queued",
+        "progress": 0,
+        "cancelEvent": threading.Event(),
+        "state": {"bookId": 8502, "taskId": "t1", "status": "pending", "stage": "queued"},
+        "pending": {"taskId": "t2"},
+    }
+    EpubVariantService._shared_tasks[8502] = task
+    result = service.cancel(8502, operator_id=1)
+    assert result["status"] == "canceled"
+    assert "pending" not in task
+    assert store.read_raw(8502)["status"] == "canceled"
+
+
+def test_check_control_rejects_cancel_and_timeout(tmp_path):
+    service = EpubVariantService(store=VariantStore(tmp_path / "variants"))
+    cancel = threading.Event()
+    cancel.set()
+    with pytest.raises(ExtensionError) as exc:
+        service._check_control({"cancelEvent": cancel})
+    assert exc.value.code == "variant.canceled"
+    with pytest.raises(ExtensionError) as exc:
+        service._check_control({"deadline": time.monotonic() - 1})
+    assert exc.value.code == "variant.timeout"
+
+
+def test_discard_finishes_background_task(tmp_path, monkeypatch):
+    store = VariantStore(tmp_path / "variants", ttl_sec=3600)
+    now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    store.write_state(8502, {"status": "needs_confirm", "backgroundTaskId": 77, "updatedAt": now})
+    store.tmp_path(8502).write_bytes(b"pending")
+    service = EpubVariantService(store=store)
+    calls = []
+    monkeypatch.setattr(service, "_background_finished", lambda task, state: calls.append((task, state)))
+    result = service.discard(8502, operator_id=1)
+    assert result["status"] == "none"
+    assert calls and calls[0][1]["status"] == "canceled"
+    assert not store.tmp_path(8502).exists()
+    assert store.read_raw(8502) == {}
+
+
+def test_executor_respects_concurrency_config(tmp_path, monkeypatch):
+    from webserver.services import epub_variant_service
+
+    monkeypatch.setitem(epub_variant_service.CONF, "EPUB_VARIANT_MAX_CONCURRENT", 1)
+    monkeypatch.setattr(EpubVariantService, "_executor", None)
+    assert EpubVariantService.executor()._max_workers == 1

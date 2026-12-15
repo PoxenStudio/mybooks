@@ -3,7 +3,7 @@ import logging
 from pathlib import Path
 
 from .epub import EpubArchive, OpfDocument
-from .errors import IssueCollector, PreflightError
+from .errors import PreflightError
 from .models import BuildOptions
 from .validation import OutputValidator
 
@@ -32,11 +32,10 @@ def media_type_for(name: str) -> str:
 
 
 class PackageWriter:
-    def __init__(self, archive: EpubArchive, opf: OpfDocument, options: BuildOptions, issues: IssueCollector):
+    def __init__(self, archive: EpubArchive, opf: OpfDocument, options: BuildOptions):
         self.archive = archive
         self.opf = opf
         self.options = options
-        self.issues = issues
 
     def register(self, additions: dict[str, bytes]) -> set[str]:
         expected: set[str] = set()
@@ -59,6 +58,13 @@ class PackageWriter:
         expected: set[str],
         removals: set[str] | None = None,
     ) -> tuple[str, int, dict]:
+        original_modified = (
+            self.opf.meta_properties.get("dcterms:modified")
+            or self.opf.meta_names.get("dcterms:modified")
+            or self.options.source_modified
+        )
+        if original_modified:
+            self.opf.add_meta("mybooks:source-modified", original_modified)
         self.opf.add_meta("mybooks:variant", variant_id)
         self.opf.set_modified(modified_at)
         replacements[self.opf.path] = self.opf.serialize()

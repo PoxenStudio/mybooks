@@ -138,6 +138,7 @@ def build(tmp_path: Path, payload: dict | None = None, *, epub3: bool = False):
         book_id=8502,
         source_hash="cloud-8502-epub",
         source_title="示例书籍",
+        source_modified="2026-11-01T08:00:00+08:00",
         avatars={"avatar-2": avatar_bytes()},
     )
     result = EpubExtensionBuilder().build(ExtensionBuildInput(source, output, payload, options))
@@ -313,7 +314,43 @@ def test_output_writes_dcterms_modified(tmp_path):
     _source, output, _result, _href = build(tmp_path)
     with zipfile.ZipFile(output) as zf:
         opf = zf.read("OEBPS/content.opf").decode("utf-8")
+        extension = json.loads(zf.read("mybooks/extension.json").decode("utf-8"))
     assert "dcterms:modified" in opf
+    assert "mybooks:source-modified" in opf
+    assert "2026-11-01T08:00:00+08:00" in opf
+    assert extension["book"]["sourceModified"] == "2026-11-01T08:00:00+08:00"
+
+
+def test_include_profiles_false_hides_profiles_and_author(tmp_path):
+    source = tmp_path / "source.epub"
+    href, quote = make_epub(source)
+    payload = base_payload(href, quote)
+    payload["bottles"] = []
+    payload["reviews"] = []
+    output = tmp_path / "out.epub"
+    result = EpubExtensionBuilder().build(
+        ExtensionBuildInput(source, output, payload, BuildOptions(book_id=8502, include_profiles=False))
+    )
+    with zipfile.ZipFile(output) as zf:
+        social = json.loads(zf.read("mybooks/social.json").decode("utf-8"))
+    assert social["profiles"] == []
+    assert "author" not in social["annotations"][0]
+    assert result.stats.profiles == 0
+
+
+def test_include_profiles_false_rejects_social_authors(tmp_path):
+    source = tmp_path / "source.epub"
+    href, quote = make_epub(source)
+    with pytest.raises(PayloadError) as exc:
+        EpubExtensionBuilder().build(
+            ExtensionBuildInput(
+                source,
+                tmp_path / "out.epub",
+                base_payload(href, quote),
+                BuildOptions(book_id=8502, include_profiles=False),
+            )
+        )
+    assert exc.value.code == "params.profiles_required"
 
 
 @pytest.mark.skipif(not REAL_BOOK.exists(), reason="仓库内真实 EPUB 不存在")
