@@ -19,8 +19,8 @@ class PayloadError(ExtensionError):
 
 
 class PreflightError(ExtensionError):
-    def __init__(self, code: str = "epub.invalid", message: str = ""):
-        super().__init__(code, message, 422)
+    def __init__(self, code: str = "epub.invalid", message: str = "", status: int = 422):
+        super().__init__(code, message, status)
 
 
 @dataclass

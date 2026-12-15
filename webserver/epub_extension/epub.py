@@ -127,6 +127,13 @@ class OpfDocument:
             tag["content"] = value
             metadata.append(tag)
 
+    def set_modified(self, value: str) -> None:
+        if self._soup is None:
+            return
+        self.add_meta("dcterms:modified", value)
+        self.meta_properties["dcterms:modified"] = value
+        self.meta_names["dcterms:modified"] = value
+
     def add_item(self, item_id: str, href: str, media_type: str) -> None:
         if self._soup is None or item_id in self.items:
             return
@@ -156,8 +163,20 @@ class OpfDocument:
 
 
 class EpubArchive:
-    def __init__(self, path: Path | str):
+    def __init__(
+        self,
+        path: Path | str,
+        *,
+        max_entries: int = MAX_ENTRIES,
+        max_entry_bytes: int = MAX_ENTRY_BYTES,
+        max_total_bytes: int = MAX_TOTAL_BYTES,
+        max_ratio: int = MAX_COMPRESSION_RATIO,
+    ):
         self.path = Path(path)
+        self.max_entries = max_entries
+        self.max_entry_bytes = max_entry_bytes
+        self.max_total_bytes = max_total_bytes
+        self.max_ratio = max_ratio
         self._zf: zipfile.ZipFile | None = None
         self._names: list[str] = []
         self._infos: dict[str, zipfile.ZipInfo] = {}
@@ -187,17 +206,17 @@ class EpubArchive:
                 raise PreflightError("epub.path_invalid", f"非法 ZIP 路径: {name}")
             if directory:
                 continue
-            if len(self._names) >= MAX_ENTRIES:
+            if len(self._names) >= self.max_entries:
                 raise PreflightError("epub.too_many_entries", "ZIP 条目超过上限")
-            if info.file_size > MAX_ENTRY_BYTES:
+            if info.file_size > self.max_entry_bytes:
                 raise PreflightError("epub.entry_too_large", f"条目过大: {name}")
             total += info.file_size
-            if total > MAX_TOTAL_BYTES:
+            if total > self.max_total_bytes:
                 raise PreflightError("epub.zip_bomb", "解压总大小超过上限")
             if (
                 info.file_size >= 1024 * 1024
                 and info.compress_size > 0
-                and info.file_size / info.compress_size > MAX_COMPRESSION_RATIO
+                and info.file_size / info.compress_size > self.max_ratio
             ):
                 raise PreflightError("epub.zip_bomb", f"压缩比异常: {name}")
             self._names.append(name)

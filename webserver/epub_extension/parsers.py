@@ -12,6 +12,7 @@ ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 NAMED_COLORS = {"red", "yellow", "green", "blue", "violet"}
 ANNOTATION_STYLES = {"highlight", "underline", "squiggly"}
 SKIP_TYPES = {"bookmark", "ink", "excerpt"}
+MIN_ANCHOR_CHARS = 4
 
 
 def as_list(value: Any) -> list[dict[str, Any]]:
@@ -88,12 +89,24 @@ class ParserSet:
 
     def parse(
         self,
-        payload: dict[str, Any],
+        payload: dict[str, Any] | str | bytes,
         *,
         max_annotations: int = 2000,
         max_reviews: int = 50,
         max_profiles: int = 1000,
     ) -> ParsedPayload:
+        if isinstance(payload, (bytes, bytearray)):
+            try:
+                payload = payload.decode("utf-8")
+            except UnicodeDecodeError as exc:
+                raise PayloadError("payload.invalid", "请求体不是合法的 UTF-8") from exc
+        if isinstance(payload, str):
+            try:
+                payload = json.loads(payload)
+            except json.JSONDecodeError as exc:
+                raise PayloadError("payload.invalid", "请求体不是合法的 JSON") from exc
+        if not isinstance(payload, dict):
+            raise PayloadError("payload.invalid", "请求体必须是 JSON 对象")
         result = ParsedPayload()
         for raw in as_list(payload.get("profiles")):
             key = self._author_key(raw)
@@ -190,6 +203,7 @@ class ParserSet:
                 color = "yellow"
             created = iso_time(raw.get("createdAt") or raw.get("createTime"))
             updated = iso_time(raw.get("updatedAt") or raw.get("updateTime")) or created
+            anchor_length = len(re.sub(r"\s+", "", locator.quote_text))
             annotation = Annotation(
                 id=item_id,
                 note_id=note_id,
@@ -202,6 +216,7 @@ class ParserSet:
                 created_at=created,
                 updated_at=updated,
                 global_match=bool(raw.get("global") or raw.get("globalMatch")),
+                weak_anchor=0 < anchor_length < MIN_ANCHOR_CHARS,
             )
             if not locator.quote_text and not locator.cfi and locator.chapter_index is None:
                 self.issues.add(
