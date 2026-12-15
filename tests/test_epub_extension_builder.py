@@ -333,9 +333,15 @@ def test_include_profiles_false_hides_profiles_and_author(tmp_path):
     )
     with zipfile.ZipFile(output) as zf:
         social = json.loads(zf.read("mybooks/social.json").decode("utf-8"))
+        chapters = "\n".join(
+            zf.read(name).decode("utf-8") for name in zf.namelist() if name.endswith(".xhtml")
+        )
     assert social["profiles"] == []
     assert "author" not in social["annotations"][0]
     assert result.stats.profiles == 0
+    assert "阿澈" not in chapters
+    assert "这里的意象和第三章开头呼应" in chapters
+    assert 'class="mbk-note-meta"' in chapters
 
 
 def test_include_profiles_false_rejects_social_authors(tmp_path):
