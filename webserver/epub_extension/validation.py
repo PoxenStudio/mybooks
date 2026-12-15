@@ -96,6 +96,28 @@ class OutputValidator:
             raise PreflightError("output.invalid", f"产物自检失败: {exc}") from exc
 
     @staticmethod
+    def validate_structure(path, opf_path: str, chapters: list[str]) -> dict:
+        try:
+            with zipfile.ZipFile(path, "r") as zf:
+                bad = zf.testzip()
+                if bad:
+                    raise PreflightError("output.zip_corrupt", f"ZIP 校验失败: {bad}")
+                infos = zf.infolist()
+                if not infos or infos[0].filename != "mimetype":
+                    raise PreflightError("output.mimetype", "mimetype 必须是首个条目")
+                if infos[0].compress_type != zipfile.ZIP_STORED:
+                    raise PreflightError("output.mimetype", "mimetype 必须 STORED")
+                names = set(zf.namelist())
+                for name in {opf_path, *chapters}:
+                    if name not in names:
+                        raise PreflightError("output.missing_entry", f"产物缺少 {name}")
+                for name in chapters:
+                    OutputValidator._validate_xhtml(name, zf.read(name))
+                return {"entries": len(infos)}
+        except zipfile.BadZipFile as exc:
+            raise PreflightError("output.invalid", f"产物自检失败: {exc}") from exc
+
+    @staticmethod
     def _validate_xhtml(name: str, data: bytes) -> None:
         try:
             ET.fromstring(_xml_safe(data))

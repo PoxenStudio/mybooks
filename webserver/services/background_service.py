@@ -25,6 +25,7 @@ class BackgroundTask:
     SERVICE_TYPE_BULK_DELETE = "bulk_delete"  # 批量删除导入记录
     SERVICE_TYPE_BAIDU_PAN = "baidu_pan"  # 百度网盘分享导入
     SERVICE_TYPE_EPUB_VARIANT = "epub_variant"  # EPUB 派生版本生成
+    SERVICE_TYPE_EPUB_REVISION = "epub_revision"  # EPUB 原地修订
     SERVICE_TYPE_OTHER = "other"  # 其他任务类型
 
     # 任务状态

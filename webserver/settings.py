@@ -209,6 +209,12 @@ settings = {
     "EPUB_VARIANT_TMP_TTL_SEC": 3600,
     "EPUB_VARIANT_TTL_SEC": 86400,
     "EPUB_VARIANT_CLEANUP_INTERVAL_SEC": 3600,
+    "EPUB_REVISION_ENABLED": False,
+    "EPUB_REVISION_BACKUP_DIR": "/data/epub-revision-backups",
+    "EPUB_REVISION_KEEP_BACKUPS": 3,
+    "EPUB_REVISION_MAX_RULES": 200,
+    "EPUB_REVISION_MAX_MATCHES": 50000,
+    "EPUB_REVISION_TASK_TIMEOUT_SEC": 3600,
     "EPUB_VIEWER": "MyReader",
     # Embedded MyReader (web) dictionaries — defaults for the reader's
     # dictionary list, see webserver/handlers/reader_dict.py.

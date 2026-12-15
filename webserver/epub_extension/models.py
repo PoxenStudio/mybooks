@@ -259,3 +259,62 @@ class BuildResult:
     social: dict[str, Any] = field(default_factory=dict)
     requires_confirm: bool = False
     report: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class RevisionRule:
+    id: str = ""
+    mode: str = "literal"
+    source: str = ""
+    replacement: str = ""
+    order: int = 0
+    case_sensitive: bool = False
+
+
+@dataclass
+class RevisionOptions:
+    book_id: int = 0
+    task_id: str = ""
+    operator_id: int = 0
+    case_sensitive: bool = False
+    max_matches: int = 50000
+    max_source_bytes: int = 500 * 1024 * 1024
+    max_entries: int = 20000
+    max_zip_ratio: int = 100
+    created_at: str = ""
+    progress_callback: Callable[[str, int, dict[str, Any]], None] | None = None
+
+
+@dataclass
+class RevisionStats:
+    chapters: int = 0
+    matches: int = 0
+    skipped: int = 0
+    rules: int = 0
+    rule_hits: dict[str, int] = field(default_factory=dict)
+
+    def as_dict(self) -> dict[str, int]:
+        return {
+            "chapters": self.chapters,
+            "matches": self.matches,
+            "skipped": self.skipped,
+            "rules": self.rules,
+        }
+
+
+@dataclass
+class RevisionBuildInput:
+    source_path: Path | str = ""
+    output_path: Path | str = ""
+    rules: Any = field(default_factory=list)
+    options: RevisionOptions = field(default_factory=RevisionOptions)
+
+
+@dataclass
+class RevisionBuildResult:
+    output_path: Path
+    sha256: str
+    size: int
+    stats: RevisionStats
+    issues: list[dict[str, Any]]
+    dropped_issues: int = 0

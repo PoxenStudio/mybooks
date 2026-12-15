@@ -33,7 +33,7 @@
 
 ### 未完成
 
-- 链路 A 原地修订（G2-13）：`revisions.py`、`revision_builder.py`、`epub_revision_service.py`、`handlers/epub_revision.py` 与 M4 全部退出标准未交付，需领域专家确认是否移出本期。
+- 链路 A 增强项：`span.mbk-rev` 标记、删书级联清理修订日志与备份、历史修订列表之外的备份浏览。
 - 跨段落最多 20 片段、链接内引用位置优化、全局批注多脚注去重的完整边界。
 - CFI 解析、`chapterIndex + position` 的完整回退链。
 - 远程头像下载与 SSRF 防护；当前仅读取站内本地头像与请求体 `avatars` 路径覆盖。
@@ -100,7 +100,7 @@ python3 -m pytest tests/test_epub_extension_builder.py tests/test_epub_variant_s
 | G2-10 | 已修复：预检加密内容、固定版式、原书 500MB、产物 600MB、`EPUB_VARIANT_ENABLED` 总开关、错误码 `book.no_epub`、改写章节严格 XHTML 校验 | `builder.py` `_preflight_*`、`package.py`、`validation.py`、`settings.py` |
 | G2-11 | 已修复：新增 `services/audit.py`，提交/命中/确认/放弃/取消/派生下载写 `mybooks.audit` JSON 行 | `services/audit.py`、`epub_variant_service.py`、`handlers/book.py` |
 | G2-12 | 已修复：新增 `package.py` 承担 OPF 注册与打包；`build(ExtensionBuildInput)` 收敛入口；回写 `dcterms:modified`；`BuildResult` 补 `requires_confirm`/`report` | `epub_extension/package.py`、`models.py`、`builder.py` |
-| G2-13 | 未交付：DS-13 整链与 M4 退出标准仍需实现或由领域专家调整出本期范围 | 无 |
+| G2-13 | 已交付最小闭环：`revisions.py` 规则解析/字面量与整词替换、`revision_builder.py` 预检/改写/`dcterms:modified`/结构自检、`epub_revision_service.py` 备份、Calibre 覆盖后哈希校验、回滚、日志、后台执行、按书互斥、超时与启动对账、`handlers/epub_revision.py` 四个接口 + 审计 | `epub_extension/revisions.py`、`revision_builder.py`、`services/epub_revision_service.py`、`handlers/epub_revision.py`、`main.py`、`settings.py`、`background_service.py` |
 | G2-14 | 部分修复：`ParserSet.parse` 接受 JSON `str`/`bytes`；`MIN_ANCHOR_CHARS=4` 标 `weak_anchor`，多处命中标 `ambiguous`；未拆 `LocatorParser`/`RevisionParser` 独立类 | `parsers.py`、`locator.py`、`models.py` |
 | G2-15 | 未改文档：实现保持 `merged/queuePosition` 合并排队与 `collect/preflight/render/social/pack/validate` 阶段名；`background_service.update_task` 白名单未加入 `epub_variant`（避免多书互相覆盖） | `epub_variant_service.py`、`background_service.py` |
 | G2-16 | 部分修复：在现有两个测试文件补充 A19 命中、清理活跃保护、启动对账、needs_confirm 确认/放弃、下载统计不扣配额、固定版式/加密/JSON 文本/`dcterms:modified` 用例；其余 A 编号仍按现有文件归并 | `tests/test_epub_extension_builder.py`、`tests/test_epub_variant_service.py` |
@@ -108,18 +108,21 @@ python3 -m pytest tests/test_epub_extension_builder.py tests/test_epub_variant_s
 ### 验证（G2 修复后）
 
 ```bash
-python3 -m pytest tests/test_epub_extension_builder.py tests/test_epub_variant_service.py tests/test_guest_download_quota.py -q
-# 46 passed
-python3 -m pytest tests/test_lite_download_chunk.py tests/test_download_sign.py tests/test_guest_download_quota.py -q
-# 27 passed
+python3 -m pytest tests/test_epub_extension_builder.py tests/test_epub_variant_service.py tests/test_epub_revision_service.py tests/test_guest_download_quota.py -q
+# 52 passed
+python3 -m pytest tests/test_epub_revision_service.py tests/test_epub_extension_builder.py tests/test_epub_variant_service.py tests/test_guest_download_quota.py tests/test_lite_download_chunk.py tests/test_download_sign.py -q
+# 58 passed
 python3 webserver/test/epub_variants/run_sample.py
 # 输出 sample-variant.epub：annotations=6 bottles=2 reviews=2 unlocated=1，ZIP 校验通过
 ```
 
+链路 A 覆盖：字面量/整词替换命中统计、零命中拒绝、备份哈希、覆盖后哈希不一致回填、回滚恢复原始字节、启动对账 `not_applied`/`applied`、与派生任务互斥。
+
 ### 剩余风险
 
-- G2-13 未交付，M4 验收仍无法执行。
-- `EPUB_VARIANT_ENABLED` 默认关闭，部署后需显式开启才能使用管理接口与清理器。
+- G2-13 只交付最小闭环：未写 `span.mbk-rev` 标记，未实现 `EPUB_REVISION_KEEP_BACKUPS` 之外的历史浏览；回滚只支持最近一次可回滚日志。
+- 修订日志与备份的清理目前只在成功覆盖后按数量裁剪；删书级联仍未接入 `cascade_delete_book_data`。
+- `EPUB_VARIANT_ENABLED` / `EPUB_REVISION_ENABLED` 默认关闭，部署后需显式开启才能使用管理接口与清理器。
 - `needs_confirm` 等待确认期间后台任务停在 99%，`BackgroundService` 无独立「待确认」状态，只在 `progress_data.stage` 区分。
 - `include.profiles=false` 只清空显式档案；批注仍需最小作者信息才能生成 `social.json`，与方案「完全不写作者档案」存在差异。
 - 方案文档尚未同步合并排队语义、阶段枚举与无 DELETE，架构师复核前文档与实现仍会互相判错。
