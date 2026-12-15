@@ -18,6 +18,15 @@ class Locator:
         if not isinstance(data, dict):
             return cls()
         quote = data.get("quote") if isinstance(data.get("quote"), dict) else {}
+        ranges = data.get("ranges") if isinstance(data.get("ranges"), list) else []
+        first_range = ranges[0] if ranges and isinstance(ranges[0], dict) else {}
+        quote_text = (
+            quote.get("text")
+            or data.get("quoteText")
+            or data.get("text")
+            or first_range.get("text")
+            or ""
+        )
         index = data.get("chapterIndex")
         position = data.get("position")
         try:
@@ -29,8 +38,8 @@ class Locator:
         except (TypeError, ValueError):
             position = None
         return cls(
-            href=str(data.get("href") or ""),
-            quote_text=str(quote.get("text") or data.get("quoteText") or ""),
+            href=str(data.get("href") or data.get("chapterHref") or ""),
+            quote_text=str(quote_text),
             quote_prefix=str(quote.get("prefix") or "")[:32],
             quote_suffix=str(quote.get("suffix") or "")[:32],
             cfi=str(data.get("cfi") or ""),

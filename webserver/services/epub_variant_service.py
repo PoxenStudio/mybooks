@@ -1,0 +1,345 @@
+import json
+import logging
+import os
+import shutil
+import threading
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from webserver import loader
+from webserver.epub_extension.builder import EpubExtensionBuilder
+from webserver.epub_extension.errors import ExtensionError
+from webserver.epub_extension.models import BuildOptions
+from webserver.models import ReadingRecord
+
+from .epub_annotation_source import EpubAnnotationSource
+
+CONF = loader.get_settings()
+logger = logging.getLogger(__name__)
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+class VariantStore:
+    def __init__(self, root: Path | str | None = None, ttl_sec: int | None = None):
+        self.root = Path(root or CONF.get("EPUB_VARIANT_DIR") or Path(CONF.get("CACHE_DIR", "/data/cache")) / "epub_variants")
+        self.ttl_sec = int(ttl_sec if ttl_sec is not None else CONF.get("EPUB_VARIANT_TTL_SEC", 86400))
+
+    def book_dir(self, book_id: int) -> Path:
+        return self.root / str(int(book_id))
+
+    def output_path(self, book_id: int) -> Path:
+        return self.book_dir(book_id) / "variant.epub"
+
+    def state_path(self, book_id: int) -> Path:
+        return self.book_dir(book_id) / "variant.json"
+
+    def read_state(self, book_id: int) -> dict[str, Any]:
+        path = self.state_path(book_id)
+        try:
+            with path.open("r", encoding="utf-8") as handle:
+                state = json.load(handle)
+            if not isinstance(state, dict):
+                return {}
+            if self.expired(state):
+                return {}
+            return state
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+            return {}
+
+    def write_state(self, book_id: int, state: dict[str, Any]) -> None:
+        directory = self.book_dir(book_id)
+        directory.mkdir(parents=True, exist_ok=True)
+        try:
+            os.chmod(directory, 0o700)
+        except OSError:
+            pass
+        path = self.state_path(book_id)
+        tmp = path.with_suffix(".json.tmp")
+        with tmp.open("w", encoding="utf-8") as handle:
+            json.dump(state, handle, ensure_ascii=False, separators=(",", ":"))
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp, path)
+
+    def expired(self, state: dict[str, Any]) -> bool:
+        updated = state.get("updatedAt")
+        if not updated:
+            return True
+        try:
+            timestamp = datetime.fromisoformat(str(updated).replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            return True
+        return time.time() - timestamp > self.ttl_sec
+
+    def remove_book(self, book_id: int) -> None:
+        shutil.rmtree(self.book_dir(book_id), ignore_errors=True)
+
+    def cleanup(self, active_book_ids: set[int] | None = None) -> dict[str, int]:
+        active = active_book_ids or set()
+        scanned = removed = bytes_removed = 0
+        if not self.root.exists():
+            return {"scanned": 0, "removed": 0, "bytes": 0}
+        for entry in self.root.iterdir():
+            if not entry.is_dir() or not entry.name.isdigit():
+                continue
+            book_id = int(entry.name)
+            if book_id in active:
+                continue
+            scanned += 1
+            state = self.read_state(book_id)
+            if state and not self.expired(state):
+                continue
+            try:
+                size = sum(path.stat().st_size for path in entry.rglob("*") if path.is_file())
+            except OSError:
+                size = 0
+            shutil.rmtree(entry, ignore_errors=True)
+            removed += 1
+            bytes_removed += size
+        logger.info(
+            "[EPUB_VARIANT_CLEANUP] scanned=%s removed=%s skipped_active=%s bytes=%s",
+            scanned,
+            removed,
+            len(active),
+            bytes_removed,
+        )
+        return {"scanned": scanned, "removed": removed, "bytes": bytes_removed}
+
+
+class EpubVariantService:
+    def __init__(self, db=None, store: VariantStore | None = None, calibre_db=None):
+        self._db = db
+        self.calibre_db = calibre_db
+        self.store = store or VariantStore()
+        self._locks: dict[int, threading.RLock] = {}
+        self._locks_guard = threading.Lock()
+        self._tasks: dict[int, dict[str, Any]] = {}
+
+    @property
+    def db(self):
+        if self._db is None:
+            self._db = ReadingRecord._session()
+        return self._db
+
+    def lock_for(self, book_id: int) -> threading.RLock:
+        with self._locks_guard:
+            return self._locks.setdefault(int(book_id), threading.RLock())
+
+    def get_state(self, book_id: int) -> dict[str, Any]:
+        state = self.store.read_state(book_id)
+        task = self._tasks.get(int(book_id))
+        if task and task.get("status") in {"queued", "running"}:
+            return {**state, **task}
+        if not state:
+            return {"status": "not_found"}
+        output = self.store.output_path(book_id)
+        if state.get("status") == "succeeded" and not output.is_file():
+            return {"status": "not_found"}
+        return state
+
+    def create_task(
+        self,
+        book_id: int,
+        request: dict[str, Any] | None = None,
+        *,
+        source_path: str | Path | None = None,
+        source_title: str = "",
+        source_hash: str = "",
+    ) -> dict[str, Any]:
+        request = request or {}
+        book_id = int(book_id)
+        start_thread = False
+        with self.lock_for(book_id):
+            current = self._tasks.get(book_id)
+            if current and current.get("status") in {"queued", "running"}:
+                pending = current.get("pending")
+                if pending:
+                    pending["request"] = request
+                    pending["merged"] = True
+                else:
+                    current["pending"] = {
+                        "taskId": f"epubvar-{book_id}-{int(time.time() * 1000)}-q",
+                        "request": request,
+                        "sourcePath": source_path,
+                        "sourceTitle": source_title,
+                        "sourceHash": source_hash,
+                    }
+                return {**self._public_task(current), "merged": True, "queuePosition": 1}
+            task = {
+                "taskId": f"epubvar-{book_id}-{int(time.time() * 1000)}",
+                "bookId": book_id,
+                "status": "queued",
+                "progress": 0,
+                "createdAt": utc_now(),
+                "updatedAt": utc_now(),
+                "request": request,
+                "sourcePath": source_path,
+                "sourceTitle": source_title,
+                "sourceHash": source_hash,
+            }
+            self._tasks[book_id] = task
+            start_thread = True
+        if start_thread:
+            thread = threading.Thread(
+                target=self._run_queue,
+                args=(book_id, task["taskId"]),
+                name=f"epub-variant-{book_id}",
+                daemon=True,
+            )
+            thread.start()
+        return self._public_task(task)
+
+    @staticmethod
+    def _public_task(task: dict[str, Any]) -> dict[str, Any]:
+        return {key: value for key, value in task.items() if key not in {"request", "pending", "sourcePath", "sourceTitle", "sourceHash"}}
+
+    def generate(
+        self,
+        book_id: int,
+        request: dict[str, Any] | None = None,
+        *,
+        source_path: str | Path | None = None,
+        source_title: str = "",
+        source_hash: str = "",
+    ) -> dict[str, Any]:
+        task = {
+            "taskId": f"epubvar-{book_id}-{int(time.time() * 1000)}",
+            "createdAt": utc_now(),
+        }
+        self._execute(book_id, task, request or {}, source_path, source_title, source_hash)
+        return self.store.read_state(book_id)
+
+    def _run_queue(self, book_id: int, task_id: str) -> None:
+        while True:
+            with self.lock_for(book_id):
+                task = self._tasks.get(book_id)
+                if not task or task.get("taskId") != task_id:
+                    return
+                task.update(status="running", progress=10, updatedAt=utc_now())
+                request = task.get("request") or {}
+                source_path = task.get("sourcePath")
+                source_title = task.get("sourceTitle") or ""
+                source_hash = task.get("sourceHash") or ""
+            self._execute(book_id, task, request, source_path, source_title, source_hash)
+            with self.lock_for(book_id):
+                pending = task.pop("pending", None)
+                if not pending:
+                    task["status"] = self.store.read_state(book_id).get("status", task.get("status"))
+                    return
+                task.update(pending)
+                task["createdAt"] = utc_now()
+                task["status"] = "queued"
+                task_id = task["taskId"]
+
+    def _execute(
+        self,
+        book_id: int,
+        task: dict[str, Any],
+        request: dict[str, Any],
+        source_path: str | Path | None,
+        source_title: str,
+        source_hash: str,
+    ) -> None:
+        task_id = task.get("taskId", "")
+        try:
+            source = Path(source_path) if source_path else self._find_epub(book_id)
+            if not source or not source.is_file():
+                raise ExtensionError("book.epub_missing", "原书 EPUB 不存在", 404)
+            include = request.get("include") if isinstance(request.get("include"), dict) else {}
+            limits = request.get("limits") if isinstance(request.get("limits"), dict) else {}
+            collector = EpubAnnotationSource(self.db)
+            payload, avatars = collector.collect(
+                book_id,
+                include_annotations=include.get("annotations", True),
+                include_reviews=include.get("reviews", True),
+                max_annotations=int(limits.get("maxAnnotations") or CONF.get("EPUB_VARIANT_MAX_ANNOTATIONS", 2000)),
+                max_reviews=int(limits.get("maxReviews") or CONF.get("EPUB_VARIANT_MAX_REVIEWS", 50)),
+            )
+            payload["bottles"] = request.get("bottles") or []
+            if isinstance(request.get("profiles"), list):
+                payload["profiles"] = request["profiles"]
+            options = BuildOptions(
+                book_id=book_id,
+                source_title=source_title or self._book_title(book_id),
+                source_hash=source_hash,
+                label=str(request.get("label") or "共读版")[:40],
+                description=str(request.get("description") or "")[:200],
+                task_id=task_id,
+                avatars=avatars,
+                include_annotations=bool(include.get("annotations", True)),
+                include_bottles=bool(include.get("bottles", True)),
+                include_reviews=bool(include.get("reviews", True)),
+                include_avatars=bool(include.get("avatars", True)),
+            )
+            output = self.store.output_path(book_id)
+            result = EpubExtensionBuilder().build(source, output, payload, options)
+            state = {
+                "taskId": task_id,
+                "bookId": book_id,
+                "status": "succeeded",
+                "progress": 100,
+                "variantId": result.variant_id,
+                "inputFingerprint": result.input_fingerprint,
+                "label": options.label,
+                "sha256": result.sha256,
+                "size": result.size,
+                "sourceSha256": options.source_sha256,
+                "stats": result.stats.as_dict(),
+                "issues": result.issues,
+                "droppedIssues": result.dropped_issues,
+                "createdAt": task["createdAt"],
+                "updatedAt": utc_now(),
+                "expiresAt": datetime.fromtimestamp(time.time() + self.store.ttl_sec, timezone.utc).isoformat(),
+                "downloadUrl": f"/api/book/{book_id}.epub?variant=current",
+            }
+            self.store.write_state(book_id, state)
+            task.update({key: state[key] for key in ("status", "progress", "variantId", "sha256", "size")})
+            task["updatedAt"] = state["updatedAt"]
+            logger.info(
+                "[EPUB_VARIANT] task=%s book_id=%s stage=done size=%s issues=%s",
+                task_id,
+                book_id,
+                result.size,
+                len(result.issues),
+            )
+        except ExtensionError as exc:
+            self._fail(book_id, task, exc.code, exc.message)
+        except Exception as exc:
+            logger.exception("[EPUB_VARIANT] task=%s book_id=%s failed", task_id, book_id)
+            self._fail(book_id, task, "variant.failed", str(exc))
+
+    def _fail(self, book_id: int, task: dict, code: str, message: str) -> None:
+        state = {
+            "taskId": task.get("taskId"),
+            "bookId": book_id,
+            "status": "failed",
+            "progress": 0,
+            "error": {"code": code, "message": message},
+            "createdAt": task.get("createdAt"),
+            "updatedAt": utc_now(),
+        }
+        self.store.write_state(book_id, state)
+        task.update(status="failed", error=state["error"], updatedAt=state["updatedAt"])
+
+    def _calibre_book(self, book_id: int) -> dict[str, Any]:
+        if self.calibre_db is None:
+            return {}
+        books = self.calibre_db.get_data_as_dict(ids=[int(book_id)])
+        return books[0] if books else {}
+
+    def _find_epub(self, book_id: int) -> Path | None:
+        book = self._calibre_book(book_id)
+        candidate = book.get("fmt_epub")
+        if candidate and str(candidate).lower().endswith(".epub"):
+            path = Path(str(candidate))
+            if path.is_file():
+                return path
+        return None
+
+    def _book_title(self, book_id: int) -> str:
+        return str(self._calibre_book(book_id).get("title") or "")
