@@ -902,12 +902,25 @@ def _find_calibre_tool(name):
             if os.path.isabs(exe) and os.path.isfile(exe):
                 return os.path.abspath(exe)
             return None
-    exe = calibre_exe(find_calibre_bin(), name)
+    bin_dir = find_calibre_bin()
+    exe = calibre_exe(bin_dir, name)
     if os.path.isabs(exe):
         exe = os.path.abspath(exe)
         return exe if os.path.isfile(exe) else None
-    found = shutil.which(exe if os.path.sep not in exe else name)
-    return os.path.abspath(found) if found else None
+    # P2-1：最终 fallback 仅在 bin 目录为绝对目录时查 PATH；Windows 的
+    # shutil.which 会把 CWD 前置并可能返回相对 `.\calibredb.EXE`，必须
+    # 拒绝相对路径与 CWD 命中，避免把当前目录里的文件当成 calibre 工具。
+    if not (bin_dir and os.path.isabs(bin_dir) and os.path.isdir(bin_dir)):
+        return None
+    found = shutil.which(name)
+    if not found or not os.path.isabs(found):
+        return None
+    found_abs = os.path.abspath(found)
+    found_dir = os.path.realpath(os.path.dirname(found_abs))
+    if os.path.normcase(found_dir) == os.path.normcase(
+            os.path.realpath(os.getcwd())):
+        return None
+    return found_abs
 
 
 _CALIBREDB = _find_calibre_tool("calibredb")
@@ -1125,3 +1138,68 @@ def test_integration_set_metadata_with_composite(comp_db):
     finally:
         db2.channel.stop_server()
         db2.close()
+
+
+# ---------- P2-1：工具发现不能接受 CWD / 相对 which 命中 ----------
+
+@pytest.mark.parametrize("which_result", [
+    r".\calibredb.EXE",
+    "calibredb",
+    os.path.join("tools", "calibredb.exe"),
+])
+def test_find_calibre_tool_rejects_relative_which(monkeypatch, tmp_path,
+                                                  which_result):
+    import calibre._shim.channel as channel_mod
+
+    bin_dir = tmp_path / "calibre-bin"
+    bin_dir.mkdir()
+    monkeypatch.delenv("SHIM_CALIBRE_BIN", raising=False)
+    monkeypatch.setattr(channel_mod, "find_calibre_bin",
+                        lambda explicit=None: str(bin_dir))
+    monkeypatch.setattr(shutil, "which", lambda name: which_result)
+    assert _find_calibre_tool("calibredb") is None
+
+
+def test_find_calibre_tool_accepts_absolute_which(monkeypatch, tmp_path):
+    import calibre._shim.channel as channel_mod
+
+    bin_dir = tmp_path / "calibre-bin"
+    bin_dir.mkdir()
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    target = tools / "calibredb.exe"
+    target.write_text("x", encoding="utf-8")
+    monkeypatch.delenv("SHIM_CALIBRE_BIN", raising=False)
+    monkeypatch.setattr(channel_mod, "find_calibre_bin",
+                        lambda explicit=None: str(bin_dir))
+    monkeypatch.setattr(shutil, "which", lambda name: str(target))
+    assert _find_calibre_tool("calibredb") == os.path.abspath(str(target))
+
+
+def test_find_calibre_tool_rejects_absolute_cwd_hit(monkeypatch, tmp_path):
+    import calibre._shim.channel as channel_mod
+
+    bin_dir = tmp_path / "calibre-bin"
+    bin_dir.mkdir()
+    target = tmp_path / "calibredb.exe"
+    target.write_text("x", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("SHIM_CALIBRE_BIN", raising=False)
+    monkeypatch.setattr(channel_mod, "find_calibre_bin",
+                        lambda explicit=None: str(bin_dir))
+    monkeypatch.setattr(shutil, "which", lambda name: str(target))
+    assert _find_calibre_tool("calibredb") is None
+
+
+def test_find_calibre_tool_requires_absolute_bin_dir(monkeypatch, tmp_path):
+    import calibre._shim.channel as channel_mod
+
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    target = tools / "calibredb.exe"
+    target.write_text("x", encoding="utf-8")
+    monkeypatch.delenv("SHIM_CALIBRE_BIN", raising=False)
+    monkeypatch.setattr(channel_mod, "find_calibre_bin",
+                        lambda explicit=None: "calibre-server")
+    monkeypatch.setattr(shutil, "which", lambda name: str(target))
+    assert _find_calibre_tool("calibredb") is None

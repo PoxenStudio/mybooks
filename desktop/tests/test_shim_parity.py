@@ -6,6 +6,7 @@ A 区纯函数 + SortKey/SortKeyGenerator 语义 + 门面行为。
 """
 import datetime
 import http.client
+import io
 import json
 import os
 import sqlite3
@@ -27,7 +28,7 @@ from calibre.utils.icu import sort_key  # noqa: E402
 from calibre.utils.localization import get_udc, lang_as_iso639_1  # noqa: E402
 from calibre.utils.xmlparse import prepare_string_for_xml  # noqa: E402
 from calibre._shim.channel import (  # noqa: E402
-    Channel, ChannelError, TAIL_FIELD_NAMES, find_calibre_bin,
+    Channel, ChannelError, TAIL_FIELD_NAMES, calibre_exe, find_calibre_bin,
 )
 from calibre._shim.fieldmeta import FieldMetadata  # noqa: E402
 
@@ -939,16 +940,46 @@ def _comp_test_channel():
 
 
 def test_find_calibre_bin_relative_env_is_absolute(monkeypatch, tmp_path):
-    """P2-5：相对 SHIM_CALIBRE_BIN 返回绝对路径（目录/文件存在即可）。"""
+    """P2-5：相对 SHIM_CALIBRE_BIN 返回绝对目录；指向文件时取所在目录。"""
     rel = tmp_path / "calibre-bin"
     rel.mkdir()
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("SHIM_CALIBRE_BIN", "calibre-bin")
     assert find_calibre_bin() == str(rel)
-    f = tmp_path / "fake-calibre"
+    f = rel / "calibre-server.exe"
     f.write_text("x", encoding="utf-8")
-    monkeypatch.setenv("SHIM_CALIBRE_BIN", "fake-calibre")
-    assert find_calibre_bin() == str(f)
+    monkeypatch.setenv("SHIM_CALIBRE_BIN",
+                       os.path.join("calibre-bin", "calibre-server.exe"))
+    assert find_calibre_bin() == str(rel)
+
+
+def test_find_calibre_bin_explicit_relative_and_file_path(
+        monkeypatch, tmp_path):
+    """explicit/env 同样规范化：相对目录 → abspath；文件路径 → 所在目录。"""
+    rel = tmp_path / "calibre-bin"
+    rel.mkdir()
+    f = rel / "calibre-server.exe"
+    f.write_text("x", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    assert find_calibre_bin("calibre-bin") == str(rel)
+    assert find_calibre_bin(
+        os.path.join("calibre-bin", "calibre-server.exe")) == str(rel)
+    assert find_calibre_bin(str(f)) == str(rel)
+    # 不存在但带扩展名的路径也按可执行文件处理（取所在目录）
+    missing = os.path.join("missing-bin", "calibre-server.exe")
+    assert find_calibre_bin(missing) == str(tmp_path / "missing-bin")
+
+
+def test_calibre_exe_file_path_resolves_sibling_tool(tmp_path):
+    """兼容传入可执行文件路径：取所在目录，找到同目录的 sibling 工具。"""
+    bin_dir = tmp_path / "calibre-bin"
+    bin_dir.mkdir()
+    server = bin_dir / "calibre-server"
+    server.write_text("x", encoding="utf-8")
+    tool = bin_dir / "calibredb"
+    tool.write_text("x", encoding="utf-8")
+    assert calibre_exe(str(server), "calibredb") == str(tool)
+    assert calibre_exe(str(server), "ebook-meta") == "ebook-meta"
 
 
 def test_start_server_notes_write_only_when_spawned(monkeypatch):
@@ -1159,6 +1190,255 @@ def test_composite_external_http_error_does_not_clear_external(msg):
     assert "comp" in ch._comp_fail
 
 
+# ---------- PR50 round3：bridge 探测未知态 / external 恢复 / 写路径原始异常 ----------
+
+@pytest.mark.parametrize("exc", [
+    ConnectionResetError("reset by peer"),
+    urllib.error.URLError("connection refused"),
+    TimeoutError("timed out"),
+    http.client.RemoteDisconnected("remote end closed"),
+])
+def test_probe_bridge_state_connection_errors_are_unknown(exc):
+    """P1-2：连接异常/超时 → None（未知），不能当明确无 bridge。"""
+    ch = _comp_test_channel()
+    ch.bridge_version = 2
+
+    def boom(*args, **kwargs):
+        raise exc
+
+    ch.cdb_read_cmd = boom
+    assert ch._probe_bridge_state(timeout=3) is None
+
+
+@pytest.mark.parametrize("exc", [
+    ChannelError("写端点 HTTP 404 /cdb/cmd/mybooks_ping/0: not found"),
+    ChannelError("calibre 写操作失败: boom"),
+    urllib.error.HTTPError("http://127.0.0.1", 404, "not found", None, None),
+])
+def test_probe_bridge_state_missing_bridge_is_false(exc):
+    ch = _comp_test_channel()
+    ch.bridge_version = 2
+
+    def boom(*args, **kwargs):
+        raise exc
+
+    ch.cdb_read_cmd = boom
+    assert ch._probe_bridge_state(timeout=3) is False
+    assert ch.bridge_version == 0
+
+
+def test_probe_bridge_state_success_records_version():
+    ch = _comp_test_channel()
+    ch.bridge_version = 0
+    ch.cdb_read_cmd = lambda *a, **k: {"bridge_version": 2}
+    assert ch._probe_bridge_state(timeout=3) is True
+    assert ch.bridge_version == 2
+
+
+def test_probe_bridge_compat_preserves_legacy_override_and_none():
+    """P1-2：覆盖 `_probe_bridge` 的测试替身保留 None/True/False 语义。"""
+    ch = _comp_test_channel()
+    ch._probe_bridge = lambda: None
+    assert ch._probe_bridge_compat(timeout=3) is None
+    ch._probe_bridge = lambda: True
+    assert ch._probe_bridge_compat(timeout=3) is True
+    ch._probe_bridge = lambda: False
+    assert ch._probe_bridge_compat(timeout=3) is False
+
+
+def test_probe_bridge_compat_no_timeout_state_stub():
+    """兼容不接受 timeout 参数的无参 `_probe_bridge_state` 替身。"""
+    ch = _comp_test_channel()
+    ch._probe_bridge_state = lambda: None
+    assert ch._probe_bridge_compat(timeout=3) is None
+    ch._probe_bridge_state = lambda: False
+    assert ch._probe_bridge_compat(timeout=3) is False
+
+
+def test_recover_external_probe_none_stays_unknown_then_reprobes():
+    """P1-2：探测未知保持 None（不是 False），后续可再探测恢复。"""
+    ch = _comp_test_channel()
+    ch._external = True
+    ch.port = 12345
+    ch.bridge_available = True
+    ch.bridge_version = 2
+    ch._server_port_alive = lambda *a, **k: True
+    states = [None, True]
+    calls = []
+
+    def fake_probe(timeout=10):
+        calls.append(timeout)
+        state = states.pop(0)
+        if state is True:
+            ch.bridge_version = 2
+        return state
+
+    ch._probe_bridge_state = fake_probe
+    assert ch._recover_external_connection(
+        ConnectionResetError("reset")) is False
+    assert ch._external is True
+    assert ch.bridge_available is None
+    assert ch.bridge_version == 0
+    assert calls == [3]
+    # 保持 None 后再次探测（is_server_running）会重试并恢复 True
+    assert ch.is_server_running() is True
+    assert calls == [3, 10]
+    assert ch.bridge_available is True
+    assert ch.bridge_version == 2
+
+
+def test_recover_external_probe_false_sets_unavailable():
+    ch = _comp_test_channel()
+    ch._external = True
+    ch.port = 12345
+    ch.bridge_available = True
+    ch.bridge_version = 2
+    ch._server_port_alive = lambda *a, **k: True
+    calls = []
+
+    def fake_probe(timeout=10):
+        calls.append(timeout)
+        ch.bridge_version = 0
+        return False
+
+    ch._probe_bridge_state = fake_probe
+    assert ch._recover_external_connection(
+        TimeoutError("timed out")) is False
+    assert ch._external is True
+    assert ch.bridge_available is False
+    assert ch.bridge_version == 0
+    assert calls == [3]
+
+
+def test_recover_external_probe_runs_outside_lock():
+    """P1-2：HTTP 探测在锁外执行，不持 `_lock` 阻塞 start/stop。"""
+    ch = _comp_test_channel()
+    ch._external = True
+    ch.port = 12345
+    ch._server_port_alive = lambda *a, **k: True
+    observed = []
+
+    def fake_probe(timeout=10):
+        acquired = []
+
+        def other():
+            ok = ch._lock.acquire(timeout=1.0)
+            acquired.append(ok)
+            if ok:
+                ch._lock.release()
+
+        t = threading.Thread(target=other)
+        t.start()
+        t.join(2.0)
+        observed.append(acquired)
+        ch.bridge_version = 2
+        return True
+
+    ch._probe_bridge_state = fake_probe
+    assert ch._recover_external_connection(
+        ConnectionResetError("reset")) is False
+    assert observed == [[True]]
+    assert ch.bridge_available is True
+    assert ch.bridge_version == 2
+    assert ch._external is True
+
+
+class _RawErrorOpener:
+    """第一次 open 抛原始 socket 异常，第二次返回 {}（或始终失败）。"""
+
+    def __init__(self, exc, fail_always=False):
+        self.exc = exc
+        self.fail_always = fail_always
+        self.calls = 0
+
+    def open(self, req, timeout=None):
+        self.calls += 1
+        if self.fail_always or self.calls == 1:
+            raise self.exc
+        return io.BytesIO(b"{}")
+
+
+def _write_post_test_channel(opener):
+    ch = object.__new__(Channel)
+    ch.write_lock = threading.RLock()
+    ch.write_seq = 0
+    ch._external = False
+    ch.base_url = "http://127.0.0.1:1"
+    ch.lib_name = "library"
+    ch.bridge_available = True
+    ch.bridge_version = 2
+    ch._lock = threading.RLock()
+    ch._http_opener = opener
+    ch.ensure_server = lambda: None
+    return ch
+
+
+@pytest.mark.parametrize("exc_factory", [
+    lambda: ConnectionResetError("reset by peer"),
+    lambda: TimeoutError("timed out"),
+    lambda: http.client.RemoteDisconnected("remote end closed"),
+])
+def test_write_post_raw_socket_errors_wrapped_as_channel_error(exc_factory):
+    """P1-3：opener 抛原始 socket 异常 → 包装 ChannelError。"""
+    exc = exc_factory()
+    opener = _RawErrorOpener(exc, fail_always=True)
+    ch = _write_post_test_channel(opener)
+    recovered = []
+    ch._recover_external_connection = lambda e: recovered.append(e)
+    with pytest.raises(ChannelError) as ei:
+        ch._write_post_unlocked("/cdb/set-fields/27", {"changes": {}})
+    assert "写端点连接失败 /cdb/set-fields/27" in str(ei.value)
+    assert recovered == []  # _external=False 不触发外部恢复
+    assert opener.calls == 1
+
+
+@pytest.mark.parametrize("exc_factory", [
+    lambda: ConnectionResetError("reset by peer"),
+    lambda: TimeoutError("timed out"),
+    lambda: http.client.RemoteDisconnected("remote end closed"),
+])
+def test_write_post_raw_socket_errors_trigger_external_recovery(exc_factory):
+    """P1-3：_external=True 时原始 socket 异常也触发外部恢复并重试。"""
+    exc = exc_factory()
+    opener = _RawErrorOpener(exc)
+    ch = _write_post_test_channel(opener)
+    ch._external = True
+    recovered = []
+    ch._recover_external_connection = lambda e: recovered.append(e)
+    assert ch._write_post_unlocked(
+        "/cdb/set-fields/27", {"changes": {}}) == {}
+    assert recovered == [exc]
+    assert opener.calls == 2
+
+
+def test_write_post_external_recovery_retry_still_fails_wrapped():
+    exc = ConnectionResetError("reset")
+    opener = _RawErrorOpener(exc, fail_always=True)
+    ch = _write_post_test_channel(opener)
+    ch._external = True
+    recovered = []
+    ch._recover_external_connection = lambda e: recovered.append(e)
+    with pytest.raises(ChannelError) as ei:
+        ch._write_post_unlocked("/cdb/set-fields/27", {"changes": {}})
+    assert "写端点连接失败" in str(ei.value)
+    assert recovered == [exc]
+    assert opener.calls == 2  # 原始异常 + 一次重试（_retry=False 不再恢复）
+
+
+def test_write_post_external_raw_error_real_recovery_dead_port():
+    """原始异常走真实 _recover_external_connection：端口死 → 清 external。"""
+    opener = _RawErrorOpener(ConnectionResetError("reset"))
+    ch = _write_post_test_channel(opener)
+    ch._external = True
+    ch._server_port_alive = lambda *a, **k: False
+    assert ch._write_post_unlocked(
+        "/cdb/set-fields/27", {"changes": {}}) == {}
+    assert ch._external is False
+    assert ch.bridge_available is None
+    assert ch.bridge_version == 0
+    assert opener.calls == 2
+
+
 def _start_server_fake_channel(tmp_path, port=54321):
     ch = object.__new__(Channel)
     ch.library = str(tmp_path / "lib")
@@ -1167,6 +1447,7 @@ def _start_server_fake_channel(tmp_path, port=54321):
     ch._lock = threading.RLock()
     ch._spawned_server = False
     ch._proc = None
+    ch._external = False
     bin_dir = tmp_path / "calibre-bin"
     bin_dir.mkdir()
     for name in ("calibre-server", "calibre-server.exe"):
@@ -1181,6 +1462,42 @@ def _start_server_fake_channel(tmp_path, port=54321):
     ch.book_names_format = "utf8"
     ch._retried_conflict = False
     return ch
+
+
+class _FakeServerProc:
+    def __init__(self, pid=424242):
+        self.pid = pid
+        self.returncode = None
+
+    def poll(self):
+        return self.returncode
+
+
+def _patch_start_server_spawn(monkeypatch, ch):
+    """替换 spawn 相关副作用；返回记录到的 Popen 参数列表。"""
+    import calibre._shim.channel as channel_mod
+
+    spawns = []
+
+    def fake_popen(args, **kwargs):
+        spawns.append(list(args))
+        return _FakeServerProc()
+
+    monkeypatch.setattr(channel_mod, "_calibre_child_env", lambda: {})
+    monkeypatch.setattr(channel_mod, "ensure_bridge_plugin", lambda: None)
+    monkeypatch.setattr(channel_mod, "_assign_to_kill_on_close_job",
+                        lambda proc: None)
+    monkeypatch.setattr(channel_mod.subprocess, "Popen", fake_popen)
+    ch._write_server_pid = lambda pid: None
+    ch._wait_ready = lambda timeout=None: True
+    return spawns
+
+
+def _close_channel_log(ch):
+    handle = getattr(ch, "_log_handle", None)
+    if handle is not None:
+        handle.close()
+        ch._log_handle = None
 
 
 @pytest.mark.parametrize("port_alive", [True, False])
@@ -1215,6 +1532,184 @@ def test_start_server_kills_stale_only_when_port_dead(monkeypatch, tmp_path,
         assert "启动失败" in str(ei.value)
         assert killed == [True]
         assert spawns == [True]
+
+
+def test_start_server_reuses_external_probe_none_stays_unknown(monkeypatch,
+                                                               tmp_path):
+    """P1-2：复用外部 server 时 bridge 探测未知保持 None，不永久禁用。"""
+    ch = _start_server_fake_channel(tmp_path, port=54321)
+    ch.bridge_available = True
+    ch.bridge_version = 2
+    killed = []
+    ch._kill_stale_server = lambda: killed.append(True)
+    ch._server_port_alive = lambda *a, **k: True
+    ch._same_library = lambda name: True
+    monkeypatch.delenv("SHIM_SERVER_PORT", raising=False)
+
+    def fake_http(path, timeout=20):
+        if path == "/ajax/library-info":
+            return 200, json.dumps({"library_map": {"lib": "lib"}}).encode()
+        raise AssertionError(path)
+
+    ch.http_raw = fake_http
+    probe_calls = []
+
+    def fake_probe(timeout=10):
+        probe_calls.append(timeout)
+        return None
+
+    ch._probe_bridge_state = fake_probe
+    assert ch._start_server(timeout=1) is True
+    assert killed == []
+    assert ch._external is True
+    assert ch._proc is None
+    assert ch.bridge_available is None
+    assert ch.bridge_version == 0
+    assert ch.port == 54321
+    assert probe_calls == [10]
+
+
+@pytest.mark.parametrize("same_mode", ["false", "raises"])
+def test_start_server_foreign_same_basename_switches_port_without_kill(
+        monkeypatch, tmp_path, same_mode):
+    """P1-1a：同名 basename 但 _same_library False/异常 → foreign，换端口不 kill。"""
+    ch = _start_server_fake_channel(tmp_path, port=54321)
+    new_port = 54322
+    ch._pick_port = lambda: new_port
+    killed = []
+    ch._kill_stale_server = lambda: killed.append(True)
+    ch._server_port_alive = lambda *a, **k: True
+    monkeypatch.delenv("SHIM_SERVER_PORT", raising=False)
+
+    if same_mode == "false":
+        ch._same_library = lambda name: False
+    else:
+        def fail_same(name):
+            raise RuntimeError("probe failed")
+        ch._same_library = fail_same
+
+    def fake_http(path, timeout=20):
+        if path == "/ajax/library-info":
+            return 200, json.dumps({"library_map": {"lib": "lib"}}).encode()
+        raise AssertionError(path)
+
+    ch.http_raw = fake_http
+    spawns = _patch_start_server_spawn(monkeypatch, ch)
+    try:
+        assert ch._start_server(timeout=1) is True
+    finally:
+        _close_channel_log(ch)
+    assert killed == []
+    assert ch.port == new_port
+    assert ch.base_url == "http://127.0.0.1:%d" % new_port
+    assert ch._external is False
+    assert ch._spawned_server is True
+    assert len(spawns) == 1
+    args = spawns[0]
+    assert args[args.index("--port") + 1] == str(new_port)
+
+
+def test_start_server_foreign_pinned_port_raises_without_kill(
+        monkeypatch, tmp_path):
+    """P1-1a：SHIM_SERVER_PORT 钉死且命中其它书库 → 报错、不改端口、不 kill。"""
+    ch = _start_server_fake_channel(tmp_path, port=54321)
+    killed = []
+    ch._kill_stale_server = lambda: killed.append(True)
+    ch._server_port_alive = lambda *a, **k: True
+    ch._same_library = lambda name: False
+    monkeypatch.setenv("SHIM_SERVER_PORT", "54321")
+
+    def fake_http(path, timeout=20):
+        if path == "/ajax/library-info":
+            return 200, json.dumps({"library_map": {"lib": "lib"}}).encode()
+        raise AssertionError(path)
+
+    ch.http_raw = fake_http
+    spawns = _patch_start_server_spawn(monkeypatch, ch)
+    with pytest.raises(ChannelError) as ei:
+        ch._start_server(timeout=1)
+    assert "其它书库" in str(ei.value)
+    assert ch.port == 54321
+    assert ch._external is False
+    assert killed == []
+    assert spawns == []
+
+
+@pytest.mark.parametrize("info_mode", ["error", "empty_map", "non_200"])
+def test_start_server_unknown_owner_alive_port_raises_no_kill_no_spawn(
+        monkeypatch, tmp_path, info_mode):
+    """P1-1b/1c：library-info 失败/空 map 且旧端口存活 → 抛错、port 不变、未 kill。"""
+    ch = _start_server_fake_channel(tmp_path, port=54321)
+    killed = []
+    ch._kill_stale_server = lambda: killed.append(True)
+    ch._server_port_alive = lambda *a, **k: True
+    monkeypatch.delenv("SHIM_SERVER_PORT", raising=False)
+    spawns = _patch_start_server_spawn(monkeypatch, ch)
+
+    def fake_http(path, timeout=20):
+        if info_mode == "error":
+            raise urllib.error.URLError("connection reset")
+        if info_mode == "empty_map":
+            return 200, json.dumps({"library_map": {}}).encode()
+        return 503, b"service unavailable"
+
+    ch.http_raw = fake_http
+    with pytest.raises(ChannelError) as ei:
+        ch._start_server(timeout=1)
+    assert "无法确认" in str(ei.value)
+    assert ch.port == 54321
+    assert ch.base_url == "http://127.0.0.1:54321"
+    assert ch._external is False
+    assert killed == []
+    assert spawns == []
+
+
+def test_start_server_dead_port_reclaims_stale_before_spawn(monkeypatch,
+                                                            tmp_path):
+    """P1-1d：旧端口不可连 → 仍调用 stale kill 后 spawn。"""
+    ch = _start_server_fake_channel(tmp_path, port=54321)
+    killed = []
+    ch._kill_stale_server = lambda: killed.append(True)
+    ch._server_port_alive = lambda *a, **k: False
+    monkeypatch.delenv("SHIM_SERVER_PORT", raising=False)
+    ch.http_raw = lambda path, timeout=20: (_ for _ in ()).throw(
+        urllib.error.URLError("connection refused"))
+    spawns = _patch_start_server_spawn(monkeypatch, ch)
+    try:
+        assert ch._start_server(timeout=1) is True
+    finally:
+        _close_channel_log(ch)
+    assert killed == [True]
+    assert len(spawns) == 1
+    assert ch.port == 54321
+    assert ch._external is False
+
+
+def test_start_server_port_dies_between_checks_kills_stale(monkeypatch,
+                                                           tmp_path):
+    """首次探测存活、复查时已不可连 → 回收孤儿后 spawn。"""
+    ch = _start_server_fake_channel(tmp_path, port=54321)
+    killed = []
+    ch._kill_stale_server = lambda: killed.append(True)
+    alive_calls = []
+
+    def fake_alive(*args, **kwargs):
+        alive_calls.append((args, kwargs))
+        return len(alive_calls) == 1
+
+    ch._server_port_alive = fake_alive
+    monkeypatch.delenv("SHIM_SERVER_PORT", raising=False)
+    ch.http_raw = lambda path, timeout=20: (_ for _ in ()).throw(
+        urllib.error.URLError("connection refused"))
+    spawns = _patch_start_server_spawn(monkeypatch, ch)
+    try:
+        assert ch._start_server(timeout=1) is True
+    finally:
+        _close_channel_log(ch)
+    assert len(alive_calls) == 2
+    assert killed == [True]
+    assert len(spawns) == 1
+    assert ch._external is False
 
 
 @pytest.mark.parametrize("full_request", [False, True])
