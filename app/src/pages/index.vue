@@ -1274,14 +1274,12 @@ export default {
     background: rgba(255, 255, 255, 0.08);
 }
 
-/* 确保图片容器保持正确的宽高比 */
-.book-img-container .v-image {
+.book-img-container > .v-image {
     width: 100% !important;
     height: auto !important;
 }
 
-/* 确保响应式内容填充整个容器 */
-.book-img-container .v-responsive__content {
+.book-img-container > .v-image .v-responsive__content {
     width: 100% !important;
     height: 100% !important;
 }
@@ -1325,6 +1323,10 @@ export default {
     position: absolute;
     bottom: 6px;
     right: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 0;
     border-radius: 50%;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
     z-index: 3;
