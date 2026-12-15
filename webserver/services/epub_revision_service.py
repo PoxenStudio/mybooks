@@ -534,8 +534,8 @@ class EpubRevisionService:
             logger.exception("[EPUB_REVISION] rollback failed book_id=%s revision_id=%s", book_id, revision_id)
             raise ExtensionError("revision.apply_failed", f"回滚失败: {exc}", 500) from exc
         current = self._format_path(self.calibre_db, book_id, fmt)
-        if current and current.is_file() and log.get("sourceSha256"):
-            if file_sha256(current) != log.get("sourceSha256"):
+        if log.get("sourceSha256"):
+            if not current or not current.is_file() or file_sha256(current) != log.get("sourceSha256"):
                 raise ExtensionError("revision.verify_failed", "回滚后哈希不一致", 500)
         log.update(
             status=STATUS_ROLLED_BACK,

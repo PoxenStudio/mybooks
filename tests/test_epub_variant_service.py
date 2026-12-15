@@ -453,6 +453,7 @@ def test_discard_finishes_background_task(tmp_path, monkeypatch):
     result = service.discard(8502, operator_id=1)
     assert result["status"] == "none"
     assert calls and calls[0][1]["status"] == "canceled"
+    assert calls[0][0]["bookId"] == 8502
     assert not store.tmp_path(8502).exists()
     assert store.read_raw(8502) == {}
 
@@ -462,4 +463,42 @@ def test_executor_respects_concurrency_config(tmp_path, monkeypatch):
 
     monkeypatch.setitem(epub_variant_service.CONF, "EPUB_VARIANT_MAX_CONCURRENT", 1)
     monkeypatch.setattr(EpubVariantService, "_executor", None)
-    assert EpubVariantService.executor()._max_workers == 1
+    executor = EpubVariantService.executor()
+    try:
+        assert executor._max_workers == 1
+    finally:
+        executor.shutdown(wait=False)
+
+
+def test_prepare_passes_source_modified_and_reuses_stamp(db, tmp_path):
+    class FakeCalibre:
+        def __init__(self, path):
+            self.path = path
+
+        def get_data_as_dict(self, ids):
+            return [
+                {
+                    "id": ids[0],
+                    "title": "测试书",
+                    "fmt_epub": str(self.path),
+                    "last_modified": datetime.datetime(2026, 11, 1, 8, 0, tzinfo=datetime.timezone.utc),
+                }
+            ]
+
+    source = tmp_path / "source.epub"
+    make_epub(source)
+    store = VariantStore(tmp_path / "variants", ttl_sec=3600)
+    service = EpubVariantService(db, store, FakeCalibre(source))
+    context = service.prepare(8502, {"include": {"reviews": False}, "bottles": []})
+    assert context["sourceModified"] == "2026-11-01T08:00:00+00:00"
+    first_sha = context["sourceSha256"]
+    store.write_state(
+        8502,
+        {
+            "status": "succeeded",
+            "sourceStamp": context["sourceStamp"],
+            "sourceSha256": first_sha,
+            "updatedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        },
+    )
+    assert service.prepare(8502, {})["sourceSha256"] == first_sha

@@ -174,3 +174,20 @@ def test_apply_rejects_too_many_rules(tmp_path, monkeypatch):
     with pytest.raises(ExtensionError) as exc:
         service.apply(8502, [{"from": "甲", "to": "乙"}, {"from": "丙", "to": "丁"}])
     assert exc.value.code == "revision.too_many_rules"
+
+
+def test_rollback_fails_when_verification_unavailable(tmp_path, monkeypatch):
+    source = tmp_path / "book.epub"
+    make_epub(source)
+    store = RevisionStore(tmp_path / "logs", tmp_path / "backups", keep=3)
+    service = EpubRevisionService(NoDb(), store, FakeCalibre(source))
+    log = service.apply(8502, [{"from": "雨", "to": "雪", "id": "rv-0001"}], operator_id=7)
+    monkeypatch.setattr(
+        EpubRevisionService,
+        "_format_path",
+        staticmethod(lambda *args, **kwargs: None),
+    )
+    with pytest.raises(ExtensionError) as exc:
+        service.rollback(8502, log["revisionId"], operator_id=8)
+    assert exc.value.code == "revision.verify_failed"
+    assert store.read_log(8502, log["revisionId"])["status"] == STATUS_SUCCEEDED

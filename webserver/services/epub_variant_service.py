@@ -1082,7 +1082,11 @@ class EpubVariantService:
             self.store.remove_state(book_id)
         if background_id:
             self._background_finished(
-                {"backgroundTaskId": background_id},
+                {
+                    "backgroundTaskId": background_id,
+                    "bookId": book_id,
+                    "context": {"sourceTitle": state.get("label") or ""},
+                },
                 {"status": "canceled", "error": {"code": "variant.discarded", "message": "管理员放弃产物"}},
             )
         audit.log_event(

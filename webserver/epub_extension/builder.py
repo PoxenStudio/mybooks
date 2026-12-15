@@ -100,6 +100,11 @@ class EpubExtensionBuilder:
                 by_chapter.setdefault(target_href, []).append(annotation)
 
             total_chapters = max(1, len(by_chapter))
+            profile_names = (
+                {profile.id: profile.nickname for profile in parsed.profiles.values()}
+                if options.include_profiles
+                else {}
+            )
             for chapter_number, (href, annotations) in enumerate(by_chapter.items(), start=1):
                 report(
                     "render",
@@ -139,7 +144,7 @@ class EpubExtensionBuilder:
                     count = renderer.render_chapter(
                         document,
                         [(annotation, located.ranges)],
-                        {profile.id: profile.nickname for profile in parsed.profiles.values()},
+                        profile_names,
                     )
                     stats.fragments += count
                 if document.changed:
