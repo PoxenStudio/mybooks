@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 
 @dataclass
@@ -200,6 +200,7 @@ class BuildOptions:
     max_profiles: int = 1000
     avatars: dict[str, bytes] = field(default_factory=dict)
     operator_id: int = 0
+    progress_callback: Callable[[str, int, dict[str, Any]], None] | None = None
 
 
 @dataclass

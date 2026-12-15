@@ -14,10 +14,23 @@ from webserver.epub_extension.errors import ExtensionError
 from webserver.epub_extension.models import BuildOptions
 from webserver.models import ReadingRecord
 
+from .background_service import BackgroundService, BackgroundTask
 from .epub_annotation_source import EpubAnnotationSource
 
 CONF = loader.get_settings()
 logger = logging.getLogger(__name__)
+
+STAGE_LABELS = {
+    "queued": "排队等待",
+    "collect": "读取批注与评论",
+    "preflight": "检查原书结构",
+    "render": "写入批注",
+    "social": "组装社交内容",
+    "pack": "打包 EPUB",
+    "validate": "校验产物",
+    "done": "生成完成",
+    "failed": "生成失败",
+}
 
 
 def utc_now() -> str:
@@ -144,14 +157,21 @@ def install_cleaner() -> VariantCleaner | None:
 
 
 class EpubVariantService:
+    _shared_tasks: dict[int, dict[str, Any]] = {}
+    _shared_guard = threading.Lock()
+    _shared_locks: dict[int, threading.RLock] = {}
+    _locks_guard = threading.Lock()
+
     def __init__(self, db=None, store: VariantStore | None = None, calibre_db=None):
         self._db = db
         self._owns_db = False
         self.calibre_db = calibre_db
         self.store = store or VariantStore()
-        self._locks: dict[int, threading.RLock] = {}
-        self._locks_guard = threading.Lock()
-        self._tasks: dict[int, dict[str, Any]] = {}
+
+    @property
+    def _tasks(self) -> dict[int, dict[str, Any]]:
+        with EpubVariantService._shared_guard:
+            return EpubVariantService._shared_tasks
 
     @property
     def db(self):
@@ -161,19 +181,24 @@ class EpubVariantService:
         return self._db
 
     def lock_for(self, book_id: int) -> threading.RLock:
-        with self._locks_guard:
-            return self._locks.setdefault(int(book_id), threading.RLock())
+        with EpubVariantService._locks_guard:
+            return EpubVariantService._shared_locks.setdefault(int(book_id), threading.RLock())
 
     def get_state(self, book_id: int) -> dict[str, Any]:
         state = self.store.read_state(book_id)
         task = self._tasks.get(int(book_id))
         if task and task.get("status") in {"queued", "running"}:
-            return {**state, **self._public_task(task)}
-        if not state:
+            state = {**state, **self._public_task(task)}
+        elif not state:
             return {"status": "not_found"}
         output = self.store.output_path(book_id)
         if state.get("status") == "succeeded" and not output.is_file():
             return {"status": "not_found"}
+        background_id = (task or {}).get("backgroundTaskId")
+        if background_id:
+            background = BackgroundService().get_task(background_id)
+            if background:
+                state["backgroundTask"] = background
         return state
 
     def create_task(
@@ -230,7 +255,104 @@ class EpubVariantService:
 
     @staticmethod
     def _public_task(task: dict[str, Any]) -> dict[str, Any]:
-        return {key: value for key, value in task.items() if key not in {"request", "pending", "sourcePath", "sourceTitle", "sourceHash"}}
+        return {
+            key: value
+            for key, value in task.items()
+            if key not in {"request", "pending", "sourcePath", "sourceTitle", "sourceHash"}
+        }
+
+    def _background_started(self, task: dict[str, Any], book_id: int) -> None:
+        if task.get("backgroundTaskId"):
+            return
+        try:
+            background = BackgroundService()
+            record = background.update_task(
+                service_type=BackgroundTask.SERVICE_TYPE_EPUB_VARIANT,
+                service_item=self._service_item(task, "queued"),
+                book_id=book_id,
+                progress=0,
+                progress_data={"stage": "queued", "bookId": book_id, "done": 0, "total": 1},
+            )
+            if record:
+                task["backgroundTaskId"] = record.id
+        except Exception:
+            logger.exception("[EPUB_VARIANT] register background task failed book_id=%s", book_id)
+
+    def _report_progress(
+        self,
+        task: dict[str, Any],
+        book_id: int,
+        stage: str,
+        progress: int,
+        data: dict[str, Any] | None = None,
+    ) -> None:
+        progress = max(0, min(99 if stage != "done" else 100, int(progress)))
+        task.update(stage=stage, progress=progress, updatedAt=utc_now())
+        task_id = task.get("backgroundTaskId")
+        if not task_id:
+            return
+        payload = {"stage": stage, "bookId": book_id, **(data or {})}
+        try:
+            BackgroundService().update_progress(
+                task_id,
+                progress,
+                progress_data=payload,
+                service_item=self._service_item(task, stage, payload),
+            )
+        except Exception:
+            logger.debug("[EPUB_VARIANT] progress update failed task=%s", task_id, exc_info=True)
+
+    def _service_item(self, task: dict[str, Any], stage: str, data: dict | None = None) -> str:
+        title = str(task.get("sourceTitle") or task.get("bookId") or "")[:40]
+        label = STAGE_LABELS.get(stage, stage)
+        suffix = ""
+        data = data or {}
+        if stage == "render" and data.get("total"):
+            suffix = f"（{data.get('done', 0)}/{data['total']} 章）"
+        if stage == "done":
+            stats = data.get("stats") or {}
+            suffix = (
+                f" · 批注 {stats.get('annotations', 0)}"
+                f" · 漂流瓶 {stats.get('bottles', 0)}"
+                f" · 评论 {stats.get('reviews', 0)}"
+            )
+        if stage == "failed" and data.get("error"):
+            suffix = f"：{str(data['error'])[:80]}"
+        return f"《{title}》派生版 · {label}{suffix}"
+
+    def _background_finished(self, task: dict[str, Any], state: dict[str, Any]) -> None:
+        task_id = task.get("backgroundTaskId")
+        if not task_id:
+            return
+        try:
+            service = BackgroundService()
+            if state.get("status") == "succeeded":
+                payload = {
+                    "stage": "done",
+                    "bookId": state.get("bookId"),
+                    "variantId": state.get("variantId"),
+                    "downloadUrl": state.get("downloadUrl"),
+                    "stats": state.get("stats"),
+                    "sha256": state.get("sha256"),
+                }
+                service.update_progress(
+                    task_id,
+                    100,
+                    progress_data=payload,
+                    service_item=self._service_item(task, "done", payload),
+                )
+                service.complete_task(task_id)
+            else:
+                error = (state.get("error") or {}).get("message", "生成失败")
+                service.update_progress(
+                    task_id,
+                    int(task.get("progress") or 0),
+                    progress_data={"stage": "failed", "error": error},
+                    service_item=self._service_item(task, "failed", {"error": error}),
+                    error_message=error,
+                )
+        except Exception:
+            logger.exception("[EPUB_VARIANT] finish background task failed task=%s", task_id)
 
     def generate(
         self,
@@ -254,7 +376,8 @@ class EpubVariantService:
                 task = self._tasks.get(book_id)
                 if not task or task.get("taskId") != task_id:
                     return
-                task.update(status="running", progress=10, updatedAt=utc_now())
+                task.update(status="running", progress=5, stage="queued", updatedAt=utc_now())
+                self._background_started(task, book_id)
                 request = task.get("request") or {}
                 source_path = task.get("sourcePath")
                 source_title = task.get("sourceTitle") or ""
@@ -266,8 +389,12 @@ class EpubVariantService:
                     task["status"] = self.store.read_state(book_id).get("status", task.get("status"))
                     return
                 task.update(pending)
+                for key in ("variantId", "sha256", "size", "error", "backgroundTaskId"):
+                    task.pop(key, None)
                 task["createdAt"] = utc_now()
                 task["status"] = "queued"
+                task["progress"] = 0
+                task["stage"] = "queued"
                 task_id = task["taskId"]
 
     def _execute(
@@ -280,7 +407,9 @@ class EpubVariantService:
         source_hash: str,
     ) -> None:
         task_id = task.get("taskId", "")
+        self._background_started(task, book_id)
         try:
+            self._report_progress(task, book_id, "collect", 8)
             source = Path(source_path) if source_path else self._find_epub(book_id)
             if not source or not source.is_file():
                 raise ExtensionError("book.epub_missing", "原书 EPUB 不存在", 404)
@@ -309,6 +438,9 @@ class EpubVariantService:
                 include_bottles=bool(include.get("bottles", True)),
                 include_reviews=bool(include.get("reviews", True)),
                 include_avatars=bool(include.get("avatars", True)),
+                progress_callback=lambda stage, progress, data: self._report_progress(
+                    task, book_id, stage, progress, data
+                ),
             )
             output = self.store.output_path(book_id)
             result = EpubExtensionBuilder().build(source, output, payload, options)
@@ -334,6 +466,8 @@ class EpubVariantService:
             self.store.write_state(book_id, state)
             task.update({key: state[key] for key in ("status", "progress", "variantId", "sha256", "size")})
             task["updatedAt"] = state["updatedAt"]
+            task["stage"] = "done"
+            self._background_finished(task, state)
             logger.info(
                 "[EPUB_VARIANT] task=%s book_id=%s stage=done size=%s issues=%s",
                 task_id,
@@ -362,7 +496,8 @@ class EpubVariantService:
             "updatedAt": utc_now(),
         }
         self.store.write_state(book_id, state)
-        task.update(status="failed", error=state["error"], updatedAt=state["updatedAt"])
+        task.update(status="failed", stage="failed", error=state["error"], updatedAt=state["updatedAt"])
+        self._background_finished(task, state)
 
     def _calibre_book(self, book_id: int) -> dict[str, Any]:
         if self.calibre_db is None:

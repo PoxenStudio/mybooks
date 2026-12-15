@@ -1763,6 +1763,7 @@
     "taskTypeCoverUpdate": "更新封面",
     "taskTypeBulkDelete": "批次刪除匯入記錄",
     "taskTypeWordCount": "統計字數",
+    "taskTypeEpubVariant": "產生 EPUB 派生版",
     "aiConnectionError": "AI連接失敗，請檢查伺服器配置或登入狀態",
     "memo": "站內留言",
     "memoDialogTitle": "留言",
