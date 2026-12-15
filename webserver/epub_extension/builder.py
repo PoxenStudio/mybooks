@@ -90,7 +90,6 @@ class EpubExtensionBuilder:
             for href, annotations in by_chapter.items():
                 raw = archive.read(href)
                 document = XhtmlDocument(raw, href, opf.epub3)
-                resolved = []
                 for annotation in annotations:
                     ranges = locator.resolve(document, annotation.locator, all_occurrences=annotation.global_match)
                     if not ranges:
@@ -104,18 +103,15 @@ class EpubExtensionBuilder:
                         )
                         continue
                     annotation.chapter_href = href
-                    located_ids.add(annotation.id)
-                    resolved.append((annotation, ranges))
-                if resolved:
                     count = renderer.render_chapter(
                         document,
-                        resolved,
+                        [(annotation, ranges)],
                         {profile.id: profile.nickname for profile in parsed.profiles.values()},
                     )
                     stats.fragments += count
-                    if document.changed:
-                        replacements[href] = document.serialize()
-                        style_chapters += 1
+                if document.changed:
+                    replacements[href] = document.serialize()
+                    style_chapters += 1
 
             assembler = SocialAssembler(self.issues)
             social = assembler.assemble(parsed, options, stats)

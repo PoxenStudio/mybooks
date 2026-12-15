@@ -1,0 +1,188 @@
+{
+  "profiles": [
+    {
+      "id": "p-0001",
+      "nickname": "阿澈"
+    },
+    {
+      "id": "p-0002",
+      "nickname": "林间"
+    },
+    {
+      "id": "p-0003",
+      "nickname": "海风"
+    }
+  ],
+  "annotations": [
+    {
+      "id": "an-highlight01",
+      "noteId": "note-highlight-001",
+      "author": "p-0001",
+      "style": "highlight",
+      "color": "yellow",
+      "note": "黄色高亮：故事从雨开始，也奠定了全章的基调。",
+      "createdAt": "2026-12-10T20:01:00+08:00",
+      "updatedAt": "2026-12-10T20:01:00+08:00",
+      "locator": {
+        "href": "OEBPS/Text/ch1.xhtml",
+        "quote": {
+          "text": "那年夏天，所有的故事都从一场雨开始"
+        }
+      }
+    },
+    {
+      "id": "an-underline01",
+      "noteId": "note-underline-001",
+      "author": "p-0002",
+      "style": "underline",
+      "color": "blue",
+      "note": "蓝色下划线：关于出海与归来的对照。",
+      "createdAt": "2026-12-10T20:05:00+08:00",
+      "locator": {
+        "href": "OEBPS/Text/ch1.xhtml",
+        "quote": {
+          "text": "出海的人不该害怕远处的风浪"
+        }
+      }
+    },
+    {
+      "id": "an-squiggly01",
+      "noteId": "note-squiggly-001",
+      "author": "p-0003",
+      "style": "squiggly",
+      "color": "#0f766e",
+      "note": "自定义颜色的波浪线批注。",
+      "createdAt": "2026-12-10T20:08:00+08:00",
+      "locator": {
+        "href": "OEBPS/Text/ch1.xhtml",
+        "quote": {
+          "text": "真正让人胆怯的，是回到港口后再也没有可以讲述的人"
+        }
+      }
+    },
+    {
+      "id": "an-noteonly001",
+      "noteId": "note-only-001",
+      "author": "p-0001",
+      "style": "",
+      "note": "这条没有高亮样式，只在正文锚点后显示脚注。",
+      "createdAt": "2026-12-10T20:12:00+08:00",
+      "locator": {
+        "href": "OEBPS/Text/ch1.xhtml",
+        "quote": {
+          "text": "暮色漫过堤岸时"
+        }
+      }
+    },
+    {
+      "id": "an-chapter2001",
+      "noteId": "note-ch2-001",
+      "author": "p-0002",
+      "style": "highlight",
+      "color": "green",
+      "note": "第二章的绿色高亮。",
+      "createdAt": "2026-12-11T09:30:00+08:00",
+      "locator": {
+        "href": "OEBPS/Text/ch2.xhtml",
+        "quote": {
+          "text": "雨云已经退到远山后面"
+        }
+      }
+    },
+    {
+      "id": "an-missing0001",
+      "noteId": "note-missing-001",
+      "author": "p-0003",
+      "style": "highlight",
+      "color": "violet",
+      "note": "原书被修订或章节变化后，这条应进入未定位列表，不应阻断整本书生成。",
+      "createdAt": "2026-12-11T10:00:00+08:00",
+      "locator": {
+        "href": "OEBPS/Text/ch1.xhtml",
+        "quote": {
+          "text": "这句话不存在于样书的任何章节"
+        }
+      }
+    },
+    {
+      "id": "an-bookmark0001",
+      "type": "bookmark",
+      "author": "p-0001",
+      "createdAt": "2026-12-11T10:01:00+08:00",
+      "locator": {
+        "href": "OEBPS/Text/ch1.xhtml",
+        "quote": {
+          "text": "灯火一盏盏亮起"
+        }
+      }
+    }
+  ],
+  "bottles": [
+    {
+      "id": "bt-sample0001",
+      "author": "p-0002",
+      "address": "杭州",
+      "message": "这是林间的第一条留言，应被同一作者的下一条替换。",
+      "addressConsent": true,
+      "createdAt": "2026-12-12T18:00:00+08:00",
+      "locator": {
+        "href": "OEBPS/Text/ch1.xhtml",
+        "quote": {
+          "text": "孩子们沿着沙滩寻找被潮水送来的贝壳"
+        }
+      }
+    },
+    {
+      "id": "bt-sample0002",
+      "author": "p-0002",
+      "address": "杭州",
+      "message": "同一作者连续添加后，只保留这一条最新留言。",
+      "addressConsent": true,
+      "createdAt": "2026-12-12T19:00:00+08:00",
+      "locator": {
+        "href": "OEBPS/Text/ch1.xhtml",
+        "quote": {
+          "text": "孩子们沿着沙滩寻找被潮水送来的贝壳"
+        }
+      }
+    },
+    {
+      "id": "bt-sample0003",
+      "author": "p-0003",
+      "address": "青岛",
+      "message": "海风的漂流瓶：愿每个故事都有回信。",
+      "addressConsent": true,
+      "createdAt": "2026-12-12T20:00:00+08:00"
+    }
+  ],
+  "reviews": [
+    {
+      "id": "rv-sample0001",
+      "reviewId": 9001,
+      "author": "p-0001",
+      "rating": 9,
+      "comment": "节奏舒缓，雨与海的意象贯穿始终，适合在夜里慢慢读。",
+      "status": "approved",
+      "createdAt": "2026-12-13T21:00:00+08:00",
+      "updatedAt": "2026-12-13T21:00:00+08:00"
+    },
+    {
+      "id": "rv-sample0002",
+      "reviewId": 9002,
+      "author": "p-0003",
+      "rating": 8,
+      "comment": "第二章的回信留了悬念。",
+      "status": "approved",
+      "createdAt": "2026-12-14T09:00:00+08:00"
+    },
+    {
+      "id": "rv-sample0003",
+      "reviewId": 9003,
+      "author": "p-0002",
+      "rating": 2,
+      "comment": "待审核评论不应进入派生文件。",
+      "status": "pending",
+      "createdAt": "2026-12-14T10:00:00+08:00"
+    }
+  ]
+}
