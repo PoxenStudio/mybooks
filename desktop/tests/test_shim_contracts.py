@@ -276,6 +276,50 @@ def test_html4_parse_returns_lxml_element():
         assert len(div) == 0
 
 
+def test_html4_parse_ignores_fake_meta_charset_in_attributes_and_comments():
+    from lxml import etree
+
+    # 无声明 UTF-8：content 属性值里的伪 charset 不应触发解码路径
+    desc = ('<meta name="description" content="foo charset=gbk">'
+            '<div>中文</div>').encode("utf-8")
+    root = _html4_parse(desc)
+    assert isinstance(root, etree._Element)
+    assert root.text_content() == "中文"
+    # content 里有 charset 但不是 http-equiv=content-type，同样不认
+    desc_no_equiv = ('<meta name="description" '
+                     'content="text/html; charset=gbk">'
+                     '<div>中文</div>').encode("utf-8")
+    assert _html4_parse(desc_no_equiv).text_content() == "中文"
+    # HTML 注释里的伪 meta 声明应被跳过
+    commented = ('<!-- <meta charset="gbk"> --><div>中文</div>'
+                 ).encode("utf-8")
+    root = _html4_parse(commented)
+    assert isinstance(root, etree._Element)
+    assert root.text_content() == "中文"
+
+
+def test_html4_parse_decodes_trailing_meta_charset():
+    # meta 在片段尾部也要按声明显式解码（lxml 自身不会读尾部 meta）
+    gbk_tail = ('<div>中文</div><meta charset="gbk">').encode("gbk")
+    assert "中文" in _html4_parse(gbk_tail).text_content()
+    gbk_tail_http = ('<div>中文</div>'
+                     '<meta http-equiv="Content-Type" '
+                     'content="text/html; charset=gbk">').encode("gbk")
+    assert "中文" in _html4_parse(gbk_tail_http).text_content()
+
+
+def test_html4_parse_bom_only_is_empty():
+    from lxml import etree
+
+    for bom in (codecs.BOM_UTF8, codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE,
+                codecs.BOM_UTF32_LE, codecs.BOM_UTF32_BE):
+        div = _html4_parse(bom)
+        assert isinstance(div, etree._Element)
+        assert div.tag == "div"
+        assert not div.text
+        assert len(div) == 0
+
+
 def test_html4_parse_serializes_inside_atom_content():
     from lxml import etree
 
