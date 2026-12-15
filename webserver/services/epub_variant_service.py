@@ -146,6 +146,7 @@ def install_cleaner() -> VariantCleaner | None:
 class EpubVariantService:
     def __init__(self, db=None, store: VariantStore | None = None, calibre_db=None):
         self._db = db
+        self._owns_db = False
         self.calibre_db = calibre_db
         self.store = store or VariantStore()
         self._locks: dict[int, threading.RLock] = {}
@@ -156,6 +157,7 @@ class EpubVariantService:
     def db(self):
         if self._db is None:
             self._db = ReadingRecord._session()
+            self._owns_db = True
         return self._db
 
     def lock_for(self, book_id: int) -> threading.RLock:
@@ -166,7 +168,7 @@ class EpubVariantService:
         state = self.store.read_state(book_id)
         task = self._tasks.get(int(book_id))
         if task and task.get("status") in {"queued", "running"}:
-            return {**state, **task}
+            return {**state, **self._public_task(task)}
         if not state:
             return {"status": "not_found"}
         output = self.store.output_path(book_id)
@@ -344,6 +346,10 @@ class EpubVariantService:
         except Exception as exc:
             logger.exception("[EPUB_VARIANT] task=%s book_id=%s failed", task_id, book_id)
             self._fail(book_id, task, "variant.failed", str(exc))
+        finally:
+            if self._owns_db and self._db is not None:
+                self._db.close()
+                self._db = None
 
     def _fail(self, book_id: int, task: dict, code: str, message: str) -> None:
         state = {

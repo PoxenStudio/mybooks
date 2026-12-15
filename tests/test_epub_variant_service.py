@@ -17,7 +17,13 @@ pytestmark = pytest.mark.filterwarnings("ignore::sqlalchemy.exc.SAWarning")
 
 @pytest.fixture()
 def db():
-    engine = create_engine("sqlite://")
+    from sqlalchemy.pool import StaticPool
+
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
     Base.metadata.create_all(
         engine,
         tables=[Reader.__table__, BookReview.__table__, ReadingRecord.__table__],
@@ -126,6 +132,31 @@ def test_cleanup_never_touches_non_numeric_revision_dirs(db, tmp_path):
     (revision_dir / "rev-1.json").write_text("{}", encoding="utf-8")
     store.cleanup()
     assert (revision_dir / "rev-1.json").is_file()
+
+
+def test_async_task_uses_worker_session_and_hides_request_payload(db, tmp_path, monkeypatch):
+    import time
+
+    session_factory = sessionmaker(bind=db.bind)
+    monkeypatch.setattr(ReadingRecord, "_session", classmethod(lambda cls: session_factory()))
+    source = tmp_path / "source.epub"
+    make_epub(source)
+    store = VariantStore(tmp_path / "variants", ttl_sec=3600)
+    service = EpubVariantService(store=store)
+    task = service.create_task(
+        8502,
+        {"bottles": [{"message": "不应出现在状态里", "address": "杭州", "addressConsent": True}]},
+        source_path=source,
+        source_title="测试书",
+    )
+    assert "request" not in task
+    for _ in range(100):
+        state = service.get_state(8502)
+        if state.get("status") in {"succeeded", "failed"}:
+            break
+        time.sleep(0.05)
+    assert state["status"] == "succeeded", state.get("error")
+    assert "request" not in state
 
 
 def test_book_download_dispatches_current_variant_without_quota(db, tmp_path, monkeypatch):
