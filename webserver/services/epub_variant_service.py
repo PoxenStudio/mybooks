@@ -511,6 +511,10 @@ class EpubVariantService:
         if not CONF.get("EPUB_VARIANT_ENABLED", False):
             raise ExtensionError("epub_variant.disabled", "EPUB 派生功能未开启", 403)
         book_id = int(book_id)
+        from .epub_revision_service import EpubRevisionService
+
+        if EpubRevisionService.running_for(book_id):
+            raise ExtensionError("revision.running", "同一本书正在原地修订", 409)
         try:
             context = self.prepare(
                 book_id,
