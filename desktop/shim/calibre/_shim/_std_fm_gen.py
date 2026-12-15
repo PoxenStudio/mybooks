@@ -1,6 +1,9 @@
 # -*- coding: utf-8 -*-
 # 自动生成：WSL calibre 7.6 field_metadata 标准字段真值（recorder76.json 提取）
-# 自定义列不在其中（运行时来自 db preferences 表的 field_metadata 键）
+# 自定义列不在其中（运行时来自 db preferences 表的 field_metadata 键）。
+# 注意：尾部 ondevice/marked/series_sort/in_tag_browser 的 rec 31-34 只是
+# 「夹具库（9 列）无 prefs」场景下的默认值；真实尾部槽位在所有自定义列之后
+# 动态递推，FieldMetadata 会以 channel.effective_field_meta() 的 rec_index 覆盖。
 
 _STANDARD_META = {
     'id': {'column': None, 'datatype': 'int', 'display': {}, 'is_category': False, 'is_csp': False, 'is_custom': False, 'is_editable': True, 'is_multiple': {}, 'kind': 'field', 'label': 'id', 'name': 'Id', 'rec_index': 0, 'search_terms': ['id'], 'table': None},

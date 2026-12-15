@@ -66,7 +66,7 @@ def test_custom_column_seed(db):
 def test_search_passthrough(db):
     db.channel.ensure_server()
     assert 1 in db.search_getting_ids('#category:"=测试分类甲"', "")
-    assert db.search_getting_ids("foo:::bar", "") == set()  # 非法=空集不报错
+    assert db.search_getting_ids("foo:::bar", "") == []  # 非法=空 list 不报错
 
 
 def test_sort_stable_desc(db):

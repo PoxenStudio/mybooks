@@ -9,7 +9,7 @@ import base64
 import datetime
 import os
 
-from .._shim.categories import get_categories
+from .._shim.categories import composite_value_parts, get_categories
 from .._shim.channel import get_channel
 from .._shim.datacache import DataCache
 from .._shim.fieldmeta import FieldMetadata
@@ -126,7 +126,17 @@ class LibraryDatabase:
                 if meta.get("colnum") is None:
                     continue
                 colnum = int(meta["colnum"])
-                d[colnum] = row[fmap[colnum]]
+                val = row[fmap[colnum]]
+                if meta.get("datatype") == "datetime":
+                    # 真值 gdad 的自定义 datetime 是 datetime 对象（7.6 实测），
+                    # 不是 DB 原始字符串（P2-4）
+                    val = _parse_dt(val)
+                d[colnum] = val
+                # 真值：自定义 series 列额外输出 "%d_index" 键（链接表 extra，
+                # 如 2.5）；普通自定义列没有该键（P2-2）
+                idx_key = "%d_index" % colnum
+                if idx_key in fmap:
+                    d[idx_key] = row[fmap[idx_key]]
             out.append(d)
         return out
 
@@ -243,10 +253,23 @@ class LibraryDatabase:
                 continue  # #label_index 不是独立列（值在 series 链接的 extra 里）
             mi.set_user_metadata(key, meta)
             colnum = int(meta["colnum"])
-            val = self.channel._custom_col_values(colnum).get(bid)
+            if meta.get("datatype") == "composite":
+                # 真值（P2-3）：composite 行值是模板引擎整串渲染；不调用
+                # mi.set(..., extra=...)（composite 没有独立存储表/extra）
+                rec = fmap.get(colnum)
+                val = rows[rec] if rec is not None and rec < len(rows) else None
+                mi.set(key, val="" if val is None else val)
+                continue
+            vals = self.channel._custom_col_values(colnum).get(bid)
             extra = self.channel._custom_col_extra(colnum).get(bid)
-            if isinstance(val, tuple):
-                val = list(val)
+            ism = meta.get("is_multiple")
+            if isinstance(ism, dict) and ism.get("cache_to_list"):
+                val = list(vals or [])  # 多值列：真值 #value# 是 list
+            else:
+                val = vals  # 单值列：_custom_col_values 给标量（M6）
+                if meta.get("datatype") == "datetime":
+                    # 真值 get_metadata 的自定义 datetime 是 datetime 对象（P2-4）
+                    val = _parse_dt(val)
             mi.set(key, val=val, extra=extra)
         if get_cover:
             data = self.cover(bid, index_is_id=True)
@@ -279,21 +302,80 @@ class LibraryDatabase:
 
     # ---- legacy 读方法 ----
 
-    def get_custom(self, book_id, label=None, num=None, index_is_id=False,
-                   *args, **kwargs):
-        if label is None and num is None:
-            raise ValueError("Need a lookup name or index")
+    def _resolve_custom(self, label=None, num=None):
+        """label/num → ("#label", meta)；真实签名兼容 label 不带 #。"""
         custom = self.channel.custom_field_meta()
         if label is None:
-            label = [k for k, v in sorted(custom.items(),
-                                          key=lambda kv: kv[1]["colnum"])
+            if num is None:
+                raise ValueError("Need a lookup name or index")
+            # #label_index 的 colnum 为 None（series 索引槽），按 num 找列时排除
+            candidates = sorted(
+                ((k, v) for k, v in custom.items()
+                 if v.get("colnum") is not None),
+                key=lambda kv: kv[1]["colnum"])
+            label = [k for k, v in candidates
                      if v["colnum"] == num][0].lstrip("#")
         key = "#" + str(label).lstrip("#")
-        meta = custom.get(key)
+        return key, custom.get(key)
+
+    def get_custom(self, book_id, label=None, num=None, index_is_id=False,
+                   *args, **kwargs):
+        key, meta = self._resolve_custom(label, num)
         if meta is None:
             return None
-        values = self.channel._custom_col_values(int(meta["colnum"]))
-        return values.get(int(book_id))
+        if meta.get("colnum") is None:
+            # 真值：series 的 "<label>_index" 槽 → field_for（如 2.5，P2-5）
+            return self.new_api.field_for(key, int(book_id))
+        if meta.get("datatype") == "composite":
+            # 真值（P2-3）：composite 返回行内渲染串（不是 list，也没有存储表）
+            fmap = self.channel.field_map()
+            row = self.data.row_for(int(book_id))
+            rec = fmap.get(int(meta["colnum"]))
+            if row is None:
+                # 书不存在：真值用 Unknown Metadata 渲染（如 'Unknown ~'），
+                # 交给 server bridge；无 server 时返回 None（P2-8）
+                return self.new_api.composite_for(
+                    key, int(book_id), default_value=None)
+            if rec is None:
+                return None
+            return row[rec] if rec < len(row) else None
+        vals = self.channel._custom_col_values(
+            int(meta["colnum"])).get(int(book_id))
+        ism = meta.get("is_multiple")
+        if isinstance(ism, dict) and ism.get("cache_to_list"):
+            # 真值 get_custom：多值列返回 list（field_for 才是 tuple）
+            return list(vals or [])
+        if meta.get("datatype") == "datetime":
+            # 真值 get_custom 的自定义 datetime 是 datetime 对象（P2-4）
+            return _parse_dt(vals)
+        return vals  # 单值列：标量（M6）
+
+    def get_custom_extra(self, book_id, label=None, num=None,
+                         index_is_id=False):
+        """真值：series 型自定义列的索引（链接表 extra）；其它列 None（P2-5）。"""
+        key, meta = self._resolve_custom(label, num)
+        if meta is None:
+            return None
+        if meta.get("colnum") is None:
+            # "#x_index"：extra 属于 base series 列
+            if not key.endswith("_index"):
+                return None
+            meta = self.channel.custom_field_meta().get(key[:-6])
+            if meta is None:
+                return None
+        if meta.get("datatype") != "series" or meta.get("colnum") is None:
+            return None
+        return self.channel._custom_col_extra(
+            int(meta["colnum"])).get(int(book_id))
+
+    def get_custom_and_extra(self, book_id, label=None, num=None,
+                             index_is_id=False):
+        """真值：返回 (值, extra) 二元组（P2-5）。"""
+        value = self.get_custom(book_id, label=label, num=num,
+                                index_is_id=index_is_id)
+        extra = self.get_custom_extra(book_id, label=label, num=num,
+                                      index_is_id=index_is_id)
+        return value, extra
 
     def cover(self, book_id, index_is_id=False):
         row = self.data.row_for(int(book_id))
@@ -351,16 +433,50 @@ class LibraryDatabase:
 
     def search_getting_ids(self, search_text, search_restriction="",
                            sort_results=False, use_virtual_library=False):
-        self.channel.ensure_server()
+        """真值语义（7.6 legacy 实际绑定 View.search_getting_ids，P2-7）。
+
+        - query 空 → q = search_restriction；query 与 restriction 都给 →
+          `(restriction) and (query)`（AND 语义，不是空格拼接）；
+        - 都空 → 全部 id；
+        - 否则调 new_api.search（Cache.search 已按真值组合），结果按 **View._map
+          顺序**过滤成 list——默认是 id 升序（data 行序），`db.sort()` 后是当前
+          排序（本实现保持按 `self.data._rows` 顺序输出，与 sort() 语义一致，
+          但注释不把它叫 "data 行序真值"，P2-14）。
+        sort_results/use_virtual_library 保留参数（mybooks 传 False/False；
+        shim 无虚拟书架支持，忽略）。
+        """
         q = (search_text or "").strip()
         restriction = (search_restriction or "").strip()
-        if restriction:
-            q = (q + " " + restriction).strip()
-        return set(self.channel.ajax_search(q))
+        fmap = self.channel.field_map()
+        self.data._ensure_rows()
+        if not q and not restriction:
+            return [row[fmap["id"]] for row in self.data._rows]
+        ids = self.new_api.search(q, restriction=restriction)
+        return [row[fmap["id"]] for row in self.data._rows
+                if row[fmap["id"]] in ids]
 
     def get_books_for_category(self, category, item_id):
         from .cache import _category_tables
 
+        meta = self.field_metadata.get(category) or {}
+        if meta.get("datatype") == "composite":
+            # 真值（P2-3）：composite 分类没有 item 表，按渲染值整串匹配；
+            # is_multiple 时按 cache_to_list 拆开逐项比较（与 get_categories
+            # 的拆分规则一致）；无值='' 不参与匹配。
+            colnum = meta.get("colnum")
+            fmap = self.channel.field_map()
+            rec = fmap.get(int(colnum)) if colnum is not None else None
+            if rec is None:
+                return set()
+            ism = meta.get("is_multiple")
+            sep = ism.get("cache_to_list") if isinstance(ism, dict) else None
+            out = set()
+            for row in self.data.iterall():
+                val = row[rec] if rec < len(row) else None
+                vals = composite_value_parts(val, sep)
+                if item_id in vals:
+                    out.add(row[fmap["id"]])
+            return out
         table, link = _category_tables(category, self.field_metadata)
         if table is None:
             return set()

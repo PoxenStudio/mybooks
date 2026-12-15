@@ -55,11 +55,17 @@ class Cache:
             self._rows_seq = seq
         return self._rows
 
-    def _value_for(self, row, name):
+    def _value_for(self, row, name, book_id=None):
         """按 FIELD_MAP/rec_index 取行内值；datetime 转 aware datetime。
 
         真值类型：tags/authors/languages/formats → tuple、identifiers → dict；
-        authors 内部分隔符还原为逗号（行内存 "|"）。
+        authors 内部分隔符还原为逗号（行内存 "|"）；composite → 整串渲染值
+        （即使 is_multiple=True 也不拆，见 P2-3）。
+
+        多值自定义列（M1）：真值 `field_for` 直接读链接表值 → tuple，值内含
+        `|` 也原样保留；行内是按 cache_to_list 拼接过的串，**不能**回拆（值
+        `['a|b','c']` 会拆成 `('a','b','c')`）。给了 book_id 时走 channel 的
+        链接表原值；没给 book_id（内部调用）才回退行内串拆分。
         """
         meta = self.field_metadata.get(name)
         if meta is None:
@@ -68,6 +74,11 @@ class Cache:
         if rec is None:
             return None
         value = row[rec] if rec < len(row) else None
+        if meta.get("datatype") == "composite":
+            # 真值：composite 行值是模板引擎整串渲染，不套用多值拆分；无值 → ''
+            return "" if value is None else value
+        ism = meta.get("is_multiple")
+        multi = isinstance(ism, dict) and ism.get("cache_to_list")
         if value is not None:
             if meta.get("datatype") == "datetime":
                 from ..utils.date import parse_date
@@ -85,6 +96,19 @@ class Cache:
                              for x in str(value).split(",") if x)
             if name in ("tags", "languages", "formats"):
                 return tuple(x for x in str(value).split(",") if x)
+        if multi and str(name).startswith("#") and book_id is not None:
+            if meta.get("colnum") is not None:
+                vals = self._ch._custom_col_values(
+                    int(meta["colnum"])).get(int(book_id))
+                if isinstance(vals, (list, tuple)):
+                    return tuple(vals)
+                return () if vals is None else (vals,)
+        if value is not None and multi:
+            # 回退：行内是 cache_to_list 拼接串（无 book_id 时只能这样拆）
+            sep = ism["cache_to_list"]
+            return tuple(x for x in str(value).split(sep) if x)
+        if value is None and multi:
+            return ()  # 多值列无值：真值 field_for 返回空 tuple
         return value
 
     def field_for(self, name, book_id, default_value=None):
@@ -93,7 +117,7 @@ class Cache:
         fmap = self._ch.field_map()
         for row in self._ensure_rows():
             if row[fmap["id"]] == int(book_id):
-                return self._value_for(row, name)
+                return self._value_for(row, name, book_id=int(book_id))
         return default_value
 
     def all_field_for(self, name, book_ids=None, default_value=None):
@@ -106,12 +130,82 @@ class Cache:
             bid = row[fmap["id"]]
             if want is not None and bid not in want:
                 continue
-            out[bid] = self._value_for(row, name)
+            out[bid] = self._value_for(row, name, book_id=bid)
         return out
 
     def get_id_map(self, field):
-        """{book_id: value}（calibre Cache.get_id_map 口径，scan_service 标题索引用）。"""
-        return self.all_field_for(field)
+        """字段的 id→name 映射（真值 Cache.get_id_map，P2-8）。
+
+        真值语义（7.6 源码：`Cache.get_id_map = fields[field].table.id_map`）：
+        - `title` 特例 → {book_id: title}（scan_service.py:170 的标题索引依赖）；
+        - formats/identifiers 没有 read_id_maps → 恒 {}；
+        - authors/tags/series/publisher/languages/rating → {item_id: name}；
+        - 自定义 normalized 列（text/enumeration/series/rating，链接型）→
+          {value_id: value}（多值列每个值一项）；
+        - 其余（comments/int/float/datetime/bool/composite/#label_index 等）
+          → ValueError；未知字段 → KeyError（`self.fields[field]` 先抛）。
+        """
+        if field not in self.field_metadata:
+            raise KeyError(field)
+        field = str(field)
+        # 真值异常分类（7.6 实测）：这些字段有 metadata 但没有 read_id_maps，
+        # `self.fields[field]` 直接 KeyError（在 ValueError 之前，P2-3）。
+        if field in ("au_map", "id", "marked", "in_tag_browser",
+                     "series_sort"):
+            raise KeyError(field)
+        if field == "title":
+            # 7.6 get_id_map('title') = {book_id: title}；按 (mtime, write_seq)
+            # 缓存——批量导入时 books_with_same_title 不再 O(K·N) 全表扫（P2-10）
+            key = (self._ch.db_mtime(), self._ch.write_seq)
+            entry = getattr(self, "_title_map", None)
+            if entry is None or entry[0] != key:
+                entry = (key, {bid: title for bid, title in self._ch.sql(
+                    "SELECT id, title FROM books")})
+                self._title_map = entry
+            return dict(entry[1])
+        if field in ("formats", "identifiers"):
+            return {}
+        std_tables = {
+            "authors": ("authors", "name"),
+            "tags": ("tags", "name"),
+            "series": ("series", "name"),
+            "publisher": ("publishers", "name"),
+            "languages": ("languages", "lang_code"),
+            "rating": ("ratings", "rating"),
+        }
+        table = None
+        col = "name"
+        if field in std_tables:
+            table, col = std_tables[field]
+        elif field.startswith("#"):
+            meta = self.field_metadata.get(field) or {}
+            colnum = meta.get("colnum")
+            datatype = str(meta.get("datatype") or "")
+            if colnum is None or datatype not in (
+                    "text", "enumeration", "series", "rating"):
+                raise ValueError(
+                    "%s is not a many-one or many-many field" % field)
+            direct, exists = self._ch.custom_col_tables(int(colnum))
+            if not exists or direct:
+                # 直存型（非 normalized 单值）/无表 → 没有 id_map
+                raise ValueError(
+                    "%s is not a many-one or many-many field" % field)
+            table, col = "custom_column_%d" % int(colnum), "value"
+        if table is None:
+            raise ValueError("%s is not a many-one or many-many field" % field)
+        try:
+            rows = self._ch.sql("SELECT id, %s FROM %s" % (col, table))
+        except Exception:
+            return {}
+        if field == "rating":
+            # RatingTable 会剔除 rating=0 的行（无评分一律不落库）
+            return {iid: val for iid, val in rows if val}
+        if field == "authors":
+            # 真值 AuthorsTable.id_map 用显示名（作者名内的逗号存为 "|"，
+            # id_map 已还原为 ","，7.6 实测 {2: 'Doe, Jane'}）
+            return {iid: val.replace("|", ",")
+                    for iid, val in rows if val is not None}
+        return {iid: val for iid, val in rows if val is not None}
 
     def all_field_names(self, field):
         """真值 Cache.all_field_names(field)：该分类下所有 item 名集合。
@@ -145,6 +239,11 @@ class Cache:
             rows = self._ch.sql("SELECT %s FROM %s" % (col, table))
         except Exception:
             return frozenset()
+        if field == "authors":
+            # 真值 all_field_names('authors') 用显示名（"|" 还原为 ","，7.6
+            # 实测 'Doe, Jane'）；WebDAV 作者目录名依赖该口径。
+            return frozenset(val.replace("|", ",") for val, in rows
+                             if val is not None)
         return frozenset(row[0] for row in rows if row[0] is not None)
 
     def last_modified(self):
@@ -182,18 +281,83 @@ class Cache:
 
     # ---- 搜索 ----
 
-    def search(self, query, *args, **kwargs):
+    def search(self, query, restriction="", virtual_fields=None,
+               book_ids=None):
+        """真值 Cache.search：query 与 restriction 用 AND 组合（P2-6）。
+
+        真值语义（7.6 源码）：
+        - `query.strip()`；restriction 非空时先在 book_ids（若给）范围内解析
+          restriction，再在该结果内解析 query——等价于
+          `(restriction) and (query)`；
+        - query 空 → 直接返回 restriction 结果；两者都空 → 全部 id
+          （或 book_ids 本身）；
+        - 返回 set[int]。
+        `virtual_fields` 只对 ondevice/marked 等虚拟字段有意义；shim 没有
+        虚拟库/设备标记，接受并忽略。搜索仍走 /ajax/search（服务器用同一套
+        calibre 搜索解析器），分页失败会抛 ChannelError，不静默吞。
+        """
+        query = (query or "").strip()
+        restriction = (restriction or "").strip()
+        base = (None if book_ids is None
+                else {int(b) for b in book_ids})
+        if not query and not restriction:
+            return base if base is not None else self.all_book_ids()
+        if query and restriction:
+            expr = "(%s) and (%s)" % (restriction, query)
+        else:
+            expr = query or restriction
         self._ch.ensure_server()
-        return set(self._ch.ajax_search(query or ""))
+        found = {int(b) for b in self._ch.ajax_search(expr)}
+        if base is not None:
+            found &= base
+        return found
 
     def all_book_ids(self):
         return {bid for (bid,) in self._ch.sql("SELECT id FROM books")}
 
+    def composite_for(self, name, book_id, mi=None, default_value=""):
+        """composite 自定义列的渲染值（真值 Cache.composite_for，P2-3/P2-6）。
+
+        渲染只能由 calibre 模板引擎完成：shim 从 server 进程批量取已渲染值
+        （Channel.composite_values，只请求这一本书）。真值语义：
+        - 未知列 → default_value；
+        - 已存在但非 composite 字段 → **AttributeError**；
+        - 书不存在 → 仍用 "Unknown" Metadata 渲染模板（如 'Unknown ~'），
+          也就是 bridge 会返回该 id 的值；没有 bridge 时才回落到 default_value。
+        `mi` 参数接受但忽略——真值在提供 mi 时按 mi 求值，shim 没有模板引擎，
+        只有服务器算好的整行值。
+        """
+        name = str(name)
+        meta = self.field_metadata.get(name)
+        if meta is None:
+            return default_value
+        if meta.get("datatype") != "composite":
+            raise AttributeError("Field %s is not a composite field" % name)
+        bid = int(book_id)
+        values = self._ch.composite_values([name], book_ids=[bid])
+        value = (values.get(name) or {}).get(bid)
+        return default_value if value is None else value
+
+    def get_books_for_category(self, category, item_id_or_composite_value):
+        """该分类项下的书 id 集合（真值 Cache 同名方法，委托 legacy 视图）。"""
+        return self.legacy().get_books_for_category(
+            category, item_id_or_composite_value)
+
     def get_item_id(self, category, name):
-        """真值：ICU 小写等值匹配（SQLite NOCASE 只覆盖 ASCII）。"""
+        """真值：ICU 小写等值匹配（SQLite NOCASE 只覆盖 ASCII）。
+
+        composite 分类是有意偏离真值：真 calibre 这里 AttributeError（composite
+        没有 item 表），但 mybooks web 的 composite 分类页（handlers/meta.py
+        的 MetaBooks）会先 get_item_id 再 get_books_for_category；返回渲染值
+        字符串（且该值确实出现在 composite_values([category]) 的值集合里）才能
+        让分类页有书，否则恒空（M8）。
+        """
         if category == "rating":
             # 真值：get_item_id("rating", "4") → TypeError: 8 is not a unicode string
             raise TypeError("%d is not a unicode string" % (int(name) * 2))
+        meta = self.field_metadata.get(category) or {}
+        if meta.get("datatype") == "composite":
+            return self._composite_item_id(category, name, meta)
         table, link = _category_tables(category, self.field_metadata)
         if table is None:
             return None
@@ -215,8 +379,33 @@ class Cache:
                     return item_id
             return None
         for item_id, item_val in rows:
-            if item_val is not None and lower(str(item_val)) == target:
+            if item_val is None:
+                continue
+            item_val = str(item_val)
+            if category == "authors":
+                # 真值用显示名比较：作者表存 "Doe| Jane"，分类/路由用
+                # "Doe, Jane"（7.6 实测 get_item_id('authors','Doe, Jane')=id，
+                # 传 "Doe| Jane" 则 None）
+                item_val = item_val.replace("|", ",")
+            if lower(item_val) == target:
                 return item_id
+        return None
+
+    def _composite_item_id(self, category, name, meta):
+        """composite 分类项 id = 渲染值字符串（仅当该值真实存在，M8）。"""
+        from .._shim.categories import composite_value_parts
+
+        target = str(name)
+        ism = meta.get("is_multiple")
+        sep = ism.get("cache_to_list") if isinstance(ism, dict) else None
+        values = self._ch.composite_values([category]).get(category) or {}
+        for value in values.values():
+            if value is None:
+                continue
+            if str(value) == target:
+                return target
+            if sep and target in composite_value_parts(value, sep):
+                return target
         return None
 
     def get_categories(self, *args, **kwargs):

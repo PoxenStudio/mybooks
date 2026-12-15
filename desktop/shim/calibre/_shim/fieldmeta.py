@@ -24,16 +24,25 @@ class FieldMetadata(dict):
         super().__init__()
         full = meta or {}
         # 标准字段：7.6 真值常量；rec_index 以 prefs 布局为准（10+ 自定义列时
-        # 尾部槽位会整体后移，硬编码会撞上自定义列）
+        # 尾部槽位会整体后移，硬编码会撞上自定义列）。无 prefs / prefs 过期时
+        # channel.effective_field_meta() 会补上动态计算的尾部 4 槽 rec_index，
+        # 这里统一覆盖 _std_fm_gen 的固定默认值（31-34）。
         for key, m in _STANDARD_META.items():
             self[key] = dict(m)
             f = full.get(key)
             if isinstance(f, dict) and f.get("rec_index") is not None:
                 self[key]["rec_index"] = f["rec_index"]
-        # 自定义列（prefs 里的 #label / #label_index 原样收录）
+        # 自定义列（prefs 里的 #label / #label_index 原样收录）；另外收录
+        # prefs 里 _STANDARD_META 之外的标准字段（calibre 9.x 的 pages 等），
+        # 否则 field_for('pages') 会 KeyError（P2-11）。
         for key, m in full.items():
-            if str(key).startswith("#") or m.get("is_custom"):
-                self[str(key)] = dict(m)
+            if not isinstance(m, dict):
+                continue
+            k = str(key)
+            if k.startswith("#") or m.get("is_custom"):
+                self[k] = dict(m)
+            elif k not in self and m.get("kind") == "field":
+                self[k] = dict(m)
         self._sortable = None
 
     # ---- calibre 兼容面 ----

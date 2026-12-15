@@ -22,14 +22,14 @@ class Category:
                  "search_expression", "original_categories", "text")
 
     def __init__(self, name, category, id=None, count=0, sort=None,
-                 id_set=None, avg_rating=None):
+                 id_set=None, avg_rating=None, is_editable=True):
         self.name = name
         self.original_name = name
         self.id = id
         self.count = count
         self.state = 0
         self.is_hierarchical = False
-        self.is_editable = True
+        self.is_editable = is_editable
         self.is_searchable = True
         self.id_set = id_set or set()
         self.avg_rating = avg_rating
@@ -90,11 +90,24 @@ def lang_display(code):
     return _LANG_NAMES.get(str(code).lower(), code)
 
 
+def _is_category_column(meta):
+    """该自定义列是否进 get_categories。
+
+    真值（P2-3）：普通列看 is_category；composite 列的 is_category 恒 False
+    （即使 make_category=true，7.6 实测），真正的开关在 display.make_category。
+    """
+    if meta.get("is_category"):
+        return True
+    if meta.get("datatype") != "composite":
+        return False
+    return bool((meta.get("display") or {}).get("make_category"))
+
+
 def get_categories(channel, field_metadata):
     ch = channel
     out = {}
     # 键序 = 7.6 真值：authors, languages, series, formats, publisher, rating,
-    # news, tags, identifiers, #自定义列（colnum 序）
+    # news, tags, identifiers, #自定义列（label 字母序）
     out["authors"] = _category_from_table(
         ch, "authors", "authors", "books_authors_link", "author",
         with_avg_rating=True, sort_col="sort")
@@ -111,14 +124,30 @@ def get_categories(channel, field_metadata):
     out["tags"] = _category_from_table(
         ch, "tags", "tags", "books_tags_link", "tag")
     out["identifiers"] = _identifiers_category(ch)
-    # 自定义列：只有 is_category 的列出现在 get_categories（int/comments 型缺席）
+    # 自定义列：真值后端按 `for label_ in sorted(label_map)` 追加，即 label
+    # 字母序（不是 colnum 序，P2-3）。
     customs = sorted(
         ((k, v) for k, v in field_metadata.custom_field_metadata().items()
-         if v.get("is_category")),
-        key=lambda kv: kv[1]["colnum"])
+         if _is_category_column(v)),
+        key=lambda kv: str(kv[1].get("label") or kv[0][1:]))
+    # composite 分类只发一次批量 RPC（每列一次会放大成 N 次 server 往返，M5）
+    comp_keys = [key for key, meta in customs
+                 if meta.get("datatype") == "composite"]
+    comp_values = ch.composite_values(comp_keys) if comp_keys else {}
     for key, meta in customs:
-        out[key] = _custom_category(ch, key, meta)
+        out[key] = _custom_category(ch, key, meta, comp_values)
     return out
+
+
+def composite_value_parts(val, sep):
+    """composite 行值 → 分类值列表。
+
+    真值（7.6 CompositeTable.get_categories）：is_multiple 时按 cache_to_list
+    拆分并 strip 每项；单值列整串即一项（不拆、不 strip）。
+    """
+    if sep:
+        return [x.strip() for x in str(val or "").split(sep)]
+    return [val]
 
 
 def _identifiers_category(ch):
@@ -232,7 +261,11 @@ def _formats_category(ch):
     return items
 
 
-def _custom_category(ch, key, meta):
+def _custom_category(ch, key, meta, comp_values=None):
+    if meta.get("datatype") == "composite":
+        return _composite_category(ch, key, meta, comp_values)
+    if meta.get("datatype") == "rating":
+        return _custom_rating_category(ch, key, meta)
     colnum = int(meta["colnum"])
     table = f"custom_column_{colnum}"
     link = f"books_custom_column_{colnum}_link"
@@ -248,4 +281,71 @@ def _custom_category(ch, key, meta):
             f"SELECT book FROM {link} WHERE value=?", (tid,))}
         items.append(Category(value, key, id=tid, count=count, sort=value,
                               id_set=id_sets))
+    return items
+
+
+def _custom_rating_category(ch, key, meta):
+    """自定义 rating 列（normalized=True → is_category，P2-1）。
+
+    真值（7.6 RatingTable.get_categories 口径）：条目 name/sort = 星级串
+    （rating_to_stars，display.allow_half_stars 时奇数评分带半星 U+2BE8），
+    id = 值行 id，avg_rating = 评分/2.0。
+    mybooks 调用 get_categories() 默认 sort='name'；真值对 rating 类型会切
+    sort_on='rating' + reverse=True（键 (-avg, sort_key(name)) 反转），等效于
+    **按 avg_rating 升序**（7.6 实测 4★ 在 5★ 前）。
+    """
+    from ..ebooks.metadata import rating_to_stars
+    from ..utils.icu import sort_key as _sk
+
+    colnum = int(meta["colnum"])
+    table = f"custom_column_{colnum}"
+    link = f"books_custom_column_{colnum}_link"
+    try:
+        rows = ch.sql(
+            f"SELECT t.id, t.value, COUNT(l.book) FROM {table} t "
+            f"JOIN {link} l ON l.value = t.id GROUP BY t.id")
+    except Exception:
+        return []
+    items = []
+    allow_half = bool((meta.get("display") or {}).get("allow_half_stars"))
+    for tid, value, count in rows:
+        id_sets = {bid for bid, in ch.sql(
+            f"SELECT book FROM {link} WHERE value=?", (tid,))}
+        stars = rating_to_stars(value, allow_half_stars=allow_half)
+        try:
+            avg = float(value) / 2.0
+        except (TypeError, ValueError):
+            avg = None
+        items.append(Category(stars, key, id=tid, count=count, sort=stars,
+                              id_set=id_sets, avg_rating=avg))
+    items.sort(key=lambda it: (-(it.avg_rating or 0.0), _sk(it.sort)),
+               reverse=True)
+    return items
+
+
+def _composite_category(ch, key, meta, comp_values=None):
+    """composite 分类（真值 CompositeTable.get_categories 等价物，P2-3）。
+
+    值只能由 calibre 模板引擎渲染 → 由调用方经 Channel.composite_values
+    一次批量取好后传入（无 calibre 时是 {}，分类为空）。真值条目的 id 是
+    **值字符串**（不是 int），is_editable=False；is_multiple 时按
+    cache_to_list 拆分、strip、跳过空串，排序用 ICU sort_key。
+    """
+    from ..utils.icu import sort_key as _sk
+
+    ism = meta.get("is_multiple")
+    sep = ism.get("cache_to_list") if isinstance(ism, dict) else None
+    values = (comp_values or {}).get(key) or {}
+    id_map = {}
+    for bid, val in values.items():
+        for part in composite_value_parts(val, sep):
+            if not part:
+                continue
+            id_map.setdefault(part, set()).add(bid)
+    items = [
+        Category(value, key, id=value, count=len(books), sort=value,
+                 id_set=books, is_editable=False)
+        for value, books in id_map.items()
+    ]
+    items.sort(key=lambda it: _sk(it.sort))
     return items
