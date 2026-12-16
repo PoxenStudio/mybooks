@@ -1,3 +1,8 @@
+"""
+头像图片的尺寸压缩、格式归一与总量预算控制
+@author: PoxenStudio, 2026
+"""
+
 import hashlib
 import io
 from dataclasses import dataclass

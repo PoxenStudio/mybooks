@@ -1,0 +1,182 @@
+import datetime
+import json
+import time
+import zipfile
+from pathlib import Path
+
+import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from webserver.epub_extension.builder import EpubExtensionBuilder
+from webserver.epub_extension.errors import ExtensionError
+from webserver.epub_extension.models import BuildOptions, ExtensionBuildInput
+from webserver.models import Base, Item, Reader, ReadingRecord
+from webserver.services.epub_inplace_service import EpubInplaceService
+from webserver.services.epub_revision_service import STATUS_SUCCEEDED, RevisionStore
+
+from .test_epub_extension_builder import base_payload, make_epub
+from .test_epub_revision_service import FakeCalibre
+
+pytestmark = pytest.mark.filterwarnings("ignore::sqlalchemy.exc.SAWarning")
+
+BOOK_ID = 8502
+
+
+@pytest.fixture(autouse=True)
+def enable_inplace(monkeypatch):
+    from webserver.services import epub_revision_service
+
+    monkeypatch.setitem(epub_revision_service.CONF, "EPUB_REVISION_ENABLED", True)
+    EpubInplaceService._running.clear()
+    yield
+    EpubInplaceService._running.clear()
+
+
+@pytest.fixture()
+def db():
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine, tables=[Reader.__table__, ReadingRecord.__table__, Item.__table__])
+    session = sessionmaker(bind=engine)()
+    session.add(Reader(id=1, name="阿澈", avatar=""))
+    session.commit()
+    yield session
+    session.close()
+
+
+def make_service(tmp_path, db, source):
+    return EpubInplaceService(db, RevisionStore(tmp_path / "logs", tmp_path / "backups", keep=3), FakeCalibre(source))
+
+
+def wait(service, revision_id, timeout=20.0):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        log = service.read_log(BOOK_ID, revision_id)
+        if log and log.get("status") != "running":
+            return log
+        time.sleep(0.05)
+    raise AssertionError("inplace task timeout")
+
+
+def social_of(path: Path) -> dict:
+    with zipfile.ZipFile(path) as zf:
+        return json.loads(zf.read("mybooks/social.json"))
+
+
+def cache_of(db) -> dict:
+    row = db.query(Item).filter(Item.book_id == BOOK_ID).one_or_none()
+    return json.loads(row.bottles) if row and row.bottles else None
+
+
+def entry(message: str = "读到这一章想哭", address: str = "杭州") -> dict:
+    return {"message": message, "address": address, "addressConsent": True, "nickname": "阿澈"}
+
+
+def test_empty_book_marks_cache_as_empty_object(db, tmp_path):
+    source = tmp_path / "book.epub"
+    make_epub(source)
+    service = make_service(tmp_path, db, source)
+    data = service.bottles(BOOK_ID, source)
+    assert data["hasExtension"] is False
+    assert data["total"] == 0
+    assert data["cached"] is False
+    assert cache_of(db) == {}
+
+
+def test_bottle_write_creates_social_and_cache(db, tmp_path):
+    source = tmp_path / "book.epub"
+    make_epub(source)
+    chapter_before = zipfile.ZipFile(source).read("OEBPS/Text/ch1.xhtml")
+    service = make_service(tmp_path, db, source)
+    task = service.submit_bottle_write(BOOK_ID, {"add": [entry(), entry("把书送给下一位", "成都")]}, operator_id=1, source_path=source)
+    log = wait(service, task["revisionId"])
+    assert log["status"] == STATUS_SUCCEEDED, log.get("error")
+    assert log["op"] == "bottle-write"
+    social = social_of(source)
+    assert len(social["bottles"]) == 2
+    assert all(item["id"].startswith("bt-") for item in social["bottles"])
+    assert social["profiles"][0]["nickname"] == "阿澈"
+    assert zipfile.ZipFile(source).read("OEBPS/Text/ch1.xhtml") == chapter_before
+
+    cached = cache_of(db)
+    assert cached["version"] == 1 and len(cached["items"]) == 2
+    assert cached["file"]["size"] > 0
+    listing = service.bottles(BOOK_ID, source)
+    assert listing["cached"] is True
+    assert listing["total"] == 2
+    assert listing["items"][0]["nickname"] == "阿澈"
+
+    second = service.submit_bottle_write(BOOK_ID, {"add": [entry("第三次留言", "南京")]}, operator_id=1, source_path=source)
+    assert wait(service, second["revisionId"])["status"] == STATUS_SUCCEEDED
+    assert len(social_of(source)["bottles"]) == 3
+
+
+def test_bottle_write_keeps_existing_annotations(db, tmp_path):
+    source = tmp_path / "book.epub"
+    href, quote = make_epub(source)
+    payload = base_payload(href, quote)
+    payload["bottles"] = []
+    payload["reviews"] = []
+    EpubExtensionBuilder().build(
+        ExtensionBuildInput(source, tmp_path / "seeded.epub", payload, BuildOptions(book_id=BOOK_ID))
+    )
+    (tmp_path / "seeded.epub").replace(source)
+    with zipfile.ZipFile(source) as zf:
+        chapter_before = zf.read(href)
+        social_before = json.loads(zf.read("mybooks/social.json"))
+
+    service = make_service(tmp_path, db, source)
+    task = service.submit_bottle_write(BOOK_ID, {"add": [entry()]}, operator_id=1, source_path=source)
+    assert wait(service, task["revisionId"])["status"] == STATUS_SUCCEEDED
+
+    with zipfile.ZipFile(source) as zf:
+        assert zf.read(href) == chapter_before
+        social = json.loads(zf.read("mybooks/social.json"))
+        extension = json.loads(zf.read("mybooks/extension.json"))
+    assert [item["noteId"] for item in social["annotations"]] == ["note-1"]
+    assert len(social["reviews"]) == 0
+    assert len(social["bottles"]) == 1
+    assert extension["stats"]["bottles"] == 1
+    assert extension["variant"]["id"].startswith("share-")
+    assert social_before["annotations"][0]["id"] == social["annotations"][0]["id"]
+
+
+def test_bottle_write_requires_consent(db, tmp_path):
+    source = tmp_path / "book.epub"
+    make_epub(source)
+    service = make_service(tmp_path, db, source)
+    with pytest.raises(ExtensionError) as exc:
+        service.submit_bottle_write(
+            BOOK_ID,
+            {"add": [{"message": "留言", "address": "杭州", "addressConsent": False}]},
+            operator_id=1,
+            source_path=source,
+        )
+    assert exc.value.code == "bottle.consent_required"
+
+
+def test_bottle_write_rejects_link_address(db, tmp_path):
+    source = tmp_path / "book.epub"
+    make_epub(source)
+    service = make_service(tmp_path, db, source)
+    with pytest.raises(ExtensionError) as exc:
+        service.submit_bottle_write(
+            BOOK_ID,
+            {"add": [{"message": "留言", "address": "https://example.com", "addressConsent": True}]},
+            operator_id=1,
+            source_path=source,
+        )
+    assert exc.value.code == "bottle.invalid"
+
+
+def test_broken_social_json_returns_file_invalid(db, tmp_path):
+    source = tmp_path / "book.epub"
+    make_epub(source)
+    with zipfile.ZipFile(source, "a") as zf:
+        zf.writestr("mybooks/social.json", b"{not json")
+    service = make_service(tmp_path, db, source)
+    with pytest.raises(ExtensionError) as exc:
+        service.bottles(BOOK_ID, source)
+    assert exc.value.code == "bottle.file_invalid"
+    assert cache_of(db) is None

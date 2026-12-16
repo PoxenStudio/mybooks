@@ -1,3 +1,8 @@
+"""
+解析批注、漂流瓶、评论、档案请求负载并生成幂等指纹
+@author: PoxenStudio, 2026
+"""
+
 import hashlib
 import json
 import re
@@ -94,6 +99,7 @@ class ParserSet:
         max_annotations: int = 2000,
         max_reviews: int = 50,
         max_profiles: int = 1000,
+        bottle_dedupe: str = "author",
     ) -> ParsedPayload:
         if isinstance(payload, (bytes, bytearray)):
             try:
@@ -115,7 +121,7 @@ class ParserSet:
         result.annotations = self._annotations(
             as_list(payload.get("annotations")), max_annotations
         )
-        result.bottles = self._bottles(as_list(payload.get("bottles")))
+        result.bottles = self._bottles(as_list(payload.get("bottles")), bottle_dedupe)
         result.reviews = self._reviews(as_list(payload.get("reviews")), max_reviews)
         result.profiles = dict(self._profiles)
         if len(result.profiles) > max_profiles:
@@ -148,9 +154,12 @@ class ParserSet:
         if key in self._authors:
             return self._authors[key]
         author = raw.get("author")
-        if isinstance(author, dict):
-            raw = {**author, **raw}
         requested = str(raw.get("id") or "")
+        if isinstance(author, dict):
+            author_id = str(author.get("id") or "")
+            if author_id.startswith("p-"):
+                requested = author_id
+            raw = {**author, **raw}
         if requested.startswith("p-") and ID_RE.match(requested) and requested not in self._profiles:
             profile_id = requested
         else:
@@ -233,11 +242,12 @@ class ParserSet:
         items.sort(key=lambda item: item.id)
         return items
 
-    def _bottles(self, raw_items: list[dict[str, Any]]) -> list[Bottle]:
+    def _bottles(self, raw_items: list[dict[str, Any]], dedupe: str = "author") -> list[Bottle]:
         by_author: dict[str, Bottle] = {}
         order: list[str] = []
+        by_id = dedupe == "id"
         for raw in raw_items:
-            if raw.get("addressConsent") is not True:
+            if not by_id and raw.get("addressConsent") is not True:
                 raise PayloadError(
                     "bottle.consent_required",
                     "漂流瓶必须显式确认地址公开同意 addressConsent=true",
@@ -263,9 +273,10 @@ class ParserSet:
                 annotation_id=str(raw.get("annotationId") or ""),
                 created_at=created,
             )
-            if author not in by_author:
-                order.append(author)
-            by_author[author] = bottle
+            bucket = item_id if by_id else author
+            if bucket not in by_author:
+                order.append(bucket)
+            by_author[bucket] = bottle
         return [by_author[key] for key in order]
 
     def _reviews(self, raw_items: list[dict[str, Any]], limit: int) -> list[Review]:

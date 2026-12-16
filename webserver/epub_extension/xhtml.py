@@ -1,3 +1,8 @@
+"""
+XHTML 章节的读写、文本索引与范围包裹
+@author: PoxenStudio, 2026
+"""
+
 import re
 from bisect import bisect_right
 from dataclasses import dataclass
@@ -9,6 +14,7 @@ from .errors import IssueCollector
 
 FORBIDDEN_PARENTS = {"script", "style", "code", "pre", "rt", "rp", "svg", "math", "head"}
 SKIP_CLASSES = {"mbk-note", "mbk-anno-ref"}
+MAX_ANNO_NEST = 3
 XML_DECL_RE = re.compile(r"^\s*<\?xml[^>]*\?>", re.IGNORECASE)
 DOCTYPE_RE = re.compile(r"<!DOCTYPE[^>]*>", re.IGNORECASE)
 
@@ -204,7 +210,14 @@ class XhtmlDocument:
         head.append(link)
         self.changed = True
 
-    def wrap_range(self, range_: TextRange, classes: list[str], issues: IssueCollector, item_id: str = "") -> list[Tag]:
+    def wrap_range(
+        self,
+        range_: TextRange,
+        classes: list[str],
+        issues: IssueCollector,
+        item_id: str = "",
+        allow_nested: bool = False,
+    ) -> list[Tag]:
         index = TextIndex(self)
         fragments = index.node_slice(range_)
         spans: list[Tag] = []
@@ -212,7 +225,8 @@ class XhtmlDocument:
             parent = node.parent
             if parent is None:
                 continue
-            if self._inside_annotation(parent):
+            depth = self._annotation_depth(parent)
+            if depth and (not allow_nested or depth >= MAX_ANNO_NEST):
                 issues.add(
                     "annotation.overlap",
                     "批注范围与已有批注重叠，已跳过重叠片段",
@@ -237,6 +251,21 @@ class XhtmlDocument:
             spans.append(span)
             self.changed = True
         return spans
+
+    @staticmethod
+    def _annotation_classes(tag: Tag) -> list[str]:
+        classes = tag.get("class") or []
+        return classes.split() if isinstance(classes, str) else list(classes)
+
+    @classmethod
+    def _annotation_depth(cls, tag: Tag) -> int:
+        depth = 0
+        current = tag
+        while isinstance(current, Tag):
+            if "mbk-anno" in cls._annotation_classes(current):
+                depth += 1
+            current = current.parent
+        return depth
 
     @staticmethod
     def _inside_annotation(tag: Tag) -> bool:
@@ -281,11 +310,17 @@ class XhtmlDocument:
             ref["epub:type"] = "noteref"
             ref["role"] = "doc-noteref"
         ref.string = "†"
-        parent = anchor.parent
+        target = anchor
+        current = anchor
+        while isinstance(current, Tag):
+            if "mbk-anno" in self._annotation_classes(current):
+                target = current
+            current = current.parent
+        parent = target.parent
         if parent is not None and parent.name.lower() == "a":
             parent.insert_after(ref)
         else:
-            anchor.insert_after(ref)
+            target.insert_after(ref)
         self.changed = True
 
     def serialize(self) -> bytes:

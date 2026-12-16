@@ -1,3 +1,8 @@
+"""
+批注、漂流瓶、评论、档案及各类构建输入输出的领域模型
+@author: PoxenStudio, 2026
+"""
+
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
@@ -211,8 +216,12 @@ class BuildOptions:
     max_entries: int = 20000
     max_zip_ratio: int = 100
     strip_signature: bool = False
+    allow_existing_extension: bool = False
+    strip_existing_annotations: bool = False
+    bottle_dedupe: str = "author"
     unlocated_max_ratio: float = 0.2
     avatars: dict[str, bytes] = field(default_factory=dict)
+    keep_avatar_refs: set[str] = field(default_factory=set)
     operator_id: int = 0
     progress_callback: Callable[[str, int, dict[str, Any]], None] | None = None
 
@@ -226,6 +235,7 @@ class BuildStats:
     unlocated: int = 0
     fragments: int = 0
     avatars: int = 0
+    stripped: int = 0
 
     def as_dict(self) -> dict[str, int]:
         return {
@@ -236,6 +246,7 @@ class BuildStats:
             "unlocated": self.unlocated,
             "fragments": self.fragments,
             "avatars": self.avatars,
+            "stripped": self.stripped,
         }
 
 

@@ -564,6 +564,7 @@ class Item(Base, SQLAlchemyMixin):
     book_count = Column(Integer, default=1, nullable=False)
     create_time = Column(DateTime)
     src_path = Column(String(4096), default="", nullable=False)
+    bottles = Column(Text, nullable=True)
 
     def __init__(self):
         super(Item, self).__init__()

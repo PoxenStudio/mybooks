@@ -1,3 +1,8 @@
+"""
+修订规则解析与正文的整词、字面替换实现
+@author: PoxenStudio, 2026
+"""
+
 import json
 import re
 from typing import Any

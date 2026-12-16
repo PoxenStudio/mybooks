@@ -239,7 +239,7 @@
                             </v-list>
                         </v-menu>
                     </div>
-                    <template v-if="book.is_owner">
+                    <template v-if="book.is_owner || canInlineEpub">
                         <v-menu offset-y>
                             <template v-slot:activator="{ on }">
                                 <v-btn v-on="on" dark color="primary" class="mx-2 ml-2" :small="tiny" :style="tiny ? { padding: '0px',  margin: '0px 1px !important' } : {}">
@@ -248,45 +248,55 @@
                                 </v-btn>
                             </template>
                             <v-list min-width="200">
-                                <v-list-item @click="saveMetaToFile" :disabled="!hasMetaWritableFormat">
-                                    <v-icon>mdi-file-sync</v-icon>
-                                    {{ $t('book.saveMetaToFile') }}
+                                <template v-if="book.is_owner">
+                                    <v-list-item @click="saveMetaToFile" :disabled="!hasMetaWritableFormat">
+                                        <v-icon>mdi-file-sync</v-icon>
+                                        {{ $t('book.saveMetaToFile') }}
+                                    </v-list-item>
+                                    <v-list-item @click="addStampToCover" :disabled="!hasEpubAzw3 || !stamp_enabled">
+                                        <v-icon>mdi-picture-in-picture-bottom-right-outline</v-icon>
+                                        {{ $t('book.addStampToCover') }}
+                                    </v-list-item>
+                                    <v-list-item @click="openConvertDialog" :disabled="!hasEBooks">
+                                        <v-icon>mdi-swap-horizontal</v-icon>
+                                        {{ $t('book.convert') }}
+                                    </v-list-item>
+                                    <v-list-item @click="separateBook" :disabled="book.files.length <= 1">
+                                        <v-icon>mdi-content-copy</v-icon>
+                                        {{ $t('book.seperate') }}
+                                    </v-list-item>
+                                    <v-list-item @click="showDeleteFormatDialog" :disabled="book.files.length <= 1">
+                                        <v-icon>mdi-file-document-remove-outline</v-icon>
+                                        {{ $t('book.deleteFormat') }}
+                                    </v-list-item>
+                                    <v-list-item @click="showUploadFormatDialog" :disabled="book.book_type === this.BOOK_TYPE.PHYSICAL">
+                                        <v-icon>mdi-file-upload-outline</v-icon>
+                                        {{ $t('book.uploadNewFormat') }}
+                                    </v-list-item>
+                                    <v-list-item @click="dialog_set_cover = true">
+                                        <v-icon>mdi-image</v-icon>
+                                        {{ $t('book.setCover') }}
+                                    </v-list-item>
+                                    <v-list-item @click="generateCover">
+                                        <v-icon>mdi-panorama-variant-outline</v-icon>
+                                        {{ $t('book.generateCover') }}
+                                    </v-list-item>
+                                    <v-list-item @click="cropCover">
+                                        <v-icon>mdi-crop-free</v-icon>
+                                        {{ $t('book.cropCover') }}
+                                    </v-list-item>
+                                    <v-list-item @click="extractCatalog" :disabled="!hasCatalogFormats || catalog_extracting">
+                                        <v-icon>mdi-format-list-bulleted</v-icon>
+                                        {{ $t('book.extractCatalog') }}
+                                    </v-list-item>
+                                </template>
+                                <v-list-item v-if="canInlineEpub" @click="openAnnotationMerge">
+                                    <v-icon>mdi-merge</v-icon>
+                                    {{ $t('book.epubMergeMenu') }}
                                 </v-list-item>
-                                <v-list-item @click="addStampToCover" :disabled="!hasEpubAzw3 || !stamp_enabled">
-                                    <v-icon>mdi-picture-in-picture-bottom-right-outline</v-icon>
-                                    {{ $t('book.addStampToCover') }}
-                                </v-list-item>
-                                <v-list-item @click="openConvertDialog" :disabled="!hasEBooks">
-                                    <v-icon>mdi-swap-horizontal</v-icon>
-                                    {{ $t('book.convert') }}
-                                </v-list-item>
-                                <v-list-item @click="separateBook" :disabled="book.files.length <= 1">
-                                    <v-icon>mdi-content-copy</v-icon>
-                                    {{ $t('book.seperate') }}
-                                </v-list-item>
-                                <v-list-item @click="showDeleteFormatDialog" :disabled="book.files.length <= 1">
-                                    <v-icon>mdi-file-document-remove-outline</v-icon>
-                                    {{ $t('book.deleteFormat') }}
-                                </v-list-item>
-                                <v-list-item @click="showUploadFormatDialog" :disabled="book.book_type === this.BOOK_TYPE.PHYSICAL">
-                                    <v-icon>mdi-file-upload-outline</v-icon>
-                                    {{ $t('book.uploadNewFormat') }}
-                                </v-list-item>
-                                <v-list-item @click="dialog_set_cover = true">
-                                    <v-icon>mdi-image</v-icon>
-                                    {{ $t('book.setCover') }}
-                                </v-list-item>
-                                <v-list-item @click="generateCover">
-                                    <v-icon>mdi-panorama-variant-outline</v-icon>
-                                    {{ $t('book.generateCover') }}
-                                </v-list-item>
-                                <v-list-item @click="cropCover">
-                                    <v-icon>mdi-crop-free</v-icon>
-                                    {{ $t('book.cropCover') }}
-                                </v-list-item>
-                                <v-list-item @click="extractCatalog" :disabled="!hasCatalogFormats || catalog_extracting">
-                                    <v-icon>mdi-format-list-bulleted</v-icon>
-                                    {{ $t('book.extractCatalog') }}
+                                <v-list-item v-if="canInlineEpub" @click="openBottles">
+                                    <v-icon>mdi-bottle-tonic-outline</v-icon>
+                                    {{ $t('book.epubBottleMenu') }}
                                 </v-list-item>
                             </v-list>
                         </v-menu>
@@ -356,6 +366,8 @@
                         </v-menu>
 
                         <ReadingTimeBackfillDialog ref="reading_time_backfill" @saved="onReadingTimeSaved" />
+                        <EpubAnnotationMergeDialog v-if="canInlineEpub" ref="epub_annotation_merge" @done="onInlineEpubWritten" />
+                        <EpubBottleDialog v-if="canInlineEpub" ref="epub_bottles" @done="onInlineEpubWritten" />
                         <BookShareDialog v-if="isAdmin && shareLinkEnabled" v-model="dialog_book_share" :book="book" @changed="onShareChanged" />
                         <BookAssociationsDialog
                             v-model="dialog_associations"
@@ -1260,6 +1272,8 @@ import BookReviewDialog from "~/components/BookReviewDialog.vue";
 import BookListQuickAddMenu from "~/components/BookListQuickAddMenu.vue";
 import WordCountIcon from "~/components/WordCountIcon.vue";
 import BookAssociationsDialog from "~/components/BookAssociationsDialog.vue";
+import EpubAnnotationMergeDialog from "~/components/EpubAnnotationMergeDialog.vue";
+import EpubBottleDialog from "~/components/EpubBottleDialog.vue";
 import { downloadImage, renderBookShareCard, shareCardFileName } from "~/utils/bookShareCard";
 import { languageOptions } from "~/utils/languageCodes";
 import { toStars } from "~/utils/rating";
@@ -1292,6 +1306,8 @@ export default {
         BookListQuickAddMenu,
         WordCountIcon,
         BookAssociationsDialog,
+        EpubAnnotationMergeDialog,
+        EpubBottleDialog,
     },
     computed: {
         folderEnabled() {
@@ -1326,6 +1342,13 @@ export default {
         },
         isAdmin: function () {
             return this.$store.state.user?.is_admin === true;
+        },
+        canInlineEpub: function () {
+            if (!this.book) return false;
+            const hasEpub = (this.book.files || []).some(
+                (file) => String(file.format || "").toLowerCase() === "epub"
+            );
+            return this.isAdmin && hasEpub;
         },
         shareLinkEnabled: function () {
             return this.$store.state.sys?.allow?.share_link !== false;
@@ -2487,6 +2510,15 @@ export default {
         },
         openReadingTimeBackfill() {
             this.$refs.reading_time_backfill.open(this.book.id);
+        },
+        openAnnotationMerge() {
+            this.$refs.epub_annotation_merge.open(this.book.id);
+        },
+        openBottles() {
+            this.$refs.epub_bottles.open(this.book.id);
+        },
+        onInlineEpubWritten() {
+            location.reload();
         },
         onReadingTimeSaved() {
             location.reload();
