@@ -52,6 +52,19 @@ class TestAdminSettingsPost(unittest.TestCase):
             asyncio.run(AdminSettings.post(handler))
         return handler.written, captured
 
+    def test_epub_revision_setting_saved(self):
+        rsp, saved = self.post({"EPUB_REVISION_ENABLED": True})
+        self.assertEqual("ok", rsp["err"])
+        self.assertIs(True, saved["EPUB_REVISION_ENABLED"])
+
+    def test_epub_revision_setting_preserved_when_absent(self):
+        with mock.patch.dict(
+            admin_module.CONF, {"EPUB_REVISION_ENABLED": True}, clear=False
+        ):
+            rsp, saved = self.post({"site_title": "x"})
+        self.assertEqual("ok", rsp["err"])
+        self.assertIs(True, saved["EPUB_REVISION_ENABLED"])
+
     def test_guest_download_quota_saved(self):
         rsp, saved = self.post({"ENABLE_GUEST_DOWNLOAD_QUOTA": True, "GUEST_DOWNLOAD_QUOTA": 3})
         self.assertEqual("ok", rsp["err"])

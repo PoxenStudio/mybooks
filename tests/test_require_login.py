@@ -685,6 +685,7 @@ class TestAllowFlags(unittest.TestCase):
             "ENABLE_BOOK_REVIEW",
             "ENABLE_BOOK_RECOMMEND_TO_OTHERS",
             "ENABLE_SHARED_NOTES",
+            "EPUB_REVISION_ENABLED",
         )
         self._saved = {k: CONF.get(k) for k in keys}
         _enable_modules(self)
@@ -725,6 +726,12 @@ class TestAllowFlags(unittest.TestCase):
         self.assertTrue(flags["share_link"])
         CONF["ENABLE_SHARE_LINK"] = False
         self.assertFalse(_bare_handler("/").allow_flags()["share_link"])
+
+    def test_epub_revision_flag_normalized(self):
+        for raw, expected in ((False, False), (True, True), ("true", True), (1, True), ("", False)):
+            CONF["EPUB_REVISION_ENABLED"] = raw
+            flags = _bare_handler("/").allow_flags()
+            self.assertIs(flags["epub_revision"], expected)
 
     def test_multiuser_off_forces_login(self):
         CONF["REQUIRE_LOGIN"] = False

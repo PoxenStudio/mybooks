@@ -2316,6 +2316,13 @@ export default {
                 label: "settings.enable_folder_browse",
                 type: "checkbox",
               },
+              {
+                icon: "mdi-bottle-tonic-outline",
+                key: "EPUB_REVISION_ENABLED",
+                label: "settings.enable_epub_revision",
+                type: "checkbox",
+                al: ["合并批注", "批注合并", "漂流瓶", "书库写回", "EPUB写回", "合併批註", "批註合併", "寫回", "merge annotations", "annotation merge", "bottle", "message bottle", "writeback"],
+              },
             ],
             special: "stamp",
           },

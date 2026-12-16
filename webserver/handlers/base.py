@@ -550,6 +550,7 @@ class BaseHandler(web.RequestHandler):
             "user_memos": user_memos,
             "book_recommend": book_recommend,
             "shared_notes": shared_notes,
+            "epub_revision": bool(CONF.get("EPUB_REVISION_ENABLED", False)),
         }
 
     def need_invited(self):

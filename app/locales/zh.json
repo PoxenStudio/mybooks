@@ -1358,6 +1358,7 @@
     "enable_physical_books": "启用实体书登记与管理功能",
     "enable_physical_books_tips": "开启后侧边栏始终显示实体书入口；关闭后入口及所有实体书相关操作一并隐藏。该入口只由本开关决定，不再出现在上方「侧边栏显示项目」里",
     "enable_folder_browse": "启用以目录进行多层级分类的功能",
+    "enable_epub_revision": "启用 EPUB 合并批注与漂流瓶功能",
     "enable_book_type_convert_directly": "允许直接转换类型，不做是否已有文件及ISBN等检查",
     "enable_data_sync": "启用MyReader数据同步功能 (开启后使用MyReader账号登录的用户可以同步阅读数据)",
     "cdn_domain": "CDN域名",

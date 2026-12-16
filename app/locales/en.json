@@ -964,6 +964,7 @@
     "enable_physical_books": "Enable Hardcopy Books",
     "enable_physical_books_tips": "When enabled, the Hardcopy Books entry always appears in the sidebar; when disabled, the entry and every hardcopy-related action are hidden. This switch alone decides the sidebar entry — Sidebar Items no longer lists it",
     "enable_folder_browse": "Enable multi-level classification by folders",
+    "enable_epub_revision": "Enable EPUB annotation merge and message bottle features",
     "enable_book_type_convert_directly": "Allow direct book type conversion without checking for existing files, ISBNs, or other conditions",
     "enable_data_sync": "Enable MyReader Data Synchronization (Users who log in with MyReader accounts can synchronize their reading data after enabling)",
     "cdn_domain": "CDN Domain",

@@ -1348,7 +1348,8 @@ export default {
             const hasEpub = (this.book.files || []).some(
                 (file) => String(file.format || "").toLowerCase() === "epub"
             );
-            return this.isAdmin && hasEpub;
+            const revisionEnabled = this.$store.state.sys?.allow?.epub_revision === true;
+            return this.isAdmin && hasEpub && revisionEnabled;
         },
         shareLinkEnabled: function () {
             return this.$store.state.sys?.allow?.share_link !== false;

@@ -653,6 +653,9 @@ class AdminSettings(BaseHandler):
         args.setdefault(
             "OPDS_ALLOW_ANONYMOUS", CONF.get("OPDS_ALLOW_ANONYMOUS", False)
         )
+        args.setdefault(
+            "EPUB_REVISION_ENABLED", CONF.get("EPUB_REVISION_ENABLED", False)
+        )
         # 首页书单推荐数量：旧版设置页不带该键时保留当前值；脏值/越界统一夹到 1..12。
         args.setdefault(
             "HOMEPAGE_BOOKLIST_COUNT",
