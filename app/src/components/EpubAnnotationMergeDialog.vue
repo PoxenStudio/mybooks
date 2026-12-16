@@ -17,8 +17,8 @@
         </div>
 
         <template v-else-if="running">
-            <div class="body-2 mb-3">{{ $t("book.epubMergeRunning") }}</div>
-            <v-progress-linear indeterminate color="primary" height="6" rounded></v-progress-linear>
+            <div class="body-2 mb-3">{{ $t("book.epubStage_" + (stage || "backup")) }}</div>
+            <v-progress-linear :value="progress" color="primary" height="6" rounded></v-progress-linear>
         </template>
 
         <template v-else>
@@ -95,6 +95,8 @@ export default {
             writeProfiles: true,
             selected: [],
             timer: null,
+            stage: "",
+            progress: 0,
         };
     },
     computed: {
@@ -164,6 +166,8 @@ export default {
                         return;
                     }
                     this.running = true;
+                    this.stage = "backup";
+                    this.progress = 0;
                     this.poll(rsp.task.revisionId);
                 })
                 .finally(() => {
@@ -181,6 +185,8 @@ export default {
                             return;
                         }
                         const log = rsp.revision || {};
+                        if (log.stage) this.stage = log.stage;
+                        if (typeof log.progress === "number") this.progress = log.progress;
                         if (log.status === "running") {
                             this.timer = setTimeout(check, 1200);
                             return;

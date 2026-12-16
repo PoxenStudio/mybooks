@@ -180,3 +180,46 @@ def test_broken_social_json_returns_file_invalid(db, tmp_path):
         service.bottles(BOOK_ID, source)
     assert exc.value.code == "bottle.file_invalid"
     assert cache_of(db) is None
+
+
+def test_bottle_batch_reports_dropped_entries(db, tmp_path):
+    source = tmp_path / "book.epub"
+    make_epub(source)
+    service = make_service(tmp_path, db, source)
+    task = service.submit_bottle_write(
+        BOOK_ID,
+        {"add": [entry(f"留言 {index}") for index in range(101)]},
+        operator_id=1,
+        source_path=source,
+    )
+    assert task["entries"] == 100
+    assert task["dropped"] == 1
+    log = wait(service, task["revisionId"])
+    assert log["status"] == STATUS_SUCCEEDED
+    assert log["summary"]["dropped"] == 1
+    assert len(social_of(source)["bottles"]) == 100
+
+
+def test_bottle_write_rejects_social_without_extension(db, tmp_path):
+    source = tmp_path / "book.epub"
+    make_epub(source)
+    with zipfile.ZipFile(source, "a") as zf:
+        zf.writestr("mybooks/social.json", json.dumps({"profiles": [], "bottles": []}))
+    service = make_service(tmp_path, db, source)
+    task = service.submit_bottle_write(BOOK_ID, {"add": [entry()]}, operator_id=1, source_path=source)
+    log = wait(service, task["revisionId"])
+    assert log["status"] == "failed"
+    assert log["error"]["code"] == "bottle.file_invalid"
+
+
+def test_bottle_profile_skips_avatar_when_disabled(db, tmp_path):
+    source = tmp_path / "book.epub"
+    make_epub(source)
+    service = make_service(tmp_path, db, source)
+    item = entry()
+    item["useAvatar"] = False
+    task = service.submit_bottle_write(BOOK_ID, {"add": [item]}, operator_id=1, source_path=source)
+    assert wait(service, task["revisionId"])["status"] == STATUS_SUCCEEDED
+    profiles = social_of(source)["profiles"]
+    assert len(profiles) == 1
+    assert "avatar" not in profiles[0]

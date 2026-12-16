@@ -38,14 +38,18 @@ MODE_VALUES = {"overwrite", "append"}
 SKIP_NOTE_TYPES = {"bookmark", "ink", "excerpt"}
 STAGE_MAP = {
     "preflight": "merge",
+    "strip": "strip",
     "render": "render",
     "social": "pack",
     "pack": "pack",
     "validate": "pack",
 }
+UNSUPPORTED_CODES = {"epub.encrypted", "epub.fixed_layout", "epub.signed"}
+MAX_BOTTLE_BATCH = 100
 STAGE_LABELS = {
     "backup": "备份原书",
     "merge": "合并批注",
+    "strip": "剥离旧标记",
     "render": "写入正文",
     "pack": "打包 EPUB",
     "apply": "覆盖原书",
@@ -90,6 +94,11 @@ class EpubInplaceService(EpubRevisionService):
         if book_id in EpubVariantService.active_book_ids():
             raise ExtensionError("inplace.busy", "同一本书正在生成派生版本", 409)
 
+    def _inplace_error(self, exc: ExtensionError) -> ExtensionError:
+        if exc.code in UNSUPPORTED_CODES:
+            return ExtensionError("inplace.unsupported", exc.message, 422)
+        return exc
+
     def _parse_rules(self, value: Any) -> list:
         return []
 
@@ -100,7 +109,12 @@ class EpubInplaceService(EpubRevisionService):
     def _log_extra(self, book_id: int, revision_id: str, rules: list) -> dict[str, Any]:
         request = self._pending.get(revision_id) or {}
         if request.get("op") == OP_BOTTLE_WRITE:
-            return {"summary": {"entries": len(request.get("entries") or [])}}
+            return {
+                "summary": {
+                    "entries": len(request.get("entries") or []),
+                    "dropped": int(request.get("dropped") or 0),
+                }
+            }
         return {
             "summary": {
                 "scope": request.get("scope"),
@@ -163,7 +177,7 @@ class EpubInplaceService(EpubRevisionService):
         self._ensure_enabled()
         book_id = int(book_id)
         request = request if isinstance(request, dict) else {}
-        entries, profiles, avatar = self._bottle_entries(book_id, request, operator_id)
+        entries, profiles, avatar, dropped = self._bottle_entries(book_id, request, operator_id)
         self.close()
         if not entries:
             raise ExtensionError("bottle.invalid", "没有可写入的漂流瓶", 422)
@@ -176,6 +190,7 @@ class EpubInplaceService(EpubRevisionService):
             "entries": entries,
             "profiles": profiles,
             "avatar": avatar,
+            "dropped": dropped,
         }
         task_id = self._start_background(book_id, revision_id)
         EpubRevisionService.executor().submit(
@@ -188,14 +203,23 @@ class EpubInplaceService(EpubRevisionService):
             result="queued",
             revision_id=revision_id,
             entries=len(entries),
+            dropped=dropped,
         )
         logger.info(
-            "[EPUB_INPLACE] bottle write queued book_id=%s revision_id=%s entries=%s",
+            "[EPUB_INPLACE] bottle write queued book_id=%s revision_id=%s entries=%s dropped=%s",
             book_id,
             revision_id,
             len(entries),
+            dropped,
         )
-        return {"revisionId": revision_id, "bookId": book_id, "status": STATUS_RUNNING, "backgroundTaskId": task_id}
+        return {
+            "revisionId": revision_id,
+            "bookId": book_id,
+            "status": STATUS_RUNNING,
+            "backgroundTaskId": task_id,
+            "entries": len(entries),
+            "dropped": dropped,
+        }
 
     def annotation_sources(self, book_id: int, operator_id: int, site_url: str = "") -> dict[str, Any]:
         try:
@@ -248,17 +272,21 @@ class EpubInplaceService(EpubRevisionService):
             stamp = file_stamp(path)
             if stamp and recorded.get("size") == stamp.get("size") and recorded.get("mtime") == stamp.get("mtime"):
                 return self._bottles_response(cached, cached=True)
-            extracted = self._extract_bottles(path)
-            self._store_bottles(book_id, extracted["cache"])
-            return self._extracted_response(extracted)
+            return self._refresh_bottles(book_id, path)
         if cached == {}:
             if not self._has_social_entry(path):
                 return self._bottles_response({}, cached=False)
-            extracted = self._extract_bottles(path)
-            self._store_bottles(book_id, extracted["cache"])
-            return self._extracted_response(extracted)
+            return self._refresh_bottles(book_id, path)
+        return self._refresh_bottles(book_id, path)
+
+    def _refresh_bottles(self, book_id: int, path: Path) -> dict[str, Any]:
+        before = file_stamp(path)
         extracted = self._extract_bottles(path)
-        self._store_bottles(book_id, extracted["cache"])
+        unchanged = before and file_stamp(path) == before and not EpubRevisionService.running_for(book_id)
+        if unchanged:
+            self._store_bottles(book_id, extracted["cache"])
+        else:
+            logger.info("[EPUB_INPLACE] skip bottles cache book_id=%s changed=%s busy=%s", book_id, before != file_stamp(path), EpubRevisionService.running_for(book_id))
         return self._extracted_response(extracted)
 
     def _build_stage(self, book_id, revision_id, source, output, operator_id, report, rules) -> dict[str, Any]:
@@ -289,7 +317,10 @@ class EpubInplaceService(EpubRevisionService):
         )
         options.include_bottles = bool(payload["bottles"])
         options.include_reviews = bool(payload["reviews"])
-        result = EpubExtensionBuilder().build(ExtensionBuildInput(source, output, payload, options))
+        try:
+            result = EpubExtensionBuilder().build(ExtensionBuildInput(source, output, payload, options))
+        except ExtensionError as exc:
+            raise self._inplace_error(exc) from exc
         summary.update(
             annotations=result.stats.annotations,
             stripped=result.stats.stripped,
@@ -310,12 +341,15 @@ class EpubInplaceService(EpubRevisionService):
             "size": result.size,
             "hits": result.stats.fragments,
             "summary": summary,
+            "social": result.social,
         }
 
     def _stage_bottle_write(self, book_id, revision_id, source, output, report, request) -> dict:
         existing = self._read_social(source, book_id)
         report("merge", 20, {"entries": len(request["entries"])})
         if existing["social"]:
+            if not existing["extension"]:
+                raise ExtensionError("bottle.file_invalid", "文件内缺失 extension.json，无法安全写回", 422)
             return self._rewrite_bottles(book_id, revision_id, source, output, existing, request)
         payload = {
             "profiles": request["profiles"],
@@ -341,14 +375,21 @@ class EpubInplaceService(EpubRevisionService):
         options.include_bottles = True
         options.include_profiles = True
         options.strip_existing_annotations = False
-        result = EpubExtensionBuilder().build(ExtensionBuildInput(source, output, payload, options))
+        try:
+            result = EpubExtensionBuilder().build(ExtensionBuildInput(source, output, payload, options))
+        except ExtensionError as exc:
+            raise self._inplace_error(exc) from exc
         return {
             "stats": result.stats.as_dict(),
             "issues": result.issues,
             "sha256": result.sha256,
             "size": result.size,
             "hits": result.stats.bottles,
-            "summary": {"entries": len(request["entries"]), "bottles": result.stats.bottles},
+            "summary": {
+                "entries": len(request["entries"]),
+                "dropped": int(request.get("dropped") or 0),
+                "bottles": result.stats.bottles,
+            },
             "social": result.social,
         }
 
@@ -420,26 +461,78 @@ class EpubInplaceService(EpubRevisionService):
             "sha256": sha256,
             "size": size,
             "hits": len(bottles),
-            "summary": {"entries": len(request["entries"]), "bottles": len(bottles)},
+            "summary": {
+                "entries": len(request["entries"]),
+                "dropped": int(request.get("dropped") or 0),
+                "bottles": len(bottles),
+            },
             "social": social,
         }
 
     def _after_apply(self, book_id: int, current: Path, log: dict[str, Any], outcome: dict[str, Any]) -> None:
-        request = self._pending.pop(log.get("revisionId") or "", {})
-        if log.get("op") != OP_BOTTLE_WRITE:
-            return
+        self._pending.pop(log.get("revisionId") or "", None)
         social = outcome.get("social")
         if not isinstance(social, dict):
             return
-        self._store_bottles(
-            book_id,
-            self._bottle_cache(current, social, outcome.get("sha256") or "", self._chapter_list(current)),
-        )
+        cache = self._bottle_cache(current, social, outcome.get("sha256") or "", self._chapter_list(current))
+        self._store_bottles(book_id, cache if cache["items"] else {})
         self.close()
+
+    def _after_rollback(self, book_id: int, current: Path | None) -> None:
+        if not current or not Path(current).is_file():
+            return
+        try:
+            extracted = self._extract_bottles(Path(current))
+        except ExtensionError:
+            return
+        self._store_bottles(book_id, extracted["cache"])
+        self.close()
+
+    def _audit_apply(self, book_id: int, revision_id: str, operator_id: int, log: dict[str, Any], hits: int) -> None:
+        op = log.get("op")
+        summary = log.get("summary") or {}
+        action = "epub_inplace.annotation_merge" if op == OP_ANNOTATION_MERGE else "epub_inplace.bottle_write"
+        audit.log_event(
+            action,
+            operator_id=operator_id,
+            book_id=book_id,
+            result="ok",
+            revision_id=revision_id,
+            op=op,
+            scope=summary.get("scope"),
+            mode=summary.get("mode"),
+            write_profiles=summary.get("writeProfiles"),
+            annotations=summary.get("annotations"),
+            bottles=summary.get("bottles", summary.get("entries")),
+            skipped=summary.get("skipped"),
+            dropped=summary.get("dropped"),
+            duration_ms=log.get("durationMs"),
+            result_sha256=log.get("resultSha256"),
+        )
 
     def _fail_log(self, book_id, revision_id, log, code, message, task_id):
         self._pending.pop(revision_id, None)
+        op = (log or {}).get("op")
+        if op in {OP_ANNOTATION_MERGE, OP_BOTTLE_WRITE}:
+            audit.log_event(
+                "epub_inplace.annotation_merge" if op == OP_ANNOTATION_MERGE else "epub_inplace.bottle_write",
+                operator_id=int((log or {}).get("operatorId") or 0),
+                book_id=book_id,
+                result="failed",
+                revision_id=revision_id,
+                op=op,
+                error=code,
+                duration_ms=self._elapsed_ms((log or {}).get("startedAt")),
+            )
         return super()._fail_log(book_id, revision_id, log, code, message, task_id)
+
+    @staticmethod
+    def _elapsed_ms(started_at: Any) -> int:
+        try:
+            started = datetime.fromisoformat(str(started_at).replace("Z", "+00:00"))
+        except (TypeError, ValueError):
+            return 0
+        return int((datetime.now(timezone.utc) - started).total_seconds() * 1000)
 
     def _merge_request(self, book_id: int, request: dict[str, Any], operator_id: int) -> dict[str, Any]:
         scope = str(request.get("scope") or "self")
@@ -585,9 +678,13 @@ class EpubInplaceService(EpubRevisionService):
             progress_callback=progress,
         )
 
-    def _bottle_entries(self, book_id: int, request: dict[str, Any], operator_id: int) -> tuple[list[dict], list[dict], tuple | None]:
+    def _bottle_entries(self, book_id: int, request: dict[str, Any], operator_id: int) -> tuple[list[dict], list[dict], tuple | None, int]:
         raw_items = request.get("add")
-        raw_items = raw_items if isinstance(raw_items, list) else []
+        raw_items = [item for item in raw_items if isinstance(item, dict)] if isinstance(raw_items, list) else []
+        dropped = max(0, len(raw_items) - MAX_BOTTLE_BATCH)
+        if dropped:
+            logger.warning("[EPUB_INPLACE] bottle batch truncated book_id=%s dropped=%s", book_id, dropped)
+            raw_items = raw_items[:MAX_BOTTLE_BATCH]
         now = datetime.now().astimezone().isoformat(timespec="seconds")
         default_nickname = self._reader_nickname(operator_id)
         entries: list[dict] = []
@@ -600,9 +697,7 @@ class EpubInplaceService(EpubRevisionService):
             if data:
                 avatar_ref = avatar_basename(avatar)
                 avatar_bytes = data
-        for raw in raw_items[:100]:
-            if not isinstance(raw, dict):
-                continue
+        for raw in raw_items:
             message = clean_text(raw.get("message"), 500).strip()
             address = clean_text(raw.get("address"), 40).strip()
             nickname = clean_text(raw.get("nickname") or default_nickname, 40).strip() or "匿名读者"
@@ -614,9 +709,10 @@ class EpubInplaceService(EpubRevisionService):
                 raise ExtensionError("bottle.invalid", "地址不能是链接", 422)
             if raw.get("addressConsent") is not True:
                 raise ExtensionError("bottle.consent_required", "必须确认地址公开同意", 400)
-            profile_id = profile_id_for_name(nickname)
+            use_avatar = raw.get("useAvatar") is not False
+            profile_id = profile_id_for_name(nickname if use_avatar else f"{nickname}#noavatar")
             profile = profiles.setdefault(profile_id, {"id": profile_id, "nickname": nickname})
-            if avatar_ref:
+            if avatar_ref and use_avatar:
                 profile["avatar"] = avatar_ref
             created_at = now
             entry = {
@@ -640,7 +736,7 @@ class EpubInplaceService(EpubRevisionService):
                 entry["annotationId"] = str(raw["annotationId"])[:40]
             entries.append(entry)
         avatar = (avatar_ref, avatar_bytes) if avatar_bytes else None
-        return entries, list(profiles.values()), avatar
+        return entries, list(profiles.values()), avatar, dropped
 
     def _read_social(self, source: Path, book_id: int = 0) -> dict[str, Any]:
         result: dict[str, Any] = {"social": {}, "avatars": {}, "extension": {}, "bookId": int(book_id)}
@@ -864,8 +960,10 @@ class EpubInplaceService(EpubRevisionService):
         extension["variant"] = variant
         book = dict(extension.get("book") or {})
         book.setdefault("id", int(existing.get("bookId") or 0))
+        book.setdefault("title", self._book_title(existing.get("bookId") or 0))
         book.setdefault("sourceHash", f"cloud-{int(existing.get('bookId') or 0)}-epub")
         extension["book"] = book
+        extension.setdefault("generator", {"name": "mybooks-epub-extension", "version": "1.0"})
         return json_bytes(extension)
 
     def _annotation_counts(self, book_id: int) -> dict[int, int]:

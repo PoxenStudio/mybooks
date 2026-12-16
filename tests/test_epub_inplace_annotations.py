@@ -189,3 +189,72 @@ def test_merge_requires_annotations(db, tmp_path):
     with pytest.raises(ExtensionError) as exc:
         service.submit_annotation_merge(8502, {"scope": "all", "mode": "overwrite"}, operator_id=1, source_path=source)
     assert exc.value.code == "inplace.no_annotations"
+
+
+def test_merge_records_stage_and_operation_audit(db, tmp_path, monkeypatch):
+    events = []
+    monkeypatch.setattr(
+        "webserver.services.epub_inplace_service.audit.log_event",
+        lambda action, **kwargs: events.append({"action": action, **kwargs}),
+    )
+    source = tmp_path / "book.epub"
+    make_epub(source)
+    service = make_service(tmp_path, db, source)
+    _task, log = run_merge(service, {"scope": "all", "mode": "overwrite"})
+    assert log["status"] == STATUS_SUCCEEDED
+    assert log["stage"] == "done"
+    assert log["progress"] == 100
+    audit_events = [item for item in events if item["action"] == "epub_inplace.annotation_merge" and item.get("result") == "ok"]
+    assert audit_events, events
+    event = audit_events[-1]
+    assert event["op"] == "annotation-merge"
+    assert event["annotations"] == 2
+    assert event["duration_ms"] >= 0
+    row = db.query(Item).filter(Item.book_id == 8502).one()
+    assert json.loads(row.bottles) == {}
+
+
+def test_merge_aborts_when_source_changed_during_build(db, tmp_path):
+    source = tmp_path / "book.epub"
+    make_epub(source)
+    service = make_service(tmp_path, db, source)
+    original = service._build_stage
+
+    def tamper(*args, **kwargs):
+        outcome = original(*args, **kwargs)
+        stat = source.stat()
+        import os
+
+        os.utime(source, (stat.st_atime + 30, stat.st_mtime + 30))
+        return outcome
+
+    service._build_stage = tamper
+    _task, log = run_merge(service, {"scope": "all", "mode": "overwrite"})
+    assert log["status"] == "failed"
+    assert log["error"]["code"] == "revision.source_changed"
+    with zipfile.ZipFile(source) as zf:
+        assert "mybooks/social.json" not in zf.namelist()
+
+
+def test_bottles_cache_reset_after_rollback(db, tmp_path):
+    source = tmp_path / "book.epub"
+    make_epub(source)
+    service = make_service(tmp_path, db, source)
+    run_merge(service, {"scope": "all", "mode": "overwrite"})
+    service._store_bottles(8502, {"version": 1, "items": [{"id": "bt-x"}]})
+    service._after_rollback(8502, source)
+    row = db.query(Item).filter(Item.book_id == 8502).one()
+    assert json.loads(row.bottles) == {}
+
+
+def test_unsupported_layout_maps_to_inplace_error(db, tmp_path):
+    from webserver.epub_extension.errors import ExtensionError
+
+    source = tmp_path / "book.epub"
+    make_epub(source)
+    service = make_service(tmp_path, db, source)
+    mapped = service._inplace_error(ExtensionError("epub.fixed_layout", "固定版式 EPUB 不支持派生"))
+    assert mapped.code == "inplace.unsupported"
+    assert mapped.status == 422
+    other = ExtensionError("epub.too_large", "太大")
+    assert service._inplace_error(other) is other

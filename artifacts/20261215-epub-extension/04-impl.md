@@ -246,3 +246,51 @@ python3 webserver/test/epub_variants/run_sample.py
 ```
 
 实测 `include.profiles=false` 产物：`social.profiles=[]`、批注无 `author`、章节不含真实昵称，脚注 meta 为 `2026-11-20`。
+
+## G2 第 5 轮修复（2026-12-16）
+
+按 `03-arch-review.md` 第 9 轮结论处理，基线提交 `96bb8cfd`。
+
+| 编号 | 处理 | 落点 |
+| --- | --- | --- |
+| G2-17 | 已修复：新增 `_audit_apply`；成功写 `epub_inplace.annotation_merge` / `epub_inplace.bottle_write`（op、result、条数、跳过、丢弃、durationMs、resultSha256），失败在 `_fail_log` 补同名事件（error、durationMs） | `services/epub_revision_service.py:559-565`、`:333-351`；`services/epub_inplace_service.py:459-508` |
+| G2-18 | 已修复：备份时记录 `sourceStamp`，覆盖前复检 `(size, mtime)`，不一致中止为 `revision.source_changed`；`_run_apply` / `_run_rollback` 在按书锁内执行；`bottles()` 提取前后各取一次戳，文件变化或同书任务运行中不写缓存 | `services/epub_revision_service.py:492-497`、`:528-535`、`:432-445`；`services/epub_inplace_service.py:245-266` |
+| G2-19 | 已修复：builder 在剥离模式上报 `strip` 阶段；`STAGE_MAP` 增加 `strip`；`_progress` 把 stage/progress 节流写入修订日志，前端按 `log.stage` 文案 + 百分比进度条展示 | `epub_extension/builder.py:108-112`；`services/epub_revision_service.py:368-397`；`components/EpubAnnotationMergeDialog.vue:19-22`；`components/EpubBottleDialog.vue:22-26` |
+| G2-20 | 已修复：批量上限常量化 `MAX_BOTTLE_BATCH`，超限记警告并在响应、`summary`、审计里回报 `dropped` | `services/epub_inplace_service.py:47-48`、`:669-680`、`:182-216` |
+| G2-21 | 已修复：有 `social.json` 但缺 `extension.json` 时拒写 `bottle.file_invalid`；兜底元数据补 `generator` 与 `book.title` | `services/epub_inplace_service.py:325-331`、`:963-969` |
+| G2-22 | 已修复：添加对话框增加头像预览与「写入我的头像」开关，条目带 `useAvatar`；服务端按昵称+开关派生档案，关闭时不再写 `avatar` | `components/EpubBottleAddDialog.vue:37-59`；`components/EpubBottleDialog.vue:123-135`；`services/epub_inplace_service.py:697-704` |
+| G2-24 | 已修复：`epub.encrypted` / `epub.fixed_layout` / `epub.signed` 统一包装为 `inplace.unsupported(422)` | `services/epub_inplace_service.py:47`、`:95-99`、`:299-302`、`:356-361` |
+| G2-25 | 已修复：`_after_apply` 对所有带 social 的写回刷新缓存（无瓶子写 `{}`）；新增 `_after_rollback` 回滚后按文件重建缓存 | `services/epub_inplace_service.py:466-490`；`services/epub_revision_service.py:623-629` |
+
+### 新增用例
+
+- `test_merge_records_stage_and_operation_audit`：stage=`done`、进度 100、审计含 op/条数/耗时，合并后缓存为 `{}`。
+- `test_merge_aborts_when_source_changed_during_build`：构建期间原书被改 → `revision.source_changed`，文件未被覆盖。
+- `test_bottles_cache_reset_after_rollback`：回滚钩子把缓存重置为 `{}`。
+- `test_unsupported_layout_maps_to_inplace_error`：固定版式映射 `inplace.unsupported`。
+- `test_bottle_batch_reports_dropped_entries`、`test_bottle_write_rejects_social_without_extension`、`test_bottle_profile_skips_avatar_when_disabled`。
+
+### 已知偏离（G2-23，待架构师同步方案）
+
+- GET `/epub-bottles` 契约额外返回 `annotations`、`chapters`，`items.bottles` 缓存对象同样多这两个键（用于关联批注下拉与投放位置下拉）；方案 §15.6.2 尚未记录，需架构师下一轮同步。
+
+### 验证（修复后）
+
+```bash
+python3 -m pytest tests/test_epub_inplace_annotations.py tests/test_epub_inplace_bottles.py \
+  tests/test_epub_extension_builder.py tests/test_epub_revision_service.py tests/test_epub_variant_service.py -q
+# 59 passed
+```
+
+前端三个组件与 `_bookid.vue` 通过 `node --check`；`test_epub_inplace_api.py` 仍需具备 calibre 依赖的环境执行。
+
+## G2 第 6 轮复核遗留（2026-12-16）
+
+G2 门禁已通过；以下 1 项 P2、3 项 P3 登记为后续迭代，不阻塞测试与终验：
+
+| 编号 | 级别 | 内容 |
+| --- | --- | --- |
+| G2-26 | P2 | `file_stamp` 的 mtime 为整数秒，覆盖前复检可追加 `sha256` 或 ns 精度 |
+| G2-27 | P3 | `_refresh_bottles` 重复调用 `stat`，可缓存一次戳 |
+| G2-28 | P3 | 失败路径写日志会丢失 `stage/progress` 字段 |
+| G2-29 | P3 | 同昵称开关头像产生两个档案（`#noavatar` 派生 id），展示一致 |
