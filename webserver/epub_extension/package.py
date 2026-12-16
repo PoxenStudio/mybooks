@@ -1,3 +1,8 @@
+"""
+写入扩展文件、注册 OPF 清单并完成 EPUB 产物打包
+@author: PoxenStudio, 2026
+"""
+
 import hashlib
 import logging
 from pathlib import Path
@@ -39,10 +44,13 @@ class PackageWriter:
 
     def register(self, additions: dict[str, bytes]) -> set[str]:
         expected: set[str] = set()
+        existing_hrefs = {item.href for item in self.opf.items.values()}
         for name in additions:
+            expected.add(name)
+            if name in existing_hrefs:
+                continue
             item_id = "mbk-" + hashlib.sha1(name.encode()).hexdigest()[:12]
             self.opf.add_item(item_id, name, media_type_for(name))
-            expected.add(name)
         for prop, value in EXTENSION_METAS:
             self.opf.add_meta(prop, value)
         return expected
@@ -63,11 +71,16 @@ class PackageWriter:
             or self.opf.meta_names.get("dcterms:modified")
             or self.options.source_modified
         )
+        for name in removals or ():
+            self.opf.remove_item_by_href(name)
         if original_modified:
             self.opf.add_meta("mybooks:source-modified", original_modified)
         self.opf.add_meta("mybooks:variant", variant_id)
         self.opf.set_modified(modified_at)
         replacements[self.opf.path] = self.opf.serialize()
+        for name, data in additions.items():
+            if self.archive.has(name):
+                replacements[name] = data
         sha256 = self.archive.write(output_path, replacements, additions, removals=removals)
         size = output_path.stat().st_size
         if size > self.options.max_output_bytes:

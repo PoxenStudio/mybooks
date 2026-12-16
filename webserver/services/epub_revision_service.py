@@ -286,6 +286,49 @@ class EpubRevisionService:
             raise ExtensionError("revision.too_many_rules", "规则条数超过上限", 400)
         return sorted(rules, key=lambda item: (item.order, item.id))
 
+    def _op_for(self, revision_id: str) -> str:
+        return "revision"
+
+    def _log_extra(self, book_id: int, revision_id: str, rules: list) -> dict[str, Any]:
+        return {"affectedNotes": self._affected_notes(book_id, rules)}
+
+    def _build_stage(
+        self,
+        book_id: int,
+        revision_id: str,
+        source: Path,
+        output: Path,
+        operator_id: int,
+        report,
+        rules: list,
+    ) -> dict[str, Any]:
+        result = EpubRevisionBuilder().build(
+            RevisionBuildInput(
+                source,
+                output,
+                rules,
+                RevisionOptions(
+                    book_id=book_id,
+                    task_id=revision_id,
+                    operator_id=operator_id,
+                    max_matches=int(CONF.get("EPUB_REVISION_MAX_MATCHES", 50000)),
+                    max_source_bytes=int(CONF.get("EPUB_VARIANT_MAX_MB", 500)) * 1024 * 1024,
+                    progress_callback=report,
+                ),
+            )
+        )
+        return {
+            "stats": result.stats.as_dict(),
+            "issues": result.issues,
+            "sha256": result.sha256,
+            "size": result.size,
+            "hits": result.stats.matches,
+            "summary": {"chapters": result.stats.chapters, "matches": result.stats.matches},
+        }
+
+    def _after_apply(self, book_id: int, current: Path, log: dict[str, Any], outcome: dict[str, Any]) -> None:
+        return None
+
     def _ensure_idle(self, book_id: int) -> None:
         if EpubRevisionService._running.get(book_id):
             raise ExtensionError("revision.running", "同一本书已有修订在执行", 409)
@@ -400,6 +443,7 @@ class EpubRevisionService:
             "bookId": book_id,
             "format": fmt.upper(),
             "operatorId": operator_id,
+            "op": self._op_for(revision_id),
             "status": STATUS_RUNNING,
             "rules": [],
             "startedAt": utc_now(),
@@ -424,11 +468,8 @@ class EpubRevisionService:
         except OSError as exc:
             return self._fail_log(book_id, revision_id, log, "revision.backup_failed", str(exc), task_id)
         source_sha = file_sha256(backup)
-        log.update(
-            sourceSha256=source_sha,
-            backupFile=str(backup.relative_to(self.store.backup_root)),
-            affectedNotes=self._affected_notes(book_id, rules_parsed),
-        )
+        log.update(sourceSha256=source_sha, backupFile=str(backup.relative_to(self.store.backup_root)))
+        log.update(self._log_extra(book_id, revision_id, rules_parsed))
         self.store.write_log(book_id, revision_id, log)
         work = self.store.work_dir(book_id, revision_id)
         work.mkdir(parents=True, exist_ok=True)
@@ -441,21 +482,7 @@ class EpubRevisionService:
             self._progress(task_id, book_id, revision_id, stage, progress, **(data or {}))
 
         try:
-            result = EpubRevisionBuilder().build(
-                RevisionBuildInput(
-                    source,
-                    output,
-                    rules_parsed,
-                    RevisionOptions(
-                        book_id=book_id,
-                        task_id=revision_id,
-                        operator_id=operator_id,
-                        max_matches=int(CONF.get("EPUB_REVISION_MAX_MATCHES", 50000)),
-                        max_source_bytes=int(CONF.get("EPUB_VARIANT_MAX_MB", 500)) * 1024 * 1024,
-                        progress_callback=report,
-                    ),
-                )
-            )
+            outcome = self._build_stage(book_id, revision_id, source, output, operator_id, report, rules_parsed)
         except ExtensionError as exc:
             shutil.rmtree(work, ignore_errors=True)
             return self._fail_log(book_id, revision_id, log, exc.code, exc.message, task_id)
@@ -464,13 +491,16 @@ class EpubRevisionService:
             logger.exception("[EPUB_REVISION] build failed book_id=%s revision_id=%s", book_id, revision_id)
             return self._fail_log(book_id, revision_id, log, "revision.apply_failed", str(exc), task_id)
         log.update(
-            stats=result.stats.as_dict(),
-            issues=result.issues,
-            resultSha256=result.sha256,
+            stats=outcome.get("stats") or {},
+            issues=outcome.get("issues") or [],
+            resultSha256=outcome["sha256"],
             resultPath=str(source),
-            resultSize=result.size,
+            resultSize=outcome["size"],
         )
-        self._progress(task_id, book_id, revision_id, "apply", 90, hits=result.stats.matches)
+        if outcome.get("summary"):
+            log["summary"] = outcome["summary"]
+        hits = int(outcome.get("hits") or 0)
+        self._progress(task_id, book_id, revision_id, "apply", 90, hits=hits)
         try:
             self._overwrite(book_id, fmt, output, source)
         except Exception as exc:
@@ -480,7 +510,7 @@ class EpubRevisionService:
         shutil.rmtree(work, ignore_errors=True)
         current = self._format_path(self.calibre_db, book_id, fmt) or source
         current_sha = file_sha256(Path(current)) if Path(current).is_file() else ""
-        if current_sha != result.sha256:
+        if current_sha != outcome["sha256"]:
             self._restore(book_id, fmt, backup, source)
             return self._fail_log(
                 book_id, revision_id, log, "revision.verify_failed", "覆盖后哈希不一致，已回填备份", task_id
@@ -492,9 +522,13 @@ class EpubRevisionService:
             durationMs=int((time.monotonic() - started) * 1000),
         )
         self.store.write_log(book_id, revision_id, log)
+        try:
+            self._after_apply(book_id, Path(current), log, outcome)
+        except Exception:
+            logger.exception("[EPUB_REVISION] after apply failed book_id=%s revision_id=%s", book_id, revision_id)
         self.store.prune_backups(book_id)
         self._refresh_cache()
-        self._progress(task_id, book_id, revision_id, "done", 100, hits=result.stats.matches)
+        self._progress(task_id, book_id, revision_id, "done", 100, hits=hits)
         self._finish_background(task_id, book_id, revision_id, log)
         audit.log_event(
             "revision.apply",
@@ -502,15 +536,15 @@ class EpubRevisionService:
             book_id=book_id,
             result="ok",
             revision_id=revision_id,
-            matches=result.stats.matches,
+            matches=hits,
             affected_notes=log.get("affectedNotes"),
         )
         logger.info(
-            "[EPUB_REVISION] revision_id=%s book_id=%s stage=done hits=%s affected_notes=%s elapsed_ms=%s",
+            "[EPUB_REVISION] revision_id=%s book_id=%s op=%s stage=done hits=%s elapsed_ms=%s",
             revision_id,
             book_id,
-            result.stats.matches,
-            log.get("affectedNotes"),
+            log.get("op"),
+            hits,
             log.get("durationMs"),
         )
         return log

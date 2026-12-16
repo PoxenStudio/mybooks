@@ -1,3 +1,8 @@
+"""
+产物 EPUB 自检，校验压缩包结构、体积与扩展文件内容
+@author: PoxenStudio, 2026
+"""
+
 import html
 import json
 import re

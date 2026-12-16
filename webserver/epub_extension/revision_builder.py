@@ -1,3 +1,8 @@
+"""
+原书原地修订的构建门面，负责正文替换、校验与失败回滚
+@author: PoxenStudio, 2026
+"""
+
 import hashlib
 import logging
 from datetime import datetime, timezone

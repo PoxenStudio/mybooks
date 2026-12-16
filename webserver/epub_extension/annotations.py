@@ -1,3 +1,8 @@
+"""
+把批注渲染成章节内的 mbk-anno 标记，并生成配套的 anno.css 样式
+@author: PoxenStudio, 2026
+"""
+
 import hashlib
 import re
 
@@ -55,14 +60,21 @@ class AnnotationRenderer:
         document: XhtmlDocument,
         annotations: list[tuple[Annotation, list]],
         profiles: dict[str, str],
+        allow_nested: bool = False,
     ) -> int:
         rendered = 0
         noted: set[str] = set()
+        seen: set[str] = set()
         for annotation, ranges in annotations:
+            if annotation.id in seen:
+                continue
+            seen.add(annotation.id)
             classes = self.classes_for(annotation)
             anchors = []
             for range_ in ranges[:20]:
-                spans = document.wrap_range(range_, classes, self.issues, annotation.id)
+                spans = document.wrap_range(
+                    range_, classes, self.issues, annotation.id, allow_nested=allow_nested
+                )
                 if spans:
                     anchors.extend(spans)
                     rendered += 1
@@ -89,6 +101,28 @@ class AnnotationRenderer:
         for color, token in sorted(self.custom_colors.items()):
             css.append(color_css(f"mbk-anno--{token}", color))
         return "\n".join(css)
+
+
+def strip_chapter(document: XhtmlDocument) -> tuple[int, int]:
+    removed_spans = 0
+    removed_notes = 0
+    for note in document.soup.find_all(class_="mbk-note"):
+        note.decompose()
+        removed_notes += 1
+    for ref in document.soup.find_all("a", class_="mbk-anno-ref"):
+        ref.decompose()
+    for span in document.soup.find_all("span"):
+        classes = span.get("class") or []
+        classes = classes.split() if isinstance(classes, str) else list(classes)
+        if "mbk-anno" in classes:
+            span.unwrap()
+            removed_spans += 1
+    for link in document.soup.find_all("link"):
+        if "mybooks/anno.css" in str(link.get("href") or ""):
+            link.decompose()
+    if removed_spans or removed_notes:
+        document.changed = True
+    return removed_spans, removed_notes
 
 
 def color_css(selector: str, hex_color: str) -> str:

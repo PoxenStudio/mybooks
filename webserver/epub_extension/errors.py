@@ -1,3 +1,8 @@
+"""
+构建链路的统一错误类型与问题收集器
+@author: PoxenStudio, 2026
+"""
+
 from dataclasses import dataclass, field
 from typing import Any
 

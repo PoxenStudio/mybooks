@@ -59,6 +59,68 @@ python3 -m pytest tests/test_epub_extension_builder.py tests/test_epub_variant_s
 
 真实书用例：`tests/library/海明威/老人与海 (10)/老人与海 - 海明威.epub`，成功生成包含 1 条内联批注、脚注、CSS、1 条漂流瓶、1 条评论的 EPUB，`zipfile.testzip()` 无错误。
 
+## v0.7：管理端 UI 与书库内联写回（2026-12-16）
+
+- 技术方案基线：`document/design/EPUB派生版本与批注服务技术方案.md` §15（15.1-15.9），不另写 02-tech-design，不跑 G1。
+- 范围：文件处理菜单两个入口、合并批注（覆盖/追加、作者信息开关）、漂流瓶读写、`items.bottles` 缓存（NULL/`{}`/完整对象三态）。
+
+### 进度
+
+| 步骤 | 状态 | 说明 |
+| --- | --- | --- |
+| M5-1 引擎：剥离、嵌套渲染、ref 外层锚点、allow_existing_extension、manifest 去重 | 已完成 | 见下方 M5-1 明细，`pytest tests/test_epub_extension_builder.py` 13 passed |
+| M5-2 漂流瓶写回：读 social.json、只替换 bottles、按 id 去重 | 已完成 | 既有扩展走最小改写，XHTML 零改动；无扩展走 builder，`test_epub_inplace_bottles.py` 6 passed |
+| M5-3 `EpubInplaceService`：备份/覆盖/校验/回滚、items 缓存 | 已完成 | 继承 `EpubRevisionService`，新增 `_op_for/_log_extra/_build_stage/_after_apply` 钩子；`items.bottles` 三态 |
+| M5-4 `handlers/epub_inplace.py` 四个接口 | 已完成 | sources / merge / bottles GET+POST，`main.py` 注册 `epub_inplace.routes()` |
+| M5-5 前端两个主对话框 + 添加漂流瓶小对话框 + i18n | 已完成 | `EpubAnnotationMergeDialog` / `EpubBottleDialog` / `EpubBottleAddDialog`；三语言已补文案 |
+| M5-6 测试三件套 | 已完成 | annotations 6 + bottles 6 + api 6（HTTP 套件依赖 calibre，本机不可跑） |
+
+### 已确认的实现口径
+
+- `items.bottles`：NULL 未提取 / `{}` 已提取但为空 / 完整对象带文件戳；`{}` 每次打开只查 ZIP 条目名，不解包。
+- 漂流瓶去重按条目 `id`，仅本入口；派生链路仍按 `author`。
+- 漂流瓶必须写作者档案（协议 §8.4 要求 `author`），不受批注作者信息开关影响。
+- 合并落点为书库 EPUB 原地替换，复用 `EpubRevisionService` 的备份、覆盖、哈希校验、回滚与日志；日志新增 `op`、`summary`。
+
+### 关键代码发现（实施依据）
+
+- `EpubArchive.write` 先写原条目、再写 `additions` 且跳过已存在名字，所以覆盖已存在的 `mybooks/*` 必须走 `replacements`。
+- `OpfDocument.add_item` 只按 item_id 去重，不按 href；若既有 manifest 用了别的 id，会重复登记，需要 href 去重。
+- `XhtmlDocument.wrap_range` 遇到 `mbk-anno` 祖先直接跳过并记 `annotation.overlap`，是同位置批注丢失的原因。
+
+### M5-1 明细（已完成）
+
+| 文件 | 变更 |
+| --- | --- |
+| `epub_extension/models.py` | `BuildOptions` 新增 `allow_existing_extension`、`strip_existing_annotations`、`bottle_dedupe`；`BuildStats` 新增 `stripped` |
+| `epub_extension/xhtml.py` | `MAX_ANNO_NEST=3`；`wrap_range` 支持 `allow_nested` 与深度判断；新增 `_annotation_depth`；`insert_ref` 插到最外层 `mbk-anno` 之后 |
+| `epub_extension/annotations.py` | `render_chapter` 支持 `allow_nested`、同 id 去重；新增 `strip_chapter`（解包 span、删 ref 与脚注、移除 anno.css link） |
+| `epub_extension/builder.py` | 允许既有 `mybooks/`（`allow_existing_extension`）；剥离模式遍历全部 spine 章节；渲染前剥离并统计 `stats.stripped`；解析传 `bottle_dedupe` |
+| `epub_extension/package.py` | `register` 按 href 去重，避免重复登记；`write` 把已存在条目的 additions 转入 replacements |
+| `epub_extension/parsers.py` | `parse(..., bottle_dedupe)`；按 id 去重时跳过 `addressConsent` 校验；`_register_author` 优先用 `author.id` 的 `p-` 档案 id，保证既有 social.json 往返后档案不漂移 |
+
+### M5-2～M5-6 明细（已完成）
+
+| 文件 | 变更 |
+| --- | --- |
+| `webserver/services/epub_revision_service.py` | `_apply_locked` 抽出 `_build_stage`、`_op_for`、`_log_extra`、`_after_apply` 四个可覆盖钩子；日志新增 `op`、`summary`；构建结果统一走 outcome 字典 |
+| `webserver/services/epub_inplace_service.py` | 新增 `EpubInplaceService`：合并批注与漂流瓶写回；`items.bottles` 三态缓存（NULL/`{}`/带文件戳对象）；档案 id 由 reader/nickname 稳定派生；孤儿头像清理；审计 `epub_inplace.*` |
+| `webserver/handlers/epub_inplace.py` | `GET/POST /api/admin/book/<id>/epub-annotations/*`、`GET/POST /api/admin/book/<id>/epub-bottles`；`inplace.disabled/no_target/busy/reader_invalid/no_annotations` |
+| `webserver/main.py` | 注册 `epub_inplace` 模块与路由 |
+| `webserver/models.py`、`services/async_service.py` | `Item.bottles TEXT` 可空列 + `ALTER TABLE items ADD COLUMN bottles TEXT` |
+| `epub_extension/models.py`、`social_assembler.py`、`builder.py`、`package.py` | `keep_avatar_refs` 保留无字节头像引用；剥离模式清理未引用头像；`write` 同步移除被删条目的 manifest 注册 |
+| `app/src/pages/book/_bookid.vue` | 文件处理菜单 `v-if="book.is_owner || canInlineEpub"`，owner 项包 `<template>`；新增两个入口 |
+| `app/src/components/EpubAnnotationMergeDialog.vue` | 来源/模式/作者信息开关、进度与结果提示 |
+| `app/src/components/EpubBottleDialog.vue`、`EpubBottleAddDialog.vue` | 瓶子列表 + 待写入队列 + 二级添加对话框（地址 consent、章节/引文、关联批注） |
+| `app/locales/zh.json`、`zh-TW.json`、`en.json` | 新增 `book.epubMerge*`、`book.epubBottle*` 文案 |
+
+### 下一步（新上下文从这里继续）
+
+1. 交给架构师 G2 review（覆盖 `EpubInplaceService`、四个接口、三个前端组件）。
+2. 在具备 calibre 依赖的环境执行 `tests/test_epub_inplace_api.py` 的 HTTP 用例。
+3. UI 交付前补一次 impeccable 检查。
+
+
 ## 已知问题与偏离
 
 - 技术方案 §9 仍写「漂流瓶 200」，与最新 G1 决策冲突；代码按最新决策不设条数上限、按作者替换。

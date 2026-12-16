@@ -1,3 +1,8 @@
+"""
+EPUB 压缩包的读取、写入封装与 OPF 清单解析
+@author: PoxenStudio, 2026
+"""
+
 import posixpath
 import re
 import zipfile

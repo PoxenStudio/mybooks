@@ -1,3 +1,8 @@
+"""
+组装 social.json 与 extension.json，并做体积与字段校验
+@author: PoxenStudio, 2026
+"""
+
 import hashlib
 import json
 import posixpath
@@ -42,6 +47,8 @@ class SocialAssembler:
                             avatar_by_source[source] = name
                             self.avatars[name] = (name, result.data, result.media_type)
                     profile.avatar = avatar_by_source.get(source, "")
+                elif source in options.keep_avatar_refs:
+                    profile.avatar = source
                 else:
                     profile.avatar = ""
             else:

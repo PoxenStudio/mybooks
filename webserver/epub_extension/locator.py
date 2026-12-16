@@ -1,3 +1,8 @@
+"""
+按引文与上下文在章节正文中定位批注的文本范围
+@author: PoxenStudio, 2026
+"""
+
 from dataclasses import dataclass, field
 
 from .models import Locator
