@@ -4,9 +4,9 @@ XHTML 章节的读写、文本索引与范围包裹
 """
 
 import re
+import posixpath
 from bisect import bisect_right
 from dataclasses import dataclass
-from pathlib import Path
 
 from bs4 import BeautifulSoup, NavigableString, Tag
 
@@ -340,7 +340,7 @@ class XhtmlDocument:
 
 
 def chapter_stylesheet_href(chapter_href: str) -> str:
-    directory = Path(chapter_href).parent.as_posix()
-    if directory in ("", "."):
+    directory = posixpath.dirname(chapter_href)
+    if not directory:
         return "mybooks/anno.css"
-    return "../" * directory.count("/") + "mybooks/anno.css"
+    return "../" * (directory.count("/") + 1) + "mybooks/anno.css"
