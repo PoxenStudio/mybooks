@@ -5,9 +5,11 @@
 
 import html
 import json
+import posixpath
 import re
 import zipfile
 import xml.etree.ElementTree as ET
+from urllib.parse import unquote
 
 from bs4 import BeautifulSoup
 
@@ -70,8 +72,6 @@ class OutputValidator:
                                 parts.pop()
                         elif segment not in ("", "."):
                             parts.append(segment)
-                    from urllib.parse import unquote
-
                     manifest_hrefs.add(unquote("/".join(parts)))
                 for name in expected_files:
                     if name.startswith("mybooks/") and name not in manifest_hrefs:
@@ -83,6 +83,27 @@ class OutputValidator:
                         continue
                     data = zf.read(name)
                     soup = BeautifulSoup(data, "html.parser")
+                    for link in soup.find_all("link", href=True):
+                        rels = link.get("rel") or []
+                        if "stylesheet" not in rels:
+                            continue
+                        href = str(link.get("href") or "").strip()
+                        if not href or href.startswith(("data:", "http://", "https://")):
+                            continue
+                        target = unquote(href.split("#", 1)[0].split("?", 1)[0])
+                        if not target or "mybooks/anno.css" not in target:
+                            continue
+                        if target.startswith("/"):
+                            resolved = target.lstrip("/")
+                        else:
+                            resolved = posixpath.normpath(
+                                posixpath.join(posixpath.dirname(name), target)
+                            )
+                        if resolved not in names:
+                            raise PreflightError(
+                                "output.missing_resource",
+                                f"批注样式表相对路径无效: {name} -> {href}",
+                            )
                     ids = [tag.get("id") for tag in soup.find_all(attrs={"id": True})]
                     if len(ids) != len(set(ids)):
                         raise PreflightError("output.duplicate_id", f"章节存在重复 id: {name}")

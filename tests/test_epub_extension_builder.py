@@ -169,7 +169,7 @@ def test_build_writes_inline_annotation_social_and_avatar(tmp_path):
         assert "mbk-anno--blue" in chapter
         assert 'id="mbk-note-an-4d8979dd7979"' in chapter
         assert "这里的意象和第三章开头呼应" in chapter
-        assert "../mybooks/anno.css" in chapter
+        assert "../../mybooks/anno.css" in chapter
         assert "data-mbk" not in chapter
         opf = zf.read("OEBPS/content.opf").decode("utf-8")
         assert "mybooks:extension" in opf
@@ -389,3 +389,51 @@ def test_real_book_end_to_end(tmp_path):
     with zipfile.ZipFile(output) as zf:
         assert zf.testzip() is None
         assert "mbk-anno--id-an-4d8979dd7979" in zf.read(href).decode("utf-8")
+
+
+def test_stylesheet_href_accounts_for_opf_directory():
+    from webserver.epub_extension.xhtml import chapter_stylesheet_href
+
+    assert chapter_stylesheet_href("ch1.xhtml") == "mybooks/anno.css"
+    assert chapter_stylesheet_href("OEBPS/ch1.xhtml") == "../mybooks/anno.css"
+    assert chapter_stylesheet_href("OEBPS/Text/ch1.xhtml") == "../../mybooks/anno.css"
+
+
+def test_validator_rejects_broken_stylesheet_relative_path(tmp_path):
+    source = tmp_path / "broken.epub"
+    make_epub(source)
+    with zipfile.ZipFile(source) as zf:
+        entries = {name: zf.read(name) for name in zf.namelist()}
+    chapter = entries["OEBPS/Text/ch1.xhtml"].decode("utf-8")
+    chapter = chapter.replace(
+        "</head>", '<link href="../mybooks/anno.css" rel="stylesheet" type="text/css"/></head>'
+    )
+    entries["OEBPS/Text/ch1.xhtml"] = chapter.encode("utf-8")
+    entries["mybooks/anno.css"] = b".mbk-anno{}"
+    entries["mybooks/social.json"] = (
+        b'{"version":1,"profiles":[],"annotations":[],"bottles":[],"reviews":[]}'
+    )
+    entries["mybooks/extension.json"] = b'{"version":1}'
+    opf = entries["OEBPS/content.opf"].decode("utf-8")
+    opf = opf.replace(
+        "</manifest>",
+        '<item href="../mybooks/social.json" id="mbk-social" media-type="application/json"/>'
+        '<item href="../mybooks/extension.json" id="mbk-ext" media-type="application/json"/>'
+        '<item href="../mybooks/anno.css" id="mbk-css" media-type="text/css"/></manifest>',
+    )
+    entries["OEBPS/content.opf"] = opf.encode("utf-8")
+    output = tmp_path / "broken-out.epub"
+    with zipfile.ZipFile(output, "w") as zf:
+        zf.writestr("mimetype", b"application/epub+zip", compress_type=zipfile.ZIP_STORED)
+        for name, data in entries.items():
+            if name != "mimetype":
+                zf.writestr(name, data)
+    from webserver.epub_extension.validation import OutputValidator
+
+    with pytest.raises(PreflightError) as exc:
+        OutputValidator().validate(
+            output,
+            "OEBPS/content.opf",
+            {"mybooks/social.json", "mybooks/extension.json", "mybooks/anno.css"},
+        )
+    assert exc.value.code == "output.missing_resource"
