@@ -68,6 +68,10 @@ CALIBRE_COLUMN_CATALOG = "#catalog"
 COLUMN_WORD_COUNT = "word_count"
 CALIBRE_COLUMN_WORD_COUNT = "#word_count"
 
+# MyBooks 位标记，见 webserver/mybooks_flags.py
+COLUMN_MYBOOKS_FLAG = "mybooks_flag"
+CALIBRE_COLUMN_MYBOOKS_FLAG = "#mybooks_flag"
+
 # Audio related constants
 ENABLE_VIP_QUOTA_KEY = "ENABLE_VIP_QUOTA"
 ENABLE_AUDIO_CONVERSION_LOG = "ENABLE_AUDIO_CONVERSION_LOG"

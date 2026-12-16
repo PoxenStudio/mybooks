@@ -774,6 +774,10 @@
   content: "\F0BA6";
 }
 
+.mdi-hexagram::before {
+  content: "\F0AC9";
+}
+
 .mdi-hexagram-outline::before {
   content: "\F0ACA";
 }

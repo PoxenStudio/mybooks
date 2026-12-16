@@ -11,6 +11,8 @@ from webserver.constants import CALIBRE_COLUMN_TRANSLATORS
 from webserver.constants import BOOK_TYPE_EBOOK, CALIBRE_COLUMN_DYNAMIC_COVER
 from webserver.constants import CALIBRE_COLUMN_LOCATION, BOOK_TYPE_PHYSICAL
 from webserver.constants import CALIBRE_COLUMN_CATALOG, CALIBRE_COLUMN_WORD_COUNT
+from webserver.constants import CALIBRE_COLUMN_MYBOOKS_FLAG
+from webserver import mybooks_flags
 
 CONF = get_settings()
 
@@ -66,6 +68,7 @@ class SimpleBookFormatter:
         translators = self.val(CALIBRE_COLUMN_TRANSLATORS, "")
         catalog = self.val(CALIBRE_COLUMN_CATALOG, "") if include_comments else ""
         word_count = int(self.val(CALIBRE_COLUMN_WORD_COUNT, 0) or 0)
+        ai_enabled = mybooks_flags.is_ai_analyzed_value(b.get(CALIBRE_COLUMN_MYBOOKS_FLAG))
         if strip_comments and comments:
             comments = comments[:120] + "..." if len(comments) > 120 else comments
         return {
@@ -84,6 +87,7 @@ class SimpleBookFormatter:
             "comments": comments,
             "catalog": catalog,
             "word_count": word_count,
+            "ai_enabled": ai_enabled,
             "series": self.val("series", None),
             "series_index": self.val("series_index", None),
             "languages": self.val("languages", None),

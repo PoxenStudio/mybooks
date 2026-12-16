@@ -1086,7 +1086,7 @@
     "mynexus_url": "MyNexus service URL",
     "mynexus_url_hint": "For example: http://localhost:3000",
     "mynexus_token": "MyNexus API Token",
-    "mynexus_token_hint": "Enter the MyNexus MYNEXUS_API_TOKEN",
+    "mynexus_token_hint": "Enter the MyNexus MYNEXUS_API_TOKEN or an API token created in the admin console",
     "mynexus_token_saved": "Configured; leave blank to keep the current token",
     "mynexus_test": "Test MyNexus connection",
     "mynexus_test_failed": "MyNexus connection test failed",
@@ -1842,7 +1842,8 @@
     "operationSuccess": "Operation succeeded"
   },
   "bookCards": {
-    "browseDetails": "Click to browse details"
+    "browseDetails": "Click to browse details",
+    "aiAvailable": "AI companion available"
   },
   "sslManager": {
     "updateCertificate": "Update SSL Certificate",

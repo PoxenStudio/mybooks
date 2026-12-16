@@ -1430,7 +1430,7 @@
     "mynexus_url": "MyNexus 服务 URL",
     "mynexus_url_hint": "例如：http://localhost:3000",
     "mynexus_token": "MyNexus API Token",
-    "mynexus_token_hint": "输入 MyNexus 的 MYNEXUS_API_TOKEN",
+    "mynexus_token_hint": "输入 MyNexus 的 MYNEXUS_API_TOKEN 或后台创建的 API Token",
     "mynexus_token_saved": "已配置；留空则保留当前 Token",
     "mynexus_test": "测试 MyNexus 连接",
     "mynexus_test_failed": "MyNexus 连接测试失败",
@@ -1841,7 +1841,8 @@
     "operationSuccess": "操作成功"
   },
   "bookCards": {
-    "browseDetails": "点击浏览详情"
+    "browseDetails": "点击浏览详情",
+    "aiAvailable": "AI 伴读可用"
   },
   "sslManager": {
     "updateCertificate": "更新SSL证书",

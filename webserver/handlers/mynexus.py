@@ -12,6 +12,7 @@ from webserver.base import modules as feature_modules
 from webserver.models import MyNexusBookAnalysis, MyNexusChatSession
 from webserver.services.book_access_service import BookAccessService
 from webserver.services.mynexus_service import MyNexusClient, MyNexusError, safe_json
+from webserver import mybooks_flags
 from webserver import utils
 from webserver.i18n import _
 
@@ -152,13 +153,15 @@ def _mark_analysis_failed(session, analysis, message, clear_remote=False):
     session.commit()
 
 
-def _persist_status(scoped_session, book_id, response):
+def _persist_status(scoped_session, book_id, response, cache=None):
     session = scoped_session()
     try:
         analysis = session.get(MyNexusBookAnalysis, book_id)
         if not analysis:
             return None
         _update_analysis(session, analysis, response)
+        if cache is not None and analysis.status == "completed":
+            mybooks_flags.set_ai_analyzed(cache, book_id)
         return analysis.status
     finally:
         session.close()
@@ -202,7 +205,7 @@ def _persist_failure(scoped_session, book_id, message):
         scoped_session.remove()
 
 
-async def _poll_analysis(book_id, scoped_session):
+async def _poll_analysis(book_id, scoped_session, cache=None):
     try:
         client = MyNexusClient()
     except MyNexusError:
@@ -224,16 +227,16 @@ async def _poll_analysis(book_id, scoped_session):
             logging.error("MyNexus background status lookup for book %s failed: %s", book_id, exc.message)
             continue
         status = await asyncio.get_running_loop().run_in_executor(
-            None, _persist_status, scoped_session, book_id, response
+            None, _persist_status, scoped_session, book_id, response, cache
         )
         if status not in ACTIVE_STATUSES:
             return
 
 
-def _ensure_status_poll(book_id, scoped_session):
+def _ensure_status_poll(book_id, scoped_session, cache=None):
     task = _status_tasks.get(book_id)
     if task is None or task.done():
-        _status_tasks[book_id] = asyncio.create_task(_poll_analysis(book_id, scoped_session))
+        _status_tasks[book_id] = asyncio.create_task(_poll_analysis(book_id, scoped_session, cache))
 
 
 class MyNexusBookHandler(feature_modules.ModuleGateMixin, BaseHandler):
@@ -257,8 +260,10 @@ class MyNexusBookHandler(feature_modules.ModuleGateMixin, BaseHandler):
         if response.get("analysis_status") != "failed":
             # The remote side may have moved on (still running or completed).
             _update_analysis(self.sqlite_session, analysis, response)
+            if analysis.status == "completed":
+                await self.run_calibre_async(mybooks_flags.set_ai_analyzed, self.calibre_db_cache, book_id)
             if analysis.status in ACTIVE_STATUSES:
-                _ensure_status_poll(book_id, self.settings["ScopedSession"])
+                _ensure_status_poll(book_id, self.settings["ScopedSession"], self.calibre_db_cache)
             return True
         task_id = _failed_task_id(response)
         if not task_id:
@@ -269,7 +274,7 @@ class MyNexusBookHandler(feature_modules.ModuleGateMixin, BaseHandler):
         analysis.error_msg = ""
         analysis.update_time = datetime.datetime.now()
         self.sqlite_session.commit()
-        _ensure_status_poll(book_id, self.settings["ScopedSession"])
+        _ensure_status_poll(book_id, self.settings["ScopedSession"], self.calibre_db_cache)
         return True
 
     @js
@@ -330,8 +335,10 @@ class MyNexusBookHandler(feature_modules.ModuleGateMixin, BaseHandler):
                     except MyNexusError:
                         raise exc
                 _update_analysis(self.sqlite_session, analysis, response)
+                if analysis.status == "completed":
+                    await self.run_calibre_async(mybooks_flags.set_ai_analyzed, self.calibre_db_cache, book_id)
                 if analysis.status in ACTIVE_STATUSES:
-                    _ensure_status_poll(book_id, self.settings["ScopedSession"])
+                    _ensure_status_poll(book_id, self.settings["ScopedSession"], self.calibre_db_cache)
                 return {"err": "ok", "analysis": _analysis_dict(analysis)}
             except MyNexusError as exc:
                 if analysis:
@@ -360,6 +367,8 @@ class MyNexusBookHandler(feature_modules.ModuleGateMixin, BaseHandler):
                     )
                 elif exc.status_code != 404:
                     logging.error("MyNexus status lookup for book %s failed: %s", book_id, exc.message)
+        if analysis.status == "completed":
+            await self.run_calibre_async(mybooks_flags.set_ai_analyzed, self.calibre_db_cache, book_id)
         return {"err": "ok", "analysis": _analysis_dict(analysis)}
 
 
@@ -583,6 +592,7 @@ class MyNexusAvailabilityHandler(MyNexusBookHandler):
                     return {"err": "mynexus.error", "msg": error.message}
                 logging.error("MyNexus public status lookup for book %s failed: %s", book_id, error.message)
         available = bool(analysis and analysis.status == "completed")
+        await self.run_calibre_async(mybooks_flags.set_ai_analyzed, self.calibre_db_cache, book_id, available)
         reason = ""
         if not available:
             if not analysis or not analysis.remote_book_id:

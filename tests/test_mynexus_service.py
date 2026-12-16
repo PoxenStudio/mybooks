@@ -169,11 +169,12 @@ def test_retry_remote_analysis_retries_the_failed_task(monkeypatch):
     handler = SimpleNamespace(
         sqlite_session=FakeSession(),
         settings={"ScopedSession": object()},
+        calibre_db_cache=object(),
     )
     monkeypatch.setattr(mynexus_handler.utils, "run_in_threadpool", fake_run_in_threadpool)
     monkeypatch.setattr(
         mynexus_handler, "_ensure_status_poll",
-        lambda book_id, session: polls.append(book_id),
+        lambda book_id, session, cache: polls.append(book_id),
     )
 
     handled = asyncio.run(

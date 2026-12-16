@@ -1426,7 +1426,7 @@
     "mynexus_url": "MyNexus 服務 URL",
     "mynexus_url_hint": "例如：http://localhost:3000",
     "mynexus_token": "MyNexus API Token",
-    "mynexus_token_hint": "輸入 MyNexus 的 MYNEXUS_API_TOKEN",
+    "mynexus_token_hint": "輸入 MyNexus 的 MYNEXUS_API_TOKEN 或後台建立的 API Token",
     "mynexus_token_saved": "已設定；留空則保留目前 Token",
     "mynexus_test": "測試 MyNexus 連線",
     "mynexus_test_failed": "MyNexus 連線測試失敗",
@@ -1835,7 +1835,8 @@
     "fillDeviceInfo": "請完整填寫設備資訊"
   },
   "bookCards": {
-    "browseDetails": "點擊瀏覽詳情"
+    "browseDetails": "點擊瀏覽詳情",
+    "aiAvailable": "AI 伴讀可用"
   },
   "sslManager": {
     "updateCertificate": "更新 SSL 憑證",

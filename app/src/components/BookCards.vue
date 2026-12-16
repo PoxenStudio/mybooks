@@ -34,6 +34,9 @@
                                 <v-chip rounded x-small color="dark" class="white--text ma-1" v-if="physicalModuleOn && book.location">
                                     {{ book.location }}
                                 </v-chip>
+                                <span v-if="book.ai_enabled" class="ai-available-badge" :title="$t('bookCards.aiAvailable')">
+                                    <v-icon small>mdi-hexagram</v-icon>
+                                </span>
                                 <template v-for="(file, index) in book.files?.slice(0, 3)">
                                     <v-chip rounded x-small class="ma-1"
                                         :key="'format-' + index"
@@ -330,14 +333,30 @@ export default {
     margin-bottom: 3px;
     text-align: left;
     overflow: hidden;
-}
-.book-comments p {
+}.book-comments p {
     font-size: small;
     margin-bottom: 0px;
 }
 
 .comment-tooltip-activator {
     cursor: pointer;
+}
+
+.ai-available-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    margin: 4px 0;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    background-color: #FA9200;
+}
+
+.ai-available-badge .v-icon {
+    color: #FFFFFF !important;
+    font-size: 14px !important;
 }
 
 .book-list-card .row {
