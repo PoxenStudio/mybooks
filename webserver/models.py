@@ -1610,6 +1610,7 @@ _NEW_TABLES_AUTO_ENSURE = (
 def ensure_new_tables(engine):
     Base.metadata.create_all(engine, tables=[m.__table__ for m in _NEW_TABLES_AUTO_ENSURE], checkfirst=True)
     _ensure_reader_auth_columns(engine)
+    _ensure_item_bottles_column(engine)
     try:
         inspector = inspect(engine)
         if "email_import_items" not in inspector.get_table_names():
@@ -1622,6 +1623,21 @@ def ensure_new_tables(engine):
                 ))
     except Exception as err:
         logging.warning("Failed to ensure email_import_items.sole column: %s", err)
+
+
+def _ensure_item_bottles_column(engine):
+    try:
+        inspector = inspect(engine)
+        if Item.__tablename__ not in inspector.get_table_names():
+            return
+        columns = {col["name"] for col in inspector.get_columns(Item.__tablename__)}
+        if "bottles" in columns:
+            return
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE items ADD COLUMN bottles TEXT"))
+        logging.info("Added items.bottles column")
+    except Exception as err:
+        logging.warning("Failed to ensure items.bottles column: %s", err)
 
 
 def _ensure_reader_auth_columns(engine):

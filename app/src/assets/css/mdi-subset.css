@@ -254,6 +254,14 @@
   content: "\F125F";
 }
 
+.mdi-bottle-tonic-outline::before {
+  content: "\F112F";
+}
+
+.mdi-bottle-tonic-plus-outline::before {
+  content: "\F1131";
+}
+
 .mdi-broom::before {
   content: "\F00E2";
 }

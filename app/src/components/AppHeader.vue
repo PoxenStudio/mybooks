@@ -672,11 +672,11 @@ export default {
                         ...(this.moduleOn("community") ? [{ icon: "mdi-notebook", href: "/admin/all-expected", text: "expected.allPageTitle", color: "green"}] : []),
                         ...(this.moduleOn("community") && this.sys.allow.user_memos ? [{ icon: "mdi-message-text-outline", href: "/admin/user-memos", text: "memos.pageTitle", color: "blue" }] : []),
                         ...(this.sys.allow.book_review ? [{ icon: "mdi-comment-text-multiple-outline", href: "/admin/book-reviews", text: "adminBookReviews.pageTitle", color: "deep-orange"}] : []),
-                        { icon: "mdi-math-log", href: "/admin/syslog", text: "appHeader.syslog", color: "green"},
                         { icon: "mdi-toolbox-outline", href: "/admin/toolbox", text: "appHeader.toolbox", color: "deep-orange"},
                         { icon: "mdi-rhombus-split", href: "/admin/resources", text: "appHeader.resources", color: "teal"},
                         { icon: "mdi-delete-restore", href: "/admin/trash", text: "appHeader.trashManagement", color: "deep-orange"},
                         { icon: "mdi-message-alert-outline", action: "openFeedback", text: "appHeader.feedback", color: "teal"},
+                        { icon: "mdi-math-log", href: "/admin/syslog", text: "appHeader.syslog", color: "green"},
                     ],
                 },
             ];
