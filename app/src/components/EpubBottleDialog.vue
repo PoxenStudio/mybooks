@@ -13,12 +13,12 @@
         @confirm="onConfirm"
     >
         <div class="d-flex align-center mb-3">
-            <v-btn small text color="primary" :disabled="loading || submitting || running" @click="openAdd">
-                <v-icon left small>mdi-plus</v-icon>
+            <v-btn text color="primary" :disabled="loading || submitting || running" @click="openAdd">
+                <v-icon left>mdi-plus</v-icon>
                 {{ $t("book.epubBottleAdd") }}
             </v-btn>
             <v-spacer></v-spacer>
-            <span class="caption grey--text">{{ $t("book.epubBottleCount", { count: items.length }) }}</span>
+            <span class="caption text--secondary">{{ $t("book.epubBottleCount", { count: items.length }) }}</span>
         </div>
 
         <div v-if="loading" class="d-flex justify-center py-6">
@@ -31,7 +31,7 @@
                 <v-progress-linear :value="progress" color="primary" height="6" rounded class="mb-3"></v-progress-linear>
             </template>
 
-            <div v-if="pending.length === 0 && items.length === 0" class="body-2 grey--text py-4">
+            <div v-if="pending.length === 0 && items.length === 0" class="body-2 text--secondary py-4">
                 {{ $t("book.epubBottleEmpty") }}
             </div>
 
@@ -42,9 +42,13 @@
                 <div class="flex-grow-1">
                     <div class="d-flex align-center">
                         <span class="body-2 font-weight-medium">{{ entry.nickname }}</span>
-                        <v-chip x-small class="ml-2" color="primary" text-color="white">{{ $t("book.epubBottlePending") }}</v-chip>
+                        <v-chip small class="ml-2" color="primary" text-color="white">{{ $t("book.epubBottlePending") }}</v-chip>
                     </div>
-                    <div class="caption grey--text">{{ entry.address }} · {{ entry.message }}</div>
+                    <div class="body-2">
+                        <span class="text--secondary">{{ entry.address }}</span>
+                        <span class="mx-1 text--secondary">·</span>
+                        <span>{{ entry.message }}</span>
+                    </div>
                 </div>
             </div>
 
@@ -54,9 +58,13 @@
                 </v-avatar>
                 <div class="flex-grow-1">
                     <div class="body-2 font-weight-medium">{{ item.nickname }}</div>
-                    <div class="caption grey--text">{{ item.address }} · {{ item.message }}</div>
+                    <div class="body-2">
+                        <span class="text--secondary">{{ item.address }}</span>
+                        <span class="mx-1 text--secondary">·</span>
+                        <span>{{ item.message }}</span>
+                    </div>
                 </div>
-                <span class="caption grey--text">{{ shortTime(item.createdAt) }}</span>
+                <span class="caption text--secondary">{{ shortTime(item.createdAt) }}</span>
             </div>
         </template>
 
@@ -218,9 +226,9 @@ export default {
 .bottle-row {
     display: flex;
     align-items: flex-start;
-    padding: 10px 0;
+    padding: 12px 0;
 }
 .bottle-row.pending {
-    background: rgba(25, 118, 210, 0.05);
+    background: color-mix(in srgb, var(--primary-color, #1976d2) 6%, transparent);
 }
 </style>

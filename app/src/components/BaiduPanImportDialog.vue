@@ -13,10 +13,10 @@
     @confirm="onConfirm"
   >
     <v-btn-toggle v-model="mode" mandatory dense class="mb-3" @change="onModeChange">
-      <v-btn small value="netdisk">
+      <v-btn value="netdisk">
         <v-icon left small>mdi-folder</v-icon>{{ $t('imports.baidu_pan_mode_netdisk') }}
       </v-btn>
-      <v-btn small value="share" :disabled="!shareReady">
+      <v-btn value="share" :disabled="!shareReady">
         <v-icon left small>mdi-link-variant</v-icon>{{ $t('imports.baidu_pan_mode_share') }}
       </v-btn>
     </v-btn-toggle>
@@ -26,7 +26,7 @@
 
     <template v-if="mode === 'netdisk'">
       <div class="d-flex align-center flex-wrap mb-2">
-        <v-chip small :color="dir ? 'blue darken-4' : 'amber darken-3'" dark class="mr-1" @click="openDir('')">
+        <v-chip small :color="dir ? 'blue darken-4' : 'amber darken-3'" :text-color="dir ? 'white' : 'black'" class="mr-1" @click="openDir('')">
           <v-icon small>mdi-home</v-icon>
         </v-chip>
         <template v-for="(b, i) in browse.breadcrumb">
@@ -34,7 +34,7 @@
           <v-chip
             :key="b.path"
             small
-            dark
+            :text-color="i === browse.breadcrumb.length - 1 ? 'black' : 'white'"
             :color="i === browse.breadcrumb.length - 1 ? 'amber darken-3' : 'blue darken-4'"
             class="mx-1"
             @click="openDir(b.path)"
@@ -80,16 +80,16 @@
               <div class="d-flex align-center">
                 <span class="text-body-2 text-truncate">{{ f.name }}</span>
                 <v-spacer></v-spacer>
-                <span class="grey--text text-caption ml-2 flex-shrink-0">{{ bytesText(f.size) }}</span>
+                <span class="text--secondary text-caption ml-2 flex-shrink-0">{{ bytesText(f.size) }}</span>
               </div>
             </v-list-item-content>
           </v-list-item>
-          <div v-if="!loading && !browse.dirs.length && !ebooks.length" class="text-center grey--text py-6">
+          <div v-if="!loading && !browse.dirs.length && !ebooks.length" class="text-center text--secondary py-6">
             {{ $t('imports.baidu_pan_empty') }}
           </div>
         </div>
       </v-list>
-      <div class="text-caption grey--text mt-1">
+      <div class="text-caption text--secondary mt-1">
         {{ $t('imports.baidu_pan_selected', { count: selected.length }) }}
       </div>
       <v-checkbox
@@ -142,7 +142,7 @@
 
       <template v-if="share.browsed">
         <div class="d-flex align-center flex-wrap mb-2 mt-1">
-          <v-chip small :color="share.dir === '/' ? 'amber darken-3' : 'blue darken-4'" dark class="mr-1" @click="openShareDir('/')">
+          <v-chip small :color="share.dir === '/' ? 'amber darken-3' : 'blue darken-4'" :text-color="share.dir === '/' ? 'black' : 'white'" class="mr-1" @click="openShareDir('/')">
             <v-icon small>mdi-home</v-icon>
           </v-chip>
           <template v-for="(b, i) in share.breadcrumb.slice(1)">
@@ -150,7 +150,7 @@
             <v-chip
               :key="b.path"
               small
-              dark
+              :text-color="i === share.breadcrumb.length - 2 ? 'black' : 'white'"
               :color="i === share.breadcrumb.length - 2 ? 'amber darken-3' : 'blue darken-4'"
               class="mx-1"
               @click="openShareDir(b.path)"
@@ -215,24 +215,24 @@
                 <div class="d-flex align-center">
                   <span class="text-body-2 text-truncate">{{ f.name }}</span>
                   <v-spacer></v-spacer>
-                  <span class="grey--text text-caption ml-2 flex-shrink-0">{{ bytesText(f.size) }}</span>
+                  <span class="text--secondary text-caption ml-2 flex-shrink-0">{{ bytesText(f.size) }}</span>
                 </div>
               </v-list-item-content>
             </v-list-item>
-            <div v-if="!share.loading && !share.dirs.length && !shareEbooks.length" class="text-center grey--text py-6">
+            <div v-if="!share.loading && !share.dirs.length && !shareEbooks.length" class="text-center text--secondary py-6">
               {{ $t('imports.baidu_pan_empty') }}
             </div>
             <div v-if="share.has_more" class="text-center py-2">
-              <v-btn small text color="blue darken-4" :loading="share.loading" @click="loadMoreShare">
+              <v-btn text color="blue darken-4" :loading="share.loading" @click="loadMoreShare">
                 {{ $t('imports.baidu_pan_load_more') }}
               </v-btn>
             </div>
           </div>
         </v-list>
-        <div v-if="shareSelected.length" class="text-caption grey--text mt-1">
+        <div v-if="shareSelected.length" class="text-caption text--secondary mt-1">
           {{ $t('imports.baidu_pan_share_selected', { files: shareFileCount, dirs: shareDirCount }) }}
         </div>
-        <div class="text-caption grey--text">
+        <div class="text-caption text--secondary">
           {{ $t('imports.baidu_pan_share_all_hint') }}
         </div>
       </template>

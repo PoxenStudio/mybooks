@@ -3,25 +3,25 @@
     <div class="d-flex align-center flex-wrap">
       <v-icon class="mr-2" color="primary">mdi-account-key</v-icon>
       <span class="text-body-1">{{ $t('settings.baidu_pan_auth') }}</span>
-      <v-chip v-if="auth.authorized" small color="success" class="ml-2">{{ $t('settings.baidu_pan_authorized') }}</v-chip>
+      <v-chip v-if="auth.authorized" small color="success" text-color="black" class="ml-2">{{ $t('settings.baidu_pan_authorized') }}</v-chip>
       <v-chip v-else small class="ml-2">{{ $t('settings.baidu_pan_unauthorized') }}</v-chip>
     </div>
-    <div v-if="auth.authorized" class="text-caption grey--text ml-8 mt-1">
+    <div v-if="auth.authorized" class="text-caption text--secondary ml-8 mt-1">
       {{ $t('settings.baidu_pan_account') }}{{ auth.account || '-' }}
       <span v-if="expiresText !== '-'" class="ml-3">{{ $t('settings.baidu_pan_expires') }}{{ expiresText }}</span>
     </div>
     <div class="mt-2 ml-1">
-      <v-btn small color="primary" rounded :loading="loading" @click="authorize">
+      <v-btn color="primary" :loading="loading" @click="authorize">
         <v-icon left small>mdi-open-in-new</v-icon>{{ auth.authorized ? $t('settings.baidu_pan_reauth') : $t('settings.baidu_pan_authorize') }}
       </v-btn>
-      <v-btn v-if="auth.authorized" small text color="error" class="ml-2" @click="revokeDialog = true">{{ $t('settings.baidu_pan_revoke') }}</v-btn>
+      <v-btn v-if="auth.authorized" text color="error" class="ml-2" @click="revokeDialog = true">{{ $t('settings.baidu_pan_revoke') }}</v-btn>
     </div>
     <div class="d-flex align-center mt-3">
       <v-text-field v-model="bindCode" :label="$t('settings.baidu_pan_bind_code')" dense outlined hide-details class="mr-2"></v-text-field>
-      <v-btn small rounded color="primary" :loading="loading" :disabled="!bindCode" @click="exchange">{{ $t('settings.baidu_pan_bind') }}</v-btn>
+      <v-btn color="primary" :loading="loading" :disabled="!bindCode" @click="exchange">{{ $t('settings.baidu_pan_bind') }}</v-btn>
     </div>
-    <div class="text-caption grey--text ml-1 mt-1">{{ $t('settings.baidu_pan_auth_hint') }}</div>
-    <div class="text-caption grey--text ml-1 mt-1">{{ $t('settings.baidu_pan_revoke_hint') }}</div>
+    <div class="text-caption text--secondary ml-1 mt-1">{{ $t('settings.baidu_pan_auth_hint') }}</div>
+    <div class="text-caption text--secondary ml-1 mt-1">{{ $t('settings.baidu_pan_revoke_hint') }}</div>
     <AppDialog
       v-model="revokeDialog"
       :persistent="false"

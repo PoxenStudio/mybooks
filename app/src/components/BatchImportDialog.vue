@@ -21,10 +21,10 @@
                     v-if="importing"
                     :value="progressPercent"
                     height="20"
-                    color="green"
+                    color="success"
                     class="mb-3"
                 >
-                    <strong class="white--text" style="font-size: 12px;">
+                    <strong class="batch-progress-text">
                         {{ $t('upload.batchImporting', { processed: processedCount, total: totalCount }) }}
                     </strong>
                 </v-progress-linear>
@@ -36,23 +36,23 @@
                     <template v-slot:default>
                         <thead>
                             <tr>
-                                <th style="width: 90px;"></th>
+                                <th class="batch-status-col"></th>
                                 <th></th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr v-for="item in items" :key="item.id">
                                 <td>
-                                    <v-chip small v-if="item.status == 'imported'" class="primary">{{ $t('imports.status.imported') }}</v-chip>
-                                    <v-chip small v-else-if="item.status == 'exist'" class="lighten-4">{{ $t('imports.status.exist') }}</v-chip>
-                                    <v-chip small v-else-if="item.status == 'ready'" class="success">{{ $t('imports.status.ready') }}</v-chip>
-                                    <v-chip small v-else-if="item.status == 'drop'" class="warning" style="color:black;">{{ $t('imports.status.drop') }}</v-chip>
-                                    <v-chip small v-else-if="item.status == 'invalid'" class="error" style="color:black;">{{ $t('imports.status.invalid') }}</v-chip>
-                                    <v-chip small v-else-if="item.status == 'missed'" class="error" style="color:black;">{{ $t('imports.status.missed') }}</v-chip>
-                                    <v-chip small v-else-if="item.status == 'permission'" class="error" style="color:black;">{{ $t('imports.status.permission') }}</v-chip>
-                                    <v-chip small v-else class="grey">{{ $t('imports.status.new') }}</v-chip>
+                                    <v-chip small v-if="item.status == 'imported'" color="primary" text-color="white">{{ $t('imports.status.imported') }}</v-chip>
+                                    <v-chip small v-else-if="item.status == 'exist'">{{ $t('imports.status.exist') }}</v-chip>
+                                    <v-chip small v-else-if="item.status == 'ready'" color="success" text-color="black">{{ $t('imports.status.ready') }}</v-chip>
+                                    <v-chip small v-else-if="item.status == 'drop'" color="warning" text-color="black">{{ $t('imports.status.drop') }}</v-chip>
+                                    <v-chip small v-else-if="item.status == 'invalid'" color="error" text-color="black">{{ $t('imports.status.invalid') }}</v-chip>
+                                    <v-chip small v-else-if="item.status == 'missed'" color="error" text-color="black">{{ $t('imports.status.missed') }}</v-chip>
+                                    <v-chip small v-else-if="item.status == 'permission'" color="error" text-color="black">{{ $t('imports.status.permission') }}</v-chip>
+                                    <v-chip small v-else color="grey darken-1" text-color="white">{{ $t('imports.status.new') }}</v-chip>
                                 </td>
-                                <td class="text-truncate" style="max-width: 380px;">
+                                <td class="text-truncate batch-title-cell">
                                     <a v-if="item.book_id" target="_blank" :href="`/book/${item.book_id}`">{{ item.title || item.name }}</a>
                                     <span v-else>{{ item.title || item.name }}</span>
                                 </td>
@@ -181,6 +181,17 @@ export default {
 </script>
 
 <style scoped>
+.batch-progress-text {
+    color: var(--ds-on-dark);
+    font-size: 12px;
+    font-weight: 500;
+}
+.batch-status-col {
+    width: 90px;
+}
+.batch-title-cell {
+    max-width: 380px;
+}
 .upload-dialog-card {
     border-radius: var(--app-dialog-radius, 8px) !important;
 }

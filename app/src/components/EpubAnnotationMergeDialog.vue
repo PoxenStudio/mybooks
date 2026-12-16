@@ -22,21 +22,21 @@
         </template>
 
         <template v-else>
-            <div v-if="total === 0" class="body-2 grey--text py-4">{{ $t("book.epubMergeEmpty") }}</div>
+            <div v-if="total === 0" class="body-2 text--secondary py-4">{{ $t("book.epubMergeEmpty") }}</div>
 
             <template v-else>
-                <div class="caption grey--text mb-2">{{ $t("book.epubMergeSource") }}</div>
+                <div class="caption text--secondary mb-2">{{ $t("book.epubMergeSource") }}</div>
                 <v-radio-group v-model="scope" dense hide-details class="mt-0">
                     <v-radio value="self">
                         <template v-slot:label>
                             <span>{{ $t("book.epubMergeScopeSelf") }}</span>
-                            <span class="caption grey--text ml-2">{{ selfCount }}</span>
+                            <span class="caption text--secondary ml-2">{{ selfCount }}</span>
                         </template>
                     </v-radio>
                     <v-radio value="all" :disabled="othersTotal === 0">
                         <template v-slot:label>
                             <span>{{ $t("book.epubMergeScopeAll") }}</span>
-                            <span class="caption grey--text ml-2">{{ total }}</span>
+                            <span class="caption text--secondary ml-2">{{ total }}</span>
                         </template>
                     </v-radio>
                     <v-radio value="users" :disabled="othersTotal === 0">
@@ -45,7 +45,7 @@
                         </template>
                     </v-radio>
                 </v-radio-group>
-                <div v-if="othersTotal === 0" class="caption grey--text mb-2">{{ $t("book.epubMergeNoOthers") }}</div>
+                <div v-if="othersTotal === 0" class="caption text--secondary mb-2">{{ $t("book.epubMergeNoOthers") }}</div>
 
                 <v-card v-if="scope === 'users'" outlined class="mb-3 user-picker">
                     <div v-for="user in users" :key="user.readerId" class="d-flex align-center px-3 py-2">
@@ -56,11 +56,11 @@
                         </v-avatar>
                         <span class="body-2">{{ user.nickname || "-" }}</span>
                         <v-spacer></v-spacer>
-                        <span class="caption grey--text">{{ $t("book.epubMergeCount", { count: user.count }) }}</span>
+                        <span class="caption text--secondary">{{ $t("book.epubMergeCount", { count: user.count }) }}</span>
                     </div>
                 </v-card>
 
-                <div class="caption grey--text mb-2">{{ $t("book.epubMergeMode") }}</div>
+                <div class="caption text--secondary mb-2">{{ $t("book.epubMergeMode") }}</div>
                 <v-radio-group v-model="mode" dense hide-details class="mt-0">
                     <v-radio value="overwrite" :label="$t('book.epubMergeOverwrite')"></v-radio>
                     <v-radio value="append" :label="$t('book.epubMergeAppend')"></v-radio>
@@ -69,8 +69,8 @@
                 <div class="d-flex align-center mt-3">
                     <v-switch v-model="writeProfiles" dense hide-details class="mt-0" :label="$t('book.epubMergeWriteProfiles')"></v-switch>
                 </div>
-                <div class="caption grey--text">{{ $t("book.epubMergeProfilesHint") }}</div>
-                <div class="caption grey--text mt-3">{{ $t("book.epubMergeHint") }}</div>
+                <div class="caption text--secondary">{{ $t("book.epubMergeProfilesHint") }}</div>
+                <div class="caption text--secondary mt-3">{{ $t("book.epubMergeHint") }}</div>
             </template>
         </template>
     </AppDialog>
