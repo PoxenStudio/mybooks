@@ -34,6 +34,20 @@
             hide-details
             :label="$t('book.epubBottleConsent')"
         ></v-checkbox>
+        <div class="d-flex align-center mt-3">
+            <v-avatar size="32" class="mr-2">
+                <img v-if="avatarUrl" :src="avatarUrl" alt="" />
+                <span v-else class="caption">{{ (nickname || "?").slice(0, 1) }}</span>
+            </v-avatar>
+            <v-switch
+                v-model="useAvatar"
+                dense
+                hide-details
+                class="mt-0"
+                :disabled="!avatarUrl"
+                :label="$t('book.epubBottleUseAvatar')"
+            ></v-switch>
+        </div>
         <v-text-field
             v-model="nickname"
             :label="$t('book.epubBottleNickname')"
@@ -92,6 +106,8 @@ export default {
             annotationId: "",
             chapters: [],
             annotations: [],
+            avatarUrl: "",
+            useAvatar: true,
         };
     },
     computed: {
@@ -131,6 +147,8 @@ export default {
             this.annotationId = "";
             this.chapters = options_.chapters || [];
             this.annotations = options_.annotations || [];
+            this.avatarUrl = options_.avatar || "";
+            this.useAvatar = !!this.avatarUrl;
             this.visible = true;
         },
         onConfirm() {
@@ -140,6 +158,7 @@ export default {
                 address: this.address.trim(),
                 addressConsent: this.consent === true,
                 nickname: this.nickname.trim(),
+                useAvatar: this.useAvatar === true && !!this.avatarUrl,
             };
             if (this.chapterHref) {
                 entry.locator = { href: this.chapterHref };

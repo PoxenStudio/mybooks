@@ -108,6 +108,8 @@ class EpubExtensionBuilder:
             strip_existing = options.strip_existing_annotations
             target_hrefs = opf.spine_hrefs() if strip_existing else list(by_chapter)
             total_chapters = max(1, len(target_hrefs))
+            if strip_existing:
+                report("strip", 20, total=len(target_hrefs))
             profile_names = (
                 {profile.id: profile.nickname for profile in parsed.profiles.values()}
                 if options.include_profiles

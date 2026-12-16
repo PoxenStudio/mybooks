@@ -26,7 +26,10 @@
         </div>
 
         <template v-else>
-            <v-progress-linear v-if="running" indeterminate color="primary" height="6" rounded class="mb-3"></v-progress-linear>
+            <template v-if="running">
+                <div class="body-2 mb-2">{{ $t("book.epubStage_" + (stage || "backup")) }}</div>
+                <v-progress-linear :value="progress" color="primary" height="6" rounded class="mb-3"></v-progress-linear>
+            </template>
 
             <div v-if="pending.length === 0 && items.length === 0" class="body-2 grey--text py-4">
                 {{ $t("book.epubBottleEmpty") }}
@@ -77,6 +80,8 @@ export default {
             pending: [],
             timer: null,
             seq: 0,
+            stage: "",
+            progress: 0,
         };
     },
     computed: {
@@ -119,6 +124,7 @@ export default {
             const user = this.$store.state.user || {};
             this.$refs.add_dialog.open({
                 nickname: user.nickname || "",
+                avatar: user.avatar || "",
                 chapters: this.chapters,
                 annotations: this.annotations,
             });
@@ -132,7 +138,7 @@ export default {
             const user = this.$store.state.user || {};
             const avatar = this.avatarFile(user.avatar);
             const body = { add: this.pending.map(({ key, ...rest }) => rest) };
-            if (avatar) body.avatar = avatar;
+            if (avatar && this.pending.some((item) => item.useAvatar !== false)) body.avatar = avatar;
             this.submitting = true;
             this.$backend(`/admin/book/${this.bookId}/epub-bottles`, {
                 method: "POST",
@@ -144,6 +150,8 @@ export default {
                         return;
                     }
                     this.running = true;
+                    this.stage = "backup";
+                    this.progress = 0;
                     this.poll(rsp.task.revisionId);
                 })
                 .finally(() => {
@@ -160,6 +168,8 @@ export default {
                             return;
                         }
                         const log = rsp.revision || {};
+                        if (log.stage) this.stage = log.stage;
+                        if (typeof log.progress === "number") this.progress = log.progress;
                         if (log.status === "running") {
                             this.timer = setTimeout(check, 1200);
                             return;

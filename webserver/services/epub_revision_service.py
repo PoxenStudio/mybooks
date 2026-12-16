@@ -20,7 +20,7 @@ from webserver.models import ReadingRecord
 from . import audit
 from .background_service import BackgroundService, BackgroundTask
 from .epub_annotation_source import note_quote_text
-from .epub_variant_service import EpubVariantService, VariantStore, utc_now
+from .epub_variant_service import EpubVariantService, VariantStore, file_stamp, utc_now
 
 CONF = loader.get_settings()
 logger = logging.getLogger(__name__)
@@ -131,6 +131,7 @@ class RevisionStore:
 
 class EpubRevisionService:
     _running: dict[int, str] = {}
+    _stage_cache: dict[tuple[int, str], tuple[str, int]] = {}
     _guard = threading.Lock()
     _locks: dict[int, threading.RLock] = {}
     _locks_guard = threading.Lock()
@@ -329,6 +330,26 @@ class EpubRevisionService:
     def _after_apply(self, book_id: int, current: Path, log: dict[str, Any], outcome: dict[str, Any]) -> None:
         return None
 
+    def _after_rollback(self, book_id: int, current: Path | None) -> None:
+        return None
+
+    @staticmethod
+    def _source_unchanged(source: Path, recorded: dict[str, Any]) -> bool:
+        if not recorded:
+            return True
+        return file_stamp(Path(source)) == recorded
+
+    def _audit_apply(self, book_id: int, revision_id: str, operator_id: int, log: dict[str, Any], hits: int) -> None:
+        audit.log_event(
+            "revision.apply",
+            operator_id=operator_id,
+            book_id=book_id,
+            result="ok",
+            revision_id=revision_id,
+            matches=hits,
+            affected_notes=log.get("affectedNotes"),
+        )
+
     def _ensure_idle(self, book_id: int) -> None:
         if EpubRevisionService._running.get(book_id):
             raise ExtensionError("revision.running", "同一本书已有修订在执行", 409)
@@ -366,6 +387,7 @@ class EpubRevisionService:
         return f"书籍 {book_id} 原地修订 · {labels.get(stage, stage)} · {revision_id}"
 
     def _progress(self, task_id: int, book_id: int, revision_id: str, stage: str, progress: int, **data) -> None:
+        self._record_stage(book_id, revision_id, stage, progress)
         if not task_id:
             return
         try:
@@ -378,7 +400,25 @@ class EpubRevisionService:
         except Exception:
             logger.debug("[EPUB_REVISION] progress failed task=%s", task_id, exc_info=True)
 
+    def _record_stage(self, book_id: int, revision_id: str, stage: str, progress: int) -> None:
+        if not revision_id:
+            return
+        key = (int(book_id), revision_id)
+        last = EpubRevisionService._stage_cache.get(key)
+        if last and last[0] == stage and progress - last[1] < 20:
+            return
+        EpubRevisionService._stage_cache[key] = (stage, int(progress))
+        log = self.store.read_log(book_id, revision_id)
+        if not log:
+            return
+        log.update(stage=stage, progress=int(progress), stageAt=utc_now())
+        try:
+            self.store.write_log(book_id, revision_id, log)
+        except OSError:
+            logger.debug("[EPUB_REVISION] stage log failed revision_id=%s", revision_id, exc_info=True)
+
     def _finish_background(self, task_id: int, book_id: int, revision_id: str, state: dict[str, Any]) -> None:
+        EpubRevisionService._stage_cache.pop((int(book_id), revision_id), None)
         if not task_id:
             return
         try:
@@ -411,7 +451,8 @@ class EpubRevisionService:
 
     def _run_apply(self, book_id, revision_id, rules, operator_id, fmt, source_path, task_id) -> None:
         try:
-            self._apply_locked(book_id, revision_id, rules, operator_id, fmt, source_path, task_id)
+            with self.lock_for(book_id):
+                self._apply_locked(book_id, revision_id, rules, operator_id, fmt, source_path, task_id)
         except Exception:
             logger.exception("[EPUB_REVISION] async apply failed book_id=%s revision_id=%s", book_id, revision_id)
         finally:
@@ -421,7 +462,8 @@ class EpubRevisionService:
 
     def _run_rollback(self, book_id, revision_id, operator_id, task_id) -> None:
         try:
-            self._rollback_locked(book_id, revision_id, operator_id, task_id)
+            with self.lock_for(book_id):
+                self._rollback_locked(book_id, revision_id, operator_id, task_id)
         except ExtensionError as exc:
             self._finish_background(
                 task_id,
@@ -468,7 +510,11 @@ class EpubRevisionService:
         except OSError as exc:
             return self._fail_log(book_id, revision_id, log, "revision.backup_failed", str(exc), task_id)
         source_sha = file_sha256(backup)
-        log.update(sourceSha256=source_sha, backupFile=str(backup.relative_to(self.store.backup_root)))
+        log.update(
+            sourceSha256=source_sha,
+            sourceStamp=file_stamp(source),
+            backupFile=str(backup.relative_to(self.store.backup_root)),
+        )
         log.update(self._log_extra(book_id, revision_id, rules_parsed))
         self.store.write_log(book_id, revision_id, log)
         work = self.store.work_dir(book_id, revision_id)
@@ -501,6 +547,11 @@ class EpubRevisionService:
             log["summary"] = outcome["summary"]
         hits = int(outcome.get("hits") or 0)
         self._progress(task_id, book_id, revision_id, "apply", 90, hits=hits)
+        if not self._source_unchanged(source, log.get("sourceStamp") or {}):
+            shutil.rmtree(work, ignore_errors=True)
+            return self._fail_log(
+                book_id, revision_id, log, "revision.source_changed", "构建期间原书被改动，已中止写回", task_id
+            )
         try:
             self._overwrite(book_id, fmt, output, source)
         except Exception as exc:
@@ -530,15 +581,7 @@ class EpubRevisionService:
         self._refresh_cache()
         self._progress(task_id, book_id, revision_id, "done", 100, hits=hits)
         self._finish_background(task_id, book_id, revision_id, log)
-        audit.log_event(
-            "revision.apply",
-            operator_id=operator_id,
-            book_id=book_id,
-            result="ok",
-            revision_id=revision_id,
-            matches=hits,
-            affected_notes=log.get("affectedNotes"),
-        )
+        self._audit_apply(book_id, revision_id, operator_id, log, hits)
         logger.info(
             "[EPUB_REVISION] revision_id=%s book_id=%s op=%s stage=done hits=%s elapsed_ms=%s",
             revision_id,
@@ -579,6 +622,10 @@ class EpubRevisionService:
         )
         self.store.write_log(book_id, revision_id, log)
         self._refresh_cache()
+        try:
+            self._after_rollback(book_id, current)
+        except Exception:
+            logger.exception("[EPUB_REVISION] after rollback failed book_id=%s revision_id=%s", book_id, revision_id)
         self._progress(task_id, book_id, revision_id, "done", 100)
         self._finish_background(task_id, book_id, revision_id, log)
         audit.log_event(
