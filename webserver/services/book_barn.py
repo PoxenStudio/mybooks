@@ -164,6 +164,7 @@ class BookBarnClient:
             "platform": get_os() + "-" + get_arch()
         }
         result = None
+        logging.info(f"[检查]Checking latest release with params: {params}")
         try:
             response = requests.get(self.HOST_BASE + self.CHECK_LATEST_RELEASE_API,
                                     headers=self.headers,
@@ -507,6 +508,10 @@ class BookBarnService(AsyncService):
             logging.warning("[BARN] failed to recover db session: %s", err)
 
     def _daily_check_once(self):
+        current_token = CONF.get("BOOKBARN_TOKEN", "")
+        if self.token != current_token:
+            self.token = current_token
+
         if self.checked_release_time is None or self.checked_release_time < time.time():
             self.checked_release_time = time.time() + 8 * 60 * 60
             latest_release = self.client.check_latest_release(self.token)
@@ -525,18 +530,15 @@ class BookBarnService(AsyncService):
             logging.info("[BARN]Not enabled bookbarn receiving")
             return DAILY_CHECK_INTERVAL
 
+        if len(self.token) == 0:
+            logging.info("[BARN]Daily books checking, not set token")
+            return DAILY_CHECK_INTERVAL
+
         if self.checked_day is not None:
             today = datetime.datetime.now().strftime("%Y-%m-%d")
             if self.checked_day == today:
                 logging.info(f"[BARN] skip, had been checked today: {today}")
                 return DAILY_CHECK_INTERVAL
-
-        current_token = CONF.get("BOOKBARN_TOKEN", "")
-        if len(current_token) == 0:
-            logging.info("[BARN]Daily books checking, not set token")
-            return DAILY_CHECK_INTERVAL
-        if self.token != current_token:
-            self.token = current_token
 
         hour = int(CONF.get("BOOKBARN_COLLECTION_HOUR", 3))
         current_hour = datetime.datetime.now().hour
@@ -754,18 +756,9 @@ class BookBarnService(AsyncService):
 
     def sync_author(self, author_name, force=False):
         """从书栈拉取单个作者信息并写入本地 Authors 表，返回写入的 Authors 记录"""
-        if not CONF.get("ENABLE_BOOKBARN", False):
-            logging.info("[BARN] sync_author skipped, bookbarn is not enabled")
-            return None
         if not CONF.get("ENABLE_AUTHOR_INFO", False):
             logging.info("[BARN] not enable the author info feature")
             return None
-
-        current_token = CONF.get("BOOKBARN_TOKEN", "")
-        if not current_token:
-            logging.info("[BARN] sync_author skipped, bookbarn token is not set")
-            return None
-        self.token = current_token
 
         author = self.session.query(Authors).filter(Authors.name == author_name).first()
         if author is not None and not force:
