@@ -5,10 +5,11 @@ import zipfile
 from pathlib import Path
 
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from webserver import models
 from webserver.epub_extension.builder import EpubExtensionBuilder
 from webserver.epub_extension.errors import ExtensionError
 from webserver.epub_extension.models import BuildOptions, ExtensionBuildInput
@@ -43,6 +44,43 @@ def db():
     session.commit()
     yield session
     session.close()
+
+
+def test_startup_migrates_existing_items_table_for_book_queries():
+    engine = create_engine("sqlite://")
+    with engine.begin() as conn:
+        conn.execute(text("""
+            CREATE TABLE items (
+                book_id INTEGER NOT NULL PRIMARY KEY,
+                count_guest INTEGER NOT NULL,
+                count_visit INTEGER NOT NULL,
+                count_download INTEGER NOT NULL,
+                website VARCHAR(255) NOT NULL,
+                collector_id INTEGER,
+                sole BOOLEAN NOT NULL,
+                book_type INTEGER NOT NULL,
+                book_count INTEGER NOT NULL,
+                create_time DATETIME,
+                src_path VARCHAR(4096) NOT NULL
+            )
+        """))
+        conn.execute(text("""
+            INSERT INTO items (
+                book_id, count_guest, count_visit, count_download, website,
+                sole, book_type, book_count, src_path
+            ) VALUES (8502, 0, 1, 2, '', 0, 0, 1, '')
+        """))
+
+    models.ensure_new_tables(engine)
+    statement = Item.__table__.select().where(Item.book_id == BOOK_ID)
+    with engine.connect() as conn:
+        row = conn.execute(statement).mappings().one()
+        assert row["bottles"] is None
+
+    models.ensure_new_tables(engine)
+    assert "bottles" in {column["name"] for column in inspect(engine).get_columns("items")}
+    with engine.connect() as conn:
+        assert conn.execute(statement).mappings().one()["count_visit"] == 1
 
 
 def make_service(tmp_path, db, source):
