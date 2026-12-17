@@ -14,7 +14,7 @@ from webserver.epub_extension.builder import EpubExtensionBuilder
 from webserver.epub_extension.errors import ExtensionError
 from webserver.epub_extension.models import BuildOptions, ExtensionBuildInput
 from webserver.models import Base, Item, Reader, ReadingRecord
-from webserver.services.epub_inplace_service import EpubInplaceService
+from webserver.services.epub_inplace_service import EpubInplaceService, bottle_writer_key
 from webserver.services.epub_revision_service import STATUS_SUCCEEDED, RevisionStore
 
 from .test_epub_extension_builder import base_payload, make_epub
@@ -83,6 +83,14 @@ def test_startup_migrates_existing_items_table_for_book_queries():
         assert conn.execute(statement).mappings().one()["count_visit"] == 1
 
 
+def test_startup_adds_reader_guid_column():
+    engine = create_engine("sqlite://")
+    with engine.begin() as conn:
+        conn.execute(text("CREATE TABLE readers (id INTEGER NOT NULL PRIMARY KEY, username VARCHAR(200))"))
+    models.ensure_new_tables(engine)
+    assert "guid" in {column["name"] for column in inspect(engine).get_columns("readers")}
+
+
 def make_service(tmp_path, db, source):
     return EpubInplaceService(db, RevisionStore(tmp_path / "logs", tmp_path / "backups", keep=3), FakeCalibre(source))
 
@@ -132,22 +140,31 @@ def test_bottle_write_creates_social_and_cache(db, tmp_path):
     assert log["status"] == STATUS_SUCCEEDED, log.get("error")
     assert log["op"] == "bottle-write"
     social = social_of(source)
-    assert len(social["bottles"]) == 2
-    assert all(item["id"].startswith("bt-") for item in social["bottles"])
+    assert len(social["bottles"]) == 1
+    bottle = social["bottles"][0]
+    assert bottle["id"].startswith("bt-")
+    assert bottle["message"] == "把书送给下一位"
+    guid = db.query(Reader).filter(Reader.id == 1).one().guid
+    assert len(guid) == 64
+    assert bottle["writerKey"] == bottle_writer_key(BOOK_ID, guid)
+    assert guid not in json.dumps(social, ensure_ascii=False)
     assert social["profiles"][0]["nickname"] == "阿澈"
     assert zipfile.ZipFile(source).read("OEBPS/Text/ch1.xhtml") == chapter_before
 
     cached = cache_of(db)
-    assert cached["version"] == 1 and len(cached["items"]) == 2
+    assert cached["version"] == 1 and len(cached["items"]) == 1
     assert cached["file"]["size"] > 0
     listing = service.bottles(BOOK_ID, source)
     assert listing["cached"] is True
-    assert listing["total"] == 2
+    assert listing["total"] == 1
     assert listing["items"][0]["nickname"] == "阿澈"
 
     second = service.submit_bottle_write(BOOK_ID, {"add": [entry("第三次留言", "南京")]}, operator_id=1, source_path=source)
     assert wait(service, second["revisionId"])["status"] == STATUS_SUCCEEDED
-    assert len(social_of(source)["bottles"]) == 3
+    replaced = social_of(source)["bottles"]
+    assert len(replaced) == 1
+    assert replaced[0]["message"] == "第三次留言"
+    assert replaced[0]["writerKey"] == bottle["writerKey"]
 
 
 def test_bottle_write_keeps_existing_annotations(db, tmp_path):
@@ -178,6 +195,60 @@ def test_bottle_write_keeps_existing_annotations(db, tmp_path):
     assert extension["stats"]["bottles"] == 1
     assert extension["variant"]["id"].startswith("share-")
     assert social_before["annotations"][0]["id"] == social["annotations"][0]["id"]
+
+    second = service.submit_bottle_write(
+        BOOK_ID,
+        {"add": [entry("替换后的留言")]},
+        operator_id=1,
+        source_path=source,
+    )
+    assert wait(service, second["revisionId"])["status"] == STATUS_SUCCEEDED
+    rewritten = social_of(source)
+    assert [item["noteId"] for item in rewritten["annotations"]] == ["note-1"]
+    assert len(rewritten["bottles"]) == 1
+    assert rewritten["bottles"][0]["message"] == "替换后的留言"
+
+
+def test_bottle_write_backfills_missing_reader_guid(db, tmp_path):
+    reader = db.query(Reader).filter(Reader.id == 1).one()
+    reader.guid = ""
+    db.commit()
+    source = tmp_path / "book.epub"
+    make_epub(source)
+    service = make_service(tmp_path, db, source)
+    task = service.submit_bottle_write(BOOK_ID, {"add": [entry()]}, operator_id=1, source_path=source)
+    assert wait(service, task["revisionId"])["status"] == STATUS_SUCCEEDED
+    db.expire_all()
+    guid = db.query(Reader).filter(Reader.id == 1).one().guid
+    assert len(guid) == 64
+    assert social_of(source)["bottles"][0]["writerKey"] == bottle_writer_key(BOOK_ID, guid)
+
+
+def test_bottle_write_replaces_same_writer_and_keeps_other_writers(db, tmp_path):
+    db.add(Reader(id=2, name="小北", avatar=""))
+    db.commit()
+    source = tmp_path / "book.epub"
+    make_epub(source)
+    service = make_service(tmp_path, db, source)
+    first = service.submit_bottle_write(BOOK_ID, {"add": [entry("阿澈的瓶")]}, operator_id=1, source_path=source)
+    assert wait(service, first["revisionId"])["status"] == STATUS_SUCCEEDED
+    second = service.submit_bottle_write(BOOK_ID, {"add": [entry("小北的瓶", "成都")]}, operator_id=2, source_path=source)
+    assert wait(service, second["revisionId"])["status"] == STATUS_SUCCEEDED
+    third = service.submit_bottle_write(BOOK_ID, {"add": [entry("阿澈新瓶", "杭州")]}, operator_id=1, source_path=source)
+    assert wait(service, third["revisionId"])["status"] == STATUS_SUCCEEDED
+
+    bottles = social_of(source)["bottles"]
+    assert [item["message"] for item in bottles] == ["阿澈新瓶", "小北的瓶"]
+    guids = {
+        row.id: row.guid
+        for row in db.query(Reader).filter(Reader.id.in_([1, 2])).all()
+    }
+    assert len(guids[1]) == 64 and len(guids[2]) == 64
+    assert guids[1] != guids[2]
+    assert [item["writerKey"] for item in bottles] == [
+        bottle_writer_key(BOOK_ID, guids[1]),
+        bottle_writer_key(BOOK_ID, guids[2]),
+    ]
 
 
 def test_bottle_write_without_address(db, tmp_path):
@@ -246,12 +317,14 @@ def test_bottle_batch_reports_dropped_entries(db, tmp_path):
         operator_id=1,
         source_path=source,
     )
-    assert task["entries"] == 100
+    assert task["entries"] == 1
     assert task["dropped"] == 1
     log = wait(service, task["revisionId"])
     assert log["status"] == STATUS_SUCCEEDED
     assert log["summary"]["dropped"] == 1
-    assert len(social_of(source)["bottles"]) == 100
+    bottles = social_of(source)["bottles"]
+    assert len(bottles) == 1
+    assert bottles[0]["message"] == "留言 99"
 
 
 def test_bottle_write_rejects_social_without_extension(db, tmp_path):

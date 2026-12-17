@@ -294,3 +294,20 @@ G2 门禁已通过；以下 1 项 P2、3 项 P3 登记为后续迭代，不阻�
 | G2-27 | P3 | `_refresh_bottles` 重复调用 `stat`，可缓存一次戳 |
 | G2-28 | P3 | 失败路径写日志会丢失 `stage/progress` 字段 |
 | G2-29 | P3 | 同昵称开关头像产生两个档案（`#noavatar` 派生 id），展示一致 |
+
+## 2026-12-18 漂流瓶 guid / writerKey
+
+- 范围：为 `Reader` 增加独立 `guid` 字段；漂流瓶写入时使用按书隔离的 `writerKey` 识别当前用户，同一用户重复写入替换旧瓶；无原始 `guid` 或 `reader_id` 写入 EPUB。
+- 变更文件：
+  - `webserver/models.py`：`Reader.guid` 列、`generate_guid()`、`ensure_guid()`、`save()` 懒补、启动迁移补齐 `readers.guid`。
+  - `webserver/services/async_service.py`：旧库 `readers.guid` 列补齐。
+  - `webserver/services/epub_inplace_service.py`：`bottle_writer_key(book_id, guid)`；`_reader_guid()` 懒生成并条件更新；`_bottle_entries()` 写入 `writerKey` 且同批同用户后者覆盖；`_merge_bottles()` 按 `writerKey` 替换旧瓶并清理同 writerKey 重复旧项。
+  - `webserver/epub_extension/models.py`、`parsers.py`：`Bottle.writer_key` 解析与 `social.json` 序列化。
+  - `document/design/EPUB扩展协议需求说明.md`：补充 `writerKey` 字段与替换/隐私规则。
+  - `tests/test_epub_inplace_bottles.py`：guid 迁移、懒补、同用户替换、不同用户并存、无地址/批量等用例。
+- 需求映射：`writerKey = sha256("epub-bottle|{book_id}|{guid}")[:16]`；同用户连续写入替换旧记录，不同用户及无 `writerKey` 历史瓶保留；不暴露原始 `guid`。
+- 调试日志：`[READER] guid generated`、`[EPUB_INPLACE] reader guid backfilled`、`[EPUB_INPLACE] bottle entries prepared`、`[EPUB_INPLACE] merge bottles`。
+- 验证：
+  - `python3 -m pytest tests/test_epub_inplace_bottles.py tests/test_epub_extension_builder.py tests/test_epub_acceptance.py -q` → 48 passed。
+  - `tests/test_epub_variant_service.py` 仅既有 `calibre_db` 用例失败；`tests/test_auth_login_permission.py` 4 个既有基线失败，均与本次改动无关。
+- 已知偏离：未做 `_bottle_items` 下发 `writerKey`（前端展示不需要）；旧瓶无 `writerKey` 视为来源未知保留，不做迁移猜测。

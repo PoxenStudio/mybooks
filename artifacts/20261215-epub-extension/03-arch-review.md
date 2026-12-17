@@ -793,3 +793,25 @@ python3 -m pytest tests/test_epub_inplace_annotations.py tests/test_epub_inplace
 - 结论：通过，G2 门禁关闭。剩余 G2-26～G2-29 为非阻塞，登记到 04 的「已知问题」由后续迭代处理。
 - 下一阶段：测试专家按 05-test-plan.md 执行验收（重点：真实 HTTP 契约、并发写回与提取、回滚失败重试、渲染态 UI），出 06-test-report 后交领域专家 G3。
 - 本轮只读代码与测试，仅修改技术方案文档（v0.7 同步），未改业务代码、未执行 git 操作。
+
+## 2026-12-18 漂流瓶 guid / writerKey 实现 review
+
+- 输入：`04-impl.md` 2026-12-18 段、实际代码与测试、`EPUB扩展协议需求说明.md` §8.4。
+- 结论：通过（G2），无阻塞项；以下为非阻塞改进项。
+
+### 核对结果
+
+- 数据模型：`Reader.guid` 独立列与迁移到位（`webserver/models.py:99`、`models.py:157-169`、`models.py:1662`、`async_service.py:251-255`），未放入 `extra`，不会随历史记录裁剪或接口下发泄露。
+- 标识生成：`bottle_writer_key` 使用 `sha256("epub-bottle|{book_id}|{guid}")[:16]`（`epub_inplace_service.py:74-75`）；写入时从 `operator_id` 懒补 `guid`（`epub_inplace_service.py:1024-1061`），原始 `guid` 不进入 EPUB。
+- 替换逻辑：`_bottle_entries` 同批同用户后者覆盖（`epub_inplace_service.py:743-769`），`_merge_bottles` 按 `writerKey` 替换并清理重复旧项（`epub_inplace_service.py:920-957`）；不同 `writerKey` 与无 `writerKey` 历史瓶保留。
+- 解析/序列化：`Bottle.writer_key` 已贯通解析与 `social.json` 输出（`webserver/epub_extension/models.py:143-160`、`parsers.py:268-278`），新文件路径与已有 extension 重写路径均有测试覆盖。
+- 验证：相关 48 项通过；实现说明与测试一致，未发现过度设计、隐私回归或规范违背。
+
+### 非阻塞改进项
+
+1. [P3][其他] `_reader_guid` 回填后重新查询同一 session 对象，若未来 session 配置 `expire_on_commit=False`，可能读到旧 `guid`；建议使用 `db.refresh(reader)` 或 `populate_existing()`（`epub_inplace_service.py:1042-1049`）。当前生产 `expire_on_commit` 为默认 `True`，不影响现有行为。
+2. [P3][完整性] 用户更换昵称后旧瓶被替换，但 `social.json` 的旧 profile 未按引用清理，多次换名会累积无引用档案；建议在 `_rewrite_bottles` 合并后按 `annotations + bottles + reviews` 引用集合裁剪（`epub_inplace_service.py:400-403`）。
+3. [P3][交互一致] 前端 `EpubBottleDialog` 仍支持一次添加多条待写入，提交后同一用户仅保留最后一条；建议后续限制单用户只保留一条待写入或在界面提示，避免“添加多条只保存最后一条”的预期偏差（`app/src/components/EpubBottleDialog.vue`）。
+4. [P3][文档一致] 协议文档 §15 仍存在“地址必填”与 §8.4 可选地址口径不一致的旧条目（`EPUB扩展协议需求说明.md:1021`、`:1070`），需后续同步。
+
+- 下一步：可进入测试专家阶段或由用户决定是否处理上述非阻塞项；本轮未改业务代码、未执行 git 操作。

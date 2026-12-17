@@ -96,6 +96,7 @@ class Reader(Base, SQLAlchemyMixin):
     username = Column(String(200))
     password = Column(String(200), default="")
     salt = Column(String(200))
+    guid = Column(String(64), default=lambda: secrets.token_hex(32), nullable=False, server_default="")
     name = Column(String(100))
     email = Column(String(200))
     avatar = Column(String(200))
@@ -149,8 +150,19 @@ class Reader(Base, SQLAlchemyMixin):
                     new_length = int(len(v) * shrink)
                     self.extra[k] = v[:new_length]
 
+    @staticmethod
+    def generate_guid() -> str:
+        return secrets.token_hex(32)
+
+    def ensure_guid(self) -> str:
+        if not str(self.guid or "").strip():
+            self.guid = self.generate_guid()
+            logging.info("[READER] guid generated reader_id=%s", self.id)
+        return self.guid
+
     def save(self):
         self.shrink_column_extra()
+        self.ensure_guid()
         result = super().save()
         from webserver.services.reader_cache import ReaderStatsCache
         ReaderStatsCache().set_allow_statistic(self.id, self.allow_statistic)
@@ -1647,6 +1659,7 @@ def _ensure_reader_auth_columns(engine):
         "reset_expires_at": "DATETIME",
         "reset_used_at": "DATETIME",
         "reset_requested_at": "DATETIME",
+        "guid": "VARCHAR(64) NOT NULL DEFAULT ''",
     }
     try:
         inspector = inspect(engine)

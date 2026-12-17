@@ -7,6 +7,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from sqlalchemy import or_
+
 from webserver import loader
 from webserver.epub_extension.builder import EpubExtensionBuilder
 from webserver.epub_extension.epub import EpubArchive
@@ -67,6 +69,10 @@ def profile_id_for_reader(reader_id: int) -> str:
 def profile_id_for_name(nickname: str) -> str:
     digest = hashlib.sha1(f"name:{nickname}".encode()).hexdigest()[:10]
     return f"p-{digest}"
+
+
+def bottle_writer_key(book_id: int, guid: str) -> str:
+    return hashlib.sha256(f"epub-bottle|{int(book_id)}|{guid}".encode("utf-8")).hexdigest()[:16]
 
 
 def avatar_basename(value: str) -> str:
@@ -689,6 +695,14 @@ class EpubInplaceService(EpubRevisionService):
             raw_items = raw_items[:MAX_BOTTLE_BATCH]
         now = datetime.now().astimezone().isoformat(timespec="seconds")
         default_nickname = self._reader_nickname(operator_id)
+        writer_guid = self._reader_guid(operator_id)
+        writer_key = bottle_writer_key(book_id, writer_guid) if writer_guid else ""
+        if not writer_key:
+            logger.warning(
+                "[EPUB_INPLACE] bottle writer key unavailable book_id=%s operator_id=%s",
+                book_id,
+                operator_id,
+            )
         entries: list[dict] = []
         profiles: dict[str, dict] = {}
         avatar_ref = ""
@@ -729,9 +743,33 @@ class EpubInplaceService(EpubRevisionService):
             }
             if address:
                 entry["address"] = address
+            if writer_key:
+                entry["writerKey"] = writer_key
+                replaced_index = next(
+                    (
+                        index
+                        for index, item in enumerate(entries)
+                        if item.get("writerKey") == writer_key
+                    ),
+                    None,
+                )
+                if replaced_index is not None:
+                    entries[replaced_index] = entry
+                    continue
             entries.append(entry)
+        used_profiles = {str(entry.get("author") or "") for entry in entries}
+        final_profiles = [profile for profile in profiles.values() if profile["id"] in used_profiles]
+        logger.info(
+            "[EPUB_INPLACE] bottle entries prepared book_id=%s operator_id=%s writer_key=%s raw=%s entries=%s dropped=%s",
+            book_id,
+            operator_id,
+            writer_key,
+            len(raw_items),
+            len(entries),
+            dropped,
+        )
         avatar = (avatar_ref, avatar_bytes) if avatar_bytes else None
-        return entries, list(profiles.values()), avatar, dropped
+        return entries, final_profiles, avatar, dropped
 
     def _read_social(self, source: Path, book_id: int = 0) -> dict[str, Any]:
         result: dict[str, Any] = {"social": {}, "avatars": {}, "extension": {}, "bookId": int(book_id)}
@@ -880,14 +918,43 @@ class EpubInplaceService(EpubRevisionService):
         return list(merged.values())
 
     def _merge_bottles(self, social: dict, entries: list[dict]) -> list[dict]:
-        merged: dict[str, dict] = {str(item.get("id")): dict(item) for item in self._dict_list(social.get("bottles")) if item.get("id")}
-        order = [str(item.get("id")) for item in self._dict_list(social.get("bottles")) if item.get("id")]
+        result = [dict(item) for item in self._dict_list(social.get("bottles")) if item.get("id")]
+        replaced = 0
         for entry in entries:
             item = {key: value for key, value in entry.items() if key != "addressConsent"}
-            if entry["id"] not in merged:
-                order.append(entry["id"])
-            merged[entry["id"]] = item
-        return [merged[item_id] for item_id in order]
+            writer_key = str(item.get("writerKey") or "")
+            matching = [
+                index
+                for index, old in enumerate(result)
+                if writer_key and str(old.get("writerKey") or "") == writer_key
+            ]
+            if matching:
+                result[matching[0]] = item
+                for index in reversed(matching[1:]):
+                    result.pop(index)
+                replaced += 1
+                continue
+            id_index = next(
+                (
+                    index
+                    for index, old in enumerate(result)
+                    if str(old.get("id") or "") == str(item.get("id") or "")
+                ),
+                None,
+            )
+            if id_index is not None:
+                result[id_index] = item
+                replaced += 1
+            else:
+                result.append(item)
+        logger.info(
+            "[EPUB_INPLACE] merge bottles entries=%s replaced=%s appended=%s total=%s",
+            len(entries),
+            replaced,
+            len(entries) - replaced,
+            len(result),
+        )
+        return result
 
     def _updated_extension(self, existing: dict, variant_id: str, social: dict) -> bytes:
         extension = dict(existing.get("extension") or {})
@@ -953,6 +1020,45 @@ class EpubInplaceService(EpubRevisionService):
             return "管理员"
         reader = self.db.query(Reader).filter(Reader.id == int(reader_id)).one_or_none()
         return self._reader_name(reader) or "管理员"
+
+    def _reader_guid(self, reader_id: int) -> str:
+        if not reader_id:
+            return ""
+        reader = self.db.query(Reader).filter(Reader.id == int(reader_id)).one_or_none()
+        if reader is None:
+            logger.warning("[EPUB_INPLACE] reader not found for bottle guid reader_id=%s", reader_id)
+            return ""
+        guid = str(getattr(reader, "guid", "") or "").strip()
+        if guid:
+            return guid
+        candidate = Reader.generate_guid()
+        try:
+            updated = (
+                self.db.query(Reader)
+                .filter(
+                    Reader.id == int(reader_id),
+                    or_(Reader.guid.is_(None), Reader.guid == ""),
+                )
+                .update({Reader.guid: candidate}, synchronize_session=False)
+            )
+            self.db.commit()
+            reader = self.db.query(Reader).filter(Reader.id == int(reader_id)).one_or_none()
+            guid = str(getattr(reader, "guid", "") or "").strip()
+            logger.info(
+                "[EPUB_INPLACE] reader guid backfilled reader_id=%s updated=%s has_guid=%s",
+                reader_id,
+                updated,
+                bool(guid),
+            )
+            return guid
+        except Exception:
+            logger.warning(
+                "[EPUB_INPLACE] reader guid backfill failed reader_id=%s",
+                reader_id,
+                exc_info=True,
+            )
+            self.db.rollback()
+            return ""
 
     @staticmethod
     def _reader_name(reader) -> str:

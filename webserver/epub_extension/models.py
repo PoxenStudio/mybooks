@@ -143,6 +143,7 @@ class Bottle:
     address: str
     message: str
     created_at: str = ""
+    writer_key: str = ""
 
     def as_dict(self) -> dict[str, Any]:
         result = {
@@ -152,6 +153,8 @@ class Bottle:
         }
         if self.address:
             result["address"] = self.address
+        if self.writer_key:
+            result["writerKey"] = self.writer_key
         if self.created_at:
             result["createdAt"] = self.created_at
         return result

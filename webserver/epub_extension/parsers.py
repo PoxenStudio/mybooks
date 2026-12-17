@@ -265,12 +265,14 @@ class ParserSet:
                 continue
             created = iso_time(raw.get("createdAt") or raw.get("createTime"))
             item_id = valid_item_id(raw.get("id"), "bt-") or stable_id("bt-", author)
+            writer_key = clean_text(raw.get("writerKey"), 64).strip()
             bottle = Bottle(
                 id=item_id,
                 author_id=author,
                 address=address,
                 message=message,
                 created_at=created,
+                writer_key=writer_key,
             )
             bucket = item_id if by_id else author
             if bucket not in by_author:
