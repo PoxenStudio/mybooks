@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """backend/desktop_env 单测（安装布局解析 / manual.py 生成 / 设置预装 / 建库判定）。"""
 import os
+import socket
 import sqlite3
 import sys
 from types import SimpleNamespace
@@ -558,17 +559,78 @@ def test_pick_lan_ipv4_skips_unusable_addresses():
     ]) == "192.168.1.23"
     assert desktop_env.pick_lan_ipv4([]) == ""
     assert desktop_env.pick_lan_ipv4(["127.0.0.1", "::1"]) == ""
+    # 公网 / 运营商 CGNAT / Clash TUN(198.18/15) 都不能当 LAN 地址
+    assert desktop_env.pick_lan_ipv4(
+        ["8.8.8.8", "100.64.1.2", "198.18.0.1", "192.168.1.23"]
+    ) == "192.168.1.23"
+    # VPN/TUN/虚拟网卡即使带私网地址也要跳过
+    assert desktop_env.pick_lan_ipv4([
+        ("10.8.0.2", "WireGuard Tunnel"),
+        ("198.18.0.1", "Mihomo"),
+        ("192.168.5.185", "WLAN"),
+    ]) == "192.168.5.185"
+    assert desktop_env.pick_lan_ipv4([
+        ("192.168.137.1", "vEthernet (WSL)"),
+        ("192.168.56.1", "VirtualBox Host-Only Network"),
+        ("192.168.5.185", "WLAN", False),
+    ]) == ""
+
+
+def test_detect_lan_ipv4_avoids_virtual_default_route(monkeypatch):
+    # 默认路由走 VPN/TUN：route_ip 不在物理网卡列表里，应改选物理网卡地址
+    monkeypatch.setattr(desktop_env, "_default_route_ipv4", lambda: "10.8.0.2")
+    monkeypatch.setattr(
+        desktop_env, "_psutil_lan_interfaces",
+        lambda: [("192.168.5.185", "WLAN")],
+    )
+    assert desktop_env.detect_lan_ipv4() == "192.168.5.185"
+
+    # 默认路由就是物理网卡地址：优先采用
+    monkeypatch.setattr(desktop_env, "_default_route_ipv4", lambda: "192.168.5.55")
+    monkeypatch.setattr(
+        desktop_env, "_psutil_lan_interfaces",
+        lambda: [("192.168.5.55", "WLAN"), ("192.168.5.185", "以太网")],
+    )
+    assert desktop_env.detect_lan_ipv4() == "192.168.5.55"
+
+
+def test_detect_lan_ipv4_fallback_and_error_tolerance(monkeypatch):
+    monkeypatch.setattr(desktop_env, "_default_route_ipv4", lambda: "")
+    monkeypatch.setattr(desktop_env, "_psutil_lan_interfaces", lambda: [])
+    monkeypatch.setattr(
+        desktop_env.socket, "getaddrinfo",
+        lambda *a, **k: [
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("198.18.0.1", 0)),
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("192.168.5.185", 0)),
+        ],
+    )
+    assert desktop_env.detect_lan_ipv4() == "192.168.5.185"
+
+    # getaddrinfo 抛非 OSError（超长 hostname 的 UnicodeError）也不能拖垮启动
+    def boom(*args, **kwargs):
+        raise UnicodeError("label too long")
+
+    monkeypatch.setattr(desktop_env.socket, "getaddrinfo", boom)
+    assert desktop_env.detect_lan_ipv4() == ""
 
 
 def test_desktop_default_site_url_only_when_lan_enabled():
     ip = "192.168.1.23"
     # 只监听回环（未开局域网访问）时不下发，前端仍回退当前访问地址
     assert desktop_env.desktop_default_site_url("127.0.0.1", 8080, "http", lan_ip=ip) == ""
+    assert desktop_env.desktop_default_site_url("127.0.0.2", 8080, "http", lan_ip=ip) == ""
     assert desktop_env.desktop_default_site_url("localhost", 8080, "http", lan_ip=ip) == ""
+    assert desktop_env.desktop_default_site_url("::1", 8080, "http", lan_ip=ip) == ""
+    assert desktop_env.desktop_default_site_url("[::1]", 8080, "http", lan_ip=ip) == ""
+    assert desktop_env.desktop_default_site_url("::", 8080, "http", lan_ip=ip) == ""
     assert desktop_env.desktop_default_site_url("0.0.0.0", 8080, "http", lan_ip=ip) == "http://192.168.1.23:8080"
     assert desktop_env.desktop_default_site_url("0.0.0.0", 8443, "https", lan_ip=ip) == "https://192.168.1.23:8443"
     assert desktop_env.desktop_default_site_url("0.0.0.0", 8080, "http", lan_ip="2001:db8::1") == "http://[2001:db8::1]:8080"
     assert desktop_env.desktop_default_site_url("0.0.0.0", 8080, "http", lan_ip="") == ""
+    # 指定具体绑定地址时直接使用该地址，不替换成其他网卡的探测结果
+    assert desktop_env.desktop_default_site_url(
+        "192.168.5.55", 8080, "http", lan_ip="192.168.5.185"
+    ) == "http://192.168.5.55:8080"
 
 
 def test_desktop_default_site_url_uses_detected_address(monkeypatch):

@@ -17,7 +17,7 @@ from tornado import web
 
 from webserver import loader, utils
 from webserver.base.modules import MODULE_AUDIO, module_enabled
-from webserver.handlers.base import BaseHandler
+from webserver.handlers.base import BaseHandler, desktop_loopback_site_url
 from webserver.podcast.feed_builder import build_book_feed
 from webserver.podcast.opml_builder import build_book_opml
 from webserver.podcast.podcast_provider import PodcastProvider
@@ -69,7 +69,11 @@ class PodcastBaseHandler(BaseHandler):
         反代外网端口非 80/443 时生成的 RSS/OPML 链接会丢端口。
         """
         configured = utils.normalize_site_url(CONF.get("SITE_URL", ""))
-        return configured or self.site_url
+        if configured:
+            return configured
+        # 桌面 WebView 以 127.0.0.1 打开时，默认链接应与 OPDS/WebDAV/分享一致用局域网地址
+        desktop_default = desktop_loopback_site_url(getattr(self, "request", None))
+        return desktop_default or self.site_url
 
     def _get_site_title(self):
         """Get configured site title."""

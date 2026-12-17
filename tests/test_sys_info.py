@@ -99,7 +99,9 @@ class TestSysInfo(unittest.TestCase):
         old_env = os.environ.pop("MYBOOKS_DESKTOP_SITE_URL", None)
         try:
             with mock.patch.dict(base_module.CONF, {"SITE_URL": ""}):
-                self.handler.request = mock.Mock(host="127.0.0.1:8080")
+                self.handler.request = mock.Mock(
+                    host="127.0.0.1:8080", remote_ip="127.0.0.1"
+                )
                 # 非桌面环境不设环境变量：保持空串，前端回退当前访问地址
                 self.assertEqual("", self.handler.get_sys_info()["siteUrl"])
                 os.environ["MYBOOKS_DESKTOP_SITE_URL"] = "http://192.168.1.23:8080"
@@ -108,19 +110,33 @@ class TestSysInfo(unittest.TestCase):
                     self.handler.get_sys_info()["siteUrl"],
                 )
                 # localhost / IPv6 回环同样生效；局域网来源请求不覆盖当前 origin
-                self.handler.request = mock.Mock(host="localhost:8080")
+                self.handler.request = mock.Mock(
+                    host="localhost:8080", remote_ip="127.0.0.1"
+                )
                 self.assertEqual(
                     "http://192.168.1.23:8080",
                     self.handler.get_sys_info()["siteUrl"],
                 )
-                self.handler.request = mock.Mock(host="[::1]:8080")
+                self.handler.request = mock.Mock(
+                    host="[::1]:8080", remote_ip="::1"
+                )
                 self.assertEqual(
                     "http://192.168.1.23:8080",
                     self.handler.get_sys_info()["siteUrl"],
                 )
-                self.handler.request = mock.Mock(host="192.168.1.50:8080")
+                self.handler.request = mock.Mock(
+                    host="192.168.1.50:8080", remote_ip="192.168.1.50"
+                )
                 self.assertEqual("", self.handler.get_sys_info()["siteUrl"])
-                # 管理员明确配置 SITE_URL 时优先于桌面默认值
+                # 局域网客户端伪造 Host: 127.0.0.1 不能套出局域网地址
+                self.handler.request = mock.Mock(
+                    host="127.0.0.1:8080", remote_ip="192.168.1.50"
+                )
+                self.assertEqual("", self.handler.get_sys_info()["siteUrl"])
+                # 管理员明确配置 SITE_URL 时优先于桌面默认值（回环请求下）
+                self.handler.request = mock.Mock(
+                    host="127.0.0.1:8080", remote_ip="127.0.0.1"
+                )
                 with mock.patch.dict(
                     base_module.CONF, {"SITE_URL": "https://books.example.com/"}
                 ):

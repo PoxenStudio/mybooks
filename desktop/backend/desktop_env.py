@@ -585,65 +585,199 @@ def bind_host(host: str, install_pending: bool) -> str:
     return host
 
 
+_LAN_IPV4_NETWORKS = (
+    ipaddress.ip_network("192.168.0.0/16"),
+    ipaddress.ip_network("10.0.0.0/8"),
+    ipaddress.ip_network("172.16.0.0/12"),
+)
+# VPN/TUN/WSL/Hyper-V/VMware/代理 TUN 等虚拟网卡的常见名称片段（小写匹配）。
+_VIRTUAL_IFACE_HINTS = (
+    "vethernet", "hyper-v", "wsl", "vmware", "vmnet", "virtualbox", "vbox",
+    "docker", "wireguard", "tailscale", "zerotier", "clash", "mihomo",
+    "sing-box", "teredo", "isatap", "vpn", "hamachi", "radmin", "npcap",
+    "loopback", "bluetooth", "wi-fi direct", "wifi direct", "tunnel",
+    "virtual", "veth", "lxc", "virbr", "podman", "minikube",
+    "本地连接*", "虚拟",
+)
+_VIRTUAL_IFACE_PREFIXES = (
+    "tun", "tap", "wg", "utun", "ppp", "br-", "docker", "veth",
+)
+
+
+def _usable_lan_ipv4(ip) -> str:
+    text = str(ip or "").split("%", 1)[0].strip()
+    try:
+        addr = ipaddress.ip_address(text)
+    except ValueError:
+        return ""
+    if addr.version != 4:
+        return ""
+    if not any(addr in net for net in _LAN_IPV4_NETWORKS):
+        return ""
+    return text
+
+
+def _is_virtual_interface(name: str) -> bool:
+    lower = (name or "").strip().lower()
+    if not lower:
+        return False
+    if any(hint in lower for hint in _VIRTUAL_IFACE_HINTS):
+        return True
+    return lower.startswith(_VIRTUAL_IFACE_PREFIXES)
+
+
 def pick_lan_ipv4(candidates) -> str:
-    """从候选地址中选一个可在局域网访问的本机 IPv4（跳过回环/链路本地）。"""
-    for raw in candidates:
-        ip = (raw or "").split("%", 1)[0].strip()
-        try:
-            addr = ipaddress.ip_address(ip)
-        except ValueError:
-            continue
-        if addr.version != 4:
-            continue
-        if addr.is_loopback or addr.is_link_local or addr.is_unspecified:
-            continue
-        if addr.is_multicast or addr.is_reserved:
-            continue
-        return ip
+    """从候选地址中选一个可在局域网访问的本机 IPv4。
+
+    候选可以是 ``"ip"`` 或 ``(ip, ifname[, is_up])``：只接受 RFC1918 私网
+    地址（排除公网/CGNAT/198.18 TUN 段），跳过虚拟网卡与未启用接口。
+    """
+    for item in candidates or ():
+        if isinstance(item, (tuple, list)):
+            raw = item[0] if item else ""
+            name = item[1] if len(item) > 1 else ""
+            up = item[2] if len(item) > 2 else True
+            if not up or _is_virtual_interface(name):
+                continue
+        else:
+            raw = item
+        ip = _usable_lan_ipv4(raw)
+        if ip:
+            return ip
     return ""
 
 
-def detect_lan_ipv4() -> str:
-    """探测本机局域网 IPv4：优先默认路由出口，其次主机名解析结果。"""
-    candidates = []
+def _psutil_lan_interfaces():
+    """枚举可用的物理网卡 RFC1918 IPv4，按 192.168 > 10 > 172.16 排序。"""
+    try:
+        import psutil
+        addrs = psutil.net_if_addrs()
+        stats = psutil.net_if_stats()
+    except Exception:
+        return []
+    out = []
+    try:
+        for name, entries in addrs.items():
+            if _is_virtual_interface(name):
+                continue
+            stat = stats.get(name)
+            if stat is not None and not getattr(stat, "isup", True):
+                continue
+            for entry in entries:
+                if getattr(entry, "family", None) != socket.AF_INET:
+                    continue
+                ip = _usable_lan_ipv4(getattr(entry, "address", ""))
+                if ip:
+                    out.append((ip, name))
+    except Exception:
+        return []
+
+    def score(pair):
+        addr = ipaddress.ip_address(pair[0])
+        if addr in _LAN_IPV4_NETWORKS[0]:
+            rank = 3
+        elif addr in _LAN_IPV4_NETWORKS[1]:
+            rank = 2
+        else:
+            rank = 1
+        return (-rank, (pair[1] or "").lower(), pair[0])
+
+    return sorted(out, key=score)
+
+
+def _default_route_ipv4() -> str:
     try:
         probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         try:
             # UDP connect 不会真的发包，只让系统选出默认路由出口地址。
             probe.connect(("192.0.2.1", 9))
-            candidates.append(probe.getsockname()[0])
+            return _usable_lan_ipv4(probe.getsockname()[0])
         finally:
             probe.close()
-    except OSError:
-        pass
+    except Exception:
+        return ""
+
+
+def _hostname_lan_ipv4() -> str:
     try:
-        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
-            candidates.append(info[4][0])
-    except OSError:
-        pass
-    return pick_lan_ipv4(candidates)
+        infos = socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)
+    except Exception:
+        return ""
+    for info in infos:
+        try:
+            ip = _usable_lan_ipv4(info[4][0])
+        except Exception:
+            continue
+        if ip:
+            return ip
+    return ""
+
+
+def detect_lan_ipv4() -> str:
+    """探测本机局域网 IPv4（RFC1918，排除 VPN/TUN/WSL/Hyper-V 等虚拟网卡）。
+
+    优先默认路由出口，但要求它属于可用物理接口；若默认路由在虚拟网卡
+    （Clash/代理/VPN 全隧道）上，则改选物理网卡上的私网地址。任何探测
+    异常都降级为空串，不能阻断桌面后端启动。
+    """
+    try:
+        route_ip = _default_route_ipv4()
+        interfaces = _psutil_lan_interfaces()
+        if route_ip:
+            if not interfaces or any(ip == route_ip for ip, _ in interfaces):
+                return route_ip
+        if interfaces:
+            return interfaces[0][0]
+        return _hostname_lan_ipv4()
+    except Exception:
+        return ""
+
+
+def _is_loopback_bind_host(host: str) -> bool:
+    raw = (host or "").strip()
+    if not raw:
+        return True
+    if raw.startswith("[") and raw.endswith("]"):
+        raw = raw[1:-1]
+    if raw.lower() == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(raw).is_loopback
+    except ValueError:
+        return False
 
 
 def desktop_default_site_url(host: str, port: int, scheme: str = "http",
                              lan_ip: str = None) -> str:
     """桌面端默认对外/局域网地址（用于 OPDS/WebDAV 说明页与分享链接）。
 
-    仅在确实监听非回环地址（开启局域网访问）且探测到局域网 IP 时返回
-    ``scheme://<lan-ip>:<port>``；否则返回空串，由前端回退当前访问地址。
+    仅在确实监听非回环地址（开启局域网访问）时返回
+    ``scheme://<host或lan-ip>:<port>``；具体绑定地址直接采用该地址，
+    通配符绑定才探测局域网 IP；否则返回空串，由前端回退当前访问地址。
     桌面 WebView 用 ``http://127.0.0.1:<port>`` 打开时，用户复制出来的
     默认地址应是手机/平板能访问的局域网地址而不是回环地址。
     """
     bind = (host or "").strip()
-    if not bind or bind in LOOPBACK_HOSTS:
+    if not bind or _is_loopback_bind_host(bind):
         return ""
-    ip = detect_lan_ipv4() if lan_ip is None else (lan_ip or "").strip()
-    if not ip:
-        return ""
-    if ":" in ip and not ip.startswith("["):
-        ip = "[%s]" % ip
     proto = (scheme or "http").strip().lower()
     if proto not in ("http", "https"):
         proto = "http"
+    raw_bind = bind[1:-1] if bind.startswith("[") and bind.endswith("]") else bind
+    if raw_bind == "::":
+        # Tornado 对 AF_INET6 监听启用 IPV6_V6ONLY，探测到的 IPv4 地址不可达
+        return ""
+    if raw_bind != "0.0.0.0":
+        try:
+            ip = str(ipaddress.ip_address(raw_bind))
+        except ValueError:
+            return ""
+    else:
+        ip = detect_lan_ipv4() if lan_ip is None else (lan_ip or "").strip()
+        if not ip:
+            return ""
+    if ":" in ip and not ip.startswith("["):
+        ip = "[%s]" % ip
     return "%s://%s:%d" % (proto, ip, int(port))
 
 

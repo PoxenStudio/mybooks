@@ -9,7 +9,9 @@ Tests cover:
 """
 
 import datetime
+import os
 import unittest
+from unittest import mock
 import xml.etree.ElementTree as ET
 
 from webserver.handlers.podcast import CONF, PodcastBaseHandler
@@ -379,6 +381,26 @@ class TestGetFullSiteUrl(unittest.TestCase):
             self._make_handler()._get_full_site_url(),
             "https://books.example.com:40443",
         )
+
+    def test_desktop_loopback_uses_lan_default_site_url(self):
+        CONF["SITE_URL"] = ""
+        handler = self._make_handler()
+        handler.request = mock.Mock(
+            host="127.0.0.1:8080", remote_ip="127.0.0.1"
+        )
+        with mock.patch.dict(
+            os.environ, {"MYBOOKS_DESKTOP_SITE_URL": "http://192.168.1.23:8080"}
+        ):
+            self.assertEqual(
+                handler._get_full_site_url(), "http://192.168.1.23:8080"
+            )
+            # 局域网客户端伪造 Host: 127.0.0.1 不能触发桌面默认值
+            handler.request = mock.Mock(
+                host="127.0.0.1:8080", remote_ip="192.168.1.50"
+            )
+            self.assertEqual(
+                handler._get_full_site_url(), "https://books.example.com:40443"
+            )
 
 
 class TestPodcastBackLink(unittest.TestCase):

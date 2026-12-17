@@ -7,6 +7,7 @@ import base64
 import datetime
 import hashlib
 import hmac
+import ipaddress
 import logging
 import os
 import random
@@ -133,7 +134,17 @@ def _podcast_token_path(path):
     return bool(_PODCAST_TOKEN_RE.match(seg))
 
 
-_DESKTOP_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+_DESKTOP_LOOPBACK_HOSTS = frozenset({"localhost"})
+
+
+def _is_loopback_ip(value):
+    try:
+        addr = ipaddress.ip_address((value or "").split("%", 1)[0].strip())
+    except ValueError:
+        return False
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
+        addr = addr.ipv4_mapped
+    return addr.is_loopback
 
 
 def _host_header_is_loopback(host):
@@ -147,7 +158,26 @@ def _host_header_is_loopback(host):
         name = value.split(":", 1)[0]
     else:
         name = value
-    return name.lower() in _DESKTOP_LOOPBACK_HOSTS
+    return name.lower() in _DESKTOP_LOOPBACK_HOSTS or _is_loopback_ip(name)
+
+
+def desktop_loopback_site_url(request):
+    """桌面端本机回环 WebView 请求的默认站点地址（局域网 IP）；否则空串。
+
+    必须同时是 Host 回环 + 对端地址回环：只看 Host 可被局域网客户端伪造
+    （Host: 127.0.0.1）套出局域网 IP，也会误伤本机反代转发的公网请求。
+    """
+    if request is None:
+        return ""
+    desktop_default = utils.normalize_site_url(
+        os.environ.get("MYBOOKS_DESKTOP_SITE_URL", ""))
+    if not desktop_default:
+        return ""
+    if not _host_header_is_loopback(getattr(request, "host", "")):
+        return ""
+    if not _is_loopback_ip(getattr(request, "remote_ip", "")):
+        return ""
+    return desktop_default
 
 
 # 分享链接允许匿名访问的书籍内容入口：命中时再按 book_id 校验分享授权（见
@@ -2093,11 +2123,7 @@ class BaseHandler(web.RequestHandler):
             socials = []
         site_url = utils.normalize_site_url(CONF.get("SITE_URL", ""))
         if not site_url:
-            desktop_default = utils.normalize_site_url(
-                os.environ.get("MYBOOKS_DESKTOP_SITE_URL", ""))
-            if desktop_default and _host_header_is_loopback(
-                    getattr(getattr(self, "request", None), "host", "")):
-                site_url = desktop_default
+            site_url = desktop_loopback_site_url(getattr(self, "request", None))
         info = dict(stats, users=count_all_users, version=VERSION, active=count_hot_users, performanceMode=perf.CONF.get("PERFORMANCE_MODE", "normal"), lite={"homeCollapse": perf.lite_on("LITE_HOME_COLLAPSE")})
         info.update(
             {
