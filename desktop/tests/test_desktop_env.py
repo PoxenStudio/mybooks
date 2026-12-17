@@ -540,8 +540,8 @@ def test_read_auto_settings_and_detect_installed(tmp_path):
     assert desktop_env.detect_installed(str(tmp_path)) is False
 
 
-def test_migrate_auto_check_default_once(tmp_path):
-    """旧版强制写入 auto.py 的 False 一次性迁移为默认开启，之后 opt-out 保留。"""
+def test_migrate_desktop_defaults_once(tmp_path):
+    """旧版落盘的 False 一次性强制迁移为开启，之后 opt-out 保留。"""
     settings_dir = tmp_path / "settings"
     data_dir = tmp_path / "data"
     settings_dir.mkdir()
@@ -558,44 +558,48 @@ def test_migrate_auto_check_default_once(tmp_path):
         "    settings['site_language'] = 'zh'\n",
         encoding="utf-8",
     )
-    assert desktop_env.migrate_auto_check_default(str(settings_dir), str(data_dir)) is True
+    assert desktop_env.migrate_desktop_defaults(str(settings_dir), str(data_dir)) is True
     saved = desktop_env.read_auto_settings(str(settings_dir))
     assert saved["AUTO_CHECKING_NEW_VERSION"] is True
-    # 工具商店旧值可能是用户主动关闭，迁移不能擅自改回开启
-    assert saved["ENABLE_TOOLBOX_STORE"] is False
+    assert saved["ENABLE_TOOLBOX_STORE"] is True
     assert saved["installed"] is True
     assert saved["site_title"] == "demo"
     assert saved["site_language"] == "zh"
     text = auto.read_text(encoding="utf-8")
     assert "MyBooks 迁移工具追加" in text
-    assert (data_dir / desktop_env.AUTO_CHECK_DEFAULT_MARKER).is_file()
+    assert (data_dir / desktop_env.DESKTOP_DEFAULTS_MARKER).is_file()
 
     # 之后用户在设置页关闭：写回 auto.py 的 False 不再被翻回 True
     auto.write_text(
-        "settings = {'AUTO_CHECKING_NEW_VERSION': False}\n", encoding="utf-8"
+        "settings = {"
+        "'AUTO_CHECKING_NEW_VERSION': False, "
+        "'ENABLE_TOOLBOX_STORE': False}\n",
+        encoding="utf-8",
     )
-    assert desktop_env.migrate_auto_check_default(str(settings_dir), str(data_dir)) is False
-    assert desktop_env.read_auto_settings(str(settings_dir))["AUTO_CHECKING_NEW_VERSION"] is False
+    assert desktop_env.migrate_desktop_defaults(str(settings_dir), str(data_dir)) is False
+    again = desktop_env.read_auto_settings(str(settings_dir))
+    assert again["AUTO_CHECKING_NEW_VERSION"] is False
+    assert again["ENABLE_TOOLBOX_STORE"] is False
 
 
-def test_migrate_auto_check_default_skips_corrupt_auto_without_marker(tmp_path):
+def test_migrate_desktop_defaults_skips_corrupt_auto_without_marker(tmp_path):
     settings_dir = tmp_path / "settings"
     data_dir = tmp_path / "data"
     settings_dir.mkdir()
     auto = settings_dir / "auto.py"
     auto.write_text("settings = {'AUTO_CHECKING_NEW_VERSION': False\n", encoding="utf-8")
     # auto.py 损坏时不写 marker，也不抛异常；修复后下次启动仍能迁移
-    assert desktop_env.migrate_auto_check_default(str(settings_dir), str(data_dir)) is False
-    assert not (data_dir / desktop_env.AUTO_CHECK_DEFAULT_MARKER).exists()
+    assert desktop_env.migrate_desktop_defaults(str(settings_dir), str(data_dir)) is False
+    assert not (data_dir / desktop_env.DESKTOP_DEFAULTS_MARKER).exists()
     auto.write_text(
         "settings = {\n    'AUTO_CHECKING_NEW_VERSION': False,\n}\n",
         encoding="utf-8",
     )
-    assert desktop_env.migrate_auto_check_default(str(settings_dir), str(data_dir)) is True
+    assert desktop_env.migrate_desktop_defaults(str(settings_dir), str(data_dir)) is True
     assert desktop_env.read_auto_settings(str(settings_dir))["AUTO_CHECKING_NEW_VERSION"] is True
 
 
-def test_migrate_auto_check_default_preserves_comment_and_handles_duplicates(tmp_path):
+def test_migrate_desktop_defaults_preserves_comment_and_handles_duplicates(tmp_path):
     settings_dir = tmp_path / "settings"
     data_dir = tmp_path / "data"
     settings_dir.mkdir()
@@ -608,7 +612,7 @@ def test_migrate_auto_check_default_preserves_comment_and_handles_duplicates(tmp
         "}\n",
         encoding="utf-8",
     )
-    assert desktop_env.migrate_auto_check_default(str(settings_dir), str(data_dir)) is True
+    assert desktop_env.migrate_desktop_defaults(str(settings_dir), str(data_dir)) is True
     text = auto.read_text(encoding="utf-8")
     assert "# old default was 'AUTO_CHECKING_NEW_VERSION': False," in text
     assert desktop_env.read_auto_settings(str(settings_dir))["AUTO_CHECKING_NEW_VERSION"] is True

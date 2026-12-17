@@ -492,10 +492,10 @@ def read_auto_settings(settings_dir: str) -> dict:
         return {}
 
 
-AUTO_CHECK_DEFAULT_MARKER = ".desktop-auto-check-default"
-_AUTO_CHECK_FALSE_RE = re.compile(
-    r"(?m)^([ \t]*(['\"])AUTO_CHECKING_NEW_VERSION\2[ \t]*:[ \t]*)"
-    r"False([ \t]*,?[ \t]*\r?)$"
+DESKTOP_DEFAULTS_MARKER = ".desktop-defaults-migrated"
+DESKTOP_MIGRATE_ENABLED_KEYS = (
+    "AUTO_CHECKING_NEW_VERSION",
+    "ENABLE_TOOLBOX_STORE",
 )
 
 
@@ -514,20 +514,28 @@ def _write_text_atomic(path: str, content: str) -> None:
             pass
 
 
-def _replace_auto_check_false(settings_dir: str) -> bool:
-    """只改 auto.py 中 AUTO_CHECKING_NEW_VERSION 的字面量，保留注释/guard。"""
+def _replace_auto_false_keys(settings_dir: str, keys) -> bool:
+    """把 auto.py 中指定键的 False 字面量改为 True，保留注释/迁移 guard。"""
     path = os.path.join(settings_dir, "auto.py")
     with open(path, "r", encoding="utf-8", errors="replace", newline="") as f:
         source = f.read()
-    new_source, count = _AUTO_CHECK_FALSE_RE.subn(
-        lambda m: m.group(1) + "True" + m.group(3), source
-    )
-    if not count:
+    new_source = source
+    for key in keys:
+        pattern = re.compile(
+            r"(?m)^([ \t]*(['\"])%s\2[ \t]*:[ \t]*)False([ \t]*,?[ \t]*\r?)$"
+            % re.escape(key)
+        )
+        new_source, count = pattern.subn(
+            lambda m: m.group(1) + "True" + m.group(3), new_source
+        )
+        if not count:
+            return False
+    if new_source == source:
         return False
     _write_text_atomic(path, new_source)
     try:
-        if _read_auto_settings_strict(settings_dir).get(
-                "AUTO_CHECKING_NEW_VERSION") is True:
+        saved = _read_auto_settings_strict(settings_dir)
+        if all(saved.get(key) is True for key in keys):
             return True
     except Exception:
         pass
@@ -536,33 +544,34 @@ def _replace_auto_check_false(settings_dir: str) -> bool:
     return False
 
 
-def migrate_auto_check_default(settings_dir: str, data_dir: str) -> bool:
-    """旧版桌面端强制关闭自动检查更新，且可能被整份 dump 进 auto.py。
-
-    旧版设置页即使打开也无法持久化（manual.py 每次写回 False），所以迁移前
-    auto.py 里的 False 都是旧桌面默认值，不是用户主动关闭。首次运行新版本
-    时一次性改为 True 并落盘标记；之后用户在设置页关闭会持久保留。
+def migrate_desktop_defaults(settings_dir: str, data_dir: str) -> bool:
+    """把旧版落盘的 AUTO_CHECKING_NEW_VERSION / ENABLE_TOOLBOX_STORE
+    强制迁移为开启（一次性），之后用户在设置页的关闭选择仍持久保留。
     """
-    marker = os.path.join(data_dir, AUTO_CHECK_DEFAULT_MARKER)
+    marker = os.path.join(data_dir, DESKTOP_DEFAULTS_MARKER)
     if os.path.exists(marker):
         return False
     path = os.path.join(settings_dir, "auto.py")
     try:
         if os.path.isfile(path):
             saved = _read_auto_settings_strict(settings_dir)
-            if saved.get("AUTO_CHECKING_NEW_VERSION") is False:
-                if not _replace_auto_check_false(settings_dir):
-                    logging.warning(
-                        "[desktop] auto.py 无法就地修改 AUTO_CHECKING_NEW_VERSION 字面量，"
-                        "按用户配置保留")
+            targets = [
+                key for key in DESKTOP_MIGRATE_ENABLED_KEYS
+                if saved.get(key) is False
+            ]
+            if targets and not _replace_auto_false_keys(settings_dir, targets):
+                logging.warning(
+                    "[desktop] auto.py 无法就地修改 %s，按原配置保留",
+                    ",".join(targets),
+                )
         os.makedirs(data_dir, exist_ok=True)
         with open(marker, "w", encoding="utf-8", newline="\n") as f:
             f.write("1\n")
     except OSError:
-        logging.warning("[desktop] 迁移自动检查更新默认值失败", exc_info=True)
+        logging.warning("[desktop] 迁移桌面默认开启项失败", exc_info=True)
         return False
     except Exception:
-        logging.exception("[desktop] 迁移自动检查更新默认值失败")
+        logging.exception("[desktop] 迁移桌面默认开启项失败")
         return False
     return True
 
