@@ -41,10 +41,12 @@
         <template v-else-if="result">
             <div class="body-2 mb-2">{{ resultText }}</div>
             <div class="caption text--secondary mb-3">{{ $t("book.epubMergeDownloadHint") }}</div>
-            <v-btn color="primary" depressed :href="result.downloadUrl" target="_blank" rel="noopener">
-                <v-icon left>mdi-download</v-icon>
-                {{ $t("book.epubMergeDownload") }}
-            </v-btn>
+            <div class="d-flex justify-center">
+                <v-btn color="primary" depressed :href="downloadUrl" target="_blank" rel="noopener">
+                    <v-icon left>mdi-download</v-icon>
+                    {{ $t("book.epubMergeDownload") }}
+                </v-btn>
+            </div>
         </template>
 
         <template v-else>
@@ -154,6 +156,12 @@ export default {
         stageText() {
             const key = STAGE_KEYS[this.stage] || "epubStage_merge";
             return this.$t("book." + key);
+        },
+        downloadUrl() {
+            if (!this.result) return "";
+            const base = this.result.downloadUrl || `/api/book/${this.bookId}.epub?variant=current`;
+            const sep = base.includes("?") ? "&" : "?";
+            return `${base}${sep}lang=${encodeURIComponent(this.$i18n.locale || "zh")}`;
         },
         resultText() {
             const stats = this.result?.stats || {};
