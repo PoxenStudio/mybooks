@@ -36,6 +36,7 @@ from desktop_env import (  # noqa: E402
     apply_version,
     bind_host,
     calibre_tool,
+    desktop_default_site_url,
     disable_tornado_autoreload,
     ensure_library,
     ensure_release_assets,
@@ -420,6 +421,11 @@ def run(argv=None) -> int:
             auto_settings=auto_settings)
         write_manual_settings(layout.settings_dir, settings)
         apply_env(layout)
+        # 桌面 WebView 用回环地址打开时，/api/user/info 的 siteUrl 默认下发
+        # 局域网地址（SITE_URL 未配置时），OPDS/WebDAV 说明页与分享链接
+        # 才不会显示成 127.0.0.1；关掉局域网访问时为空串，仍回退当前地址。
+        os.environ["MYBOOKS_DESKTOP_SITE_URL"] = desktop_default_site_url(
+            host, port, "https" if tls_context is not None else "http")
         # 开发运行（非 frozen）把更新公告补进 clone/app/dist/static，安装包则
         # 由 tools/build_backend.py 在打包时复制。
         ensure_release_assets(layout, log=logging.getLogger("desktop"))

@@ -133,6 +133,23 @@ def _podcast_token_path(path):
     return bool(_PODCAST_TOKEN_RE.match(seg))
 
 
+_DESKTOP_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
+def _host_header_is_loopback(host):
+    """判断 Host 头是否为本机回环（桌面 Tauri WebView 用 127.0.0.1 打开）。"""
+    value = (host or "").strip()
+    if not value:
+        return False
+    if value.startswith("["):
+        name = value[1:].split("]", 1)[0]
+    elif value.count(":") == 1:
+        name = value.split(":", 1)[0]
+    else:
+        name = value
+    return name.lower() in _DESKTOP_LOOPBACK_HOSTS
+
+
 # 分享链接允许匿名访问的书籍内容入口：命中时再按 book_id 校验分享授权（见
 # BaseHandler.share_grant_allows_path）。分享页与分享 API 不在此表，按前缀直接放行。
 _SHARE_READ_PATH_PATTERNS = (
@@ -2074,6 +2091,13 @@ class BaseHandler(web.RequestHandler):
         socials = CONF["SOCIALS"]
         if not feature_modules.module_enabled(feature_modules.MODULE_MULTIUSER):
             socials = []
+        site_url = utils.normalize_site_url(CONF.get("SITE_URL", ""))
+        if not site_url:
+            desktop_default = utils.normalize_site_url(
+                os.environ.get("MYBOOKS_DESKTOP_SITE_URL", ""))
+            if desktop_default and _host_header_is_loopback(
+                    getattr(getattr(self, "request", None), "host", "")):
+                site_url = desktop_default
         info = dict(stats, users=count_all_users, version=VERSION, active=count_hot_users, performanceMode=perf.CONF.get("PERFORMANCE_MODE", "normal"), lite={"homeCollapse": perf.lite_on("LITE_HOME_COLLAPSE")})
         info.update(
             {
@@ -2089,8 +2113,10 @@ class BaseHandler(web.RequestHandler):
                 "theme": CONF["site_theme"] if "site_theme" in CONF else "light",
                 # 管理员配置的「网站默认访问链接」（反代/内网访问时让对外链接指向对外域名）：
                 # 非空时前端生成分享链接、二维码与 OPDS/WebDAV 说明页地址用它，
-                # 留空则回退到当前访问地址
-                "siteUrl": utils.normalize_site_url(CONF.get("SITE_URL", "")),
+                # 留空则回退到当前访问地址。桌面版 WebView 用 127.0.0.1 打开时，
+                # 若未配置 SITE_URL 且已开启局域网访问，下发后端探测到的局域网
+                # 地址，避免 OPDS/WebDAV 默认地址显示成回环地址。
+                "siteUrl": site_url,
                 "maxUploadSize": (
                     CONF["MAX_UPLOAD_SIZE"] if "MAX_UPLOAD_SIZE" in CONF else "100MB"
                 ),

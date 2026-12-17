@@ -511,3 +511,27 @@ def test_bind_host_restricts_lan_until_installed():
     assert desktop_env.bind_host("::1", True) == "::1"
     assert desktop_env.bind_host("", False) == "127.0.0.1"
     assert desktop_env.bind_host("", True) == "127.0.0.1"
+
+
+def test_pick_lan_ipv4_skips_unusable_addresses():
+    assert desktop_env.pick_lan_ipv4([
+        "127.0.0.1", "169.254.10.2", "fe80::1", "not-an-ip", "192.168.1.23",
+    ]) == "192.168.1.23"
+    assert desktop_env.pick_lan_ipv4([]) == ""
+    assert desktop_env.pick_lan_ipv4(["127.0.0.1", "::1"]) == ""
+
+
+def test_desktop_default_site_url_only_when_lan_enabled():
+    ip = "192.168.1.23"
+    # 只监听回环（未开局域网访问）时不下发，前端仍回退当前访问地址
+    assert desktop_env.desktop_default_site_url("127.0.0.1", 8080, "http", lan_ip=ip) == ""
+    assert desktop_env.desktop_default_site_url("localhost", 8080, "http", lan_ip=ip) == ""
+    assert desktop_env.desktop_default_site_url("0.0.0.0", 8080, "http", lan_ip=ip) == "http://192.168.1.23:8080"
+    assert desktop_env.desktop_default_site_url("0.0.0.0", 8443, "https", lan_ip=ip) == "https://192.168.1.23:8443"
+    assert desktop_env.desktop_default_site_url("0.0.0.0", 8080, "http", lan_ip="2001:db8::1") == "http://[2001:db8::1]:8080"
+    assert desktop_env.desktop_default_site_url("0.0.0.0", 8080, "http", lan_ip="") == ""
+
+
+def test_desktop_default_site_url_uses_detected_address(monkeypatch):
+    monkeypatch.setattr(desktop_env, "detect_lan_ipv4", lambda: "10.0.0.8")
+    assert desktop_env.desktop_default_site_url("0.0.0.0", 8080, "http") == "http://10.0.0.8:8080"

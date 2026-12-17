@@ -15,6 +15,7 @@
 """
 from __future__ import annotations
 
+import ipaddress
 import json
 import logging
 import os
@@ -546,6 +547,68 @@ def bind_host(host: str, install_pending: bool) -> str:
     if install_pending and host not in LOOPBACK_HOSTS:
         return "127.0.0.1"
     return host
+
+
+def pick_lan_ipv4(candidates) -> str:
+    """从候选地址中选一个可在局域网访问的本机 IPv4（跳过回环/链路本地）。"""
+    for raw in candidates:
+        ip = (raw or "").split("%", 1)[0].strip()
+        try:
+            addr = ipaddress.ip_address(ip)
+        except ValueError:
+            continue
+        if addr.version != 4:
+            continue
+        if addr.is_loopback or addr.is_link_local or addr.is_unspecified:
+            continue
+        if addr.is_multicast or addr.is_reserved:
+            continue
+        return ip
+    return ""
+
+
+def detect_lan_ipv4() -> str:
+    """探测本机局域网 IPv4：优先默认路由出口，其次主机名解析结果。"""
+    candidates = []
+    try:
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            # UDP connect 不会真的发包，只让系统选出默认路由出口地址。
+            probe.connect(("192.0.2.1", 9))
+            candidates.append(probe.getsockname()[0])
+        finally:
+            probe.close()
+    except OSError:
+        pass
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            candidates.append(info[4][0])
+    except OSError:
+        pass
+    return pick_lan_ipv4(candidates)
+
+
+def desktop_default_site_url(host: str, port: int, scheme: str = "http",
+                             lan_ip: str = None) -> str:
+    """桌面端默认对外/局域网地址（用于 OPDS/WebDAV 说明页与分享链接）。
+
+    仅在确实监听非回环地址（开启局域网访问）且探测到局域网 IP 时返回
+    ``scheme://<lan-ip>:<port>``；否则返回空串，由前端回退当前访问地址。
+    桌面 WebView 用 ``http://127.0.0.1:<port>`` 打开时，用户复制出来的
+    默认地址应是手机/平板能访问的局域网地址而不是回环地址。
+    """
+    bind = (host or "").strip()
+    if not bind or bind in LOOPBACK_HOSTS:
+        return ""
+    ip = detect_lan_ipv4() if lan_ip is None else (lan_ip or "").strip()
+    if not ip:
+        return ""
+    if ":" in ip and not ip.startswith("["):
+        ip = "[%s]" % ip
+    proto = (scheme or "http").strip().lower()
+    if proto not in ("http", "https"):
+        proto = "http"
+    return "%s://%s:%d" % (proto, ip, int(port))
 
 
 def write_json_atomic(path: str, data: dict) -> None:
