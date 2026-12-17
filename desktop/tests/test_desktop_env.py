@@ -434,11 +434,13 @@ def _layout_for_settings(tmp_path):
 
 def test_managed_settings_respect_user_saved_options(tmp_path):
     layout = _layout_for_settings(tmp_path)
+    inbox = tmp_path / "inbox"
+    inbox.mkdir()
     auto = {
         "EPUB_VIEWER": "epubjs.html",
         "PDF_READER": "default",
         "AUTO_CHECKING_NEW_VERSION": True,
-        "scan_upload_path": str(tmp_path / "inbox"),
+        "scan_upload_path": str(inbox),
     }
     settings = layout.managed_settings(
         install_pending=False, reader_available=True, auto_settings=auto)
@@ -464,6 +466,18 @@ def test_managed_settings_respect_user_saved_options(tmp_path):
         auto_settings={"EPUB_VIEWER": "MyReader", "PDF_READER": "MyReader"})
     assert fallback["EPUB_VIEWER"] == "epubjs.html"
     assert fallback["PDF_READER"] == "pdfjs.html"
+
+
+def test_managed_settings_rejects_stale_scan_upload_path(tmp_path):
+    """旧 WSL2 容器自动落盘的 Docker 路径/失效旧目录不能当作桌面用户设置。"""
+    layout = _layout_for_settings(tmp_path)
+    for stale in ("/data/books/imports/", "/data/books/imports",
+                  str(tmp_path / "missing-imports"), "relative/imports", None):
+        settings = layout.managed_settings(
+            install_pending=False, reader_available=True,
+            auto_settings={"scan_upload_path": stale})
+        assert settings["scan_upload_path"] == os.path.join(
+            layout.data_dir, "imports"), stale
 
 
 def test_managed_settings_reads_auto_settings_from_disk(tmp_path):

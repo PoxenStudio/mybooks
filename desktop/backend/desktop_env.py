@@ -240,7 +240,9 @@ class Layout:
                 settings["EPUB_VIEWER"] = "MyReader"
             if not user_saved("PDF_READER"):
                 settings["PDF_READER"] = "MyReader"
-        if not user_saved("scan_upload_path"):
+        if not valid_scan_upload_path(saved.get("scan_upload_path")):
+            # 旧容器版/迁移过来的 auto.py 常带 Docker 路径或失效的旧数据目录；
+            # 这种值不能当成用户保存的桌面设置，否则导入和目录监控全失效。
             settings["scan_upload_path"] = os.path.join(self.data_dir, "imports")
         if install_pending:
             # 上游默认 site_language="auto" 在安装完成前会被前端当成 locale 名
@@ -469,7 +471,14 @@ def read_auto_settings(settings_dir: str) -> dict:
         ns = {"__name__": "mybooks_auto_probe", "__file__": path}
         exec(compile(source, path, "exec"), ns)  # noqa: S102 - 与上游 import auto 同信任级
         data = ns.get("settings")
-        return data if isinstance(data, dict) else {}
+        if isinstance(data, dict):
+            return data
+        if data is None:
+            return {}
+        try:
+            return dict(data)
+        except (TypeError, ValueError):
+            return {}
     except Exception:
         return {}
 
@@ -477,6 +486,23 @@ def read_auto_settings(settings_dir: str) -> dict:
 def detect_installed(settings_dir: str) -> bool:
     """读 auto.py 判断是否已完成 mybooks 安装页流程（auto.py 由上游写）。"""
     return bool(read_auto_settings(settings_dir).get("installed"))
+
+
+def valid_scan_upload_path(value) -> bool:
+    """auto.py 里的 scan_upload_path 是否是本机可用的桌面路径。
+
+    旧 WSL2 容器版 auto.py（安装页/首页公告/整份设置 dump 都会落盘）常见
+    Docker 路径 ``/data/books/imports/`` 或已失效的其他数据目录路径；这类值
+    不能当成用户有意保存的桌面设置，否则扫描/导入/目录监控都会失效。
+    """
+    if not isinstance(value, str):
+        return False
+    text = value.strip()
+    if not text or not os.path.isabs(text):
+        return False
+    if text.replace("\\", "/").rstrip("/") == "/data/books/imports":
+        return False
+    return os.path.isdir(text)
 
 
 def preload_settings_modules(settings_dir: str) -> None:

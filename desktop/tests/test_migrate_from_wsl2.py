@@ -246,7 +246,12 @@ def test_ignores_config_from_other_install(short_library: Path) -> None:
 def test_rewrites_auto_site_language(tmp_path: Path, short_library: Path) -> None:
     data = _make_old(
         tmp_path,
-        auto_content="settings = {'installed': True, 'site_language': 'auto'}\n",
+        auto_content=(
+            "settings = {'installed': True, 'site_language': 'auto', "
+            "'AUTO_CHECKING_NEW_VERSION': True, "
+            "'scan_upload_path': '/data/books/imports/', "
+            "'EPUB_VIEWER': 'MyReader'}\n"
+        ),
     )
     app = _make_target(tmp_path)
 
@@ -258,6 +263,11 @@ def test_rewrites_auto_site_language(tmp_path: Path, short_library: Path) -> Non
     namespace: dict = {}
     exec(compile(text, "auto.py", "exec"), namespace)
     assert namespace["settings"]["site_language"] == "zh"
+    # 旧容器落盘的路径/开关不清掉会盖掉桌面端默认值（导入目录失效、版本检查复活）
+    assert "scan_upload_path" not in namespace["settings"]
+    assert "AUTO_CHECKING_NEW_VERSION" not in namespace["settings"]
+    assert namespace["settings"]["EPUB_VIEWER"] == "MyReader"
+    assert namespace["settings"]["installed"] is True
 
 
 def test_refuses_old_data_inside_target(tmp_path: Path, short_library: Path) -> None:

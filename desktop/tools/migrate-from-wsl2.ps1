@@ -511,17 +511,28 @@ function Backup-TargetPath {
 function Update-MigratedAutoSettings {
     param([string]$Path)
     $content = [IO.File]::ReadAllText($Path, [Text.Encoding]::UTF8)
-    if ($content -match "MyBooks 迁移工具追加") { return }
-    $hasKey = $content -match "site_language"
-    $isAuto = $content -match "site_language['""]?\s*:\s*['""]auto['""]"
-    if ($hasKey -and -not $isAuto) { return }
-    # "auto" 不是真实存在的 locale 文件（前端会 import locales/auto.json 失败），
-    # 迁移时落回简体中文；用户之后可在设置页改回英文。
-    $guard = "`r`n# 由 MyBooks 迁移工具追加：auto 不是可用 locale`r`n" +
-             "if settings.get('site_language') in (None, '', 'auto'):`r`n" +
-             "    settings['site_language'] = 'zh'`r`n"
-    [IO.File]::AppendAllText($Path, $guard, (New-Object Text.UTF8Encoding($false)))
-    Write-Log "已修正站点语言：auto -> zh（可在设置页修改）。" WARN
+    $append = ""
+    if ($content -notmatch "MyBooks 迁移工具追加：auto 不是可用 locale") {
+        $hasKey = $content -match "site_language"
+        $isAuto = $content -match "site_language['""]?\s*:\s*['""]auto['""]"
+        if (-not ($hasKey -and -not $isAuto)) {
+            # "auto" 不是真实存在的 locale 文件（前端会 import locales/auto.json 失败），
+            # 迁移时落回简体中文；用户之后可在设置页改回英文。
+            $append += "`r`n# 由 MyBooks 迁移工具追加：auto 不是可用 locale`r`n" +
+                       "if settings.get('site_language') in (None, '', 'auto'):`r`n" +
+                       "    settings['site_language'] = 'zh'`r`n"
+        }
+    }
+    if ($content -notmatch "MyBooks 迁移工具追加：桌面端不适用旧容器设置") {
+        # 旧容器 auto.py 会整份落盘容器路径与服务器默认开关；清掉这些键，
+        # 让桌面端按本机默认值重新生成（导入目录、版本检查开关）。
+        $append += "`r`n# 由 MyBooks 迁移工具追加：桌面端不适用旧容器设置`r`n" +
+                   "settings.pop('AUTO_CHECKING_NEW_VERSION', None)`r`n" +
+                   "settings.pop('scan_upload_path', None)`r`n"
+    }
+    if (-not $append) { return }
+    [IO.File]::AppendAllText($Path, $append, (New-Object Text.UTF8Encoding($false)))
+    Write-Log "已修正迁移的 auto.py（站点语言/桌面默认设置）。" WARN
 }
 
 function Assert-TreeMatches {
