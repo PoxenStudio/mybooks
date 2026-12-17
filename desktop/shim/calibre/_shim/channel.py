@@ -9,14 +9,17 @@
 注意（spike-report §6）：
 - 书库路径 <75 字符
 - calibredb 远程模式 stdout 尾部有 `Using proxies: {...}` → 一律 raw_decode
-- /ajax/search 返回 dict{book_ids}，非法表达式 200+空
+- /ajax/search 返回 dict{book_ids,total_num}（7.6 也有）；可解析但无匹配
+  （如 foo:::bar）200+空；语法错误（`(`/`a and`）server 500 → ChannelError
 """
 import atexit
 import base64
 import datetime
 import hashlib
+import http.client
 import io
 import json
+import logging
 import os
 import pathlib
 import shutil
@@ -49,7 +52,12 @@ STANDARD_FIELD_MAP = {
     "path": 14, "pubdate": 15, "uuid": 16, "cover": 17, "au_map": 18,
     "last_modified": 19, "identifiers": 20, "languages": 21,
 }
+# 尾部 4 槽的固定默认值（仅 _std_fm_gen 直接实例化时有意义）；真实布局由
+# channel 按 custom_columns 动态计算：ondevice..in_tag_browser 位于所有自定义
+# 列之后（7.6 backend.initialize_tables），硬编码 31-34 在 ≥10 列时会撞上
+# 自定义列的 rec_index（P1-1）。
 TAIL_FIELD_MAP = {"ondevice": 31, "marked": 32, "series_sort": 33, "in_tag_browser": 34}
+TAIL_FIELD_NAMES = ("ondevice", "marked", "series_sort", "in_tag_browser")
 ROW_LEN = 35
 
 
@@ -57,12 +65,31 @@ def urlquote(s):
     return _urlquote(s)
 
 
+def _calibre_bin_dir(value):
+    """规范 calibre bin 参数：相对路径转绝对；指向可执行文件时取所在目录。
+
+    `calibre_exe(dir, name)` 与 `_start_server` 只接受目录；shim 的调用方
+    偶尔会把 `.../calibre-server.exe` 传给 explicit/SHIM_CALIBRE_BIN。
+    """
+    path = os.path.abspath(value)
+    if os.path.isdir(path):
+        return path
+    if os.path.isfile(path):
+        return os.path.dirname(path)
+    # 不存在但带扩展名（如指向尚未挂载的 calibre-server.exe）也按文件处理
+    if os.path.splitext(os.path.basename(path))[1]:
+        return os.path.dirname(path)
+    return path
+
+
 def find_calibre_bin(explicit=None):
     if explicit:
-        return explicit
+        return _calibre_bin_dir(explicit)
     env = os.environ.get("SHIM_CALIBRE_BIN")
-    if env and os.path.isdir(env):
-        return env
+    if env and (os.path.isdir(env) or os.path.isfile(env)):
+        # 相对路径必须转绝对：_start_server 会校验 os.path.isabs(exe)，
+        # 相对 bin 目录会被丢弃后再去 shutil.which（P2-5）。
+        return _calibre_bin_dir(env)
     candidates = [
         r"C:\Program Files\Calibre2",
         "/Applications/calibre.app/Contents/MacOS",
@@ -79,9 +106,12 @@ def find_calibre_bin(explicit=None):
 
 
 def calibre_exe(bin_dir, name):
+    # 兼容直接传可执行文件路径：取所在目录再拼 name，保证找到 sibling 工具
+    if bin_dir and os.path.isfile(bin_dir):
+        bin_dir = os.path.dirname(bin_dir)
     for suffix in (".exe", ""):
         exe = os.path.join(bin_dir, name + suffix)
-        if os.path.exists(exe):
+        if os.path.isfile(exe):
             return exe
     return name
 
@@ -174,6 +204,15 @@ _LIVE_SERVER_LOCK = threading.Lock()
 
 _JOB_HANDLE = None
 _JOB_LOCK = threading.Lock()
+
+# composite 缓存懒初始化锁（测试用 object.__new__(Channel) 构造的裸实例也能安全并发）
+_COMP_STATE_LOCK = threading.Lock()
+# composite 批量 RPC 参数：单次最多 2000 个 book id；失败负缓存 60s；RPC 超时 30s
+_COMP_CHUNK = 2000
+_COMP_FAIL_TTL = 60.0
+_COMP_RPC_TIMEOUT = 30
+# server 后台预热的失败退避（秒）
+_COMP_WARM_BACKOFF = 60.0
 
 
 def _assign_to_kill_on_close_job(proc):
@@ -499,6 +538,7 @@ class Channel:
         self._log_dir = os.path.join(os.path.dirname(self.library), ".shim-logs")
         self._proc = None
         self._external = False
+        self._spawned_server = False
         self._lock = threading.RLock()
         # Phase 2 写通道：单写队列（进程内串行化）。所有写端点经 calibre-server
         # 执行，服务器 Cache 自身保持一致；write_seq 供读缓存感知外部写。
@@ -509,6 +549,19 @@ class Channel:
         # 复用 stock server 时恢复/永久删除/prefs 等 bridge 命令不可用，必须
         # 明确报错而不是发 404 后静默降级（Phase 3 review P1 #7）。
         self.bridge_available = None
+        # bridge 协议版本：0=未知/不可用；2=支持 composite_values（v1 没有该命令，
+        # 只看 truthy 会把旧 bridge 当可用 → 404 被吞成空分类，P2-8）。
+        self.bridge_version = 0
+        # composite 渲染值 per-name 缓存：name → ((mtime, write_seq), {bid: val},
+        # full_flag)；失败负缓存：name → ((mtime, write_seq), 过期 monotonic)。
+        # 两者都由 _comp_lock 保护；成功缓存单次原子替换（M2）。
+        self._comp_lock = threading.Lock()
+        self._comp_cache = {}
+        self._comp_fail = {}
+        self._comp_last_warn = None
+        # 后台预热（server 未运行时读路径不阻塞 ioloop，M4）
+        self._warm_inflight = False
+        self._warm_next_try = 0.0
         # 本进程 spawn 的 calibre-server pid 落盘：崩溃/被杀后 atexit 不执行，
         # 下次启动靠它回收孤儿进程（--enable-local-write 是全局单实例，孤儿会
         # 让新 server 永远起不来；Phase 3 review P1 #4）。pid 文件名按书库哈希
@@ -545,20 +598,94 @@ class Channel:
     # ---------- calibre-server（读） ----------
 
     def start_server(self, timeout=90):
+        """确保 calibre-server 可用；返回 True=本次（或此前）已就绪。
+
+        仅当 `_start_server` 实际 spawn 了新进程时，在**释放
+        _START_LOCK/_lock 之后**递增 write_seq：build_rows/composite 的缓存
+        key 含 write_seq，下一次读会自动重建行并加载刚就绪的 composite
+        渲染值（M4）。不能在持 _lock 时拿 write_lock（与写路径形成 ABBA）。
+        复用已在运行的/外部 server 不递增（它们不需要重建行缓存）；用
+        `_spawned_server` 标记而不是入口快照 `was_up`，这样 stop/start
+        交错替换 server 时也能正确失效缓存。
+        """
         with _START_LOCK:
-            return self._start_server(timeout)
+            ok = self._start_server(timeout)
+            spawned = bool(ok and getattr(self, "_spawned_server", False))
+        if spawned:
+            self._note_write()
+        return bool(ok)
+
+    def _server_up(self):
+        """server 是否在运行（不探测、不启动；读路径的轻量判断）。"""
+        proc = getattr(self, "_proc", None)
+        if proc is not None and proc.poll() is None:
+            return True
+        return bool(getattr(self, "_external", False))
+
+    def _server_port_alive(self, timeout=0.5, port=None):
+        """轻量端口存活探测（TCP connect，不发 HTTP、不执行 calibre 命令）。
+
+        用于外部 server 连接异常恢复：端口仍可连说明进程还活着，不能
+        spawn/kill（P1-1）；端口不可连才清 external 并回收/启动。
+        """
+        if port is None:
+            port = getattr(self, "port", None)
+        host = "127.0.0.1"
+        base = getattr(self, "base_url", None)
+        if base:
+            try:
+                from urllib.parse import urlparse
+                parsed = urlparse(base)
+                if parsed.hostname:
+                    host = parsed.hostname
+                if port is None and parsed.port:
+                    port = parsed.port
+            except ValueError:
+                pass
+        if not port:
+            return False
+        import socket
+        try:
+            conn = socket.create_connection((host, int(port)), timeout=timeout)
+        except (OSError, ValueError):
+            return False
+        try:
+            conn.close()
+        except OSError:
+            pass
+        return True
 
     def _start_server(self, timeout=90):
         with self._lock:
+            self._spawned_server = False
             if self._proc and self._proc.poll() is None:
-                return
-            # 上次进程异常退出可能留下 calibre-server 孤儿（全局单实例互斥体），
-            # 先按 pid 文件回收，否则新 server 会永远等不到监听。
-            self._kill_stale_server()
+                return True
+            # 无 calibre 时立即失败：避免先跑 5-8s psutil 全进程扫描再报错（M4）
+            exe = calibre_exe(self.calibre_bin, "calibre-server")
+            if not (os.path.isabs(exe) and os.path.exists(exe)):
+                found = shutil.which(exe if os.path.isabs(exe) else "calibre-server")
+                if not found:
+                    raise ChannelError(
+                        "找不到 calibre-server（calibre_bin=%r）；请安装 calibre "
+                        "或设置 SHIM_CALIBRE_BIN" % (self.calibre_bin,))
+                exe = found
             if not self.port:
                 self.port = int(os.environ.get("SHIM_SERVER_PORT") or 0) or self._pick_port()
             self.base_url = "http://127.0.0.1:%d" % self.port
+            # 端口上已有可连的 server 时不能先跑孤儿回收：复用的外部
+            # calibre-server 不在 _LIVE_SERVER_PIDS 里，_kill_stale_server
+            # 会按书库路径把它 terminate 掉（P1-1）。先走下面的复用校验；
+            # 只有端口不可连时才按 pid/路径回收孤儿，然后再 spawn。
+            alive_port = None
+            if self._server_port_alive():
+                alive_port = self.port
+            else:
+                # 上次进程异常退出可能留下 calibre-server 孤儿（全局单实例
+                # 互斥体），先按 pid 文件回收，否则新 server 会永远等不到监听。
+                self._kill_stale_server()
             # 端口上已有 server（例：上个测试进程的残留/外部启动）→ 校验书库后复用
+            foreign_confirmed = False
+            foreign_lm = None
             try:
                 st, data = self.http_raw("/ajax/library-info", timeout=2)
                 if st == 200:
@@ -583,28 +710,78 @@ class Channel:
                                 or str(name).lower() == base.lower().replace(" ", "_")):
                             mine = name
                             break
-                    if mine is not None and self._same_library(mine):
+                    same_library = False
+                    if mine is not None:
+                        try:
+                            same_library = bool(self._same_library(mine))
+                        except Exception:
+                            same_library = False
+                    if mine is not None and same_library:
                         self.lib_name = mine
                         self._proc = None
                         self._external = True
-                        self.bridge_available = self._probe_bridge()
-                        if not self.bridge_available:
+                        bridge_state = self._probe_bridge_compat(timeout=10)
+                        if bridge_state is None:
+                            # 连接异常/超时：保持 None，后续可再探测（不永久禁用）
+                            self.bridge_available = None
+                            self.bridge_version = 0
+                        else:
+                            self.bridge_available = bool(bridge_state)
+                        if self.bridge_available is False:
                             sys.stderr.write(
                                 "[shim] 复用的外部 calibre-server 未加载 mybooks "
                                 "bridge 插件：书库命名保持 stock，回收站恢复/"
                                 "永久删除/prefs 写入不可用\n")
-                        return
-                    # 端口被其它书库/不同库占用：钉死端口则报错，否则换端口重试
-                    if os.environ.get("SHIM_SERVER_PORT"):
-                        raise ChannelError(
-                            "端口 %d 上已有其它书库的 calibre-server（%r），"
-                            "拒绝复用以免读写错库" % (self.port, lm))
-                    self.port = self._pick_port()
-                    self.base_url = "http://127.0.0.1:%d" % self.port
+                        return True
+                    # library-info 成功且 library_map 非空、但复用校验未通过
+                    # （mine is None，或同名 basename 但 _same_library 为
+                    # False/瞬时失败）→ 端口上的 server 已确认不是本书库
+                    # （P1-1a）。不能只认 mine is None。
+                    foreign_confirmed = bool(lm)
+                    foreign_lm = lm if foreign_confirmed else None
             except ChannelError:
                 raise
             except Exception:
                 pass
+            if alive_port is not None:
+                # 恢复路径 spawn 前二次确认：原端口仍可连就绝不回收（可能是
+                # 外部 server 或 library-info 校验暂态失败）；只有端口已不可连
+                # 才回收孤儿（不改全局 orphan 回收语义，P1-1d）。归属不确定时
+                # 在换端口之前直接拒绝 spawn（保持 self.port 不变），避免误杀
+                # 存活的外部 server，也避免再次调用走新端口死端口分支回收旧
+                # 进程（P1-1b/1c）。
+                if self._server_port_alive(port=alive_port):
+                    if not foreign_confirmed:
+                        raise ChannelError(
+                            "端口 %d 上仍有存活的 calibre-server 但无法确认"
+                            "书库归属，拒绝回收/启动新 server 以免误杀"
+                            % alive_port)
+                    # 已确认是其它库的 server：换端口继续，绝不 kill 旧进程
+                    # （全局单实例冲突让 spawn 自己报错暴露）。
+                    if os.environ.get("SHIM_SERVER_PORT"):
+                        raise ChannelError(
+                            "端口 %d 上已有其它书库的 calibre-server（%r），"
+                            "拒绝复用以免读写错库" % (alive_port, foreign_lm))
+                    self.port = self._pick_port()
+                    self.base_url = "http://127.0.0.1:%d" % self.port
+                else:
+                    # 旧端口已不可连：回收孤儿
+                    self._kill_stale_server()
+                    if foreign_confirmed:
+                        if os.environ.get("SHIM_SERVER_PORT"):
+                            raise ChannelError(
+                                "端口 %d 上已有其它书库的 calibre-server（%r），"
+                                "拒绝复用以免读写错库" % (alive_port, foreign_lm))
+                        self.port = self._pick_port()
+                        self.base_url = "http://127.0.0.1:%d" % self.port
+            elif foreign_confirmed:
+                # 首次端口探测未活、但 library-info 命中了其它书库（竞态）
+                if os.environ.get("SHIM_SERVER_PORT"):
+                    raise ChannelError(
+                        "端口 %d 上已有其它书库的 calibre-server（%r），"
+                        "拒绝复用以免读写错库" % (self.port, foreign_lm))
+                self.port = self._pick_port()
+                self.base_url = "http://127.0.0.1:%d" % self.port
             self._external = False
             # server 侧 bridge 插件（路径命名 + /cdb 命令）必须在 spawn 前注册
             bridge_path = ensure_bridge_plugin()
@@ -612,7 +789,6 @@ class Channel:
                 sys.stderr.write(
                     "[shim] bridge 插件注册失败（customize.py.json 不可写？）："
                     "UTF-8 命名与回收站恢复/永久删除等命令不可用\n")
-            exe = calibre_exe(self.calibre_bin, "calibre-server")
             args = [
                 exe, self.library,
                 "--port", str(self.port),
@@ -628,14 +804,24 @@ class Channel:
             self._log_handle.flush()
             child_env = _calibre_child_env()
             child_env["MYBOOKS_BOOK_NAMES_FORMAT"] = self.book_names_format
-            self._proc = subprocess.Popen(
-                args, stdout=self._log_handle, stderr=self._log_handle,
-                stdin=subprocess.DEVNULL, env=child_env,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            )
+            try:
+                self._proc = subprocess.Popen(
+                    args, stdout=self._log_handle, stderr=self._log_handle,
+                    stdin=subprocess.DEVNULL, env=child_env,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                )
+            except OSError as e:
+                # spawn 失败（exe 被删/权限）：清空 port，下次启动重选端口
+                self._proc = None
+                self.port = 0
+                self.base_url = None
+                raise ChannelError("calibre-server 启动失败：%s" % e)
+            self._spawned_server = True
             _assign_to_kill_on_close_job(self._proc)
             self._write_server_pid(self._proc.pid)
             self.bridge_available = bool(bridge_path)
+            # 自带的 bridge 就是当前版本（与 server_plugin.BRIDGE_VERSION 同步）
+            self.bridge_version = 2 if bridge_path else 0
             ready = self._wait_ready(timeout)
             if not ready:
                 proc = self._proc
@@ -643,6 +829,7 @@ class Channel:
                 self._proc = None
                 self._remove_server_pid(failed_pid)
                 self.bridge_available = None
+                self.bridge_version = 0
                 tail = self._log_tail(log_path)
                 handle = getattr(self, "_log_handle", None)
                 if handle is not None:
@@ -664,12 +851,15 @@ class Channel:
                 if conflict and not getattr(self, "_retried_conflict", False):
                     self._retried_conflict = True
                     _stop_other_servers(self)
-                    return self.start_server(timeout)
+                    # 直接递归内部实现：外层 start_server 统一负责 write_seq
+                    # 递增（不能在持 _lock 时拿 write_lock，M4）
+                    return self._start_server(timeout)
                 self._retried_conflict = False
                 raise ChannelError(
                     "calibre-server 在 %ss 内未就绪（端口 %d）。日志尾部：\n%s"
                     % (timeout, self.port, tail))
             self._retried_conflict = False
+            return True
 
     @staticmethod
     def _log_tail(path, limit=1200):
@@ -709,9 +899,10 @@ class Channel:
         except (sqlite3.Error, IndexError, TypeError):
             ours = None
         try:
+            # 真值端点只认 path 形式（/ajax/search/{library_id}）
             st, data = self.http_raw(
-                "/ajax/search?library_id=%s&query=&num=1" % _urlquote(lib_name),
-                timeout=5)
+                "/ajax/search/%s?query=&num=1"
+                % _urlquote(lib_name, safe=""), timeout=5)
             if st != 200:
                 return False
             info = json.loads(data.decode("utf-8", "replace") or "{}")
@@ -728,8 +919,8 @@ class Channel:
         if ours and ids:
             try:
                 st, data = self.http_raw(
-                    "/ajax/book/%d?library_id=%s"
-                    % (int(ids[0]), _urlquote(lib_name)), timeout=5)
+                    "/ajax/book/%d/%s"
+                    % (int(ids[0]), _urlquote(lib_name, safe="")), timeout=5)
                 if st != 200:
                     return False
                 book = json.loads(data.decode("utf-8", "replace") or "{}")
@@ -743,12 +934,71 @@ class Channel:
                 return False
         return True
 
-    def _probe_bridge(self):
+    def _probe_bridge_state(self, timeout=10):
+        """探测 server 侧 bridge，返回 True/False/None（P1-2）。
+
+        True=有 bridge（已记录协议版本）；False=明确无 bridge（HTTP 404/400、
+        响应缺少 bridge_version 等）；None=连接异常/超时等未知状态——不能
+        据此永久禁用 bridge，调用方应保持 None 以便后续重试。
+        """
         try:
-            ans = self.cdb_cmd("mybooks_ping", [], timeout=10)
-            return bool(isinstance(ans, dict) and ans.get("bridge_version"))
-        except Exception:
+            # ping 是只读命令：走 cdb_read_cmd（不占 write_lock——探测可能在
+            # 持 _lock 时发生，写队列会造成 ABBA，M4 同理）
+            ans = self.cdb_read_cmd("mybooks_ping", [], timeout=timeout)
+        except Exception as e:
+            if Channel._comp_connection_error(e):
+                return None
+            self.bridge_version = 0
             return False
+        if not isinstance(ans, dict) or not ans.get("bridge_version"):
+            self.bridge_version = 0
+            return False
+        try:
+            self.bridge_version = int(ans.get("bridge_version") or 0)
+        except (TypeError, ValueError):
+            self.bridge_version = 0
+        return True
+
+    def _probe_bridge(self):
+        """探测外部 server 的 bridge；记录协议版本（P2-8）。
+
+        v1 只有写命令没有 composite_values；只判 truthy 会把 v1 当可用，导致
+        composite RPC 404 被吞成空分类。bridge_version < 2 时 composite_values
+        直接返回 {}（其它 bridge 命令仍可用）。
+
+        保留 bool 语义供旧调用：未知状态（None）按 False 处理；需要区分
+        未知/明确无 bridge 的调用方用 `_probe_bridge_state`。
+        """
+        return self._probe_bridge_state() is True
+
+    def _probe_bridge_compat(self, timeout=10):
+        """探测 bridge 并保留 None（未知）语义，兼容覆盖 `_probe_bridge` 的
+        子类/测试替身（P1-2）。
+
+        标准实现走 `_probe_bridge_state`（True/False/None）；若实例
+        monkeypatch 或子类/测试替身覆盖了 `_probe_bridge`，沿用其返回值
+        （None 透传，其余转 bool）。
+        """
+        inst_override = "_probe_bridge" in (getattr(self, "__dict__", None) or {})
+        cls_probe = getattr(type(self), "_probe_bridge", None)
+        if inst_override or cls_probe is not _DEFAULT_PROBE_BRIDGE:
+            probe = getattr(self, "_probe_bridge", None)
+            if probe is not None:
+                try:
+                    val = probe()
+                except Exception:
+                    return None
+                if val is None:
+                    return None
+                return bool(val)
+        probe_state = getattr(self, "_probe_bridge_state", None)
+        if probe_state is None:
+            return None
+        try:
+            return probe_state(timeout=timeout)
+        except TypeError:
+            # 兼容不接受 timeout 参数的无参测试替身
+            return probe_state()
 
     def _write_server_pid(self, pid):
         with _LIVE_SERVER_LOCK:
@@ -850,7 +1100,9 @@ class Channel:
                     self._proc.kill()
             self._proc = None
             self._external = False
+            self._spawned_server = False
             self.bridge_available = None
+            self.bridge_version = 0
             self._remove_server_pid(pid)
             handle = getattr(self, "_log_handle", None)
             if handle is not None:
@@ -880,33 +1132,108 @@ class Channel:
         return json.loads(data.decode("utf-8"))
 
     def ajax_search(self, query):
-        """搜索表达式透传。返回 list[int]；非法表达式=空（与真 calibre 一致不报错）。
+        """搜索表达式透传。返回 list[int]。
 
+        分页拉取期间若 DB 写状态变化（db_mtime/write_seq 改变，例：分页跨过
+        一次写库），结果可能混用新旧状态：重新从头分页最多两次；两次都变则
+        返回最后一次结果（debug 日志）。
+
+        分页中途抛 ChannelError 时：若 (db_mtime, write_seq) 已变化且还有
+        重试次数，多半是写库/建列导致分页状态失效 → 从头重试；状态未变或
+        重试次数用尽则原样抛（P1-4）。
+        """
+        result = None
+        for attempt in range(2):
+            before = (self.db_mtime(), self.write_seq)
+            try:
+                result = self._ajax_search_pages(query)
+            except ChannelError:
+                after = (self.db_mtime(), self.write_seq)
+                if after != before and attempt < 1:
+                    logging.getLogger(__name__).debug(
+                        "ajax_search 分页期间 DB 状态变化且分页失败，重试"
+                        "（第 %d 次）：%s", attempt + 1, query)
+                    continue
+                raise
+            after = (self.db_mtime(), self.write_seq)
+            if after == before:
+                return result
+            logging.getLogger(__name__).debug(
+                "ajax_search 分页期间 DB 状态变化，重新分页（第 %d 次）：%s",
+                attempt + 1, query)
+        return result
+
+    def _ajax_search_pages(self, query):
+        """搜索表达式透传的实际分页实现。返回 list[int]。
+
+        真值语义（7.6 实测）：
+        - 可解析但无匹配（如 `foo:::bar`）→ 200 + 空结果；
+        - 语法错误（`(`、`a and`）→ server 端 500（进程内 ParseException），
+          这里包成 ChannelError，不能静默当空（P2-7）。
         /ajax/search 的 num 默认 100（calibre srv.ajax.get_pagination），必须显式
-        分页拉全量，否则搜索结果永远截断在 100 条。
+        分页拉全量，否则搜索结果永远截断在 100 条。7.6/9.x 都返回
+        dict{book_ids,total_num}：用 total_num 校验每一页，中途失败（HTTPError/
+        非 200/提前空页）必须抛 ChannelError，不能静默返回半截结果（P2-2）。
+        同一 id 重复返回（服务器 bug）会让 `ids[:total]` 静默少书 → 显式报错。
+        旧返回（裸 list）没有 total_num，保持「本页不足 page_size 即结束」逻辑。
         """
         page_size = 1000
         ids = []
         offset = 0
+        total = None
+
+        def _checked(result):
+            if len(set(result)) != len(result):
+                raise ChannelError(
+                    "ajax_search 返回重复 id（query=%r）：%d 条里只有 %d 个不同"
+                    % (query, len(result), len(set(result))))
+            return result
+
         while True:
+            page = offset // page_size + 1
             try:
                 st, data = self.http_raw(
                     "/ajax/search/%s?query=%s&num=%d&offset=%d"
                     % (_urlquote(self.lib_name, safe=""), urlquote(query),
                        page_size, offset))
-            except urllib.error.HTTPError:
-                return ids
+            except urllib.error.HTTPError as e:
+                raise ChannelError(
+                    "ajax_search 第 %d 页失败（query=%r offset=%d）：HTTP %s"
+                    % (page, query, offset, e.code))
+            except urllib.error.URLError as e:
+                raise ChannelError(
+                    "ajax_search 第 %d 页连接失败（query=%r offset=%d）：%s"
+                    % (page, query, offset, e))
             if st != 200:
-                return ids
+                raise ChannelError(
+                    "ajax_search 第 %d 页失败（query=%r offset=%d）：HTTP %s"
+                    % (page, query, offset, st))
             body = json.loads(data.decode("utf-8"))
-            batch = (body.get("book_ids") if isinstance(body, dict)  # 9.x: dict{book_ids}
-                     else body) or []
+            if isinstance(body, dict):
+                batch = body.get("book_ids") or []
+                page_total = body.get("total_num")
+                if page_total is not None:
+                    try:
+                        total = int(page_total)
+                    except (TypeError, ValueError):
+                        total = None
+            else:  # 旧版返回裸 list，无 total_num
+                batch = body or []
             batch = list(batch)
             ids.extend(batch)
-            if len(batch) < page_size:
-                break
             offset += len(batch)
-        return ids
+            if total is not None:
+                if len(ids) >= total:
+                    return _checked(ids[:total])
+                if not batch:
+                    # offset < total_num 却拿到空页：服务器提前终止，报错而不是
+                    # 把半截结果当真值（也避免死循环）
+                    raise ChannelError(
+                        "ajax_search 提前结束（query=%r）：已取 %d/%d 条"
+                        "（offset=%d）" % (query, len(ids), total, offset))
+                continue
+            if len(batch) < page_size:
+                return _checked(ids)
 
     def ajax_book(self, book_id):
         return self.http_json("/ajax/book/%d/%s"
@@ -950,6 +1277,8 @@ class Channel:
         args = [exe, "--library-path", self.library, "add_custom_column",
                 label, name, datatype] + (["--is-multiple"] if is_multiple else [])
         self._custom_cols = None
+        self._custom_cols_key = None
+        self._db_labels_cache = None
         proc = subprocess.Popen(
             args, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             stdin=subprocess.DEVNULL, env=_calibre_child_env(),
@@ -1056,11 +1385,16 @@ class Channel:
                         _busy_retries - 1, _busy_deadline)
             raise ChannelError(
                 "写端点 HTTP %s %s: %s" % (e.code, path, text[:600]))
-        except urllib.error.URLError as e:
-            # 复用到的外部 server 可能已退出：清 _external 后自启一次重试。
+        except (urllib.error.URLError, ConnectionError, TimeoutError,
+                http.client.HTTPException, OSError) as e:
+            # 请求发出后 socket 断开/超时可能抛原始 ConnectionError/
+            # TimeoutError/RemoteDisconnected（http.client.HTTPException），
+            # 不只 URLError：统一触发外部恢复 + ChannelError 包装（P1-3）。
+            # 复用到的外部 server 可能已退出：只有端口确实不可连才清
+            # _external 后自启重试；端口仍可连则保持 external，只重探
+            # bridge，绝不 kill 存活的外部 server（P1-1）。
             if _retry and getattr(self, "_external", False):
-                self._external = False
-                self._proc = None
+                self._recover_external_connection(e)
                 return self._write_post(path, payload, timeout, _retry=False)
             raise ChannelError("写端点连接失败 %s: %s" % (path, e))
         try:
@@ -1079,8 +1413,26 @@ class Channel:
 
     def cdb_cmd(self, cmd, args, timeout=120):
         """通用 /cdb/cmd/{cmd}/0 RPC（返回 result 段）。"""
-        ans = self._write_post("/cdb/cmd/%s/0" % cmd, list(args),
-                               timeout=timeout)
+        return self._cdb_result(
+            self._write_post("/cdb/cmd/%s/0" % cmd, list(args),
+                             timeout=timeout))
+
+    def cdb_read_cmd(self, cmd, args, timeout=120):
+        """只读 /cdb/cmd RPC：不占写队列（读路径专用）。
+
+        build_rows 可能在行缓存锁内调用（composite 值），若再抢 write_lock，
+        会与「持 write_lock 再读行缓存」的写方法（rename_items/set_tags 等）
+        形成 ABBA 死锁；只读命令不需要写串行化，用不带写队列的 POST。
+        只读命令也不做 WinError32 占用重试（那是写端点的语义，重试只会把
+        ioloop 卡更久，M4）。
+        """
+        return self._cdb_result(
+            self._write_post_unlocked("/cdb/cmd/%s/0" % cmd, list(args),
+                                      timeout=timeout, _retry=False,
+                                      _busy_retries=0))
+
+    @staticmethod
+    def _cdb_result(ans):
         if isinstance(ans, dict) and "result" in ans:
             return ans["result"]
         return ans
@@ -1093,8 +1445,17 @@ class Channel:
     }
 
     def _custom_column_meta(self):
-        """label → (表格列名, datatype, is_multiple)；只缓存 normalized 列。"""
+        """label → (colnum, datatype, is_multiple, normalized)：custom_columns 真值。
+
+        按 db_mtime 失效：外部进程（calibredb/GUI）加列后 canonical names /
+        is_multiple 能跟上（P2-9）。
+        """
+        key = self.db_mtime()
         if self._custom_cols is None:
+            stale = True
+        else:
+            stale = getattr(self, "_custom_cols_key", None) != key
+        if stale:
             try:
                 rows = self.sql(
                     "SELECT id, label, datatype, is_multiple, normalized "
@@ -1106,7 +1467,15 @@ class Channel:
                              "is_multiple": bool(im), "normalized": bool(norm)}
                 for cid, label, datatype, im, norm in rows
             }
+            self._custom_cols_key = key
         return self._custom_cols
+
+    def _custom_column_is_multiple(self, colnum):
+        """该自定义列是否多值（custom_columns.is_multiple 真值；未知按单值）。"""
+        for meta in self._custom_column_meta().values():
+            if int(meta.get("colnum", -1)) == int(colnum):
+                return bool(meta.get("is_multiple"))
+        return False
 
     def _canonical_names(self, field):
         """字段现有 item 名的大小写真值映射（casefold → 原值）。"""
@@ -1237,11 +1606,12 @@ class Channel:
     # （calibre.db.cli.cmd_mybooks_*），经通用 /cdb/cmd/{name}/0 调用。
 
     def is_server_running(self):
-        if self._external:
+        if getattr(self, "_external", False):
             if self.bridge_available is None:
-                self.bridge_available = self._probe_bridge()
+                self.bridge_available = self._probe_bridge_compat()
             return True
-        return bool(self._proc is not None and self._proc.poll() is None)
+        proc = getattr(self, "_proc", None)
+        return bool(proc is not None and proc.poll() is None)
 
     def _bridge_cmd(self, cmd, args, timeout=120):
         if self.bridge_available is False:
@@ -1277,6 +1647,385 @@ class Channel:
     def set_prefs(self, values, timeout=60):
         return self._bridge_cmd("mybooks_set_prefs", [dict(values)],
                                 timeout=timeout)
+
+    # ---------- composite 渲染值（server bridge 批量） ----------
+
+    def _comp_ensure(self):
+        """懒初始化 composite 缓存状态（裸 Channel 实例并发安全）。"""
+        lock = getattr(self, "_comp_lock", None)
+        if lock is not None:
+            return lock
+        with _COMP_STATE_LOCK:
+            if getattr(self, "_comp_lock", None) is None:
+                self._comp_lock = threading.Lock()
+                self._comp_cache = {}
+                self._comp_fail = {}
+                self._comp_last_warn = None
+                self._warm_inflight = False
+                self._warm_next_try = 0.0
+                if getattr(self, "bridge_version", None) is None:
+                    self.bridge_version = 0
+        return self._comp_lock
+
+    def _comp_bridge_ok(self):
+        """bridge 是否支持 composite_values（版本 <2 直接跳过，P2-8）。"""
+        if getattr(self, "bridge_available", None) is False:
+            return False
+        if getattr(self, "_external", False) and self.bridge_available is None:
+            self.bridge_available = self._probe_bridge_compat()
+        return int(getattr(self, "bridge_version", 0) or 0) >= 2
+
+    def _comp_log_failure(self, exc, expected, key):
+        """失败日志：预期降级 debug；意外错误 warning（60s 限流一次）。"""
+        logger = logging.getLogger(__name__)
+        if expected:
+            logger.debug("composite_values 降级为空（预期）：%s", exc)
+            return
+        now = time.monotonic()
+        last = getattr(self, "_comp_last_warn", None)
+        if last is None or last[0] != key or now - last[1] > 60:
+            self._comp_last_warn = (key, now)
+            logger.warning("composite_values 失败（composite 列降级为空）：%s",
+                           exc)
+
+    @staticmethod
+    def _comp_expected_error(exc):
+        """预期降级：外部 stock/旧 bridge（404）、bridge 命令缺失。"""
+        msg = str(exc or "")
+        return any(token in msg
+                   for token in ("mybooks bridge", "bridge", "HTTP 404",
+                                 "HTTP 400"))
+
+    @staticmethod
+    def _comp_connection_error(exc):
+        """连接类失败（外部 server 已退出/不可达），区别于普通 HTTP 错误。
+
+        只认真正的连接异常类型（ConnectionError/TimeoutError/URLError/
+        http.client.RemoteDisconnected 等）；ChannelError 仅在消息明确是
+        「连接失败」包装时算。**不能**把 HTTP 502/503/504 或响应体里的
+        子串当连接失败——它们是服务器正常返回的响应（可能是单次请求/
+        模板错误），据此清 external 会误杀仍存活的外部 server（P1-1a）。
+        """
+        if isinstance(exc, urllib.error.HTTPError):
+            return False  # HTTPError 是 URLError 子类，必须先排除
+        if isinstance(exc, (ConnectionError, TimeoutError,
+                            urllib.error.URLError,
+                            http.client.HTTPException)):
+            return True
+        if isinstance(exc, ChannelError):
+            msg = str(exc or "")
+            if "连接失败" not in msg:
+                return False
+            # HTTP/业务错误包装的响应体里即使含「连接失败」也不能当成
+            # 连接异常（写端点 HTTP 错误、非 JSON 响应、calibre 写操作失败）
+            prefixes = ("写端点 HTTP ", "写端点返回非 JSON",
+                        "calibre 写操作失败")
+            return not msg.startswith(prefixes)
+        return False
+
+    def _recover_external_connection(self, exc):
+        """外部 server 连接异常后的安全恢复（P1-1）。
+
+        返回 True=确认外部 server 失联并已清掉 external 状态（调用方可以
+        预热/重试启动）；False=保持 external（端口仍可连或非连接异常）。
+
+        流程：先轻量探端口（TCP connect）。端口仍可连 → 保持 _external，
+        复位 bridge 状态后在**锁外**用短超时重探一次 bridge（连接异常/
+        超时时保持 None 以便后续重试，不永久禁用），不 spawn/kill；端口
+        不可连 → 持 _lock 二次确认后清状态。
+        """
+        if not getattr(self, "_external", False):
+            return False
+        if not self._comp_connection_error(exc):
+            return False
+        lock = getattr(self, "_lock", None)
+        if lock is None:
+            lock = _COMP_STATE_LOCK
+        with lock:
+            if not getattr(self, "_external", False):
+                return False
+        if self._server_port_alive():
+            with lock:
+                if not getattr(self, "_external", False):
+                    return False
+                self.bridge_available = None
+                self.bridge_version = 0
+            # 锁外做 HTTP 探测（短超时 3s），不持 _lock 阻塞 start/stop
+            probe_compat = getattr(self, "_probe_bridge_compat", None)
+            if probe_compat is not None:
+                state = probe_compat(timeout=3)
+            else:
+                # 兼容仅实现 `_probe_bridge` 的测试替身/裸对象
+                probe = getattr(self, "_probe_bridge", None)
+                if probe is None:
+                    state = None
+                else:
+                    try:
+                        state = probe()
+                    except Exception:
+                        state = None
+                    if state is not None:
+                        state = bool(state)
+            with lock:
+                if not getattr(self, "_external", False):
+                    return False
+                if state is None:
+                    # 未知（连接异常/超时）：保持 None，后续可再探测
+                    self.bridge_available = None
+                    self.bridge_version = 0
+                else:
+                    self.bridge_available = bool(state)
+                    if state is False:
+                        self.bridge_version = 0
+            return False
+        with lock:
+            if not getattr(self, "_external", False):
+                return False
+            # 端口不可连：才清 external 状态交由调用方预热/重启
+            self._external = False
+            self._proc = None
+            self.bridge_available = None
+            self.bridge_version = 0
+            return True
+
+    def _comp_mark_failure(self, names, key):
+        with self._comp_lock:
+            until = time.monotonic() + _COMP_FAIL_TTL
+            for name in names:
+                self._comp_fail[name] = (key, until)
+
+    def _warm_server_async(self):
+        """后台预热 calibre-server（daemon、单飞、失败退避 60s，M4）。
+
+        读路径（HTTP handler / ioloop）绝不能同步 spawn server；预热完成时
+        start_server 会递增 write_seq，下一次读自动重建行并取到 composite。
+        """
+        if not getattr(self, "library", None):
+            return
+        now = time.monotonic()
+        with self._comp_lock:
+            if self._warm_inflight or now < self._warm_next_try:
+                return
+            self._warm_inflight = True
+
+        def _run():
+            ok = False
+            try:
+                ok = bool(self.start_server())
+            except Exception as e:
+                logging.getLogger(__name__).debug(
+                    "calibre-server 后台预热失败：%s", e)
+            finally:
+                with self._comp_lock:
+                    self._warm_inflight = False
+                    if not ok:
+                        self._warm_next_try = (
+                            time.monotonic() + _COMP_WARM_BACKOFF)
+
+        threading.Thread(target=_run, name="shim-comp-warm",
+                         daemon=True).start()
+
+    def composite_values(self, names, book_ids=None, timeout=_COMP_RPC_TIMEOUT):
+        """批量取 composite 自定义列渲染值：{name: {book_id: value}}（P2-3）。
+
+        值只能由 calibre 模板引擎算，走 server 侧 bridge 命令
+        `mybooks_composite_values`（用只读 RPC `cdb_read_cmd`：**不能**用
+        `_bridge_cmd`，它会 `_note_write()` 递增 write_seq 导致 build_rows
+        无限重建；也不能占用 write_lock，见 cdb_read_cmd 的 ABBA 说明）。
+
+        缓存（M2/M5）：per-name 缓存 (mtime, write_seq) → {bid: value}，由
+        `_comp_lock` 保护、单次原子替换；`book_ids=None` 表示全库（先
+        `SELECT id FROM books`，按 2000 个 id 分 chunk 走 bridge，结果标记
+        full）；显式 ids 先查全库缓存取子集，未命中只请求这些 id（不把局部
+        结果当全库）。
+
+        失败（M3）：成功缓存绝不写入失败值；失败只记 60s TTL 负缓存避免
+        反复重试，成功时清除；server 预热完成会递增 write_seq，key 变即
+        自动恢复。server 未运行时不发 RPC（M4）：触发后台预热并返回 {}。
+        """
+        names = [str(n) for n in names]
+        if not names:
+            return {}
+        lock = self._comp_ensure()
+        key = (self.db_mtime(), self.write_seq)
+        full_request = book_ids is None
+        want = (sorted({int(b) for b in book_ids})
+                if book_ids is not None else None)
+        want_set = set(want) if want is not None else None
+        out = {}
+        missing = []
+        now = time.monotonic()
+        with lock:
+            for name in names:
+                entry = self._comp_cache.get(name)
+                if entry is not None and entry[0] == key:
+                    vals, full = entry[1], entry[2]
+                    if want_set is not None:
+                        # 显式 ids：全库缓存命中，或局部缓存覆盖了所请求的 id
+                        if full or want_set <= set(vals):
+                            out[name] = {bid: vals[bid] for bid in want_set
+                                         if bid in vals}
+                            continue
+                        # 只命中部分缓存：先保留已命中的子集，未命中 id 再取；
+                        # 后续 server 停/RPC 失败返回时不能丢掉这部分值。
+                        subset = {bid: vals[bid] for bid in want_set
+                                  if bid in vals}
+                        if subset:
+                            out[name] = subset
+                    elif full:
+                        out[name] = dict(vals)
+                        continue
+                    elif vals:
+                        # 全库请求命中部分缓存：先保留部分值
+                        out[name] = dict(vals)
+                fail = self._comp_fail.get(name)
+                if fail is not None and fail[0] == key and now < fail[1]:
+                    continue
+                missing.append(name)
+        if not missing:
+            # 有列命中缓存、有列在 60s 负缓存窗内：缓存列照常返回，别把
+            # 已成功的值一起丢成空（P2-1）
+            return out
+        if not self._server_up():
+            # 不阻塞：后台预热，本次未缓存列降级为空；不写失败缓存（下次读再试）
+            self._warm_server_async()
+            return out
+        if not self._comp_bridge_ok():
+            self._comp_log_failure(
+                "calibre-server 未加载 v2 mybooks bridge（或版本过旧）",
+                True, key)
+            self._comp_mark_failure(missing, key)
+            return out
+        # 全库请求：取全部 id 以便分 chunk；取不到时退回让 server 自己解析
+        if want is None:
+            try:
+                want = sorted(int(row[0]) for row in
+                              self.sql("SELECT id FROM books"))
+                want_set = set(want)
+            except Exception:
+                want = None
+        # 每个 name 需要哪些 id（显式 ids 时先用已有局部缓存）
+        with lock:
+            per_name_ids = {}
+            union = set()
+            for name in missing:
+                if want is None:  # 全库交给 server 解析
+                    per_name_ids[name] = None
+                    union = None
+                    continue
+                entry = self._comp_cache.get(name)
+                have = {}
+                if entry is not None and entry[0] == key and not entry[2]:
+                    have = entry[1]
+                need = [bid for bid in want if bid not in have]
+                per_name_ids[name] = need
+                if union is not None:
+                    union.update(need)
+        if all(ids == [] for ids in per_name_ids.values()):
+            # 全部命中局部缓存：直接取子集（不把局部结果标记成全库）
+            with lock:
+                for name in missing:
+                    entry = self._comp_cache.get(name)
+                    vals = (entry[1]
+                            if entry is not None and entry[0] == key else {})
+                    out[name] = {bid: vals[bid] for bid in want_set
+                                 if bid in vals}
+            return out
+        fetched = {}
+        try:
+            if union is None:
+                chunks = [None]
+            else:
+                ids_all = sorted(union)
+                chunks = ([ids_all[i:i + _COMP_CHUNK]
+                           for i in range(0, len(ids_all), _COMP_CHUNK)]
+                          if ids_all else [])
+            fetch_names = [n for n in missing if per_name_ids.get(n) != []]
+            for chunk in chunks:
+                ans = self.cdb_read_cmd(
+                    "mybooks_composite_values", [fetch_names, chunk],
+                    timeout=timeout)
+                if not isinstance(ans, dict):
+                    raise ChannelError(
+                        "mybooks_composite_values 返回非 dict：%r"
+                        % (type(ans).__name__,))
+                ans_names = {str(k) for k in ans}
+                lack = [n for n in fetch_names if n not in ans_names]
+                if lack:
+                    raise ChannelError(
+                        "mybooks_composite_values 缺少列：%r" % (lack,))
+                for raw_name, pairs in ans.items():
+                    name = str(raw_name)
+                    if name not in fetch_names:
+                        continue
+                    # pairs 非 list 视为失败（与返回非 dict/缺列同等对待），
+                    # 不能 skip 后当成功空值（P2-6）
+                    if not isinstance(pairs, list):
+                        raise ChannelError(
+                            "mybooks_composite_values 列 %r 值非 list：%r"
+                            % (name, type(pairs).__name__))
+                    vals = fetched.setdefault(name, {})
+                    for pair in pairs:
+                        try:
+                            bid, value = pair
+                            vals[int(bid)] = value
+                        except (TypeError, ValueError):
+                            continue
+        except Exception as e:
+            if self._recover_external_connection(e):
+                # 复用的外部 server 确实失联（端口不可连）：清 external
+                # 状态后后台重新预热；端口仍可连时 helper 只重探 bridge，
+                # 不 spawn/kill（本轮按失败 TTL 返回；普通 HTTP 500/模板
+                # 错误不误清，P1-1）。
+                self._warm_server_async()
+            with lock:
+                for name in missing:
+                    got = fetched.get(name)
+                    if not got:
+                        continue
+                    entry = self._comp_cache.get(name)
+                    if entry is not None and entry[0] == key:
+                        merged = dict(entry[1])
+                    else:
+                        merged = {}
+                    merged.update(got)
+                    # 多 chunk 中途失败：已成功取到的 chunk 写入 per-name
+                    # 局部缓存（非 full），并合并进返回结果，不能丢（P1-3）
+                    self._comp_cache[name] = (key, merged, False)
+                    if full_request or want_set is None:
+                        out[name] = dict(merged)
+                    else:
+                        out[name] = {bid: merged[bid] for bid in want_set
+                                     if bid in merged}
+            self._comp_log_failure(e, self._comp_expected_error(e), key)
+            self._comp_mark_failure(missing, key)
+            # 保留本次已命中的其它列/部分缓存值（P2-1）以及已取到的 chunk
+            return out
+        with lock:
+            for name in missing:
+                got = fetched.get(name)
+                entry = self._comp_cache.get(name)
+                if entry is not None and entry[0] == key:
+                    merged = dict(entry[1])
+                    full = entry[2]
+                else:
+                    merged = {}
+                    full = False
+                if got:
+                    merged.update(got)
+                if full_request:
+                    # 全库请求（含 SQL 取 ids 失败时交给 server 解析）→ 缓存标记
+                    # 全库。若按 want 是否仍为 None 判断，SQL 成功取到 ids 后
+                    # 会误标局部，后续 get_categories 每次都要扫全部 id 判断。
+                    full = True
+                self._comp_cache[name] = (key, merged, full)
+                self._comp_fail.pop(name, None)
+                if full_request:
+                    out[name] = dict(merged)
+                else:
+                    out[name] = {bid: merged[bid] for bid in want_set
+                                 if bid in merged}
+        return out
 
     # ---------- metadata.db 只读直连 ----------
 
@@ -1327,47 +2076,135 @@ class Channel:
         fm = self.load_prefs().get("field_metadata") or {}
         return {str(k): v for k, v in fm.items() if isinstance(v, dict)}
 
-    def effective_field_meta(self):
-        """FieldMetadata 构建源：prefs 全量优先，缺失时回退重建的自定义列。"""
-        return self.field_meta_all() or self.custom_field_meta()
+    # ---------- 字段布局（prefs 真值 / custom_columns 回退） ----------
 
-    def custom_field_meta(self):
-        """自定义列元数据（含 rec_index/colnum/datatype）。
+    def _books_has_pages(self):
+        """该库是否有标准 pages 字段（calibre 9.x；7.6 没有）。只读一次并缓存。
 
-        7.6（生产钉版）：db preferences 的 field_metadata 为唯一真值。
-        9.x 升级库没有该键 → 从 custom_columns 表重建（含 series 的 _index 槽）。
+        9.x 的 pages 不在 books 表（数值在 books_pages_link），先看 prefs 的
+        field_metadata 是否收录 pages，再退回 sqlite_master 查链接表（P2-11）。
         """
-        full = self.field_meta_all()
-        if full:
-            return {k: v for k, v in full.items() if str(k).startswith("#")}
+        cached = getattr(self, "_has_pages", None)
+        if cached is not None:
+            return cached
+        cached = False
+        try:
+            if "pages" in self.field_meta_all():
+                cached = True
+            else:
+                cached = bool(self.sql(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' "
+                    "AND name='books_pages_link'"))
+        except sqlite3.Error:
+            cached = False
+        self._has_pages = cached
+        return cached
+
+    def _db_custom_column_schema(self):
+        """custom_columns 表的 label → (id, datatype) 映射；sqlite 失败返回 None。"""
+        key = self.db_mtime()
+        cached = getattr(self, "_db_labels_cache", None)
+        if cached is not None and cached[0] == key:
+            return cached[1]
         try:
             rows = self.sql(
-                "SELECT id, label, name, datatype, is_multiple, display "
-                "FROM custom_columns ORDER BY label")
-            has_pages = bool(self.sql(
-                "SELECT 1 FROM pragma_table_info('books') WHERE name='pages'"))
+                "SELECT label, id, datatype FROM custom_columns")
+        except sqlite3.Error:
+            return None
+        schema = {}
+        for label, cid, datatype in rows:
+            if label is None or cid is None:
+                continue
+            schema[str(label)] = (int(cid), str(datatype or ""))
+        self._db_labels_cache = (key, schema)
+        return schema
+
+    def _prefs_layout_valid(self, full):
+        """prefs.field_metadata 是否与 DB custom_columns 一致（stale 检测）。
+
+        prefs 缺少 DB 中已建的列（或列已删）时两套 rec_index 布局不一致，
+        不能混用：整体弃用 prefs，改用 custom_columns 回退布局（P1-1 要求 4）。
+        比较 label → (colnum/id, datatype) 映射：同 label 但 colnum 或
+        datatype 变了也属于 stale prefs，必须回退。
+        """
+        schema = self._db_custom_column_schema()
+        if schema is None:
+            return True  # 读不到 DB 时保持现状，信任 prefs
+        prefs_schema = {}
+        for key, meta in full.items():
+            if not str(key).startswith("#") or not isinstance(meta, dict):
+                continue
+            if not meta.get("is_custom"):
+                continue
+            colnum = meta.get("colnum")
+            if colnum is None:
+                continue
+            try:
+                prefs_schema[str(key)[1:]] = (
+                    int(colnum), str(meta.get("datatype") or ""))
+            except (TypeError, ValueError):
+                return False
+        return schema == prefs_schema
+
+    @staticmethod
+    def _custom_is_multiple(datatype, is_multiple, display):
+        """custom_columns.is_multiple/display → field_metadata.is_multiple 真值。
+
+        真值（7.6 backend.py:730-737）：text 多值默认 cache_to_list='|'、
+        ui_to_list=','、list_to_ui=', '；display.is_names 时 UI 口径换成 '&'；
+        composite 用 ','；非多值 {}。
+        """
+        if not is_multiple:
+            return {}
+        if display.get("is_names"):
+            return {"cache_to_list": "|", "ui_to_list": "&",
+                    "list_to_ui": " & "}
+        if datatype == "composite":
+            return {"cache_to_list": ",", "ui_to_list": ",",
+                    "list_to_ui": ", "}
+        return {"cache_to_list": "|", "ui_to_list": ",",
+                "list_to_ui": ", "}
+
+    def _read_custom_column_meta(self):
+        """从 custom_columns 表重建自定义列布局（无 prefs / prefs 过期时回退）。
+
+        真值（calibre backend.initialize_tables）：自定义列按 label 排序依次
+        占 rec；series 列额外 +1 一个 index 槽；calibre 9.x 的 pages 占 rec 22
+        （7.6 无 pages）。is_category = normalized（rating 列也是分类，P2-1）；
+        is_editable 取 custom_columns.editable。
+        """
+        try:
+            rows = self.sql(
+                "SELECT id, label, name, datatype, is_multiple, display, "
+                "editable FROM custom_columns ORDER BY label")
         except sqlite3.Error:
             return {}
+        rec = 22 if self._books_has_pages() else 21
         out = {}
-        rec = 22 if has_pages else 21
-        for cid, label, name, datatype, is_multiple, display in rows:
+        for cid, label, name, datatype, is_multiple, display, editable in rows:
             key = "#" + label
             try:
                 disp = json.loads(display) if display else {}
             except Exception:
                 disp = {}
+            if not isinstance(disp, dict):
+                disp = {}
             rec += 1
+            editable = True if editable is None else bool(editable)
             out[key] = {
                 "kind": "field",
                 "table": "custom_column_%d" % int(cid),
                 "column": "value",
                 "datatype": datatype,
                 "display": disp,
-                "is_category": datatype in ("text", "enumeration", "series"),
+                "is_category": datatype not in (
+                    "datetime", "comments", "int", "bool", "float",
+                    "composite"),
                 "is_csp": False,
                 "is_custom": True,
-                "is_editable": True,
-                "is_multiple": {},
+                "is_editable": editable,
+                "is_multiple": self._custom_is_multiple(
+                    str(datatype), bool(is_multiple), disp),
                 "label": label,
                 "name": name,
                 "rec_index": rec,
@@ -1388,16 +2225,179 @@ class Channel:
                 }
         return out
 
-    def field_map(self):
-        """FIELD_MAP：优先用 preferences 真值布局（rec_index 含尾部槽位）。
+    @staticmethod
+    def _pages_field_meta(rec_index):
+        """calibre 9.x 标准字段 pages 的元数据（数值在 books_pages_link）。"""
+        return {"kind": "field", "table": "books_pages_link",
+                "column": "value", "datatype": "int", "display": {},
+                "rec_index": int(rec_index), "is_custom": False,
+                "is_category": False, "is_csp": False, "is_editable": False,
+                "is_multiple": {}, "label": "pages", "name": "Pages",
+                "search_terms": ["pages"]}
 
-        键：标准/尾部字段名、自定义列 colnum(int)、自定义 series 的
-        "<colnum>_index" 槽。prefs 缺失时回退：标准 22 + 自定义按 label 排序，
-        series 列额外 +1，尾部 4 槽。
+    def _fallback_layout(self):
+        """回退布局：(自定义列 meta, 尾部槽位 rec)。
+
+        尾部 4 槽 = 「所有自定义列（含 series index）之后」依次 +1..+4
+        （真值 backend.py 的 base 递推），绝不能再用固定 31-34。
+        """
+        custom = self._read_custom_column_meta()
+        base = max(STANDARD_FIELD_MAP.values())
+        if self._books_has_pages():
+            base = max(base, 22)  # calibre 9.x：pages 占 rec 22
+        for meta in custom.values():
+            base = max(base, int(meta["rec_index"]))
+        tail = {name: base + i
+                for i, name in enumerate(TAIL_FIELD_NAMES, 1)}
+        return custom, tail
+
+    def _prefs_layout(self):
+        """统一布局入口：返回 (布局 dict, 是否用了 prefs)。
+
+        prefs.field_metadata 存在且与 custom_columns 一致时：
+        - 正常齐全 → 原样使用（rec_index 是真值，含随意尾部槽位）；
+        - 缺尾部 4 槽的 rec_index，或尾部 rec 与任何自定义列（含 series
+          index 槽）撞槽 → 只修补/替换尾部槽位（P2-4：有效但缺尾部时若不补，
+          ondevice 会与自定义列 rec 撞槽覆盖列值）。
+        prefs 缺失/过期 → custom_columns 回退布局（尾部动态跟自定义列之后）。
         """
         full = self.field_meta_all()
-        out = {}
-        if full:
+        if full and self._prefs_layout_valid(full):
+            out = self._patch_prefs_tail(full)
+            if self._books_has_pages() and "pages" not in out:
+                out = dict(out)
+                occupied = set()
+                for key, meta in out.items():
+                    if key == "pages" or not isinstance(meta, dict):
+                        continue
+                    rec = meta.get("rec_index")
+                    if rec is not None:
+                        occupied.add(int(rec))
+                rec = 22
+                while rec in occupied:
+                    rec += 1
+                out["pages"] = self._pages_field_meta(rec)
+            return out, True
+        custom, tail = self._fallback_layout()
+        out = dict(custom)
+        if self._books_has_pages():
+            # 9.x 标准字段 pages（数值在 books_pages_link，build_rows 不填）：
+            # 回退布局也要让 FieldMetadata/field_for 认识它（P2-11）
+            out["pages"] = self._pages_field_meta(22)
+        for name, rec in tail.items():
+            out[name] = {"rec_index": rec}
+        return out, False
+
+    def _patch_prefs_tail(self, full):
+        """prefs 布局补齐/替换尾部 4 槽（仅在缺失/撞槽时；正常时原样返回）。
+
+        先逐个修补缺失 rec/撞非尾槽的尾部键；无论是否修补，只要四个尾部
+        rec 之间有重复或与任何非尾槽（标准字段/pages/#自定义）撞槽，说明
+        prefs 的尾部整体不可信 → 四个槽统一改用按当前 prefs 布局 occupied
+        计算的空闲连续槽位（从 max(occupied)+1 起，遇 occupied 跳过）。
+        不能直接用 _fallback_layout 的尾部：它按 DB 重建的 rec 计算，可能
+        低于 prefs 自定义列的实际 rec（如 prefs 自定义列 rec=23 而 DB 重建
+        为 22），会把 tail 放到 23 覆盖自定义列（P1-2）。只缺个别尾部键、
+        其余 rec 自洽时保留原值（如 ondevice=99 的既有语义）。
+        """
+        tail_set = set(TAIL_FIELD_NAMES)
+        occupied = set(STANDARD_FIELD_MAP.values())
+        if self._books_has_pages() and "pages" not in full:
+            occupied.add(22)  # calibre 9.x pages 预留槽
+        for key, meta in full.items():
+            if str(key) in tail_set or not isinstance(meta, dict):
+                continue
+            rec = meta.get("rec_index")
+            if rec is None:
+                continue
+            try:
+                occupied.add(int(rec))
+            except (TypeError, ValueError):
+                continue
+
+        def _free_tail():
+            out = {}
+            rec = (max(occupied) + 1) if occupied else 0
+            for name in TAIL_FIELD_NAMES:
+                while rec in occupied:
+                    rec += 1
+                out[name] = rec
+                rec += 1
+            return out
+
+        free_tail = _free_tail()
+        out = dict(full)
+        for name in TAIL_FIELD_NAMES:
+            meta = full.get(name)
+            rec = meta.get("rec_index") if isinstance(meta, dict) else None
+            bad_rec = None
+            try:
+                bad_rec = None if rec is None else int(rec)
+            except (TypeError, ValueError):
+                bad_rec = None
+            if rec is None or bad_rec is None or bad_rec in occupied:
+                entry = dict(out.get(name) or {})
+                entry["rec_index"] = free_tail[name]
+                out[name] = entry
+
+        def _tail_ok():
+            recs = []
+            for name in TAIL_FIELD_NAMES:
+                meta = out.get(name)
+                rec = meta.get("rec_index") if isinstance(meta, dict) else None
+                try:
+                    recs.append(int(rec))
+                except (TypeError, ValueError):
+                    return False
+            if len(set(recs)) != len(recs):
+                return False
+            return not (set(recs) & occupied)
+
+        if not _tail_ok():
+            for name in TAIL_FIELD_NAMES:
+                entry = dict(out.get(name) or {})
+                entry["rec_index"] = free_tail[name]
+                out[name] = entry
+            # 替换后复查互斥：理论上必过；万一仍冲突（不应发生），按
+            # occupied+已用槽重新分配连续槽位。
+            if not _tail_ok():
+                used = set(occupied)
+                for name in TAIL_FIELD_NAMES:
+                    rec = (max(used) + 1) if used else 0
+                    entry = dict(out.get(name) or {})
+                    entry["rec_index"] = rec
+                    out[name] = entry
+                    used.add(rec)
+        return out
+
+    def effective_field_meta(self):
+        """FieldMetadata 构建源：prefs 全量优先；缺失/过期时回退重建布局。
+
+        回退时补上尾部 4 槽的 {"rec_index"}，FieldMetadata 会用它覆盖
+        _std_fm_gen 里的固定默认值，保证 fm 与 field_map/build_rows 同一布局。
+        """
+        return self._prefs_layout()[0]
+
+    def custom_field_meta(self):
+        """自定义列元数据（含 rec_index/colnum/datatype/is_multiple）。
+
+        7.6（生产钉版）：prefs 的 field_metadata 为唯一真值（布局有效时）。
+        9.x 升级库没有该键，或 prefs 与 custom_columns 表不一致（stale）→
+        从 custom_columns 表重建（含 series 的 _index 槽）。
+        """
+        full, _used_prefs = self._prefs_layout()
+        return {k: v for k, v in full.items() if str(k).startswith("#")}
+
+    def field_map(self):
+        """FIELD_MAP：prefs 真值布局优先；缺失/过期时按 custom_columns 回退。
+
+        键：标准/尾部字段名、自定义列 colnum(int)、自定义 series 的
+        "<colnum>_index" 槽。回退时尾部 4 槽 = 所有自定义列之后 +1..+4，
+        硬编码 31-34 会在 ≥10 个自定义列时与自定义列相撞（P1-1）。
+        """
+        full, used_prefs = self._prefs_layout()
+        if used_prefs:
+            out = {}
             for key, meta in full.items():
                 rec = meta.get("rec_index")
                 if rec is None:
@@ -1413,12 +2413,28 @@ class Channel:
                 else:
                     out[key] = rec
             return out
-        out.update(STANDARD_FIELD_MAP)
-        for meta in self.custom_field_meta().values():
+        custom, tail = self._fallback_layout()
+        out = dict(STANDARD_FIELD_MAP)
+        if self._books_has_pages():
+            out["pages"] = 22  # calibre 9.x 标准字段，build_rows 不填（None）
+        label_to_colnum = {}
+        for key, meta in custom.items():
             if meta.get("colnum") is None:
                 continue
-            out[int(meta["colnum"])] = int(meta["rec_index"])
-        out.update(TAIL_FIELD_MAP)
+            colnum = int(meta["colnum"])
+            label_to_colnum[str(meta.get("label") or str(key)[1:])] = colnum
+            out[colnum] = int(meta["rec_index"])
+        # 自定义 series 的 "<colnum>_index" 槽（build_rows 写 extra 用）
+        for key, meta in custom.items():
+            if meta.get("colnum") is not None:
+                continue
+            label = str(meta.get("label") or str(key)[1:])
+            if label.endswith("_index"):
+                label = label[:-6]
+            colnum = label_to_colnum.get(label)
+            if colnum is not None:
+                out["%d_index" % colnum] = int(meta["rec_index"])
+        out.update(tail)
         return out
 
     def row_len(self):
@@ -1458,15 +2474,31 @@ class Channel:
             ident_by_book.setdefault(bid, []).append(f"{typ}:{val}")
         comments_by_book = dict(self.sql("SELECT book, text FROM comments"))
 
-        # 自定义列 {colnum: {book: value}}（含 series 的 extra 索引）
+        # 自定义列 {colnum: {book: [value, ...]}}（含 series 的 extra 索引）+
+        # 多值列的 cache 拼接分隔符（真值行内就是 cache_to_list 拼接串，
+        # 例如 "甲|乙"）。composite 列没有存储表，值只能由 calibre 模板引擎
+        # 渲染（server 进程 Cache.composite_for），单独批量取（P2-3）。
         custom_values = {}
         custom_extras = {}
-        for meta in custom.values():
+        custom_seps = {}
+        comp_names = []
+        for key, meta in custom.items():
             if meta.get("colnum") is None:
+                continue
+            if meta.get("datatype") == "composite":
+                comp_names.append(str(key))
                 continue
             colnum = int(meta["colnum"])
             custom_values[colnum] = self._custom_col_values(colnum)
             custom_extras[colnum] = self._custom_col_extra(colnum)
+            ism = meta.get("is_multiple")
+            custom_seps[colnum] = (ism.get("cache_to_list")
+                                   if isinstance(ism, dict) else None)
+        # 一次请求取全部 composite 值（只请求本次涉及的书，channel 负责 chunk）；
+        # server 未运行/无 bridge 时降级为空（行内回落 ''，M4/M5）
+        comp_values = (self.composite_values(
+            comp_names, book_ids=[row[0] for row in books])
+            if comp_names else {})
 
         rec = {k: v for k, v in fmap.items() if isinstance(k, str)}
         rows = []
@@ -1498,11 +2530,24 @@ class Channel:
             row[rec["last_modified"]] = last_modified
             row[rec["identifiers"]] = ",".join(ident_by_book.get(bid, []))
             row[rec["languages"]] = ",".join(langs_by_book.get(bid, []))
-            for meta in custom.values():
+            for key, meta in custom.items():
                 if meta.get("colnum") is None:
                     continue
                 colnum = int(meta["colnum"])
-                row[fmap[colnum]] = custom_values[colnum].get(bid)
+                if meta.get("datatype") == "composite":
+                    # 真值：composite 行内是模板引擎整串渲染值，无值=''
+                    row[fmap[colnum]] = (comp_values.get(key) or {}).get(bid, "")
+                    continue
+                vals = custom_values[colnum].get(bid)
+                sep = custom_seps[colnum]
+                if sep:
+                    # 多值列：行内按 cache_to_list 拼接（真值 sortconcat_bar）；
+                    # 无值时真值 gdad 是 None 而不是 ""（P2-2）
+                    joined = sep.join(str(v) for v in (vals or ()))
+                    row[fmap[colnum]] = joined if joined else None
+                else:
+                    # 单值列：_custom_col_values 直接给标量（M6，不分配 list）
+                    row[fmap[colnum]] = vals
                 idx_key = "%d_index" % colnum
                 if idx_key in fmap:
                     row[fmap[idx_key]] = custom_extras[colnum].get(bid)
@@ -1520,45 +2565,87 @@ class Channel:
             self._cc = {}
         return self._cc
 
+    def _warn_sql_fallback(self, key, exc):
+        """SQL 降级告警（同 key 60s 限流一次，避免读路径刷日志）。"""
+        warned = getattr(self, "_sql_warned", None)
+        if warned is None:
+            warned = self._sql_warned = {}
+        now = time.monotonic()
+        last = warned.get(key)
+        if last is not None and now - last < 60:
+            return
+        warned[key] = now
+        logging.getLogger(__name__).warning("shim SQL 降级（%s）：%s", key, exc)
+
     def _custom_col_values(self, colnum):
-        """{book: value}，按表 schema 自动分支；按 (mtime, write_seq) 缓存。"""
+        """{book: value} / {book: [values]}，按该列 is_multiple 决定形态（M6）。
+
+        多值自定义列（text/is_multiple）在链接表里每个值一行，必须按链接行序
+        聚合为列表（真值 sortconcat_bar 按 link.id 拼接），不能后值覆盖前值；
+        单值列直接存标量，不再给每本书分配单元素 list（内存，M6）。
+        任何 sqlite3.Error（不只 OperationalError）降级空 + warning 限流。
+        """
         cache = self._custom_cache_bucket()
         if colnum in cache:
             return cache[colnum][0]
+        multiple = self._custom_column_is_multiple(colnum)
         table = f"custom_column_{colnum}"
         link = f"books_custom_column_{colnum}_link"
         values, extras = {}, {}
+
+        def _put(book, val):
+            if multiple:
+                values.setdefault(book, []).append(val)
+            else:
+                values[book] = val
+
         try:
             cols = [c[1] for c in self.sql(f"PRAGMA table_info({table})")]
-        except sqlite3.OperationalError:
+        except sqlite3.Error as e:
+            self._warn_sql_fallback("custom_col_values:%d" % colnum, e)
             cache[colnum] = ({}, {})
             return cache[colnum][0]
         if "book" in cols:
-            # 直存型：custom_column_N(id, book, value)
+            # 直存型：custom_column_N(id, book, value)（非 normalized 单值列）
             try:
                 for book, val in self.sql(
-                        f"SELECT book, value FROM {table}"):
-                    values[book] = val
-            except sqlite3.OperationalError:
-                pass
+                        f"SELECT book, value FROM {table} ORDER BY id"):
+                    _put(book, val)
+            except sqlite3.Error as e:
+                self._warn_sql_fallback("custom_col_values:%d" % colnum, e)
         else:
             # 链接型：custom_column_N(id, value[, link]) + books_custom_column_N_link(book, value, extra)
+            # 只有 series 列的链接表才有 extra 列；普通 text 列直接查 l.extra 会
+            # 报 "no such column"（预期差异，不应降级告警/白跑一次查询）。
             try:
-                rows = self.sql(
-                    f"SELECT l.book, t.value, l.extra FROM {link} l "
-                    f"JOIN {table} t ON t.id = l.value")
+                link_cols = {c[1] for c in self.sql(
+                    f"PRAGMA table_info({link})")}
+            except sqlite3.Error:
+                link_cols = set()
+            has_extra = "extra" in link_cols
+            try:
+                if has_extra:
+                    rows = self.sql(
+                        f"SELECT l.book, t.value, l.extra FROM {link} l "
+                        f"JOIN {table} t ON t.id = l.value ORDER BY l.id")
+                else:
+                    rows = [(book, val, None) for book, val in self.sql(
+                        f"SELECT l.book, t.value FROM {link} l "
+                        f"JOIN {table} t ON t.id = l.value ORDER BY l.id")]
                 for book, val, extra in rows:
-                    values[book] = val
+                    _put(book, val)
                     if extra is not None:
                         extras[book] = extra
-            except sqlite3.OperationalError:
+            except sqlite3.Error as e:
+                self._warn_sql_fallback("custom_col_values:%d" % colnum, e)
                 try:
                     for book, val in self.sql(
                             f"SELECT l.book, t.value FROM {link} l "
-                            f"JOIN {table} t ON t.id = l.value"):
-                        values[book] = val
-                except sqlite3.OperationalError:
-                    pass
+                            f"JOIN {table} t ON t.id = l.value ORDER BY l.id"):
+                        _put(book, val)
+                except sqlite3.Error as e2:
+                    self._warn_sql_fallback(
+                        "custom_col_values:%d" % colnum, e2)
         cache[colnum] = (values, extras)
         return values
 
@@ -1591,6 +2678,8 @@ class Channel:
 
 
 _singletons = {}
+# 保存原始 `_probe_bridge` 引用，供 `_probe_bridge_compat` 识别测试 monkeypatch
+_DEFAULT_PROBE_BRIDGE = Channel._probe_bridge
 _singleton_lock = threading.Lock()
 
 

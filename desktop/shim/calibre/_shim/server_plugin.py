@@ -24,7 +24,11 @@ calibre-server 启动时 import `calibre.customize.ui`，其模块级 `initializ
    - `mybooks_remove_formats_db_only`：只删 DB 记录保留格式文件；
    - `mybooks_create_book_entry`：带 force_id 的建书目；
    - `mybooks_set_prefs`：在服务器进程内写 calibre prefs（DBPrefs 同时落
-     metadata.db，进程内缓存即时生效）。
+     metadata.db，进程内缓存即时生效）；
+   - `mybooks_composite_values`：只读，批量取 composite 自定义列的渲染值
+     （值只能由 calibre 模板引擎计算，shim 主进程没有模板引擎）。
+     返回 {name: [[book_id, value], ...]}（list-of-pairs 避免 JSON int 键
+     被序列化成字符串）。
 
 只使用 calibre 的公开 API 与 Python 标准库；不复制 calibre 源码。
 """
@@ -35,7 +39,7 @@ import types
 
 from calibre.customize import Plugin
 
-BRIDGE_VERSION = 1
+BRIDGE_VERSION = 2
 
 # initialize() 里用 calibre 的真值集合覆盖；模块级默认值保证单测可直接 import。
 WINDOWS_RESERVED_NAMES = frozenset(
@@ -151,10 +155,51 @@ def _set_prefs(db, notify, values):
     return {"prefs": sorted(values)}
 
 
-def _install_cmd(name, func):
+def _composite_values(db, notify, names, book_ids=None):
+    """批量取 composite 自定义列在每个书上的渲染值（P2-3）。
+
+    composite 值只能由 calibre 模板引擎算（shim 主进程没有引擎），所以在
+    server 进程里调 Cache.composite_for(name, book_id)；未知列/无值按真值给
+    ''。返回 {name: [[book_id, value], ...]}——list-of-pairs 而不是 dict，
+    避免 JSON 把 int 键序列化成字符串。
+
+    性能（M5）：book 外层、names 内层——每本书只取一次 get_metadata（模板
+    求值的行上下文），再对每个 name 调 composite_for(mi=mi)；单列时直接
+    composite_for(name, bid)。单本渲染异常只影响该值（''），不中断整批。
+    """
+    if book_ids is None:
+        ids = sorted(int(x) for x in db.all_book_ids())
+    else:
+        ids = sorted({int(x) for x in book_ids})
+    names = [str(n) for n in names]
+    out = {name: [] for name in names}
+    single = len(names) == 1
+    for bid in ids:
+        mi = None
+        if not single:
+            try:
+                # 模板求值不需要用户分类；关掉可少一次 user_categories 计算
+                # （大库 + 多列时的读路径成本，P2-3）
+                mi = db.get_metadata(bid, get_cover=False,
+                                     get_user_categories=False)
+            except Exception:
+                mi = None
+        for name in names:
+            try:
+                if mi is not None:
+                    value = db.composite_for(name, bid, mi=mi)
+                else:
+                    value = db.composite_for(name, bid)
+            except Exception:
+                value = ""
+            out[name].append([bid, "" if value is None else value])
+    return out
+
+
+def _install_cmd(name, func, readonly=False):
     modname = "calibre.db.cli.cmd_" + name
     mod = types.ModuleType(modname)
-    mod.readonly = False
+    mod.readonly = readonly
     mod.version = 0
     mod.implementation = func
     sys.modules[modname] = mod
@@ -191,3 +236,4 @@ class MyBooksBridge(Plugin):
         _install_cmd("mybooks_remove_formats_db_only", _remove_formats_db_only)
         _install_cmd("mybooks_create_book_entry", _create_book_entry)
         _install_cmd("mybooks_set_prefs", _set_prefs)
+        _install_cmd("mybooks_composite_values", _composite_values, readonly=True)

@@ -325,6 +325,19 @@ def test_ten_columns_and_custom_series():
             g = db3.get_data_as_dict(ids=[1])[0]
             assert g[10] == 4321            # colnum 10 = word_count
             assert g[11] == "Probe Series"  # colnum 11 = myseries
+            # P2-2：自定义 series 列额外输出 "<colnum>_index" 键（链接表 extra）
+            idx_key = "%d_index" % int(db3.field_metadata["#myseries"]["colnum"])
+            assert g[idx_key] == 2.5
+            # P2-5：series 的 index 槽 get_custom → field_for；get_custom_extra
+            assert db3.get_custom(1, label="myseries_index",
+                                  index_is_id=True) == 2.5
+            assert db3.get_custom_extra(1, label="myseries",
+                                        index_is_id=True) == 2.5
+            assert db3.get_custom_and_extra(1, label="myseries",
+                                            index_is_id=True) == \
+                ("Probe Series", 2.5)
+            assert db3.get_custom_extra(1, label="word_count",
+                                        index_is_id=True) is None
         finally:
             db3.close()
     finally:
@@ -419,3 +432,138 @@ def test_string_to_authors_escape():
     assert _string_to_authors("A && B") == ["A & B"]
     assert _string_to_authors("Jane Doe and John Smith") == [
         "Jane Doe", "John Smith"]
+
+
+# ---------- P1-1 / P1-2 回归（无 prefs 布局、多值自定义列） ----------
+
+def _stop_all_channels():
+    from calibre._shim import channel as _channel
+
+    for _ch in list(_channel._singletons.values()):
+        _ch.stop_server()
+
+
+def test_no_prefs_dynamic_tail_layout():
+    """P1-1：删除 prefs.field_metadata 后，10+ 列（含 series）的尾部 rec 必须
+    动态跟在自定义列之后；#word_count 不能被 ondevice 槽覆盖，#xxx_index 槽
+    必须进入 field_map 并写出 series extra。"""
+    _stop_all_channels()
+    lib = os.path.join(_SPIKE, "write-test-noprefs-10col")
+    if os.path.isdir(lib):
+        shutil.rmtree(lib)
+    shutil.copytree(_SRC, lib)
+    db = LibraryDatabase(lib)
+    try:
+        # 夹具已有 9 列；再加 series + int → 11 列（足以撞上硬编码 31-34）
+        db.create_custom_column(label="myseries", name="My Series",
+                                datatype="series", is_multiple=False)
+        db.create_custom_column(label="word_count", name="Word Count",
+                                datatype="int", is_multiple=False)
+        db2 = LibraryDatabase(lib)
+        try:
+            db2.new_api.set_field("#myseries", {1: "Probe Series [2.5]"})
+            db2.new_api.set_field("#word_count", {1: 4321})
+        finally:
+            db2.channel.stop_server()
+            db2.close()
+    finally:
+        db.channel.stop_server()
+        db.close()
+
+    # 删除 prefs 的 field_metadata（模拟 9.x 升级库 / 布局缺失）
+    import sqlite3
+
+    conn = sqlite3.connect(os.path.join(lib, "metadata.db"))
+    try:
+        conn.execute("DELETE FROM preferences WHERE key='field_metadata'")
+        conn.commit()
+    finally:
+        conn.close()
+
+    db3 = LibraryDatabase(lib)
+    try:
+        assert not db3.channel.field_meta_all()  # 确实没有 prefs 布局
+        fm = db3.field_metadata
+        fmap = db3.channel.field_map()
+        custom_recs = set()
+        for key, meta in fm.items():
+            if not str(key).startswith("#"):
+                continue
+            if meta.get("rec_index") is not None:
+                custom_recs.add(meta["rec_index"])
+        tail_recs = {fm[k]["rec_index"] for k in
+                     ("ondevice", "marked", "series_sort", "in_tag_browser")}
+        assert len(tail_recs) == 4
+        assert not (custom_recs & tail_recs)  # 尾部不得与自定义列相撞
+        assert max(tail_recs) == max(custom_recs) + 4
+        # 自定义 series 的 "<colnum>_index" 槽进入 field_map
+        series_colnum = int(fm["#myseries"]["colnum"])
+        idx_rec = fm["#myseries_index"]["rec_index"]
+        assert fmap["%d_index" % series_colnum] == idx_rec
+        # 10+ 列时最后一列的值必须保留（旧实现被 ondevice 覆盖）
+        assert db3.new_api.field_for("#word_count", 1) == 4321
+        assert db3.new_api.field_for("#myseries", 1) == "Probe Series"
+        assert db3.new_api.field_for("#myseries_index", 1) == 2.5
+        g = db3.get_data_as_dict(ids=[1])[0]
+        assert g[series_colnum] == "Probe Series"
+        assert g[int(fm["#word_count"]["colnum"])] == 4321
+        # 行长度覆盖所有 rec（含尾部）
+        rows = db3.new_api._ensure_rows()
+        assert rows and all(len(row) == max(custom_recs | tail_recs) + 1
+                            for row in rows)
+    finally:
+        db3.channel.stop_server()
+        db3.close()
+
+
+def test_multi_value_custom_column():
+    """P1-2：text/is_multiple 自定义列的多值不能后值覆盖前值。
+
+    真值口径：field_for → tuple、get_metadata/#value# → list、
+    get_data_as_dict 行内 → cache_to_list 拼接串、get_custom → list。
+    """
+    _stop_all_channels()
+    lib = os.path.join(_SPIKE, "write-test-multival")
+    if os.path.isdir(lib):
+        shutil.rmtree(lib)
+    shutil.copytree(_SRC, lib)
+    db = LibraryDatabase(lib)
+    try:
+        db.create_custom_column(label="mult", name="Multi Values",
+                                datatype="text", is_multiple=True)
+        db2 = LibraryDatabase(lib)
+        try:
+            colnum = int(db2.field_metadata["#mult"]["colnum"])
+            db2.new_api.set_field("#mult", {1: ["甲", "乙"]})
+        finally:
+            db2.channel.stop_server()
+            db2.close()
+    finally:
+        db.channel.stop_server()
+        db.close()
+
+    db3 = LibraryDatabase(lib)
+    try:
+        assert db3.new_api.field_for("#mult", 1) == ("甲", "乙")
+        assert db3.get_metadata(1, index_is_id=True).get("#mult") == ["甲", "乙"]
+        assert db3.get_custom(1, label="mult", index_is_id=True) == ["甲", "乙"]
+        g = db3.get_data_as_dict(ids=[1])[0]
+        assert g[colnum] == "甲|乙"
+        # M6：多值列无值时真值 gdad 是 None（不是 ""）；field_for 是空 tuple
+        g2 = db3.get_data_as_dict(ids=[2])[0]
+        assert g2[colnum] is None
+        assert db3.new_api.field_for("#mult", 2) == ()
+        ism = db3.field_metadata["#mult"]["is_multiple"]
+        assert ism == {"cache_to_list": "|", "ui_to_list": ",",
+                       "list_to_ui": ", "}
+        # 写路径语义不变：重新赋值后读回（仍走 /cdb/set-fields）
+        db3.new_api.set_field("#mult", {1: ["丙"]})
+        assert db3.new_api.field_for("#mult", 1) == ("丙",)
+        # M1：值本身含 "|" 也必须原样保留（不能从行内拼接串回拆）
+        db3.new_api.set_field("#mult", {1: ["a|b", "c"]})
+        assert db3.new_api.field_for("#mult", 1) == ("a|b", "c")
+        assert db3.get_custom(1, label="mult", index_is_id=True) == ["a|b", "c"]
+        assert db3.get_metadata(1, index_is_id=True).get("#mult") == ["a|b", "c"]
+    finally:
+        db3.channel.stop_server()
+        db3.close()
