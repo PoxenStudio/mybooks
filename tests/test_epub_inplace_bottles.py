@@ -180,6 +180,22 @@ def test_bottle_write_keeps_existing_annotations(db, tmp_path):
     assert social_before["annotations"][0]["id"] == social["annotations"][0]["id"]
 
 
+def test_bottle_write_without_address(db, tmp_path):
+    source = tmp_path / "book.epub"
+    make_epub(source)
+    service = make_service(tmp_path, db, source)
+    task = service.submit_bottle_write(
+        BOOK_ID,
+        {"add": [{"message": "只留留言", "addressConsent": False, "nickname": "阿澈"}]},
+        operator_id=1,
+        source_path=source,
+    )
+    assert wait(service, task["revisionId"])["status"] == STATUS_SUCCEEDED
+    bottle = social_of(source)["bottles"][0]
+    assert bottle["message"] == "只留留言"
+    assert "address" not in bottle
+
+
 def test_bottle_write_requires_consent(db, tmp_path):
     source = tmp_path / "book.epub"
     make_epub(source)

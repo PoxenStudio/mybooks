@@ -142,22 +142,16 @@ class Bottle:
     author_id: str
     address: str
     message: str
-    locator: Locator = field(default_factory=Locator)
-    annotation_id: str = ""
     created_at: str = ""
 
     def as_dict(self) -> dict[str, Any]:
         result = {
             "id": self.id,
             "author": self.author_id,
-            "address": self.address,
             "message": self.message,
         }
-        locator = self.locator.as_dict()
-        if locator:
-            result["locator"] = locator
-        if self.annotation_id:
-            result["annotationId"] = self.annotation_id
+        if self.address:
+            result["address"] = self.address
         if self.created_at:
             result["createdAt"] = self.created_at
         return result

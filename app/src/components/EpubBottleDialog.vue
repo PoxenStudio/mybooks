@@ -31,40 +31,41 @@
                 <v-progress-linear :value="progress" color="primary" height="6" rounded class="mb-3"></v-progress-linear>
             </template>
 
-            <div v-if="pending.length === 0 && items.length === 0" class="body-2 text--secondary py-4">
-                {{ $t("book.epubBottleEmpty") }}
+            <div v-if="pending.length === 0 && items.length === 0" class="bottle-empty">
+                <v-icon size="32" class="bottle-empty__icon">mdi-bottle-tonic-outline</v-icon>
+                <span class="bottle-empty__text">{{ $t("book.epubBottleEmpty") }}</span>
             </div>
 
             <div v-for="entry in pending" :key="entry.key" class="bottle-row pending">
-                <v-avatar size="32" class="mr-3">
-                    <span class="caption">{{ initial(entry.nickname) }}</span>
+                <v-avatar size="32" class="bottle-avatar">
+                    <span class="bottle-avatar__initial">{{ initial(entry.nickname) }}</span>
                 </v-avatar>
-                <div class="flex-grow-1">
+                <div class="flex-grow-1 bottle-row__content">
                     <div class="d-flex align-center">
-                        <span class="body-2 font-weight-medium">{{ entry.nickname }}</span>
-                        <v-chip small class="ml-2" color="primary" text-color="white">{{ $t("book.epubBottlePending") }}</v-chip>
+                        <span class="bottle-row__name">{{ entry.nickname }}</span>
+                        <v-chip small class="bottle-row__chip ml-2" color="primary" text-color="white">{{ $t("book.epubBottlePending") }}</v-chip>
                     </div>
-                    <div class="body-2">
-                        <span class="text--secondary">{{ entry.address }}</span>
-                        <span class="mx-1 text--secondary">·</span>
-                        <span>{{ entry.message }}</span>
+                    <div class="bottle-row__text">
+                        <span v-if="entry.address" class="bottle-row__address">{{ entry.address }}</span>
+                        <span v-if="entry.address" class="bottle-row__sep">·</span>
+                        <span class="bottle-row__message">{{ entry.message }}</span>
                     </div>
                 </div>
             </div>
 
             <div v-for="item in items" :key="item.id" class="bottle-row">
-                <v-avatar size="32" class="mr-3">
-                    <span class="caption">{{ initial(item.nickname) }}</span>
+                <v-avatar size="32" class="bottle-avatar">
+                    <span class="bottle-avatar__initial">{{ initial(item.nickname) }}</span>
                 </v-avatar>
-                <div class="flex-grow-1">
-                    <div class="body-2 font-weight-medium">{{ item.nickname }}</div>
-                    <div class="body-2">
-                        <span class="text--secondary">{{ item.address }}</span>
-                        <span class="mx-1 text--secondary">·</span>
-                        <span>{{ item.message }}</span>
+                <div class="flex-grow-1 bottle-row__content">
+                    <div class="bottle-row__name">{{ item.nickname }}</div>
+                    <div class="bottle-row__text">
+                        <span v-if="item.address" class="bottle-row__address">{{ item.address }}</span>
+                        <span v-if="item.address" class="bottle-row__sep">·</span>
+                        <span class="bottle-row__message">{{ item.message }}</span>
                     </div>
                 </div>
-                <span class="caption text--secondary">{{ shortTime(item.createdAt) }}</span>
+                <span class="bottle-row__time">{{ shortTime(item.createdAt) }}</span>
             </div>
         </template>
 
@@ -83,8 +84,6 @@ export default {
             running: false,
             bookId: null,
             items: [],
-            annotations: [],
-            chapters: [],
             pending: [],
             timer: null,
             seq: 0,
@@ -105,8 +104,6 @@ export default {
             this.bookId = bookId;
             this.items = [];
             this.pending = [];
-            this.annotations = [];
-            this.chapters = [];
             this.submitting = false;
             this.running = false;
             this.visible = true;
@@ -121,8 +118,6 @@ export default {
                         return;
                     }
                     this.items = rsp.items || [];
-                    this.annotations = rsp.annotations || [];
-                    this.chapters = rsp.chapters || [];
                 })
                 .finally(() => {
                     this.loading = false;
@@ -133,8 +128,6 @@ export default {
             this.$refs.add_dialog.open({
                 nickname: user.nickname || "",
                 avatar: user.avatar || "",
-                chapters: this.chapters,
-                annotations: this.annotations,
             });
         },
         onAdd(entry) {
@@ -222,12 +215,96 @@ export default {
 </script>
 
 <style scoped>
+.bottle-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 24px 0;
+    color: var(--ds-secondary);
+}
+
+.bottle-empty__icon {
+    color: var(--ds-muted);
+}
+
+.bottle-empty__text {
+    font-size: 13px;
+    line-height: 1.4;
+}
+
 .bottle-row {
     display: flex;
     align-items: flex-start;
+    gap: 12px;
     padding: 12px 0;
 }
+
+.bottle-row + .bottle-row {
+    border-top: 1px solid var(--ds-hairline-soft);
+}
+
 .bottle-row.pending {
-    background: color-mix(in srgb, var(--primary-color, #1976d2) 6%, transparent);
+    margin-bottom: 8px;
+    padding: 12px;
+    border: 1px solid var(--ds-hairline);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-surface-soft);
+}
+
+.bottle-row.pending + .bottle-row:not(.pending) {
+    border-top: none;
+}
+
+.bottle-avatar {
+    flex-shrink: 0;
+    border: 1px solid var(--ds-hairline);
+    background: var(--ds-surface-strong);
+}
+
+.bottle-avatar__initial {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ds-secondary);
+}
+
+.bottle-row__content {
+    min-width: 0;
+}
+
+.bottle-row__name {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.5;
+    color: var(--ds-body);
+}
+
+.bottle-row__chip {
+    flex-shrink: 0;
+}
+
+.bottle-row__text {
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--ds-body);
+    overflow-wrap: anywhere;
+}
+
+.bottle-row__address,
+.bottle-row__sep {
+    color: var(--ds-secondary);
+}
+
+.bottle-row__sep {
+    margin: 0 4px;
+}
+
+.bottle-row__time {
+    flex-shrink: 0;
+    margin-left: 12px;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--ds-secondary);
+    white-space: nowrap;
 }
 </style>

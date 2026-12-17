@@ -146,9 +146,9 @@ def validate_social(social: dict, max_bytes: int = 24 * 1024 * 1024) -> None:
             if author and author not in profile_ids:
                 raise PreflightError("social.author_missing", f"{collection} 引用了不存在的作者 {author}")
     for bottle in social.get("bottles", []):
-        if not bottle.get("address") or not bottle.get("message"):
-            raise PreflightError("bottle.invalid", "漂流瓶缺少地址或留言")
-        if bottle.get("address", "").startswith(("http://", "https://", "data:")):
+        if not bottle.get("message"):
+            raise PreflightError("bottle.invalid", "漂流瓶缺少留言")
+        if (bottle.get("address") or "").startswith(("http://", "https://", "data:")):
             raise PreflightError("bottle.invalid", "地址不能是链接")
 
 

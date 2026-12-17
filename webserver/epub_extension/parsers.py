@@ -247,15 +247,16 @@ class ParserSet:
         order: list[str] = []
         by_id = dedupe == "id"
         for raw in raw_items:
-            if not by_id and raw.get("addressConsent") is not True:
+            message = clean_text(raw.get("message") or raw.get("content"), 500).strip()
+            address = clean_text(raw.get("address"), 40).strip()
+            consent = raw.get("addressConsent") is True
+            author = self._author(raw)
+            if address and not by_id and not consent:
                 raise PayloadError(
                     "bottle.consent_required",
                     "漂流瓶必须显式确认地址公开同意 addressConsent=true",
                 )
-            message = clean_text(raw.get("message") or raw.get("content"), 500).strip()
-            address = clean_text(raw.get("address"), 40).strip()
-            author = self._author(raw)
-            if not message or not address or not author:
+            if not message or not author or (consent and not address):
                 self.issues.add(
                     "bottle.invalid",
                     "漂流瓶缺少留言、地址或作者",
@@ -269,8 +270,6 @@ class ParserSet:
                 author_id=author,
                 address=address,
                 message=message,
-                locator=Locator.from_dict(raw.get("locator") if isinstance(raw.get("locator"), dict) else raw),
-                annotation_id=str(raw.get("annotationId") or ""),
                 created_at=created,
             )
             bucket = item_id if by_id else author

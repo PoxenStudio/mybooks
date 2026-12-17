@@ -20,7 +20,7 @@ from webserver.models import Item, Reader, ReadingRecord
 from webserver.services.sync_service import ShareAnnotationsCache
 
 from . import audit
-from .epub_annotation_source import EpubAnnotationSource, note_quote_text
+from .epub_annotation_source import EpubAnnotationSource
 from .epub_revision_service import STATUS_RUNNING, EpubRevisionService, new_revision_id
 from .epub_variant_service import EpubVariantService, file_sha256, file_stamp, utc_now
 
@@ -476,7 +476,7 @@ class EpubInplaceService(EpubRevisionService):
         social = outcome.get("social")
         if not isinstance(social, dict):
             return
-        cache = self._bottle_cache(current, social, outcome.get("sha256") or "", self._chapter_list(current))
+        cache = self._bottle_cache(current, social, outcome.get("sha256") or "")
         self._store_bottles(book_id, cache if cache["items"] else {})
         self.close()
 
@@ -702,15 +702,17 @@ class EpubInplaceService(EpubRevisionService):
         for raw in raw_items:
             message = clean_text(raw.get("message"), 500).strip()
             address = clean_text(raw.get("address"), 40).strip()
+            consent = raw.get("addressConsent") is True
             nickname = clean_text(raw.get("nickname") or default_nickname, 40).strip() or "匿名读者"
             if not message:
                 raise ExtensionError("bottle.invalid", "留言不能为空", 422)
-            if not address:
+            if address:
+                if address.startswith(("http://", "https://", "data:")):
+                    raise ExtensionError("bottle.invalid", "地址不能是链接", 422)
+                if not consent:
+                    raise ExtensionError("bottle.consent_required", "必须确认地址公开同意", 400)
+            elif consent:
                 raise ExtensionError("bottle.invalid", "地址不能为空", 422)
-            if address.startswith(("http://", "https://", "data:")):
-                raise ExtensionError("bottle.invalid", "地址不能是链接", 422)
-            if raw.get("addressConsent") is not True:
-                raise ExtensionError("bottle.consent_required", "必须确认地址公开同意", 400)
             use_avatar = raw.get("useAvatar") is not False
             profile_id = profile_id_for_name(nickname if use_avatar else f"{nickname}#noavatar")
             profile = profiles.setdefault(profile_id, {"id": profile_id, "nickname": nickname})
@@ -722,20 +724,11 @@ class EpubInplaceService(EpubRevisionService):
                     f"{book_id}{message}{address}{created_at}".encode()
                 ).hexdigest()[:12],
                 "author": profile_id,
-                "address": address,
                 "message": message,
                 "createdAt": created_at,
-                "addressConsent": True,
             }
-            locator = raw.get("locator")
-            if isinstance(locator, dict) and locator.get("href"):
-                entry["locator"] = {
-                    key: locator[key]
-                    for key in ("href", "quote", "chapterIndex", "position", "cfi")
-                    if locator.get(key) not in (None, "")
-                }
-            if raw.get("annotationId"):
-                entry["annotationId"] = str(raw["annotationId"])[:40]
+            if address:
+                entry["address"] = address
             entries.append(entry)
         avatar = (avatar_ref, avatar_bytes) if avatar_bytes else None
         return entries, list(profiles.values()), avatar, dropped
@@ -768,7 +761,7 @@ class EpubInplaceService(EpubRevisionService):
             with zipfile.ZipFile(path) as zf:
                 names = set(zf.namelist())
                 if SOCIAL_PATH not in names:
-                    return {"hasExtension": False, "items": [], "annotations": [], "chapters": [], "cache": {}}
+                    return {"hasExtension": False, "items": [], "cache": {}}
                 social = json.loads(zf.read(SOCIAL_PATH).decode("utf-8"))
         except (zipfile.BadZipFile, OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
             logger.warning("[EPUB_INPLACE] extract bottles failed book=%s err=%s", path.name, exc)
@@ -776,33 +769,12 @@ class EpubInplaceService(EpubRevisionService):
         if not isinstance(social, dict):
             raise ExtensionError("bottle.file_invalid", "文件内 social.json 结构不正确", 422)
         items = self._bottle_items(social)
-        annotations = [
-            {
-                "id": str(item.get("id") or ""),
-                "note": str(item.get("note") or ""),
-                "quote": note_quote_text(item),
-            }
-            for item in self._dict_list(social.get("annotations"))
-            if item.get("id")
-        ]
-        chapters = self._chapter_list(path)
-        cache = {} if not items else self._bottle_cache(path, social, file_sha256(path), chapters)
+        cache = {} if not items else self._bottle_cache(path, social, file_sha256(path))
         return {
             "hasExtension": True,
             "items": items,
-            "annotations": annotations,
-            "chapters": chapters,
             "cache": cache,
         }
-
-    def _chapter_list(self, path: Path) -> list[dict]:
-        try:
-            with EpubArchive(path) as archive:
-                opf = archive.find_opf()
-                return [{"index": index, "href": href} for index, href in enumerate(opf.spine_hrefs())]
-        except Exception:
-            logger.warning("[EPUB_INPLACE] read chapter list failed book=%s", path, exc_info=True)
-            return []
 
     def _bottle_items(self, social: dict) -> list[dict]:
         profiles = {
@@ -821,31 +793,19 @@ class EpubInplaceService(EpubRevisionService):
                     "message": str(bottle.get("message") or ""),
                     "nickname": str(profile.get("nickname") or "匿名读者"),
                     "avatar": str(profile.get("avatar") or ""),
-                    "locator": bottle.get("locator") if isinstance(bottle.get("locator"), dict) else {},
-                    "annotationId": str(bottle.get("annotationId") or ""),
                     "createdAt": str(bottle.get("createdAt") or ""),
                 }
             )
         items.sort(key=lambda item: (item["createdAt"], item["id"]), reverse=True)
         return items
 
-    def _bottle_cache(self, path: Path, social: dict, sha256: str, chapters: list[dict] | None = None) -> dict[str, Any]:
+    def _bottle_cache(self, path: Path, social: dict, sha256: str) -> dict[str, Any]:
         return {
             "version": 1,
             "extractedAt": utc_now(),
             "hasExtension": True,
             "file": {**file_stamp(path), "sha256": sha256},
             "items": self._bottle_items(social),
-            "annotations": [
-                {
-                    "id": str(item.get("id") or ""),
-                    "note": str(item.get("note") or ""),
-                    "quote": note_quote_text(item),
-                }
-                for item in self._dict_list(social.get("annotations"))
-                if item.get("id")
-            ],
-            "chapters": chapters or [],
         }
 
     def _bottles_response(self, cache: dict, cached: bool) -> dict[str, Any]:
@@ -857,13 +817,11 @@ class EpubInplaceService(EpubRevisionService):
             "extractedAt": str(cache.get("extractedAt") or ""),
             "total": len(items),
             "items": items,
-            "annotations": self._dict_list(cache.get("annotations")),
-            "chapters": self._dict_list(cache.get("chapters")),
         }
 
     def _extracted_response(self, extracted: dict[str, Any]) -> dict[str, Any]:
         cache = extracted.get("cache") or {}
-        response = self._bottles_response(
+        return self._bottles_response(
             {
                 "hasExtension": extracted["hasExtension"],
                 "extractedAt": (cache or {}).get("extractedAt") or "",
@@ -871,9 +829,6 @@ class EpubInplaceService(EpubRevisionService):
             },
             cached=False,
         )
-        response["annotations"] = extracted["annotations"]
-        response["chapters"] = extracted.get("chapters") or []
-        return response
 
     def _has_social_entry(self, path: Path) -> bool:
         try:

@@ -124,13 +124,7 @@
       "address": "杭州",
       "message": "这是林间的第一条留言，应被同一作者的下一条替换。",
       "addressConsent": true,
-      "createdAt": "2026-12-12T18:00:00+08:00",
-      "locator": {
-        "href": "OEBPS/Text/ch1.xhtml",
-        "quote": {
-          "text": "孩子们沿着沙滩寻找被潮水送来的贝壳"
-        }
-      }
+      "createdAt": "2026-12-12T18:00:00+08:00"
     },
     {
       "id": "bt-sample0002",
@@ -138,13 +132,7 @@
       "address": "杭州",
       "message": "同一作者连续添加后，只保留这一条最新留言。",
       "addressConsent": true,
-      "createdAt": "2026-12-12T19:00:00+08:00",
-      "locator": {
-        "href": "OEBPS/Text/ch1.xhtml",
-        "quote": {
-          "text": "孩子们沿着沙滩寻找被潮水送来的贝壳"
-        }
-      }
+      "createdAt": "2026-12-12T19:00:00+08:00"
     },
     {
       "id": "bt-sample0003",
