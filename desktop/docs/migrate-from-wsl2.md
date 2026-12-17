@@ -96,7 +96,7 @@ powershell -ExecutionPolicy Bypass -File .\migrate-from-wsl2.ps1
 2. 用旧版的管理员账号登录。书籍、书单、阅读记录、用户和权限都应保留。
 3. 抽查几本书：能否打开、封面是否正常、有声书能否播放、阅读进度是否还在。
 4. 确认无误后，再到「设置 → 应用」卸载旧版 **MyBooks Service**。卸载器会注销 `MyBooksService` 这个 WSL 实例，但旧 `data` 目录不会被自动删除；确认不再需要后手动删除即可。
-5. 桌面版默认端口是 **8080**（旧版通过 nginx 走 80）。局域网访问、HTTPS 需要在托盘菜单里重新开启。旧版的 `.wslconfig` 网络设置（`networkingMode=mirrored` 等）对桌面版无效，可以保留，也可以之后自行清理。
+5. 桌面版默认端口是 **8080**（旧版通过 nginx 走 80）。桌面版默认已开启局域网访问（可在托盘菜单关闭）；HTTPS 如需启用可在托盘菜单勾选。旧版的 `.wslconfig` 网络设置（`networkingMode=mirrored` 等）对桌面版无效，可以保留，也可以之后自行清理。
 
 ## 注意事项
 

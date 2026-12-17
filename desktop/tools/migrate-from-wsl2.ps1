@@ -953,7 +953,7 @@ function Invoke-Migration {
     Write-Log "  3. 抽查几本书能否打开，封面、音频、阅读进度是否正常。"
     Write-Log "  4. 确认无误后，再到「设置 -> 应用」卸载旧版「MyBooks Service」。"
     Write-Log ("     旧数据目录不会自动删除，确认不需要后可手动删除：{0}" -f $oldData)
-    Write-Log "  5. 桌面版默认端口 8080（旧版是 80）；局域网访问和 HTTPS 需在托盘菜单开启。"
+    Write-Log "  5. 桌面版默认端口 8080（旧版是 80）；默认已开启局域网访问（托盘可关），HTTPS 可在托盘开启。"
     if (-not $IncludeTools) {
         Write-Log "  6. 外置工具未迁移，需要在桌面版工具箱里重新安装（依赖是平台相关的）。"
     }

@@ -898,7 +898,13 @@ fn build_tray_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let open = MenuItem::with_id(app, "open", "打开主界面", true, None::<&str>)?;
     let browser = MenuItem::with_id(app, "browser", "在浏览器打开", true, None::<&str>)?;
     let lan = CheckMenuItem::with_id(
-        app, "toggle_lan", "允许局域网访问", true, flag(|c| c.lan), None::<&str>)?;
+        app,
+        "toggle_lan",
+        "允许局域网访问",
+        true,
+        cfg.as_ref().map(|c| c.lan).unwrap_or_else(default_lan),
+        None::<&str>,
+    )?;
     let https = CheckMenuItem::with_id(
         app, "toggle_https", "启用 HTTPS", true, flag(|c| c.https), None::<&str>)?;
     let autostart = CheckMenuItem::with_id(
@@ -1308,6 +1314,9 @@ mod tests {
         assert_eq!(cfg.library, "D:\\New\\library");
         assert_eq!(cfg.install_root, "D:\\New");
         assert_eq!(cfg.port, 8080);
+        // 重建只换安装路径，旧配置里的选项值保留
+        assert!(!cfg.lan);
+        assert!(!cfg.https);
     }
 
     // 旧版本配置没有 installRoot，但路径正好是本安装默认值：原地升级，保留配置。

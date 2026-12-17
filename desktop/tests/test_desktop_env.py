@@ -468,6 +468,17 @@ def test_managed_settings_respect_user_saved_options(tmp_path):
     assert fallback["PDF_READER"] == "pdfjs.html"
 
 
+def test_managed_settings_only_installed_auto_still_injects_defaults(tmp_path):
+    layout = _layout_for_settings(tmp_path)
+    settings = layout.managed_settings(
+        install_pending=False, reader_available=True,
+        auto_settings={"installed": True, "site_title": "demo"})
+    assert settings["EPUB_VIEWER"] == "MyReader"
+    assert settings["PDF_READER"] == "MyReader"
+    assert settings["AUTO_CHECKING_NEW_VERSION"] is False
+    assert settings["scan_upload_path"] == os.path.join(layout.data_dir, "imports")
+
+
 def test_managed_settings_rejects_stale_scan_upload_path(tmp_path):
     """旧 WSL2 容器自动落盘的 Docker 路径/失效旧目录不能当作桌面用户设置。"""
     layout = _layout_for_settings(tmp_path)
@@ -522,7 +533,10 @@ def test_bind_host_restricts_lan_until_installed():
     assert desktop_env.bind_host("0.0.0.0", True) == "127.0.0.1"
     assert desktop_env.bind_host("0.0.0.0", False) == "0.0.0.0"
     assert desktop_env.bind_host("127.0.0.1", True) == "127.0.0.1"
+    assert desktop_env.bind_host("localhost", True) == "localhost"
     assert desktop_env.bind_host("::1", True) == "::1"
+    assert desktop_env.bind_host("::", True) == "127.0.0.1"
+    assert desktop_env.bind_host(" 0.0.0.0 ", True) == "127.0.0.1"
     assert desktop_env.bind_host("", False) == "127.0.0.1"
     assert desktop_env.bind_host("", True) == "127.0.0.1"
 
