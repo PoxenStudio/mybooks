@@ -494,26 +494,17 @@ def read_auto_settings(settings_dir: str) -> dict:
 
 AUTO_CHECK_DEFAULT_MARKER = ".desktop-auto-check-default"
 _AUTO_CHECK_FALSE_RE = re.compile(
-    r"(['\"])AUTO_CHECKING_NEW_VERSION\1(\s*:\s*)False\b")
+    r"(?m)^([ \t]*(['\"])AUTO_CHECKING_NEW_VERSION\2[ \t]*:[ \t]*)"
+    r"False([ \t]*,?[ \t]*\r?)$"
+)
 
 
-def _replace_auto_check_false(settings_dir: str) -> bool:
-    """只改 auto.py 里 AUTO_CHECKING_NEW_VERSION 的字面量，保留注释/guard。"""
-    path = os.path.join(settings_dir, "auto.py")
-    with open(path, "r", encoding="utf-8", errors="replace", newline="") as f:
-        source = f.read()
-    new_source, count = _AUTO_CHECK_FALSE_RE.subn(
-        lambda m: "%sAUTO_CHECKING_NEW_VERSION%s%sTrue" % (
-            m.group(1), m.group(1), m.group(2)),
-        source,
-        count=1,
-    )
-    if not count:
-        return False
-    fd, tmp = tempfile.mkstemp(prefix=".auto-", suffix=".tmp", dir=settings_dir)
+def _write_text_atomic(path: str, content: str) -> None:
+    fd, tmp = tempfile.mkstemp(
+        prefix=".auto-", suffix=".tmp", dir=os.path.dirname(path) or ".")
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
-            f.write(new_source)
+            f.write(content)
         os.replace(tmp, path)
     finally:
         try:
@@ -521,7 +512,28 @@ def _replace_auto_check_false(settings_dir: str) -> bool:
                 os.remove(tmp)
         except OSError:
             pass
-    return True
+
+
+def _replace_auto_check_false(settings_dir: str) -> bool:
+    """只改 auto.py 中 AUTO_CHECKING_NEW_VERSION 的字面量，保留注释/guard。"""
+    path = os.path.join(settings_dir, "auto.py")
+    with open(path, "r", encoding="utf-8", errors="replace", newline="") as f:
+        source = f.read()
+    new_source, count = _AUTO_CHECK_FALSE_RE.subn(
+        lambda m: m.group(1) + "True" + m.group(3), source
+    )
+    if not count:
+        return False
+    _write_text_atomic(path, new_source)
+    try:
+        if _read_auto_settings_strict(settings_dir).get(
+                "AUTO_CHECKING_NEW_VERSION") is True:
+            return True
+    except Exception:
+        pass
+    # 写入后读回不是 True：还原原文件，避免把配置改成未知状态
+    _write_text_atomic(path, source)
+    return False
 
 
 def migrate_auto_check_default(settings_dir: str, data_dir: str) -> bool:
@@ -541,8 +553,8 @@ def migrate_auto_check_default(settings_dir: str, data_dir: str) -> bool:
             if saved.get("AUTO_CHECKING_NEW_VERSION") is False:
                 if not _replace_auto_check_false(settings_dir):
                     logging.warning(
-                        "[desktop] auto.py 未找到 AUTO_CHECKING_NEW_VERSION 字面量，跳过迁移")
-                    return False
+                        "[desktop] auto.py 无法就地修改 AUTO_CHECKING_NEW_VERSION 字面量，"
+                        "按用户配置保留")
         os.makedirs(data_dir, exist_ok=True)
         with open(marker, "w", encoding="utf-8", newline="\n") as f:
             f.write("1\n")

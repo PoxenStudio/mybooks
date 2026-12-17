@@ -244,6 +244,11 @@ class TestReleaseNotificationMessage(unittest.TestCase):
         self.assertIn("请前往 GitHub Releases 下载新版本安装包。", msg)
         self.assertNotIn("容器", msg)
 
+    def test_desktop_flag_zero_string_not_treated_as_desktop(self):
+        with mock.patch.dict(os.environ, {"MYBOOKS_DESKTOP": "0"}):
+            msg = book_barn.release_notification_message(self.latest)
+        self.assertIn("请重新构建容器以获取更新。", msg)
+
 
 if __name__ == "__main__":
     unittest.main()

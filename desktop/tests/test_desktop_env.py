@@ -268,6 +268,7 @@ def test_apply_env(tmp_path):
     assert env["CALIBRE_CONFIG_DIRECTORY"].endswith("calibre-config")
     assert env["PATH"].startswith(layout.calibre_dir)
     assert env["PYTHONUTF8"] == "1"
+    assert env["MYBOOKS_DESKTOP"] == "1"
 
 
 def test_install_calibre_fonts(tmp_path):
@@ -586,8 +587,30 @@ def test_migrate_auto_check_default_skips_corrupt_auto_without_marker(tmp_path):
     # auto.py 损坏时不写 marker，也不抛异常；修复后下次启动仍能迁移
     assert desktop_env.migrate_auto_check_default(str(settings_dir), str(data_dir)) is False
     assert not (data_dir / desktop_env.AUTO_CHECK_DEFAULT_MARKER).exists()
-    auto.write_text("settings = {'AUTO_CHECKING_NEW_VERSION': False}\n", encoding="utf-8")
+    auto.write_text(
+        "settings = {\n    'AUTO_CHECKING_NEW_VERSION': False,\n}\n",
+        encoding="utf-8",
+    )
     assert desktop_env.migrate_auto_check_default(str(settings_dir), str(data_dir)) is True
+    assert desktop_env.read_auto_settings(str(settings_dir))["AUTO_CHECKING_NEW_VERSION"] is True
+
+
+def test_migrate_auto_check_default_preserves_comment_and_handles_duplicates(tmp_path):
+    settings_dir = tmp_path / "settings"
+    data_dir = tmp_path / "data"
+    settings_dir.mkdir()
+    auto = settings_dir / "auto.py"
+    auto.write_text(
+        "# old default was 'AUTO_CHECKING_NEW_VERSION': False,\n"
+        "settings = {\n"
+        "    'AUTO_CHECKING_NEW_VERSION': False,\n"
+        "    'AUTO_CHECKING_NEW_VERSION': False,\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    assert desktop_env.migrate_auto_check_default(str(settings_dir), str(data_dir)) is True
+    text = auto.read_text(encoding="utf-8")
+    assert "# old default was 'AUTO_CHECKING_NEW_VERSION': False," in text
     assert desktop_env.read_auto_settings(str(settings_dir))["AUTO_CHECKING_NEW_VERSION"] is True
 
 

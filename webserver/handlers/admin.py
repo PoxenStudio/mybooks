@@ -1527,16 +1527,22 @@ class AudioTestConnection(BaseHandler):
             return {"err": "error", "msg": _("EdgeTTS 连接测试失败: %s") % str(e)}
 
 
+def persist_last_revision(last_revision):
+    """记录已提示过的版本；基于 live CONF 白名单保存，不重读缓存的设置模块。"""
+    if last_revision == VERSION:
+        return
+    # 重新 import auto/manual 会命中进程启动时缓存的旧设置模块，把用户刚在
+    # 设置页保存的选项覆盖回启动时的值。
+    SettingsSaver().save_partial({"LAST_REVISION": VERSION})
+
+
 class ReleaseNotes(BaseHandler):
     @js
     def get(self):
         last_revsion = CONF.get("LAST_REVISION", "")
         force = self.get_argument("force", "false") == "true"
         logging.info("Current version: %s, Last revision: %s", VERSION, last_revsion)
-        if last_revsion != VERSION:
-            args = loader.SettingsLoader()
-            args["LAST_REVISION"] = VERSION
-            SettingsSaver().save_extra_settings(args)
+        persist_last_revision(last_revsion)
 
         if last_revsion != VERSION or force:
             # Load the release notes from the public folder

@@ -456,7 +456,9 @@ class BookBarnClient:
 
 def release_notification_message(latest_release):
     """构造管理员新版本通知文案；桌面版引导下载安装包而非重建容器。"""
-    if os.environ.get("MYBOOKS_DESKTOP"):
+    is_desktop = (os.environ.get("MYBOOKS_DESKTOP") or "").strip().lower() in (
+        "1", "true", "yes", "on")
+    if is_desktop:
         action = "请前往 GitHub Releases 下载新版本安装包。"
     else:
         action = "请重新构建容器以获取更新。"
