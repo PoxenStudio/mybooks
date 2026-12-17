@@ -138,7 +138,7 @@
       </v-row>
       <v-row v-else>
         <v-col v-for="entry in storeTools" :key="entry.tool_id" cols="12" md="4">
-          <v-card class="pa-2 fill-height" rounded="xl" outlined style="position: relative;">
+          <v-card class="store-card pa-2 fill-height" rounded="xl" outlined style="position: relative;">
             <v-icon
               v-if="entry.favorite"
               class="store-favorite-badge"
@@ -539,6 +539,13 @@ export default {
 }
 .tool-card:hover {
   box-shadow: 0 6px 20px rgba(144, 202, 249, 0.45) !important;
+  transform: translateY(-2px);
+}
+.store-card {
+  transition: box-shadow 0.2s, transform 0.2s;
+}
+.store-card:hover {
+  box-shadow: 0 6px 20px rgba(224, 49, 49, 0.45) !important;
   transform: translateY(-2px);
 }
 /* 商店卡片右上角的精选星标 */
