@@ -2,7 +2,7 @@
 """ToolboxStoreClient 单元测试（M5 milestone）。
 
 覆盖 document/Toolbox_Dynamic_Design.md 3.4 / 3.4.1 节：
-- `ENABLE_TOOLBOX_STORE=False`（默认）时 get_index() 不发起任何网络请求，直接返回空结果；
+- `ENABLE_TOOLBOX_STORE=False` 时 get_index() 不发起任何网络请求，直接返回空结果；
   download() 直接拒绝。
 - 开启后走真实请求路径（用 mock 替身，不打真实网络，请求的是 mybooks.top/toolbox/ 静态文件服务
   的 fulllist.json），并且 sha256 校验失败时拒绝安装。
@@ -19,7 +19,7 @@ CONF = get_settings()
 
 
 class TestStoreDisabled(unittest.TestCase):
-    """ENABLE_TOOLBOX_STORE=False（默认）：不发网络请求，直接返回空结果。"""
+    """ENABLE_TOOLBOX_STORE=False：不发网络请求，直接返回空结果。"""
 
     def setUp(self):
         CONF["ENABLE_TOOLBOX_STORE"] = False
@@ -163,6 +163,19 @@ class TestIndexCache(unittest.TestCase):
         entry = toolbox_store.find_in_index("demo_tool")
         self.assertEqual(entry["download_url"], "https://x/demo.zip")
         self.assertEqual(toolbox_store.find_in_index("missing"), {})
+
+
+
+class TestStoreDefaultEnabled(unittest.TestCase):
+    def test_missing_setting_defaults_enabled(self):
+        old = CONF.pop("ENABLE_TOOLBOX_STORE", None)
+        try:
+            self.assertTrue(ToolboxStoreClient.enabled())
+        finally:
+            if old is None:
+                CONF.pop("ENABLE_TOOLBOX_STORE", None)
+            else:
+                CONF["ENABLE_TOOLBOX_STORE"] = old
 
 
 if __name__ == "__main__":

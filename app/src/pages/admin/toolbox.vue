@@ -118,7 +118,7 @@
       </v-col>
     </v-row>
 
-    <!-- 工具商店：ENABLE_TOOLBOX_STORE=False 时后端 store_enabled 恒为 false，整块不展示。
+    <!-- 工具商店：ENABLE_TOOLBOX_STORE=False（默认开启，可在设置页关闭）时后端 store_enabled 恒为 false，整块不展示。
          商店索引单独异步加载，不阻塞上面的工具列表渲染。 -->
     <template v-if="storeEnabled">
       <v-row class="mt-6 mb-2" align="center">

@@ -441,6 +441,7 @@ def test_managed_settings_respect_user_saved_options(tmp_path):
         "EPUB_VIEWER": "epubjs.html",
         "PDF_READER": "default",
         "AUTO_CHECKING_NEW_VERSION": True,
+        "ENABLE_TOOLBOX_STORE": False,
         "scan_upload_path": str(inbox),
     }
     settings = layout.managed_settings(
@@ -459,12 +460,15 @@ def test_managed_settings_respect_user_saved_options(tmp_path):
     assert fresh["EPUB_VIEWER"] == "MyReader"
     assert fresh["PDF_READER"] == "MyReader"
     assert fresh["AUTO_CHECKING_NEW_VERSION"] is True
+    assert fresh["ENABLE_TOOLBOX_STORE"] is True
     assert fresh["scan_upload_path"] == os.path.join(layout.data_dir, "imports")
     # 用户主动关闭（auto.py 保存 False）必须保留为关闭
     off = layout.managed_settings(
         install_pending=False, reader_available=True,
-        auto_settings={"AUTO_CHECKING_NEW_VERSION": False})
+        auto_settings={"AUTO_CHECKING_NEW_VERSION": False,
+                       "ENABLE_TOOLBOX_STORE": False})
     assert "AUTO_CHECKING_NEW_VERSION" not in off
+    assert "ENABLE_TOOLBOX_STORE" not in off
 
     # MyReader 静态层不可用时必须强制回退，即使 auto.py 保存的是 MyReader
     fallback = layout.managed_settings(
@@ -482,6 +486,7 @@ def test_managed_settings_only_installed_auto_still_injects_defaults(tmp_path):
     assert settings["EPUB_VIEWER"] == "MyReader"
     assert settings["PDF_READER"] == "MyReader"
     assert settings["AUTO_CHECKING_NEW_VERSION"] is True
+    assert settings["ENABLE_TOOLBOX_STORE"] is True
     assert settings["scan_upload_path"] == os.path.join(layout.data_dir, "imports")
 
 
@@ -534,7 +539,7 @@ def test_read_auto_settings_and_detect_installed(tmp_path):
     assert desktop_env.detect_installed(str(tmp_path)) is False
 
 
-def test_migrate_auto_check_default_once(tmp_path):
+def test_migrate_desktop_defaults_once(tmp_path):
     """旧版强制写入 auto.py 的 False 一次性迁移为默认开启，之后 opt-out 保留。"""
     settings_dir = tmp_path / "settings"
     data_dir = tmp_path / "data"
@@ -545,21 +550,26 @@ def test_migrate_auto_check_default_once(tmp_path):
         "    'installed': True,\n"
         "    'site_title': 'demo',\n"
         "    'AUTO_CHECKING_NEW_VERSION': False,\n"
+        "    'ENABLE_TOOLBOX_STORE': False,\n"
         "}\n",
         encoding="utf-8",
     )
-    assert desktop_env.migrate_auto_check_default(str(settings_dir), str(data_dir)) is True
+    assert desktop_env.migrate_desktop_defaults(str(settings_dir), str(data_dir)) is True
     saved = desktop_env.read_auto_settings(str(settings_dir))
     assert saved["AUTO_CHECKING_NEW_VERSION"] is True
+    assert saved["ENABLE_TOOLBOX_STORE"] is True
     assert saved["installed"] is True
     assert saved["site_title"] == "demo"
-    assert (data_dir / desktop_env.AUTO_CHECK_DEFAULT_MARKER).is_file()
+    assert (data_dir / desktop_env.DESKTOP_DEFAULTS_MARKER).is_file()
 
     # 之后用户在设置页关闭：写回 auto.py 的 False 不再被翻回 True
     saved["AUTO_CHECKING_NEW_VERSION"] = False
+    saved["ENABLE_TOOLBOX_STORE"] = False
     desktop_env.write_auto_settings(str(settings_dir), saved)
-    assert desktop_env.migrate_auto_check_default(str(settings_dir), str(data_dir)) is False
-    assert desktop_env.read_auto_settings(str(settings_dir))["AUTO_CHECKING_NEW_VERSION"] is False
+    assert desktop_env.migrate_desktop_defaults(str(settings_dir), str(data_dir)) is False
+    again = desktop_env.read_auto_settings(str(settings_dir))
+    assert again["AUTO_CHECKING_NEW_VERSION"] is False
+    assert again["ENABLE_TOOLBOX_STORE"] is False
 
 
 def test_bind_address_handles_ipv4_and_ipv6():

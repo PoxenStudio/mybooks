@@ -7,7 +7,7 @@
 接口 —— 商店索引就是一份托管的 `fulllist.json`（`{"tools": [...]}`），"检查更新"直接在这份
 索引里按 `tool_id` 比对 `latest_revision`，不需要单独的查询接口；下载就是普通的静态文件 GET。
 
-本客户端仍受 `ENABLE_TOOLBOX_STORE` 开关控制（3.4.1 节）：开关为 `False`（默认）时，
+本客户端仍受 `ENABLE_TOOLBOX_STORE` 开关控制（3.4.1 节）：默认开启，开关为 `False` 时
 `get_index()` 不发起任何网络请求，直接返回空结果；`download()` 直接拒绝。
 """
 import hashlib
@@ -58,7 +58,7 @@ class ToolboxStoreClient:
 
     @staticmethod
     def enabled() -> bool:
-        return bool(CONF.get("ENABLE_TOOLBOX_STORE", False))
+        return bool(CONF.get("ENABLE_TOOLBOX_STORE", True))
 
     def get_index(self) -> list:
         """返回商店当前可安装的全部工具列表（`fulllist.json` 的 `tools` 数组）。

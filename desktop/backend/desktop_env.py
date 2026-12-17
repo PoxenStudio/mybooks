@@ -182,9 +182,9 @@ class Layout:
         epub.js / pdf.js（安装包在缺少静态产物时仍可阅读）。
 
         ``auto_settings``：auto.py 里用户保存过的设置。设置页可调的键
-        （AUTO_CHECKING_NEW_VERSION / EPUB_VIEWER / PDF_READER / scan_upload_path）
-        只在用户尚未保存时写入桌面默认值——manual.py 优先级高于 auto.py，
-        每次都写死会让设置页的修改在重启后复位。
+        （AUTO_CHECKING_NEW_VERSION / ENABLE_TOOLBOX_STORE / EPUB_VIEWER /
+        PDF_READER / scan_upload_path）只在用户尚未保存时写入桌面默认值——
+        manual.py 优先级高于 auto.py，每次都写死会让设置页的修改在重启后复位。
         """
         if auto_settings is None:
             auto_settings = read_auto_settings(self.settings_dir)
@@ -229,6 +229,10 @@ class Layout:
             # 与上游默认一致：桌面端默认开启自动检查版本更新；用户在设置页
             # 关闭后写入 auto.py，后续启动尊重其选择。
             settings["AUTO_CHECKING_NEW_VERSION"] = True
+        if not user_saved("ENABLE_TOOLBOX_STORE"):
+            # 与上游默认一致：桌面端默认开启工具商店；用户在设置页关闭后
+            # 写入 auto.py，后续启动尊重其选择。
+            settings["ENABLE_TOOLBOX_STORE"] = True
         # 上游 /read/<id> 在 EPUB_VIEWER=MyReader 时 302 到 /readerx/open，
         # 由静态服务器的 302 转给 MyReader；静态层缺失时必须回退到内置
         # 阅读器（epubjs / pdf.js），否则 /readerx 会 404。
@@ -483,7 +487,7 @@ def read_auto_settings(settings_dir: str) -> dict:
         return {}
 
 
-AUTO_CHECK_DEFAULT_MARKER = ".desktop-auto-check-default"
+DESKTOP_DEFAULTS_MARKER = ".desktop-defaults-migrated"
 
 
 def write_auto_settings(settings_dir: str, settings: dict) -> str:
@@ -514,30 +518,35 @@ def write_auto_settings(settings_dir: str, settings: dict) -> str:
     return path
 
 
-def migrate_auto_check_default(settings_dir: str, data_dir: str) -> bool:
-    """旧版桌面端强制关闭自动检查更新，且可能被整份 dump 进 auto.py。
+def migrate_desktop_defaults(settings_dir: str, data_dir: str) -> bool:
+    """旧版桌面默认值一次性迁移。
 
-    旧版设置页即使打开也无法持久化（manual.py 每次写回 False），所以迁移前
-    auto.py 里的 False 都是旧桌面默认值，不是用户主动关闭。首次运行新版本
-    时一次性改为 True 并落盘标记；之后用户在设置页关闭会持久保留。
+    旧版桌面端强制关闭自动检查更新（旧版设置页打开也无法持久化），且旧版
+    整份 dump 进 auto.py 的 ``ENABLE_TOOLBOX_STORE=False`` 可能来自旧默认。
+    首次运行新版本时把这两个键的 False 改回 True 并落盘标记；之后用户在
+    设置页主动关闭会持久保留。
     """
-    marker = os.path.join(data_dir, AUTO_CHECK_DEFAULT_MARKER)
+    marker = os.path.join(data_dir, DESKTOP_DEFAULTS_MARKER)
     if os.path.exists(marker):
         return False
     try:
         saved = read_auto_settings(settings_dir)
-        if saved.get("AUTO_CHECKING_NEW_VERSION") is False:
-            saved["AUTO_CHECKING_NEW_VERSION"] = True
+        changed = False
+        for key in ("AUTO_CHECKING_NEW_VERSION", "ENABLE_TOOLBOX_STORE"):
+            if saved.get(key) is False:
+                saved[key] = True
+                changed = True
+        if changed:
             write_auto_settings(settings_dir, saved)
     except Exception:
-        logging.exception("[desktop] 迁移 auto.py 自动检查更新默认值失败")
+        logging.exception("[desktop] 迁移 auto.py 桌面默认值失败")
         return False
     try:
         os.makedirs(data_dir, exist_ok=True)
         with open(marker, "w", encoding="utf-8", newline="\n") as f:
             f.write("1\n")
     except OSError:
-        logging.warning("[desktop] 写入自动检查更新迁移标记失败", exc_info=True)
+        logging.warning("[desktop] 写入桌面默认值迁移标记失败", exc_info=True)
     return True
 
 
