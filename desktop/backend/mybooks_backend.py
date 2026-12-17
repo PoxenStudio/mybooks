@@ -34,8 +34,8 @@ from desktop_env import (  # noqa: E402
     Layout,
     apply_env,
     apply_version,
+    bind_host,
     calibre_tool,
-    detect_installed,
     disable_tornado_autoreload,
     ensure_library,
     ensure_release_assets,
@@ -43,6 +43,7 @@ from desktop_env import (  # noqa: E402
     pick_port,
     preload_settings_modules,
     patch_upstream_paths,
+    read_auto_settings,
     resolve_layout,
     write_json_atomic,
     write_manual_settings,
@@ -377,8 +378,19 @@ def run(argv=None) -> int:
         # 必须在 calibre-server / ebook-convert 启动前就位。
         install_calibre_fonts(layout, log=logging.getLogger("desktop"))
 
-        # 端口：显式 --port / MYBOOKS_PORT 优先，占用则自动换空闲端口
+        # auto.py 同时用于判断安装是否完成、以及设置页保存过的用户选项；
+        # 先读一次，避免 managed_settings 再读盘。
+        auto_settings = read_auto_settings(layout.settings_dir)
+        install_pending = not bool(auto_settings.get("installed"))
+
+        # 端口：显式 --port / MYBOOKS_PORT 优先，占用则自动换空闲端口。
+        # 安装完成前只监听本机：安装页无鉴权，局域网默认开启时不能让同网段
+        # 抢先创建管理员；安装完成后上游重启后端再按调用方要求绑定 0.0.0.0。
         host = args.host or "127.0.0.1"
+        loopback = bind_host(host, install_pending)
+        if loopback != host:
+            _log("安装完成前仅监听 %s（安装完成后自动重启开放局域网）" % loopback)
+            host = loopback
         preferred = int(os.environ.get("MYBOOKS_PORT") or 8080)
         port = pick_port(host, preferred)
 
@@ -403,9 +415,9 @@ def run(argv=None) -> int:
             if reader_server is not None:
                 atexit.register(reader_server.stop)
 
-        install_pending = not detect_installed(layout.settings_dir)
         settings = layout.managed_settings(
-            install_pending, reader_available=reader_server is not None)
+            install_pending, reader_available=reader_server is not None,
+            auto_settings=auto_settings)
         write_manual_settings(layout.settings_dir, settings)
         apply_env(layout)
         # 开发运行（非 frozen）把更新公告补进 clone/app/dist/static，安装包则

@@ -411,3 +411,103 @@ def test_restore_user_avatars_from_data_dir(tmp_path):
     assert desktop_env.restore_user_avatars(layout) == 1
     assert (html / "avatar" / "1.png").read_bytes() == b"runtime-newer"
     assert (html / "avatar" / "2.png").read_bytes() == b"restored"
+
+
+def _layout_for_settings(tmp_path):
+    library = tmp_path / "library"
+    return desktop_env.Layout(
+        app_dir=str(tmp_path),
+        data_dir=str(tmp_path / "data"),
+        runtime_root=str(tmp_path),
+        shim_dir=str(tmp_path / "shim"),
+        calibre_dir=str(tmp_path / "calibre"),
+        ffmpeg_dir=str(tmp_path / "ffmpeg"),
+        html_dir=str(tmp_path / "html"),
+        resource_dir=str(tmp_path / "resources"),
+        i18n_dir=str(tmp_path / "i18n"),
+        system_plugins_dir=str(tmp_path / "plugins"),
+        library_dir=str(library),
+        settings_dir=str(tmp_path / "settings"),
+        log_dir=str(tmp_path / "logs"),
+    )
+
+
+def test_managed_settings_respect_user_saved_options(tmp_path):
+    layout = _layout_for_settings(tmp_path)
+    auto = {
+        "EPUB_VIEWER": "epubjs.html",
+        "PDF_READER": "default",
+        "AUTO_CHECKING_NEW_VERSION": True,
+        "scan_upload_path": str(tmp_path / "inbox"),
+    }
+    settings = layout.managed_settings(
+        install_pending=False, reader_available=True, auto_settings=auto)
+    # 用户保存过的键不能再写进 manual.py：manual 优先级高于 auto.py，
+    # 每次启动写死会让设置页的修改在重启后复位。
+    for key in auto:
+        assert key not in settings, key
+    # 布局路径仍然强制写入
+    assert settings["with_library"] == layout.library_dir
+    assert settings["settings_path"] == layout.settings_dir + os.sep
+
+    # 用户尚未保存过这些选项时，继续提供桌面默认值
+    fresh = layout.managed_settings(
+        install_pending=False, reader_available=True, auto_settings={})
+    assert fresh["EPUB_VIEWER"] == "MyReader"
+    assert fresh["PDF_READER"] == "MyReader"
+    assert fresh["AUTO_CHECKING_NEW_VERSION"] is False
+    assert fresh["scan_upload_path"] == os.path.join(layout.data_dir, "imports")
+
+    # MyReader 静态层不可用时必须强制回退，即使 auto.py 保存的是 MyReader
+    fallback = layout.managed_settings(
+        install_pending=False, reader_available=False,
+        auto_settings={"EPUB_VIEWER": "MyReader", "PDF_READER": "MyReader"})
+    assert fallback["EPUB_VIEWER"] == "epubjs.html"
+    assert fallback["PDF_READER"] == "pdfjs.html"
+
+
+def test_managed_settings_reads_auto_settings_from_disk(tmp_path):
+    layout = _layout_for_settings(tmp_path)
+    settings_dir = tmp_path / "settings"
+    settings_dir.mkdir(parents=True)
+    (settings_dir / "auto.py").write_text(
+        "settings = {\n"
+        "    'EPUB_VIEWER': 'epubjs.html',\n"
+        "    'AUTO_CHECKING_NEW_VERSION': True,\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    settings = layout.managed_settings(
+        install_pending=False, reader_available=True)
+    assert "EPUB_VIEWER" not in settings
+    assert "AUTO_CHECKING_NEW_VERSION" not in settings
+    # 未在 auto.py 中出现的键仍写入桌面默认值
+    assert settings["PDF_READER"] == "MyReader"
+    assert settings["scan_upload_path"] == os.path.join(layout.data_dir, "imports")
+
+
+def test_read_auto_settings_and_detect_installed(tmp_path):
+    assert desktop_env.read_auto_settings(str(tmp_path)) == {}
+    assert desktop_env.detect_installed(str(tmp_path)) is False
+    auto = tmp_path / "auto.py"
+    auto.write_text(
+        "settings = {'installed': True, 'EPUB_VIEWER': 'epubjs.html'}\n",
+        encoding="utf-8",
+    )
+    data = desktop_env.read_auto_settings(str(tmp_path))
+    assert data["installed"] is True
+    assert data["EPUB_VIEWER"] == "epubjs.html"
+    assert desktop_env.detect_installed(str(tmp_path)) is True
+    auto.write_text("this is not python !!!\n", encoding="utf-8")
+    assert desktop_env.read_auto_settings(str(tmp_path)) == {}
+    assert desktop_env.detect_installed(str(tmp_path)) is False
+
+
+def test_bind_host_restricts_lan_until_installed():
+    # 默认开启局域网后，安装完成前只监听本机，避免安装页被局域网抢先占用
+    assert desktop_env.bind_host("0.0.0.0", True) == "127.0.0.1"
+    assert desktop_env.bind_host("0.0.0.0", False) == "0.0.0.0"
+    assert desktop_env.bind_host("127.0.0.1", True) == "127.0.0.1"
+    assert desktop_env.bind_host("::1", True) == "::1"
+    assert desktop_env.bind_host("", False) == "127.0.0.1"
+    assert desktop_env.bind_host("", True) == "127.0.0.1"

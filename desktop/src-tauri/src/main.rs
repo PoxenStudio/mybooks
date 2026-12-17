@@ -40,7 +40,8 @@ struct DesktopConfig {
     #[serde(default)]
     autostart: bool,
     /// 绑定 0.0.0.0，允许局域网访问（HTTP/HTTPS 跟随 https 开关）。
-    #[serde(default)]
+    /// 默认开启：手机/平板访问是常见需求，站点默认要求登录。
+    #[serde(default = "default_lan")]
     lan: bool,
     /// 全站 HTTPS；证书取 data/ssl/ssl.crt|key，缺失时后端自动生成自签证书。
     #[serde(default)]
@@ -56,6 +57,27 @@ struct DesktopConfig {
 
 fn default_port() -> u16 {
     8080
+}
+
+fn default_lan() -> bool {
+    true
+}
+
+fn default_desktop_config(
+    data_dir: String,
+    library: String,
+    install_root: String,
+) -> DesktopConfig {
+    DesktopConfig {
+        data_dir,
+        library,
+        port: default_port(),
+        autostart: false,
+        lan: default_lan(),
+        https: false,
+        prevent_sleep: false,
+        install_root,
+    }
 }
 
 struct BackendProc {
@@ -245,16 +267,7 @@ fn load_config(app: &AppHandle) -> Result<Option<DesktopConfig>, String> {
             configured = usable;
             cfg
         }
-        None => DesktopConfig {
-            data_dir: default_data,
-            library: default_library,
-            port: default_port(),
-            autostart: false,
-            lan: false,
-            https: false,
-            prevent_sleep: false,
-            install_root,
-        },
+        None => default_desktop_config(default_data, default_library, install_root),
     };
     if let Ok(v) = std::env::var("MYBOOKS_DATA_DIR") {
         if !v.trim().is_empty() {
@@ -1006,7 +1019,7 @@ fn get_bootstrap(app: AppHandle) -> serde_json::Value {
         "library": cfg.as_ref().map(|c| c.library.clone()).unwrap_or_else(default_library),
         "port": cfg.as_ref().map(|c| c.port).unwrap_or_else(default_port),
         "autostart": cfg.as_ref().map(|c| c.autostart).unwrap_or(false),
-        "lan": cfg.as_ref().map(|c| c.lan).unwrap_or(false),
+        "lan": cfg.as_ref().map(|c| c.lan).unwrap_or_else(default_lan),
         "https": cfg.as_ref().map(|c| c.https).unwrap_or(false),
         "preventSleep": cfg.as_ref().map(|c| c.prevent_sleep).unwrap_or(false),
         "running": running,
@@ -1322,5 +1335,34 @@ mod tests {
         assert!(usable);
         assert_eq!(cfg.data_dir, "E:\\Books\\data");
         assert_eq!(cfg.library, "E:\\Books\\library");
+    }
+
+    // 新安装默认允许局域网访问（手机/平板直接可打开）。
+    #[test]
+    fn new_config_enables_lan_by_default() {
+        let cfg = default_desktop_config(
+            "D:\\data".into(),
+            "D:\\lib".into(),
+            "D:\\app".into(),
+        );
+        assert!(cfg.lan);
+        assert_eq!(cfg.port, 8080);
+        assert!(!cfg.https);
+    }
+
+    // 旧配置没有 lan 字段：按新默认值开启；显式 false 仍然尊重用户关闭。
+    #[test]
+    fn missing_lan_field_defaults_enabled_and_explicit_false_kept() {
+        let missing: DesktopConfig = serde_json::from_str(
+            r#"{"dataDir":"D:\\data","library":"D:\\lib"}"#,
+        )
+        .unwrap();
+        assert!(missing.lan);
+        assert_eq!(missing.port, 8080);
+        let off: DesktopConfig = serde_json::from_str(
+            r#"{"dataDir":"D:\\data","library":"D:\\lib","lan":false}"#,
+        )
+        .unwrap();
+        assert!(!off.lan);
     }
 }

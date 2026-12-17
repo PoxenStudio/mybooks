@@ -172,24 +172,30 @@ class Layout:
             os.makedirs(path, exist_ok=True)
 
     def managed_settings(self, install_pending: bool,
-                         reader_available: bool = False) -> dict:
+                         reader_available: bool = False,
+                         auto_settings=None) -> dict:
         """桌面端强制设置（写入 manual.py）。
 
         ``reader_available``：MyReader 静态层已构建且静态服务器启动成功时，
         默认使用 MyReader 阅读 EPUB/PDF/CBZ/FB2；否则回退到 app/dist 自带的
         epub.js / pdf.js（安装包在缺少静态产物时仍可阅读）。
+
+        ``auto_settings``：auto.py 里用户保存过的设置。设置页可调的键
+        （AUTO_CHECKING_NEW_VERSION / EPUB_VIEWER / PDF_READER / scan_upload_path）
+        只在用户尚未保存时写入桌面默认值——manual.py 优先级高于 auto.py，
+        每次都写死会让设置页的修改在重启后复位。
         """
+        if auto_settings is None:
+            auto_settings = read_auto_settings(self.settings_dir)
+        saved = auto_settings if isinstance(auto_settings, dict) else {}
+
+        def user_saved(key):
+            return key in saved
+
         settings = {
             # 页脚版本行与服务器版保持一致：只显示 mybooks 版本号
             # （AppFooter 会在 STANDALONE=True 时追加 "(Standalone)"）。
             "STANDALONE": False,
-            # 桌面端由 Tauri 壳负责更新，关闭上游的版本检查/自动升级提示
-            "AUTO_CHECKING_NEW_VERSION": False,
-            # 上游 /read/<id> 在 EPUB_VIEWER=MyReader 时 302 到 /readerx/open，
-            # 由静态服务器的 302 转给 MyReader；静态层缺失时必须回退到内置
-            # 阅读器（epubjs / pdf.js），否则 /readerx 会 404。
-            "EPUB_VIEWER": "MyReader" if reader_available else "epubjs.html",
-            "PDF_READER": "MyReader" if reader_available else "pdfjs.html",
             # Tornado Application 会按 static_path 自动注册一个 /static/ 前缀的
             # StaticFileHandler（root=app/dist），把 /static/foo 映射成
             # app/dist/foo 而不是 app/dist/static/foo → 内置 epubjs 阅读器的
@@ -207,7 +213,6 @@ class Layout:
             "with_library": self.library_dir,
             "user_database": "sqlite:///" + self.db_path.replace("\\", "/"),
             "upload_path": os.path.join(self.data_dir, "upload"),
-            "scan_upload_path": os.path.join(self.data_dir, "imports"),
             "convert_path": os.path.join(self.data_dir, "convert"),
             "progress_path": os.path.join(self.data_dir, "progress"),
             "extract_path": os.path.join(self.data_dir, "extract"),
@@ -219,6 +224,23 @@ class Layout:
             "MYREADER_SYNC_PATH": os.path.join(self.data_dir, "sync"),
             "audio_output_folder": os.path.join(self.data_dir, "audios"),
         }
+        if not user_saved("AUTO_CHECKING_NEW_VERSION"):
+            # 桌面端默认关闭：上游版本检查只给「请重新构建容器」的服务器版
+            # 提示，桌面端更新走安装包；用户在设置页手动打开后则尊重其选择。
+            settings["AUTO_CHECKING_NEW_VERSION"] = False
+        # 上游 /read/<id> 在 EPUB_VIEWER=MyReader 时 302 到 /readerx/open，
+        # 由静态服务器的 302 转给 MyReader；静态层缺失时必须回退到内置
+        # 阅读器（epubjs / pdf.js），否则 /readerx 会 404。
+        if not reader_available:
+            settings["EPUB_VIEWER"] = "epubjs.html"
+            settings["PDF_READER"] = "pdfjs.html"
+        else:
+            if not user_saved("EPUB_VIEWER"):
+                settings["EPUB_VIEWER"] = "MyReader"
+            if not user_saved("PDF_READER"):
+                settings["PDF_READER"] = "MyReader"
+        if not user_saved("scan_upload_path"):
+            settings["scan_upload_path"] = os.path.join(self.data_dir, "imports")
         if install_pending:
             # 上游默认 site_language="auto" 在安装完成前会被前端当成 locale 名
             # （auto.json 不存在）；安装页会按用户选择写 auto.py 覆盖，安装完成后
@@ -435,19 +457,25 @@ def write_manual_settings(settings_dir: str, settings: dict) -> str:
     return path
 
 
-def detect_installed(settings_dir: str) -> bool:
-    """读 auto.py 判断是否已完成 mybooks 安装页流程（auto.py 由上游写）。"""
+def read_auto_settings(settings_dir: str) -> dict:
+    """读 auto.py（上游设置页保存的配置）；缺失/损坏时返回空字典。"""
     path = os.path.join(settings_dir, "auto.py")
     if not os.path.isfile(path):
-        return False
+        return {}
     try:
         with open(path, "r", encoding="utf-8", errors="replace") as f:
             source = f.read()
         ns = {"__name__": "mybooks_auto_probe", "__file__": path}
         exec(compile(source, path, "exec"), ns)  # noqa: S102 - 与上游 import auto 同信任级
-        return bool((ns.get("settings") or {}).get("installed"))
+        data = ns.get("settings")
+        return data if isinstance(data, dict) else {}
     except Exception:
-        return False
+        return {}
+
+
+def detect_installed(settings_dir: str) -> bool:
+    """读 auto.py 判断是否已完成 mybooks 安装页流程（auto.py 由上游写）。"""
+    return bool(read_auto_settings(settings_dir).get("installed"))
 
 
 def preload_settings_modules(settings_dir: str) -> None:
@@ -502,6 +530,22 @@ def pick_port(host: str, preferred: int = 0) -> int:
         return int(s.getsockname()[1])
     finally:
         s.close()
+
+
+LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1", "[::1]")
+
+
+def bind_host(host: str, install_pending: bool) -> str:
+    """首次安装完成前只监听本机。
+
+    安装页 `/api/admin/install` 无需登录，局域网默认开启后若在安装完成前就
+    绑定 0.0.0.0，同网段的人可能抢先创建管理员。安装完成后上游会重启后端
+    （cookie_secret 变化触发），届时按调用方要求重新绑定 0.0.0.0。
+    """
+    host = (host or "").strip() or "127.0.0.1"
+    if install_pending and host not in LOOPBACK_HOSTS:
+        return "127.0.0.1"
+    return host
 
 
 def write_json_atomic(path: str, data: dict) -> None:
