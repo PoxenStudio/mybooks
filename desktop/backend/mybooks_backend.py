@@ -41,7 +41,7 @@ from desktop_env import (  # noqa: E402
     ensure_library,
     ensure_release_assets,
     install_calibre_fonts,
-    migrate_desktop_defaults,
+    migrate_auto_check_default,
     pick_port,
     preload_settings_modules,
     patch_upstream_paths,
@@ -380,9 +380,9 @@ def run(argv=None) -> int:
         # 必须在 calibre-server / ebook-convert 启动前就位。
         install_calibre_fonts(layout, log=logging.getLogger("desktop"))
 
-        # 旧版桌面端强制关闭自动检查更新/工具商店可能已被整份 dump 进 auto.py；
+        # 旧版桌面端强制关闭自动检查更新，可能已被整份 dump 进 auto.py；
         # 首次升级时一次性迁移为默认开启（之后尊重用户在设置页的关闭）。
-        migrate_desktop_defaults(layout.settings_dir, layout.data_dir)
+        migrate_auto_check_default(layout.settings_dir, layout.data_dir)
         # auto.py 同时用于判断安装是否完成、以及设置页保存过的用户选项；
         # 先读一次，避免 managed_settings 再读盘。
         auto_settings = read_auto_settings(layout.settings_dir)

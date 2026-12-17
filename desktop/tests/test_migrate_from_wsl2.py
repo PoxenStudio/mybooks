@@ -249,6 +249,7 @@ def test_rewrites_auto_site_language(tmp_path: Path, short_library: Path) -> Non
         auto_content=(
             "settings = {'installed': True, 'site_language': 'auto', "
             "'AUTO_CHECKING_NEW_VERSION': True, "
+            "'ENABLE_TOOLBOX_STORE': True, "
             "'scan_upload_path': '/data/books/imports/', "
             "'EPUB_VIEWER': 'MyReader'}\n"
         ),
@@ -266,6 +267,7 @@ def test_rewrites_auto_site_language(tmp_path: Path, short_library: Path) -> Non
     # 旧容器落盘的路径/开关不清掉会盖掉桌面端默认值（导入目录失效、版本检查复活）
     assert "scan_upload_path" not in namespace["settings"]
     assert "AUTO_CHECKING_NEW_VERSION" not in namespace["settings"]
+    assert "ENABLE_TOOLBOX_STORE" not in namespace["settings"]
     assert namespace["settings"]["EPUB_VIEWER"] == "MyReader"
     assert namespace["settings"]["installed"] is True
 

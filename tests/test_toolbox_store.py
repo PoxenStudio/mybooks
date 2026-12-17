@@ -22,7 +22,15 @@ class TestStoreDisabled(unittest.TestCase):
     """ENABLE_TOOLBOX_STORE=False：不发网络请求，直接返回空结果。"""
 
     def setUp(self):
+        self._old = CONF.get("ENABLE_TOOLBOX_STORE")
+        self._had = "ENABLE_TOOLBOX_STORE" in CONF
         CONF["ENABLE_TOOLBOX_STORE"] = False
+
+    def tearDown(self):
+        if self._had:
+            CONF["ENABLE_TOOLBOX_STORE"] = self._old
+        else:
+            CONF.pop("ENABLE_TOOLBOX_STORE", None)
 
     @patch("requests.get")
     def test_get_index_returns_empty_without_request(self, mock_get):
@@ -38,10 +46,15 @@ class TestStoreEnabled(unittest.TestCase):
     """ENABLE_TOOLBOX_STORE=True：走真实请求路径（mock 掉 requests）。"""
 
     def setUp(self):
+        self._old = CONF.get("ENABLE_TOOLBOX_STORE")
+        self._had = "ENABLE_TOOLBOX_STORE" in CONF
         CONF["ENABLE_TOOLBOX_STORE"] = True
 
     def tearDown(self):
-        CONF["ENABLE_TOOLBOX_STORE"] = False
+        if self._had:
+            CONF["ENABLE_TOOLBOX_STORE"] = self._old
+        else:
+            CONF.pop("ENABLE_TOOLBOX_STORE", None)
 
     VALID_ENTRY = {
         "tool_id": "demo_tool",
@@ -129,11 +142,16 @@ class TestIndexCache(unittest.TestCase):
     """get_cached_index() / find_in_index() 的 TTL 缓存。"""
 
     def setUp(self):
+        self._old = CONF.get("ENABLE_TOOLBOX_STORE")
+        self._had = "ENABLE_TOOLBOX_STORE" in CONF
         CONF["ENABLE_TOOLBOX_STORE"] = True
         toolbox_store._index_cache = {"tools": [], "ts": 0.0}
 
     def tearDown(self):
-        CONF["ENABLE_TOOLBOX_STORE"] = False
+        if self._had:
+            CONF["ENABLE_TOOLBOX_STORE"] = self._old
+        else:
+            CONF.pop("ENABLE_TOOLBOX_STORE", None)
         toolbox_store._index_cache = {"tools": [], "ts": 0.0}
 
     @patch.object(ToolboxStoreClient, "get_index")
@@ -163,7 +181,6 @@ class TestIndexCache(unittest.TestCase):
         entry = toolbox_store.find_in_index("demo_tool")
         self.assertEqual(entry["download_url"], "https://x/demo.zip")
         self.assertEqual(toolbox_store.find_in_index("missing"), {})
-
 
 
 class TestStoreDefaultEnabled(unittest.TestCase):

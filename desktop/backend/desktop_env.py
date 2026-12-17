@@ -19,6 +19,7 @@ import ipaddress
 import json
 import logging
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -464,50 +465,55 @@ def write_manual_settings(settings_dir: str, settings: dict) -> str:
     return path
 
 
-def read_auto_settings(settings_dir: str) -> dict:
-    """读 auto.py（上游设置页保存的配置）；缺失/损坏时返回空字典。"""
+def _read_auto_settings_strict(settings_dir: str) -> dict:
     path = os.path.join(settings_dir, "auto.py")
     if not os.path.isfile(path):
         return {}
+    with open(path, "r", encoding="utf-8", errors="replace") as f:
+        source = f.read()
+    ns = {"__name__": "mybooks_auto_probe", "__file__": path}
+    exec(compile(source, path, "exec"), ns)  # noqa: S102 - 与上游 import auto 同信任级
+    data = ns.get("settings")
+    if data is None:
+        return {}
+    if isinstance(data, dict):
+        return data
     try:
-        with open(path, "r", encoding="utf-8", errors="replace") as f:
-            source = f.read()
-        ns = {"__name__": "mybooks_auto_probe", "__file__": path}
-        exec(compile(source, path, "exec"), ns)  # noqa: S102 - 与上游 import auto 同信任级
-        data = ns.get("settings")
-        if isinstance(data, dict):
-            return data
-        if data is None:
-            return {}
-        try:
-            return dict(data)
-        except (TypeError, ValueError):
-            return {}
+        return dict(data)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("auto.py settings 不是映射") from exc
+
+
+def read_auto_settings(settings_dir: str) -> dict:
+    """读 auto.py（上游设置页保存的配置）；缺失/损坏时返回空字典。"""
+    try:
+        return _read_auto_settings_strict(settings_dir)
     except Exception:
         return {}
 
 
-DESKTOP_DEFAULTS_MARKER = ".desktop-defaults-migrated"
+AUTO_CHECK_DEFAULT_MARKER = ".desktop-auto-check-default"
+_AUTO_CHECK_FALSE_RE = re.compile(
+    r"(['\"])AUTO_CHECKING_NEW_VERSION\1(\s*:\s*)False\b")
 
 
-def write_auto_settings(settings_dir: str, settings: dict) -> str:
-    """按上游 dumpfile 的格式原子写回 auto.py。"""
-    os.makedirs(settings_dir, exist_ok=True)
+def _replace_auto_check_false(settings_dir: str) -> bool:
+    """只改 auto.py 里 AUTO_CHECKING_NEW_VERSION 的字面量，保留注释/guard。"""
     path = os.path.join(settings_dir, "auto.py")
-    lines = [
-        "#!/usr/bin/env python3\n",
-        "#-*- coding: UTF-8 -*-\n\n",
-        "import os\n",
-        "settings = {\n",
-    ]
-    for key in sorted(settings):
-        lines.append("%-30s: %s,\n" % (repr(key), repr(settings[key])))
-    lines.append("}\n")
-    content = "".join(lines)
+    with open(path, "r", encoding="utf-8", errors="replace", newline="") as f:
+        source = f.read()
+    new_source, count = _AUTO_CHECK_FALSE_RE.subn(
+        lambda m: "%sAUTO_CHECKING_NEW_VERSION%s%sTrue" % (
+            m.group(1), m.group(1), m.group(2)),
+        source,
+        count=1,
+    )
+    if not count:
+        return False
     fd, tmp = tempfile.mkstemp(prefix=".auto-", suffix=".tmp", dir=settings_dir)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
-            f.write(content)
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
+            f.write(new_source)
         os.replace(tmp, path)
     finally:
         try:
@@ -515,38 +521,37 @@ def write_auto_settings(settings_dir: str, settings: dict) -> str:
                 os.remove(tmp)
         except OSError:
             pass
-    return path
+    return True
 
 
-def migrate_desktop_defaults(settings_dir: str, data_dir: str) -> bool:
-    """旧版桌面默认值一次性迁移。
+def migrate_auto_check_default(settings_dir: str, data_dir: str) -> bool:
+    """旧版桌面端强制关闭自动检查更新，且可能被整份 dump 进 auto.py。
 
-    旧版桌面端强制关闭自动检查更新（旧版设置页打开也无法持久化），且旧版
-    整份 dump 进 auto.py 的 ``ENABLE_TOOLBOX_STORE=False`` 可能来自旧默认。
-    首次运行新版本时把这两个键的 False 改回 True 并落盘标记；之后用户在
-    设置页主动关闭会持久保留。
+    旧版设置页即使打开也无法持久化（manual.py 每次写回 False），所以迁移前
+    auto.py 里的 False 都是旧桌面默认值，不是用户主动关闭。首次运行新版本
+    时一次性改为 True 并落盘标记；之后用户在设置页关闭会持久保留。
     """
-    marker = os.path.join(data_dir, DESKTOP_DEFAULTS_MARKER)
+    marker = os.path.join(data_dir, AUTO_CHECK_DEFAULT_MARKER)
     if os.path.exists(marker):
         return False
+    path = os.path.join(settings_dir, "auto.py")
     try:
-        saved = read_auto_settings(settings_dir)
-        changed = False
-        for key in ("AUTO_CHECKING_NEW_VERSION", "ENABLE_TOOLBOX_STORE"):
-            if saved.get(key) is False:
-                saved[key] = True
-                changed = True
-        if changed:
-            write_auto_settings(settings_dir, saved)
-    except Exception:
-        logging.exception("[desktop] 迁移 auto.py 桌面默认值失败")
-        return False
-    try:
+        if os.path.isfile(path):
+            saved = _read_auto_settings_strict(settings_dir)
+            if saved.get("AUTO_CHECKING_NEW_VERSION") is False:
+                if not _replace_auto_check_false(settings_dir):
+                    logging.warning(
+                        "[desktop] auto.py 未找到 AUTO_CHECKING_NEW_VERSION 字面量，跳过迁移")
+                    return False
         os.makedirs(data_dir, exist_ok=True)
         with open(marker, "w", encoding="utf-8", newline="\n") as f:
             f.write("1\n")
     except OSError:
-        logging.warning("[desktop] 写入桌面默认值迁移标记失败", exc_info=True)
+        logging.warning("[desktop] 迁移自动检查更新默认值失败", exc_info=True)
+        return False
+    except Exception:
+        logging.exception("[desktop] 迁移自动检查更新默认值失败")
+        return False
     return True
 
 

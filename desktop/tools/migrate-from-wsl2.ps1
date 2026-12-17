@@ -523,11 +523,12 @@ function Update-MigratedAutoSettings {
                        "    settings['site_language'] = 'zh'`r`n"
         }
     }
-    if ($content -notmatch "MyBooks 迁移工具追加：桌面端不适用旧容器设置") {
+    if ($content -notmatch "MyBooks 迁移工具追加：桌面端不适用旧容器设置 v2") {
         # 旧容器 auto.py 会整份落盘容器路径与服务器默认开关；清掉这些键，
-        # 让桌面端按本机默认值重新生成（导入目录、版本检查开关）。
-        $append += "`r`n# 由 MyBooks 迁移工具追加：桌面端不适用旧容器设置`r`n" +
+        # 让桌面端按本机默认值重新生成（导入目录、版本检查、工具商店开关）。
+        $append += "`r`n# 由 MyBooks 迁移工具追加：桌面端不适用旧容器设置 v2`r`n" +
                    "settings.pop('AUTO_CHECKING_NEW_VERSION', None)`r`n" +
+                   "settings.pop('ENABLE_TOOLBOX_STORE', None)`r`n" +
                    "settings.pop('scan_upload_path', None)`r`n"
     }
     if (-not $append) { return }
