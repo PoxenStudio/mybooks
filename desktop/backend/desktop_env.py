@@ -537,10 +537,19 @@ def preload_settings_modules(settings_dir: str) -> None:
 
 # ---------- 端口 / 状态文件 ----------
 
+def _bind_address(host: str):
+    host = (host or "").strip() or "127.0.0.1"
+    if host.startswith("[") and host.endswith("]"):
+        host = host[1:-1]
+    family = socket.AF_INET6 if ":" in host else socket.AF_INET
+    return family, host
+
+
 def port_available(host: str, port: int) -> bool:
-    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    family, address = _bind_address(host)
+    s = socket.socket(family, socket.SOCK_STREAM)
     try:
-        s.bind((host, int(port)))
+        s.bind((address, int(port)))
         return True
     except OSError:
         return False
@@ -549,11 +558,12 @@ def port_available(host: str, port: int) -> bool:
 
 
 def pick_port(host: str, preferred: int = 0) -> int:
-    if preferred and port_available(host, preferred):
+    family, address = _bind_address(host)
+    if preferred and port_available(address, preferred):
         return int(preferred)
-    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    s = socket.socket(family, socket.SOCK_STREAM)
     try:
-        s.bind((host, 0))
+        s.bind((address, 0))
         return int(s.getsockname()[1])
     finally:
         s.close()

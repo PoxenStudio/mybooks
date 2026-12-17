@@ -528,6 +528,17 @@ def test_read_auto_settings_and_detect_installed(tmp_path):
     assert desktop_env.detect_installed(str(tmp_path)) is False
 
 
+def test_bind_address_handles_ipv4_and_ipv6():
+    import socket
+
+    assert desktop_env._bind_address("127.0.0.1") == (socket.AF_INET, "127.0.0.1")
+    assert desktop_env._bind_address("0.0.0.0") == (socket.AF_INET, "0.0.0.0")
+    assert desktop_env._bind_address("") == (socket.AF_INET, "127.0.0.1")
+    assert desktop_env._bind_address("::1") == (socket.AF_INET6, "::1")
+    assert desktop_env._bind_address("[::1]") == (socket.AF_INET6, "::1")
+    assert desktop_env._bind_address("::") == (socket.AF_INET6, "::")
+
+
 def test_bind_host_restricts_lan_until_installed():
     # 默认开启局域网后，安装完成前只监听本机，避免安装页被局域网抢先占用
     assert desktop_env.bind_host("0.0.0.0", True) == "127.0.0.1"

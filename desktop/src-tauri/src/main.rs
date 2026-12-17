@@ -53,7 +53,13 @@ struct DesktopConfig {
     /// 位置变化；换目录安装后必须据此判定旧 data_dir/library 已不属于本次安装。
     #[serde(default)]
     install_root: String,
+    /// 桌面选项默认值版本，用于一次性迁移（见 migrate_config_options）。
+    #[serde(default)]
+    options_rev: u32,
 }
+
+/// 1：局域网访问改为默认开启，旧配置（含显式写入的旧默认 lan:false）一次性迁移。
+const CURRENT_OPTIONS_REV: u32 = 1;
 
 fn default_port() -> u16 {
     8080
@@ -77,7 +83,20 @@ fn default_desktop_config(
         https: false,
         prevent_sleep: false,
         install_root,
+        options_rev: CURRENT_OPTIONS_REV,
     }
+}
+
+/// 旧版配置在保存时会显式落盘 `"lan": false`（当时默认关闭），仅靠 serde
+/// default 无法让升级用户吃到新默认值。这里按 options_rev 做一次性迁移：
+/// 只迁移一次并把 options_rev 落盘，之后用户在托盘关闭会持久保留为 false。
+fn migrate_config_options(mut cfg: DesktopConfig) -> (DesktopConfig, bool) {
+    if cfg.options_rev < 1 {
+        cfg.lan = default_lan();
+        cfg.options_rev = CURRENT_OPTIONS_REV;
+        return (cfg, true);
+    }
+    (cfg, false)
 }
 
 struct BackendProc {
@@ -241,6 +260,7 @@ fn reconcile_config(
             https: cfg.https,
             prevent_sleep: cfg.prevent_sleep,
             install_root: install_root.to_string(),
+            options_rev: cfg.options_rev,
         },
         false,
     )
@@ -265,6 +285,10 @@ fn load_config(app: &AppHandle) -> Result<Option<DesktopConfig>, String> {
             let (cfg, usable) =
                 reconcile_config(existing, &install_root, &default_data, &default_library);
             configured = usable;
+            let (cfg, migrated) = migrate_config_options(cfg);
+            if configured && migrated {
+                let _ = save_config(app, &cfg);
+            }
             cfg
         }
         None => default_desktop_config(default_data, default_library, install_root),
@@ -1076,6 +1100,7 @@ fn save_setup(
         https,
         prevent_sleep,
         install_root: install_root_string(),
+        options_rev: CURRENT_OPTIONS_REV,
     };
     fs::create_dir_all(&cfg.data_dir).map_err(|e| format!("创建数据目录失败: {e}"))?;
     save_config(&app, &cfg)?;
@@ -1277,6 +1302,7 @@ mod tests {
             https: false,
             prevent_sleep: false,
             install_root: install_root.to_string(),
+            options_rev: CURRENT_OPTIONS_REV,
         }
     }
 
@@ -1359,7 +1385,7 @@ mod tests {
         assert!(!cfg.https);
     }
 
-    // 旧配置没有 lan 字段：按新默认值开启；显式 false 仍然尊重用户关闭。
+    // 旧配置没有 lan 字段：按新默认值开启；旧配置里的显式 false 由版本迁移一次性开启。
     #[test]
     fn missing_lan_field_defaults_enabled_and_explicit_false_kept() {
         let missing: DesktopConfig = serde_json::from_str(
@@ -1373,5 +1399,28 @@ mod tests {
         )
         .unwrap();
         assert!(!off.lan);
+        assert_eq!(off.options_rev, 0);
+    }
+
+    #[test]
+    fn legacy_lan_false_is_migrated_once_and_later_opt_out_persists() {
+        let old: DesktopConfig = serde_json::from_str(
+            r#"{"dataDir":"D:\\data","library":"D:\\lib","lan":false}"#,
+        )
+        .unwrap();
+        let (migrated, changed) = migrate_config_options(old);
+        assert!(changed);
+        assert!(migrated.lan);
+        assert_eq!(migrated.options_rev, CURRENT_OPTIONS_REV);
+
+        // 迁移后用户再关闭 LAN：optionsRev=1，后续启动保持关闭
+        let off: DesktopConfig = serde_json::from_str(
+            r#"{"dataDir":"D:\\data","library":"D:\\lib","lan":false,"optionsRev":1}"#,
+        )
+        .unwrap();
+        let (kept, changed) = migrate_config_options(off);
+        assert!(!changed);
+        assert!(!kept.lan);
+        assert_eq!(kept.options_rev, CURRENT_OPTIONS_REV);
     }
 }
