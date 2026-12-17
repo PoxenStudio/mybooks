@@ -40,7 +40,8 @@ struct DesktopConfig {
     #[serde(default)]
     autostart: bool,
     /// 绑定 0.0.0.0，允许局域网访问（HTTP/HTTPS 跟随 https 开关）。
-    #[serde(default)]
+    /// 默认开启：手机/平板访问是常见需求，站点默认要求登录。
+    #[serde(default = "default_lan")]
     lan: bool,
     /// 全站 HTTPS；证书取 data/ssl/ssl.crt|key，缺失时后端自动生成自签证书。
     #[serde(default)]
@@ -52,10 +53,50 @@ struct DesktopConfig {
     /// 位置变化；换目录安装后必须据此判定旧 data_dir/library 已不属于本次安装。
     #[serde(default)]
     install_root: String,
+    /// 桌面选项默认值版本，用于一次性迁移（见 migrate_config_options）。
+    #[serde(default)]
+    options_rev: u32,
 }
+
+/// 1：局域网访问改为默认开启，旧配置（含显式写入的旧默认 lan:false）一次性迁移。
+const CURRENT_OPTIONS_REV: u32 = 1;
 
 fn default_port() -> u16 {
     8080
+}
+
+fn default_lan() -> bool {
+    true
+}
+
+fn default_desktop_config(
+    data_dir: String,
+    library: String,
+    install_root: String,
+) -> DesktopConfig {
+    DesktopConfig {
+        data_dir,
+        library,
+        port: default_port(),
+        autostart: false,
+        lan: default_lan(),
+        https: false,
+        prevent_sleep: false,
+        install_root,
+        options_rev: CURRENT_OPTIONS_REV,
+    }
+}
+
+/// 旧版配置在保存时会显式落盘 `"lan": false`（当时默认关闭），仅靠 serde
+/// default 无法让升级用户吃到新默认值。这里按 options_rev 做一次性迁移：
+/// 只迁移一次并把 options_rev 落盘，之后用户在托盘关闭会持久保留为 false。
+fn migrate_config_options(mut cfg: DesktopConfig) -> (DesktopConfig, bool) {
+    if cfg.options_rev < 1 {
+        cfg.lan = default_lan();
+        cfg.options_rev = CURRENT_OPTIONS_REV;
+        return (cfg, true);
+    }
+    (cfg, false)
 }
 
 struct BackendProc {
@@ -219,6 +260,7 @@ fn reconcile_config(
             https: cfg.https,
             prevent_sleep: cfg.prevent_sleep,
             install_root: install_root.to_string(),
+            options_rev: cfg.options_rev,
         },
         false,
     )
@@ -243,18 +285,13 @@ fn load_config(app: &AppHandle) -> Result<Option<DesktopConfig>, String> {
             let (cfg, usable) =
                 reconcile_config(existing, &install_root, &default_data, &default_library);
             configured = usable;
+            let (cfg, migrated) = migrate_config_options(cfg);
+            if configured && migrated {
+                let _ = save_config(app, &cfg);
+            }
             cfg
         }
-        None => DesktopConfig {
-            data_dir: default_data,
-            library: default_library,
-            port: default_port(),
-            autostart: false,
-            lan: false,
-            https: false,
-            prevent_sleep: false,
-            install_root,
-        },
+        None => default_desktop_config(default_data, default_library, install_root),
     };
     if let Ok(v) = std::env::var("MYBOOKS_DATA_DIR") {
         if !v.trim().is_empty() {
@@ -885,7 +922,13 @@ fn build_tray_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let open = MenuItem::with_id(app, "open", "打开主界面", true, None::<&str>)?;
     let browser = MenuItem::with_id(app, "browser", "在浏览器打开", true, None::<&str>)?;
     let lan = CheckMenuItem::with_id(
-        app, "toggle_lan", "允许局域网访问", true, flag(|c| c.lan), None::<&str>)?;
+        app,
+        "toggle_lan",
+        "允许局域网访问",
+        true,
+        cfg.as_ref().map(|c| c.lan).unwrap_or_else(default_lan),
+        None::<&str>,
+    )?;
     let https = CheckMenuItem::with_id(
         app, "toggle_https", "启用 HTTPS", true, flag(|c| c.https), None::<&str>)?;
     let autostart = CheckMenuItem::with_id(
@@ -1006,7 +1049,7 @@ fn get_bootstrap(app: AppHandle) -> serde_json::Value {
         "library": cfg.as_ref().map(|c| c.library.clone()).unwrap_or_else(default_library),
         "port": cfg.as_ref().map(|c| c.port).unwrap_or_else(default_port),
         "autostart": cfg.as_ref().map(|c| c.autostart).unwrap_or(false),
-        "lan": cfg.as_ref().map(|c| c.lan).unwrap_or(false),
+        "lan": cfg.as_ref().map(|c| c.lan).unwrap_or_else(default_lan),
         "https": cfg.as_ref().map(|c| c.https).unwrap_or(false),
         "preventSleep": cfg.as_ref().map(|c| c.prevent_sleep).unwrap_or(false),
         "running": running,
@@ -1057,6 +1100,7 @@ fn save_setup(
         https,
         prevent_sleep,
         install_root: install_root_string(),
+        options_rev: CURRENT_OPTIONS_REV,
     };
     fs::create_dir_all(&cfg.data_dir).map_err(|e| format!("创建数据目录失败: {e}"))?;
     save_config(&app, &cfg)?;
@@ -1258,6 +1302,7 @@ mod tests {
             https: false,
             prevent_sleep: false,
             install_root: install_root.to_string(),
+            options_rev: CURRENT_OPTIONS_REV,
         }
     }
 
@@ -1295,6 +1340,9 @@ mod tests {
         assert_eq!(cfg.library, "D:\\New\\library");
         assert_eq!(cfg.install_root, "D:\\New");
         assert_eq!(cfg.port, 8080);
+        // 重建只换安装路径，旧配置里的选项值保留
+        assert!(!cfg.lan);
+        assert!(!cfg.https);
     }
 
     // 旧版本配置没有 installRoot，但路径正好是本安装默认值：原地升级，保留配置。
@@ -1322,5 +1370,57 @@ mod tests {
         assert!(usable);
         assert_eq!(cfg.data_dir, "E:\\Books\\data");
         assert_eq!(cfg.library, "E:\\Books\\library");
+    }
+
+    // 新安装默认允许局域网访问（手机/平板直接可打开）。
+    #[test]
+    fn new_config_enables_lan_by_default() {
+        let cfg = default_desktop_config(
+            "D:\\data".into(),
+            "D:\\lib".into(),
+            "D:\\app".into(),
+        );
+        assert!(cfg.lan);
+        assert_eq!(cfg.port, 8080);
+        assert!(!cfg.https);
+    }
+
+    // 旧配置没有 lan 字段：按新默认值开启；旧配置里的显式 false 由版本迁移一次性开启。
+    #[test]
+    fn missing_lan_field_defaults_enabled_and_explicit_false_kept() {
+        let missing: DesktopConfig = serde_json::from_str(
+            r#"{"dataDir":"D:\\data","library":"D:\\lib"}"#,
+        )
+        .unwrap();
+        assert!(missing.lan);
+        assert_eq!(missing.port, 8080);
+        let off: DesktopConfig = serde_json::from_str(
+            r#"{"dataDir":"D:\\data","library":"D:\\lib","lan":false}"#,
+        )
+        .unwrap();
+        assert!(!off.lan);
+        assert_eq!(off.options_rev, 0);
+    }
+
+    #[test]
+    fn legacy_lan_false_is_migrated_once_and_later_opt_out_persists() {
+        let old: DesktopConfig = serde_json::from_str(
+            r#"{"dataDir":"D:\\data","library":"D:\\lib","lan":false}"#,
+        )
+        .unwrap();
+        let (migrated, changed) = migrate_config_options(old);
+        assert!(changed);
+        assert!(migrated.lan);
+        assert_eq!(migrated.options_rev, CURRENT_OPTIONS_REV);
+
+        // 迁移后用户再关闭 LAN：optionsRev=1，后续启动保持关闭
+        let off: DesktopConfig = serde_json::from_str(
+            r#"{"dataDir":"D:\\data","library":"D:\\lib","lan":false,"optionsRev":1}"#,
+        )
+        .unwrap();
+        let (kept, changed) = migrate_config_options(off);
+        assert!(!changed);
+        assert!(!kept.lan);
+        assert_eq!(kept.options_rev, CURRENT_OPTIONS_REV);
     }
 }

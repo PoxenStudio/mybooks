@@ -30,13 +30,6 @@
           <li>{{ $t('opds.completeAuth') }}</li>
           <li>{{ $t('opds.startReading') }}</li>
         </ol>
-
-        <h2>{{ $t('opds.note') }}</h2>
-        <p>{{ $t('opds.moonReaderNote') }}</p>
-        <ol>
-          <li>{{ $t('opds.disablePrivateLibrary') }}</li>
-          <li>{{ $t('opds.enableGuestAccess') }}</li>
-        </ol>
       </section>
     </v-card>
   </div>

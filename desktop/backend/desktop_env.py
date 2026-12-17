@@ -15,9 +15,11 @@
 """
 from __future__ import annotations
 
+import ipaddress
 import json
 import logging
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -172,24 +174,30 @@ class Layout:
             os.makedirs(path, exist_ok=True)
 
     def managed_settings(self, install_pending: bool,
-                         reader_available: bool = False) -> dict:
+                         reader_available: bool = False,
+                         auto_settings=None) -> dict:
         """桌面端强制设置（写入 manual.py）。
 
         ``reader_available``：MyReader 静态层已构建且静态服务器启动成功时，
         默认使用 MyReader 阅读 EPUB/PDF/CBZ/FB2；否则回退到 app/dist 自带的
         epub.js / pdf.js（安装包在缺少静态产物时仍可阅读）。
+
+        ``auto_settings``：auto.py 里用户保存过的设置。设置页可调的键
+        （AUTO_CHECKING_NEW_VERSION / ENABLE_TOOLBOX_STORE / EPUB_VIEWER /
+        PDF_READER / scan_upload_path）只在用户尚未保存时写入桌面默认值——
+        manual.py 优先级高于 auto.py，每次都写死会让设置页的修改在重启后复位。
         """
+        if auto_settings is None:
+            auto_settings = read_auto_settings(self.settings_dir)
+        saved = auto_settings if isinstance(auto_settings, dict) else {}
+
+        def user_saved(key):
+            return key in saved
+
         settings = {
             # 页脚版本行与服务器版保持一致：只显示 mybooks 版本号
             # （AppFooter 会在 STANDALONE=True 时追加 "(Standalone)"）。
             "STANDALONE": False,
-            # 桌面端由 Tauri 壳负责更新，关闭上游的版本检查/自动升级提示
-            "AUTO_CHECKING_NEW_VERSION": False,
-            # 上游 /read/<id> 在 EPUB_VIEWER=MyReader 时 302 到 /readerx/open，
-            # 由静态服务器的 302 转给 MyReader；静态层缺失时必须回退到内置
-            # 阅读器（epubjs / pdf.js），否则 /readerx 会 404。
-            "EPUB_VIEWER": "MyReader" if reader_available else "epubjs.html",
-            "PDF_READER": "MyReader" if reader_available else "pdfjs.html",
             # Tornado Application 会按 static_path 自动注册一个 /static/ 前缀的
             # StaticFileHandler（root=app/dist），把 /static/foo 映射成
             # app/dist/foo 而不是 app/dist/static/foo → 内置 epubjs 阅读器的
@@ -207,7 +215,6 @@ class Layout:
             "with_library": self.library_dir,
             "user_database": "sqlite:///" + self.db_path.replace("\\", "/"),
             "upload_path": os.path.join(self.data_dir, "upload"),
-            "scan_upload_path": os.path.join(self.data_dir, "imports"),
             "convert_path": os.path.join(self.data_dir, "convert"),
             "progress_path": os.path.join(self.data_dir, "progress"),
             "extract_path": os.path.join(self.data_dir, "extract"),
@@ -219,6 +226,29 @@ class Layout:
             "MYREADER_SYNC_PATH": os.path.join(self.data_dir, "sync"),
             "audio_output_folder": os.path.join(self.data_dir, "audios"),
         }
+        if not user_saved("AUTO_CHECKING_NEW_VERSION"):
+            # 与上游默认一致：桌面端默认开启自动检查版本更新；用户在设置页
+            # 关闭后写入 auto.py，后续启动尊重其选择。
+            settings["AUTO_CHECKING_NEW_VERSION"] = True
+        if not user_saved("ENABLE_TOOLBOX_STORE"):
+            # 与上游默认一致：桌面端默认开启工具商店；用户在设置页关闭后
+            # 写入 auto.py，后续启动尊重其选择。
+            settings["ENABLE_TOOLBOX_STORE"] = True
+        # 上游 /read/<id> 在 EPUB_VIEWER=MyReader 时 302 到 /readerx/open，
+        # 由静态服务器的 302 转给 MyReader；静态层缺失时必须回退到内置
+        # 阅读器（epubjs / pdf.js），否则 /readerx 会 404。
+        if not reader_available:
+            settings["EPUB_VIEWER"] = "epubjs.html"
+            settings["PDF_READER"] = "pdfjs.html"
+        else:
+            if not user_saved("EPUB_VIEWER"):
+                settings["EPUB_VIEWER"] = "MyReader"
+            if not user_saved("PDF_READER"):
+                settings["PDF_READER"] = "MyReader"
+        if not valid_scan_upload_path(saved.get("scan_upload_path")):
+            # 旧容器版/迁移过来的 auto.py 常带 Docker 路径或失效的旧数据目录；
+            # 这种值不能当成用户保存的桌面设置，否则导入和目录监控全失效。
+            settings["scan_upload_path"] = os.path.join(self.data_dir, "imports")
         if install_pending:
             # 上游默认 site_language="auto" 在安装完成前会被前端当成 locale 名
             # （auto.json 不存在）；安装页会按用户选择写 auto.py 覆盖，安装完成后
@@ -435,19 +465,128 @@ def write_manual_settings(settings_dir: str, settings: dict) -> str:
     return path
 
 
-def detect_installed(settings_dir: str) -> bool:
-    """读 auto.py 判断是否已完成 mybooks 安装页流程（auto.py 由上游写）。"""
+def _read_auto_settings_strict(settings_dir: str) -> dict:
     path = os.path.join(settings_dir, "auto.py")
     if not os.path.isfile(path):
-        return False
+        return {}
+    with open(path, "r", encoding="utf-8", errors="replace") as f:
+        source = f.read()
+    ns = {"__name__": "mybooks_auto_probe", "__file__": path}
+    exec(compile(source, path, "exec"), ns)  # noqa: S102 - 与上游 import auto 同信任级
+    data = ns.get("settings")
+    if data is None:
+        return {}
+    if isinstance(data, dict):
+        return data
     try:
-        with open(path, "r", encoding="utf-8", errors="replace") as f:
-            source = f.read()
-        ns = {"__name__": "mybooks_auto_probe", "__file__": path}
-        exec(compile(source, path, "exec"), ns)  # noqa: S102 - 与上游 import auto 同信任级
-        return bool((ns.get("settings") or {}).get("installed"))
+        return dict(data)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("auto.py settings 不是映射") from exc
+
+
+def read_auto_settings(settings_dir: str) -> dict:
+    """读 auto.py（上游设置页保存的配置）；缺失/损坏时返回空字典。"""
+    try:
+        return _read_auto_settings_strict(settings_dir)
     except Exception:
+        return {}
+
+
+AUTO_CHECK_DEFAULT_MARKER = ".desktop-auto-check-default"
+_AUTO_CHECK_FALSE_RE = re.compile(
+    r"(?m)^([ \t]*(['\"])AUTO_CHECKING_NEW_VERSION\2[ \t]*:[ \t]*)"
+    r"False([ \t]*,?[ \t]*\r?)$"
+)
+
+
+def _write_text_atomic(path: str, content: str) -> None:
+    fd, tmp = tempfile.mkstemp(
+        prefix=".auto-", suffix=".tmp", dir=os.path.dirname(path) or ".")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
+            f.write(content)
+        os.replace(tmp, path)
+    finally:
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        except OSError:
+            pass
+
+
+def _replace_auto_check_false(settings_dir: str) -> bool:
+    """只改 auto.py 中 AUTO_CHECKING_NEW_VERSION 的字面量，保留注释/guard。"""
+    path = os.path.join(settings_dir, "auto.py")
+    with open(path, "r", encoding="utf-8", errors="replace", newline="") as f:
+        source = f.read()
+    new_source, count = _AUTO_CHECK_FALSE_RE.subn(
+        lambda m: m.group(1) + "True" + m.group(3), source
+    )
+    if not count:
         return False
+    _write_text_atomic(path, new_source)
+    try:
+        if _read_auto_settings_strict(settings_dir).get(
+                "AUTO_CHECKING_NEW_VERSION") is True:
+            return True
+    except Exception:
+        pass
+    # 写入后读回不是 True：还原原文件，避免把配置改成未知状态
+    _write_text_atomic(path, source)
+    return False
+
+
+def migrate_auto_check_default(settings_dir: str, data_dir: str) -> bool:
+    """旧版桌面端强制关闭自动检查更新，且可能被整份 dump 进 auto.py。
+
+    旧版设置页即使打开也无法持久化（manual.py 每次写回 False），所以迁移前
+    auto.py 里的 False 都是旧桌面默认值，不是用户主动关闭。首次运行新版本
+    时一次性改为 True 并落盘标记；之后用户在设置页关闭会持久保留。
+    """
+    marker = os.path.join(data_dir, AUTO_CHECK_DEFAULT_MARKER)
+    if os.path.exists(marker):
+        return False
+    path = os.path.join(settings_dir, "auto.py")
+    try:
+        if os.path.isfile(path):
+            saved = _read_auto_settings_strict(settings_dir)
+            if saved.get("AUTO_CHECKING_NEW_VERSION") is False:
+                if not _replace_auto_check_false(settings_dir):
+                    logging.warning(
+                        "[desktop] auto.py 无法就地修改 AUTO_CHECKING_NEW_VERSION 字面量，"
+                        "按用户配置保留")
+        os.makedirs(data_dir, exist_ok=True)
+        with open(marker, "w", encoding="utf-8", newline="\n") as f:
+            f.write("1\n")
+    except OSError:
+        logging.warning("[desktop] 迁移自动检查更新默认值失败", exc_info=True)
+        return False
+    except Exception:
+        logging.exception("[desktop] 迁移自动检查更新默认值失败")
+        return False
+    return True
+
+
+def detect_installed(settings_dir: str) -> bool:
+    """读 auto.py 判断是否已完成 mybooks 安装页流程（auto.py 由上游写）。"""
+    return bool(read_auto_settings(settings_dir).get("installed"))
+
+
+def valid_scan_upload_path(value) -> bool:
+    """auto.py 里的 scan_upload_path 是否是本机可用的桌面路径。
+
+    旧 WSL2 容器版 auto.py（安装页/首页公告/整份设置 dump 都会落盘）常见
+    Docker 路径 ``/data/books/imports/`` 或已失效的其他数据目录路径；这类值
+    不能当成用户有意保存的桌面设置，否则扫描/导入/目录监控都会失效。
+    """
+    if not isinstance(value, str):
+        return False
+    text = value.strip()
+    if not text or not os.path.isabs(text):
+        return False
+    if text.replace("\\", "/").rstrip("/") == "/data/books/imports":
+        return False
+    return os.path.isdir(text)
 
 
 def preload_settings_modules(settings_dir: str) -> None:
@@ -482,10 +621,19 @@ def preload_settings_modules(settings_dir: str) -> None:
 
 # ---------- 端口 / 状态文件 ----------
 
+def _bind_address(host: str):
+    host = (host or "").strip() or "127.0.0.1"
+    if host.startswith("[") and host.endswith("]"):
+        host = host[1:-1]
+    family = socket.AF_INET6 if ":" in host else socket.AF_INET
+    return family, host
+
+
 def port_available(host: str, port: int) -> bool:
-    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    family, address = _bind_address(host)
+    s = socket.socket(family, socket.SOCK_STREAM)
     try:
-        s.bind((host, int(port)))
+        s.bind((address, int(port)))
         return True
     except OSError:
         return False
@@ -494,14 +642,227 @@ def port_available(host: str, port: int) -> bool:
 
 
 def pick_port(host: str, preferred: int = 0) -> int:
-    if preferred and port_available(host, preferred):
+    family, address = _bind_address(host)
+    if preferred and port_available(address, preferred):
         return int(preferred)
-    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    s = socket.socket(family, socket.SOCK_STREAM)
     try:
-        s.bind((host, 0))
+        s.bind((address, 0))
         return int(s.getsockname()[1])
     finally:
         s.close()
+
+
+LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1", "[::1]")
+
+
+def bind_host(host: str, install_pending: bool) -> str:
+    """首次安装完成前只监听本机。
+
+    安装页 `/api/admin/install` 无需登录，局域网默认开启后若在安装完成前就
+    绑定 0.0.0.0，同网段的人可能抢先创建管理员。安装完成后上游会重启后端
+    （cookie_secret 变化触发），届时按调用方要求重新绑定 0.0.0.0。
+    """
+    host = (host or "").strip() or "127.0.0.1"
+    if install_pending and host not in LOOPBACK_HOSTS:
+        return "127.0.0.1"
+    return host
+
+
+_LAN_IPV4_NETWORKS = (
+    ipaddress.ip_network("192.168.0.0/16"),
+    ipaddress.ip_network("10.0.0.0/8"),
+    ipaddress.ip_network("172.16.0.0/12"),
+)
+# VPN/TUN/WSL/Hyper-V/VMware/代理 TUN 等虚拟网卡的常见名称片段（小写匹配）。
+_VIRTUAL_IFACE_HINTS = (
+    "vethernet", "hyper-v", "wsl", "vmware", "vmnet", "virtualbox", "vbox",
+    "docker", "wireguard", "tailscale", "zerotier", "clash", "mihomo",
+    "sing-box", "teredo", "isatap", "vpn", "hamachi", "radmin", "npcap",
+    "loopback", "bluetooth", "wi-fi direct", "wifi direct", "tunnel",
+    "virtual", "veth", "lxc", "virbr", "podman", "minikube",
+    "本地连接*", "虚拟",
+)
+_VIRTUAL_IFACE_PREFIXES = (
+    "tun", "tap", "wg", "utun", "ppp", "br-", "docker", "veth",
+)
+
+
+def _usable_lan_ipv4(ip) -> str:
+    text = str(ip or "").split("%", 1)[0].strip()
+    try:
+        addr = ipaddress.ip_address(text)
+    except ValueError:
+        return ""
+    if addr.version != 4:
+        return ""
+    if not any(addr in net for net in _LAN_IPV4_NETWORKS):
+        return ""
+    return text
+
+
+def _is_virtual_interface(name: str) -> bool:
+    lower = (name or "").strip().lower()
+    if not lower:
+        return False
+    if any(hint in lower for hint in _VIRTUAL_IFACE_HINTS):
+        return True
+    return lower.startswith(_VIRTUAL_IFACE_PREFIXES)
+
+
+def pick_lan_ipv4(candidates) -> str:
+    """从候选地址中选一个可在局域网访问的本机 IPv4。
+
+    候选可以是 ``"ip"`` 或 ``(ip, ifname[, is_up])``：只接受 RFC1918 私网
+    地址（排除公网/CGNAT/198.18 TUN 段），跳过虚拟网卡与未启用接口。
+    """
+    for item in candidates or ():
+        if isinstance(item, (tuple, list)):
+            raw = item[0] if item else ""
+            name = item[1] if len(item) > 1 else ""
+            up = item[2] if len(item) > 2 else True
+            if not up or _is_virtual_interface(name):
+                continue
+        else:
+            raw = item
+        ip = _usable_lan_ipv4(raw)
+        if ip:
+            return ip
+    return ""
+
+
+def _psutil_lan_interfaces():
+    """枚举可用的物理网卡 RFC1918 IPv4，按 192.168 > 10 > 172.16 排序。"""
+    try:
+        import psutil
+        addrs = psutil.net_if_addrs()
+        stats = psutil.net_if_stats()
+    except Exception:
+        return []
+    out = []
+    try:
+        for name, entries in addrs.items():
+            if _is_virtual_interface(name):
+                continue
+            stat = stats.get(name)
+            if stat is not None and not getattr(stat, "isup", True):
+                continue
+            for entry in entries:
+                if getattr(entry, "family", None) != socket.AF_INET:
+                    continue
+                ip = _usable_lan_ipv4(getattr(entry, "address", ""))
+                if ip:
+                    out.append((ip, name))
+    except Exception:
+        return []
+
+    def score(pair):
+        addr = ipaddress.ip_address(pair[0])
+        if addr in _LAN_IPV4_NETWORKS[0]:
+            rank = 3
+        elif addr in _LAN_IPV4_NETWORKS[1]:
+            rank = 2
+        else:
+            rank = 1
+        return (-rank, (pair[1] or "").lower(), pair[0])
+
+    return sorted(out, key=score)
+
+
+def _default_route_ipv4() -> str:
+    try:
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            # UDP connect 不会真的发包，只让系统选出默认路由出口地址。
+            probe.connect(("192.0.2.1", 9))
+            return _usable_lan_ipv4(probe.getsockname()[0])
+        finally:
+            probe.close()
+    except Exception:
+        return ""
+
+
+def _hostname_lan_ipv4() -> str:
+    try:
+        infos = socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)
+    except Exception:
+        return ""
+    for info in infos:
+        try:
+            ip = _usable_lan_ipv4(info[4][0])
+        except Exception:
+            continue
+        if ip:
+            return ip
+    return ""
+
+
+def detect_lan_ipv4() -> str:
+    """探测本机局域网 IPv4（RFC1918，排除 VPN/TUN/WSL/Hyper-V 等虚拟网卡）。
+
+    优先默认路由出口，但要求它属于可用物理接口；若默认路由在虚拟网卡
+    （Clash/代理/VPN 全隧道）上，则改选物理网卡上的私网地址。任何探测
+    异常都降级为空串，不能阻断桌面后端启动。
+    """
+    try:
+        route_ip = _default_route_ipv4()
+        interfaces = _psutil_lan_interfaces()
+        if route_ip:
+            if not interfaces or any(ip == route_ip for ip, _ in interfaces):
+                return route_ip
+        if interfaces:
+            return interfaces[0][0]
+        return _hostname_lan_ipv4()
+    except Exception:
+        return ""
+
+
+def _is_loopback_bind_host(host: str) -> bool:
+    raw = (host or "").strip()
+    if not raw:
+        return True
+    if raw.startswith("[") and raw.endswith("]"):
+        raw = raw[1:-1]
+    if raw.lower() == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(raw).is_loopback
+    except ValueError:
+        return False
+
+
+def desktop_default_site_url(host: str, port: int, scheme: str = "http",
+                             lan_ip: str = None) -> str:
+    """桌面端默认对外/局域网地址（用于 OPDS/WebDAV 说明页与分享链接）。
+
+    仅在确实监听非回环地址（开启局域网访问）时返回
+    ``scheme://<host或lan-ip>:<port>``；具体绑定地址直接采用该地址，
+    通配符绑定才探测局域网 IP；否则返回空串，由前端回退当前访问地址。
+    桌面 WebView 用 ``http://127.0.0.1:<port>`` 打开时，用户复制出来的
+    默认地址应是手机/平板能访问的局域网地址而不是回环地址。
+    """
+    bind = (host or "").strip()
+    if not bind or _is_loopback_bind_host(bind):
+        return ""
+    proto = (scheme or "http").strip().lower()
+    if proto not in ("http", "https"):
+        proto = "http"
+    raw_bind = bind[1:-1] if bind.startswith("[") and bind.endswith("]") else bind
+    if raw_bind == "::":
+        # Tornado 对 AF_INET6 监听启用 IPV6_V6ONLY，探测到的 IPv4 地址不可达
+        return ""
+    if raw_bind != "0.0.0.0":
+        try:
+            ip = str(ipaddress.ip_address(raw_bind))
+        except ValueError:
+            return ""
+    else:
+        ip = detect_lan_ipv4() if lan_ip is None else (lan_ip or "").strip()
+        if not ip:
+            return ""
+    if ":" in ip and not ip.startswith("["):
+        ip = "[%s]" % ip
+    return "%s://%s:%d" % (proto, ip, int(port))
 
 
 def write_json_atomic(path: str, data: dict) -> None:

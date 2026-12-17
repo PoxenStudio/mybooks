@@ -233,10 +233,6 @@
     "enterLink": "輸入您的 OPDS 連結",
     "completeAuth": "根據提示完成驗證（如果需要）",
     "startReading": "開始瀏覽和閱讀您的電子書",
-    "note": "請注意",
-    "moonReaderNote": "因為靜讀天下 APP 不支援 cookie 登入，因此需要做如下設定：",
-    "disablePrivateLibrary": "關閉「私人圖書館」模式。",
-    "enableGuestAccess": "開啟「允許任意下載」（訪客無需註冊或登入）",
     "copyButton": "複製連結"
   },
   "webdav": {

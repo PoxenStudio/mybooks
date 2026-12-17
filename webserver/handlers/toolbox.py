@@ -188,7 +188,7 @@ class AdminToolUninstall(BaseHandler):
 class AdminToolStoreIndex(BaseHandler):
     """商店可安装工具列表
 
-    `ENABLE_TOOLBOX_STORE=False`（默认）时 `get_cached_index()` 恒为空列表，接口照常返回
+    `ENABLE_TOOLBOX_STORE=False` 时 `get_cached_index()` 恒为空列表，接口照常返回
     `200`，前端商店面板展示"暂无可安装工具"而不是报错
     """
 

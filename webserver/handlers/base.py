@@ -7,6 +7,7 @@ import base64
 import datetime
 import hashlib
 import hmac
+import ipaddress
 import logging
 import os
 import random
@@ -131,6 +132,52 @@ def _podcast_token_path(path):
     if seg in _PODCAST_PUBLIC_SEGMENTS:
         return False
     return bool(_PODCAST_TOKEN_RE.match(seg))
+
+
+_DESKTOP_LOOPBACK_HOSTS = frozenset({"localhost"})
+
+
+def _is_loopback_ip(value):
+    try:
+        addr = ipaddress.ip_address((value or "").split("%", 1)[0].strip())
+    except ValueError:
+        return False
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
+        addr = addr.ipv4_mapped
+    return addr.is_loopback
+
+
+def _host_header_is_loopback(host):
+    """判断 Host 头是否为本机回环（桌面 Tauri WebView 用 127.0.0.1 打开）。"""
+    value = (host or "").strip()
+    if not value:
+        return False
+    if value.startswith("["):
+        name = value[1:].split("]", 1)[0]
+    elif value.count(":") == 1:
+        name = value.split(":", 1)[0]
+    else:
+        name = value
+    return name.lower() in _DESKTOP_LOOPBACK_HOSTS or _is_loopback_ip(name)
+
+
+def desktop_loopback_site_url(request):
+    """桌面端本机回环 WebView 请求的默认站点地址（局域网 IP）；否则空串。
+
+    必须同时是 Host 回环 + 对端地址回环：只看 Host 可被局域网客户端伪造
+    （Host: 127.0.0.1）套出局域网 IP，也会误伤本机反代转发的公网请求。
+    """
+    if request is None:
+        return ""
+    desktop_default = utils.normalize_site_url(
+        os.environ.get("MYBOOKS_DESKTOP_SITE_URL", ""))
+    if not desktop_default:
+        return ""
+    if not _host_header_is_loopback(getattr(request, "host", "")):
+        return ""
+    if not _is_loopback_ip(getattr(request, "remote_ip", "")):
+        return ""
+    return desktop_default
 
 
 # 分享链接允许匿名访问的书籍内容入口：命中时再按 book_id 校验分享授权（见
@@ -2074,6 +2121,9 @@ class BaseHandler(web.RequestHandler):
         socials = CONF["SOCIALS"]
         if not feature_modules.module_enabled(feature_modules.MODULE_MULTIUSER):
             socials = []
+        site_url = utils.normalize_site_url(CONF.get("SITE_URL", ""))
+        if not site_url:
+            site_url = desktop_loopback_site_url(getattr(self, "request", None))
         info = dict(stats, users=count_all_users, version=VERSION, active=count_hot_users, performanceMode=perf.CONF.get("PERFORMANCE_MODE", "normal"), lite={"homeCollapse": perf.lite_on("LITE_HOME_COLLAPSE")})
         info.update(
             {
@@ -2089,8 +2139,10 @@ class BaseHandler(web.RequestHandler):
                 "theme": CONF["site_theme"] if "site_theme" in CONF else "light",
                 # 管理员配置的「网站默认访问链接」（反代/内网访问时让对外链接指向对外域名）：
                 # 非空时前端生成分享链接、二维码与 OPDS/WebDAV 说明页地址用它，
-                # 留空则回退到当前访问地址
-                "siteUrl": utils.normalize_site_url(CONF.get("SITE_URL", "")),
+                # 留空则回退到当前访问地址。桌面版 WebView 用 127.0.0.1 打开时，
+                # 若未配置 SITE_URL 且已开启局域网访问，下发后端探测到的局域网
+                # 地址，避免 OPDS/WebDAV 默认地址显示成回环地址。
+                "siteUrl": site_url,
                 "maxUploadSize": (
                     CONF["MAX_UPLOAD_SIZE"] if "MAX_UPLOAD_SIZE" in CONF else "100MB"
                 ),

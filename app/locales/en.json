@@ -234,10 +234,6 @@
     "enterLink": "Enter your OPDS link",
     "completeAuth": "Complete authentication if required",
     "startReading": "Start browsing and reading your eBooks",
-    "note": "Note",
-    "moonReaderNote": "Since Moon+ Reader does not support cookie login, please configure as follows:",
-    "disablePrivateLibrary": "Disable 'Private Library' mode.",
-    "enableGuestAccess": "Enable 'Allow arbitrary downloads' (guests do not need to register or log in)",
     "copyButton": "Copy Link"
   },
   "webdav": {

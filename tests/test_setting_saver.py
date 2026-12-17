@@ -60,5 +60,23 @@ class TestSavePartial(unittest.TestCase):
                 self.assertEqual(saved[key], "marker", key)
 
 
+class TestReleaseNotesPersistence(unittest.TestCase):
+    def test_uses_live_conf_partial_save_not_cached_modules(self):
+        from webserver.handlers import admin as admin_module
+
+        saver = mock.Mock()
+        with mock.patch.object(admin_module, "SettingsSaver", return_value=saver):
+            admin_module.persist_last_revision("v-old")
+        saver.save_partial.assert_called_once_with(
+            {"LAST_REVISION": admin_module.VERSION}
+        )
+        saver.save_extra_settings.assert_not_called()
+        # 同一版本不重复写盘
+        saver.reset_mock()
+        with mock.patch.object(admin_module, "SettingsSaver", return_value=saver):
+            admin_module.persist_last_revision(admin_module.VERSION)
+        saver.save_partial.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

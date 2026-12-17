@@ -105,6 +105,8 @@ libwebkit2gtk-4.1 与 libayatana-appindicator3。
 - macOS：程序 `MyBooks.app`，数据 `~/Library/Application Support/MyBooks`，书库 `~/MyBooks Library`
 - Linux：程序 `/usr/lib/mybooks-desktop`（`/usr/bin/mybooks-desktop` 软链），数据 `~/.local/share/MyBooks`，书库 `~/MyBooks Library`
 - 桌面端选项：`%APPDATA%\top.mybooks.desktop\desktop.json`（macOS 为 `~/Library/Application Support/top.mybooks.desktop`，Linux 为 `~/.config/top.mybooks.desktop`）
+- 局域网访问默认开启（旧配置升级后一次性开启，托盘菜单可关闭）；首次安装页完成前只监听 `127.0.0.1`，安装完成后自动重启并开放局域网。手机/平板无法访问时请在系统防火墙中放行端口。
+- 桌面端默认开启「工具商店」与「自动检查版本更新」（自动检查更新对旧版强制写入的 `False` 一次性迁移为开启；桌面端新版本通知引导前往 GitHub Releases 下载安装包）；在设置页关闭后保留用户选择，不再每次启动被覆盖。
 
 卸载/升级不会删除 `data` 和 `library`。
 

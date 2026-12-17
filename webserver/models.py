@@ -1162,7 +1162,7 @@ class InstalledTool(Base, SQLAlchemyMixin):
     TYPE_TOOL = "tool"
 
     SOURCE_BUNDLED = "bundled"  # 随仓库自带（仅 builtin）
-    SOURCE_STORE = "store"      # 通过 mybooks.top 商店安装/更新；ENABLE_TOOLBOX_STORE=False（默认）时商店索引恒为空，实际不会产生此来源的记录
+    SOURCE_STORE = "store"      # 通过 mybooks.top 商店安装/更新；ENABLE_TOOLBOX_STORE=False 时商店索引恒为空，实际不会产生此来源的记录
     SOURCE_DEV = "dev"          # 开发者模式本地 zip 上传安装/更新
 
     tool_id = Column(String(128), primary_key=True)

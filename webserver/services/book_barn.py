@@ -454,6 +454,22 @@ class BookBarnClient:
         return filename
 
 
+def release_notification_message(latest_release):
+    """构造管理员新版本通知文案；桌面版引导下载安装包而非重建容器。"""
+    is_desktop = (os.environ.get("MYBOOKS_DESKTOP") or "").strip().lower() in (
+        "1", "true", "yes", "on")
+    if is_desktop:
+        action = "请前往 GitHub Releases 下载新版本安装包。"
+    else:
+        action = "请重新构建容器以获取更新。"
+    return "有新版本发布: %s，发布日期: %s，更新内容: %s，%s" % (
+        latest_release.get("rev", ""),
+        latest_release.get("date", ""),
+        latest_release.get("notes", ""),
+        action,
+    )
+
+
 class BookBarnService(AsyncService):
     def __init__(self):
         self.client = BookBarnClient()
@@ -517,8 +533,7 @@ class BookBarnService(AsyncService):
                     self.get_admin_uids()
                 CONF[UPGRABLE_REVISION] = latest_release.get("rev", "")
                 if len(self.admin_uids) > 0:
-                    message = f"有新版本发布: {latest_release['rev']}，发布日期: {latest_release['date']}，\
-                                更新内容: {latest_release['notes']}，请重新构建容器以获取更新。"
+                    message = release_notification_message(latest_release)
                     self._notify(self.admin_uids, "info", message)
 
         if not CONF.get("ENABLE_BOOKBARN", False) or not CONF.get("ENABLE_RECEIVING_BOOKS", False):

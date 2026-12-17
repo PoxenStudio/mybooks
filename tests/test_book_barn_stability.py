@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: UTF-8 -*-
 
+import os
 import unittest
 from unittest import mock
 
@@ -224,6 +225,29 @@ class TestNotify(unittest.TestCase):
 
         self.assertEqual(self.service.add_msg.call_count, 2)
         self.assertEqual(self.service.session.rollback.call_count, 2)
+
+
+class TestReleaseNotificationMessage(unittest.TestCase):
+    latest = {"rev": "v4.10.0", "date": "2026-12-18", "notes": "changes"}
+
+    def test_docker_keeps_rebuild_hint(self):
+        env = {k: v for k, v in os.environ.items() if k != "MYBOOKS_DESKTOP"}
+        with mock.patch.dict(os.environ, env, clear=True):
+            msg = book_barn.release_notification_message(self.latest)
+        self.assertIn("v4.10.0", msg)
+        self.assertIn("请重新构建容器以获取更新。", msg)
+
+    def test_desktop_uses_release_download_hint(self):
+        with mock.patch.dict(os.environ, {"MYBOOKS_DESKTOP": "1"}):
+            msg = book_barn.release_notification_message(self.latest)
+        self.assertIn("v4.10.0", msg)
+        self.assertIn("请前往 GitHub Releases 下载新版本安装包。", msg)
+        self.assertNotIn("容器", msg)
+
+    def test_desktop_flag_zero_string_not_treated_as_desktop(self):
+        with mock.patch.dict(os.environ, {"MYBOOKS_DESKTOP": "0"}):
+            msg = book_barn.release_notification_message(self.latest)
+        self.assertIn("请重新构建容器以获取更新。", msg)
 
 
 if __name__ == "__main__":

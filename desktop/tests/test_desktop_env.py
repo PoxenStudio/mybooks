@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """backend/desktop_env 单测（安装布局解析 / manual.py 生成 / 设置预装 / 建库判定）。"""
 import os
+import socket
 import sqlite3
 import sys
 from types import SimpleNamespace
@@ -267,6 +268,7 @@ def test_apply_env(tmp_path):
     assert env["CALIBRE_CONFIG_DIRECTORY"].endswith("calibre-config")
     assert env["PATH"].startswith(layout.calibre_dir)
     assert env["PYTHONUTF8"] == "1"
+    assert env["MYBOOKS_DESKTOP"] == "1"
 
 
 def test_install_calibre_fonts(tmp_path):
@@ -411,3 +413,311 @@ def test_restore_user_avatars_from_data_dir(tmp_path):
     assert desktop_env.restore_user_avatars(layout) == 1
     assert (html / "avatar" / "1.png").read_bytes() == b"runtime-newer"
     assert (html / "avatar" / "2.png").read_bytes() == b"restored"
+
+
+def _layout_for_settings(tmp_path):
+    library = tmp_path / "library"
+    return desktop_env.Layout(
+        app_dir=str(tmp_path),
+        data_dir=str(tmp_path / "data"),
+        runtime_root=str(tmp_path),
+        shim_dir=str(tmp_path / "shim"),
+        calibre_dir=str(tmp_path / "calibre"),
+        ffmpeg_dir=str(tmp_path / "ffmpeg"),
+        html_dir=str(tmp_path / "html"),
+        resource_dir=str(tmp_path / "resources"),
+        i18n_dir=str(tmp_path / "i18n"),
+        system_plugins_dir=str(tmp_path / "plugins"),
+        library_dir=str(library),
+        settings_dir=str(tmp_path / "settings"),
+        log_dir=str(tmp_path / "logs"),
+    )
+
+
+def test_managed_settings_respect_user_saved_options(tmp_path):
+    layout = _layout_for_settings(tmp_path)
+    inbox = tmp_path / "inbox"
+    inbox.mkdir()
+    auto = {
+        "EPUB_VIEWER": "epubjs.html",
+        "PDF_READER": "default",
+        "AUTO_CHECKING_NEW_VERSION": True,
+        "ENABLE_TOOLBOX_STORE": False,
+        "scan_upload_path": str(inbox),
+    }
+    settings = layout.managed_settings(
+        install_pending=False, reader_available=True, auto_settings=auto)
+    # 用户保存过的键不能再写进 manual.py：manual 优先级高于 auto.py，
+    # 每次启动写死会让设置页的修改在重启后复位。
+    for key in auto:
+        assert key not in settings, key
+    # 布局路径仍然强制写入
+    assert settings["with_library"] == layout.library_dir
+    assert settings["settings_path"] == layout.settings_dir + os.sep
+
+    # 用户尚未保存过这些选项时，继续提供桌面默认值
+    fresh = layout.managed_settings(
+        install_pending=False, reader_available=True, auto_settings={})
+    assert fresh["EPUB_VIEWER"] == "MyReader"
+    assert fresh["PDF_READER"] == "MyReader"
+    assert fresh["AUTO_CHECKING_NEW_VERSION"] is True
+    assert fresh["ENABLE_TOOLBOX_STORE"] is True
+    assert fresh["scan_upload_path"] == os.path.join(layout.data_dir, "imports")
+    # 用户主动关闭（auto.py 保存 False）必须保留为关闭
+    off = layout.managed_settings(
+        install_pending=False, reader_available=True,
+        auto_settings={"AUTO_CHECKING_NEW_VERSION": False,
+                       "ENABLE_TOOLBOX_STORE": False})
+    assert "AUTO_CHECKING_NEW_VERSION" not in off
+    assert "ENABLE_TOOLBOX_STORE" not in off
+
+    # MyReader 静态层不可用时必须强制回退，即使 auto.py 保存的是 MyReader
+    fallback = layout.managed_settings(
+        install_pending=False, reader_available=False,
+        auto_settings={"EPUB_VIEWER": "MyReader", "PDF_READER": "MyReader"})
+    assert fallback["EPUB_VIEWER"] == "epubjs.html"
+    assert fallback["PDF_READER"] == "pdfjs.html"
+
+
+def test_managed_settings_only_installed_auto_still_injects_defaults(tmp_path):
+    layout = _layout_for_settings(tmp_path)
+    settings = layout.managed_settings(
+        install_pending=False, reader_available=True,
+        auto_settings={"installed": True, "site_title": "demo"})
+    assert settings["EPUB_VIEWER"] == "MyReader"
+    assert settings["PDF_READER"] == "MyReader"
+    assert settings["AUTO_CHECKING_NEW_VERSION"] is True
+    assert settings["ENABLE_TOOLBOX_STORE"] is True
+    assert settings["scan_upload_path"] == os.path.join(layout.data_dir, "imports")
+
+
+def test_managed_settings_rejects_stale_scan_upload_path(tmp_path):
+    """旧 WSL2 容器自动落盘的 Docker 路径/失效旧目录不能当作桌面用户设置。"""
+    layout = _layout_for_settings(tmp_path)
+    for stale in ("/data/books/imports/", "/data/books/imports",
+                  str(tmp_path / "missing-imports"), "relative/imports", None):
+        settings = layout.managed_settings(
+            install_pending=False, reader_available=True,
+            auto_settings={"scan_upload_path": stale})
+        assert settings["scan_upload_path"] == os.path.join(
+            layout.data_dir, "imports"), stale
+
+
+def test_managed_settings_reads_auto_settings_from_disk(tmp_path):
+    layout = _layout_for_settings(tmp_path)
+    settings_dir = tmp_path / "settings"
+    settings_dir.mkdir(parents=True)
+    (settings_dir / "auto.py").write_text(
+        "settings = {\n"
+        "    'EPUB_VIEWER': 'epubjs.html',\n"
+        "    'AUTO_CHECKING_NEW_VERSION': True,\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    settings = layout.managed_settings(
+        install_pending=False, reader_available=True)
+    assert "EPUB_VIEWER" not in settings
+    assert "AUTO_CHECKING_NEW_VERSION" not in settings
+    # 未在 auto.py 中出现的键仍写入桌面默认值
+    assert settings["PDF_READER"] == "MyReader"
+    assert settings["scan_upload_path"] == os.path.join(layout.data_dir, "imports")
+
+
+def test_read_auto_settings_and_detect_installed(tmp_path):
+    assert desktop_env.read_auto_settings(str(tmp_path)) == {}
+    assert desktop_env.detect_installed(str(tmp_path)) is False
+    auto = tmp_path / "auto.py"
+    auto.write_text(
+        "settings = {'installed': True, 'EPUB_VIEWER': 'epubjs.html'}\n",
+        encoding="utf-8",
+    )
+    data = desktop_env.read_auto_settings(str(tmp_path))
+    assert data["installed"] is True
+    assert data["EPUB_VIEWER"] == "epubjs.html"
+    assert desktop_env.detect_installed(str(tmp_path)) is True
+    auto.write_text("this is not python !!!\n", encoding="utf-8")
+    assert desktop_env.read_auto_settings(str(tmp_path)) == {}
+    assert desktop_env.detect_installed(str(tmp_path)) is False
+
+
+def test_migrate_auto_check_default_once(tmp_path):
+    """旧版强制写入 auto.py 的 False 一次性迁移为默认开启，之后 opt-out 保留。"""
+    settings_dir = tmp_path / "settings"
+    data_dir = tmp_path / "data"
+    settings_dir.mkdir()
+    auto = settings_dir / "auto.py"
+    auto.write_text(
+        "settings = {\n"
+        "    'installed': True,\n"
+        "    'site_title': 'demo',\n"
+        "    'AUTO_CHECKING_NEW_VERSION': False,\n"
+        "    'ENABLE_TOOLBOX_STORE': False,\n"
+        "}\n"
+        "\n# 由 MyBooks 迁移工具追加：auto 不是可用 locale\n"
+        "if settings.get('site_language') in (None, '', 'auto'):\n"
+        "    settings['site_language'] = 'zh'\n",
+        encoding="utf-8",
+    )
+    assert desktop_env.migrate_auto_check_default(str(settings_dir), str(data_dir)) is True
+    saved = desktop_env.read_auto_settings(str(settings_dir))
+    assert saved["AUTO_CHECKING_NEW_VERSION"] is True
+    # 工具商店旧值可能是用户主动关闭，迁移不能擅自改回开启
+    assert saved["ENABLE_TOOLBOX_STORE"] is False
+    assert saved["installed"] is True
+    assert saved["site_title"] == "demo"
+    assert saved["site_language"] == "zh"
+    text = auto.read_text(encoding="utf-8")
+    assert "MyBooks 迁移工具追加" in text
+    assert (data_dir / desktop_env.AUTO_CHECK_DEFAULT_MARKER).is_file()
+
+    # 之后用户在设置页关闭：写回 auto.py 的 False 不再被翻回 True
+    auto.write_text(
+        "settings = {'AUTO_CHECKING_NEW_VERSION': False}\n", encoding="utf-8"
+    )
+    assert desktop_env.migrate_auto_check_default(str(settings_dir), str(data_dir)) is False
+    assert desktop_env.read_auto_settings(str(settings_dir))["AUTO_CHECKING_NEW_VERSION"] is False
+
+
+def test_migrate_auto_check_default_skips_corrupt_auto_without_marker(tmp_path):
+    settings_dir = tmp_path / "settings"
+    data_dir = tmp_path / "data"
+    settings_dir.mkdir()
+    auto = settings_dir / "auto.py"
+    auto.write_text("settings = {'AUTO_CHECKING_NEW_VERSION': False\n", encoding="utf-8")
+    # auto.py 损坏时不写 marker，也不抛异常；修复后下次启动仍能迁移
+    assert desktop_env.migrate_auto_check_default(str(settings_dir), str(data_dir)) is False
+    assert not (data_dir / desktop_env.AUTO_CHECK_DEFAULT_MARKER).exists()
+    auto.write_text(
+        "settings = {\n    'AUTO_CHECKING_NEW_VERSION': False,\n}\n",
+        encoding="utf-8",
+    )
+    assert desktop_env.migrate_auto_check_default(str(settings_dir), str(data_dir)) is True
+    assert desktop_env.read_auto_settings(str(settings_dir))["AUTO_CHECKING_NEW_VERSION"] is True
+
+
+def test_migrate_auto_check_default_preserves_comment_and_handles_duplicates(tmp_path):
+    settings_dir = tmp_path / "settings"
+    data_dir = tmp_path / "data"
+    settings_dir.mkdir()
+    auto = settings_dir / "auto.py"
+    auto.write_text(
+        "# old default was 'AUTO_CHECKING_NEW_VERSION': False,\n"
+        "settings = {\n"
+        "    'AUTO_CHECKING_NEW_VERSION': False,\n"
+        "    'AUTO_CHECKING_NEW_VERSION': False,\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    assert desktop_env.migrate_auto_check_default(str(settings_dir), str(data_dir)) is True
+    text = auto.read_text(encoding="utf-8")
+    assert "# old default was 'AUTO_CHECKING_NEW_VERSION': False," in text
+    assert desktop_env.read_auto_settings(str(settings_dir))["AUTO_CHECKING_NEW_VERSION"] is True
+
+
+def test_bind_address_handles_ipv4_and_ipv6():
+    import socket
+
+    assert desktop_env._bind_address("127.0.0.1") == (socket.AF_INET, "127.0.0.1")
+    assert desktop_env._bind_address("0.0.0.0") == (socket.AF_INET, "0.0.0.0")
+    assert desktop_env._bind_address("") == (socket.AF_INET, "127.0.0.1")
+    assert desktop_env._bind_address("::1") == (socket.AF_INET6, "::1")
+    assert desktop_env._bind_address("[::1]") == (socket.AF_INET6, "::1")
+    assert desktop_env._bind_address("::") == (socket.AF_INET6, "::")
+
+
+def test_bind_host_restricts_lan_until_installed():
+    # 默认开启局域网后，安装完成前只监听本机，避免安装页被局域网抢先占用
+    assert desktop_env.bind_host("0.0.0.0", True) == "127.0.0.1"
+    assert desktop_env.bind_host("0.0.0.0", False) == "0.0.0.0"
+    assert desktop_env.bind_host("127.0.0.1", True) == "127.0.0.1"
+    assert desktop_env.bind_host("localhost", True) == "localhost"
+    assert desktop_env.bind_host("::1", True) == "::1"
+    assert desktop_env.bind_host("::", True) == "127.0.0.1"
+    assert desktop_env.bind_host(" 0.0.0.0 ", True) == "127.0.0.1"
+    assert desktop_env.bind_host("", False) == "127.0.0.1"
+    assert desktop_env.bind_host("", True) == "127.0.0.1"
+
+
+def test_pick_lan_ipv4_skips_unusable_addresses():
+    assert desktop_env.pick_lan_ipv4([
+        "127.0.0.1", "169.254.10.2", "fe80::1", "not-an-ip", "192.168.1.23",
+    ]) == "192.168.1.23"
+    assert desktop_env.pick_lan_ipv4([]) == ""
+    assert desktop_env.pick_lan_ipv4(["127.0.0.1", "::1"]) == ""
+    # 公网 / 运营商 CGNAT / Clash TUN(198.18/15) 都不能当 LAN 地址
+    assert desktop_env.pick_lan_ipv4(
+        ["8.8.8.8", "100.64.1.2", "198.18.0.1", "192.168.1.23"]
+    ) == "192.168.1.23"
+    # VPN/TUN/虚拟网卡即使带私网地址也要跳过
+    assert desktop_env.pick_lan_ipv4([
+        ("10.8.0.2", "WireGuard Tunnel"),
+        ("198.18.0.1", "Mihomo"),
+        ("192.168.5.185", "WLAN"),
+    ]) == "192.168.5.185"
+    assert desktop_env.pick_lan_ipv4([
+        ("192.168.137.1", "vEthernet (WSL)"),
+        ("192.168.56.1", "VirtualBox Host-Only Network"),
+        ("192.168.5.185", "WLAN", False),
+    ]) == ""
+
+
+def test_detect_lan_ipv4_avoids_virtual_default_route(monkeypatch):
+    # 默认路由走 VPN/TUN：route_ip 不在物理网卡列表里，应改选物理网卡地址
+    monkeypatch.setattr(desktop_env, "_default_route_ipv4", lambda: "10.8.0.2")
+    monkeypatch.setattr(
+        desktop_env, "_psutil_lan_interfaces",
+        lambda: [("192.168.5.185", "WLAN")],
+    )
+    assert desktop_env.detect_lan_ipv4() == "192.168.5.185"
+
+    # 默认路由就是物理网卡地址：优先采用
+    monkeypatch.setattr(desktop_env, "_default_route_ipv4", lambda: "192.168.5.55")
+    monkeypatch.setattr(
+        desktop_env, "_psutil_lan_interfaces",
+        lambda: [("192.168.5.55", "WLAN"), ("192.168.5.185", "以太网")],
+    )
+    assert desktop_env.detect_lan_ipv4() == "192.168.5.55"
+
+
+def test_detect_lan_ipv4_fallback_and_error_tolerance(monkeypatch):
+    monkeypatch.setattr(desktop_env, "_default_route_ipv4", lambda: "")
+    monkeypatch.setattr(desktop_env, "_psutil_lan_interfaces", lambda: [])
+    monkeypatch.setattr(
+        desktop_env.socket, "getaddrinfo",
+        lambda *a, **k: [
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("198.18.0.1", 0)),
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("192.168.5.185", 0)),
+        ],
+    )
+    assert desktop_env.detect_lan_ipv4() == "192.168.5.185"
+
+    # getaddrinfo 抛非 OSError（超长 hostname 的 UnicodeError）也不能拖垮启动
+    def boom(*args, **kwargs):
+        raise UnicodeError("label too long")
+
+    monkeypatch.setattr(desktop_env.socket, "getaddrinfo", boom)
+    assert desktop_env.detect_lan_ipv4() == ""
+
+
+def test_desktop_default_site_url_only_when_lan_enabled():
+    ip = "192.168.1.23"
+    # 只监听回环（未开局域网访问）时不下发，前端仍回退当前访问地址
+    assert desktop_env.desktop_default_site_url("127.0.0.1", 8080, "http", lan_ip=ip) == ""
+    assert desktop_env.desktop_default_site_url("127.0.0.2", 8080, "http", lan_ip=ip) == ""
+    assert desktop_env.desktop_default_site_url("localhost", 8080, "http", lan_ip=ip) == ""
+    assert desktop_env.desktop_default_site_url("::1", 8080, "http", lan_ip=ip) == ""
+    assert desktop_env.desktop_default_site_url("[::1]", 8080, "http", lan_ip=ip) == ""
+    assert desktop_env.desktop_default_site_url("::", 8080, "http", lan_ip=ip) == ""
+    assert desktop_env.desktop_default_site_url("0.0.0.0", 8080, "http", lan_ip=ip) == "http://192.168.1.23:8080"
+    assert desktop_env.desktop_default_site_url("0.0.0.0", 8443, "https", lan_ip=ip) == "https://192.168.1.23:8443"
+    assert desktop_env.desktop_default_site_url("0.0.0.0", 8080, "http", lan_ip="2001:db8::1") == "http://[2001:db8::1]:8080"
+    assert desktop_env.desktop_default_site_url("0.0.0.0", 8080, "http", lan_ip="") == ""
+    # 指定具体绑定地址时直接使用该地址，不替换成其他网卡的探测结果
+    assert desktop_env.desktop_default_site_url(
+        "192.168.5.55", 8080, "http", lan_ip="192.168.5.185"
+    ) == "http://192.168.5.55:8080"
+
+
+def test_desktop_default_site_url_uses_detected_address(monkeypatch):
+    monkeypatch.setattr(desktop_env, "detect_lan_ipv4", lambda: "10.0.0.8")
+    assert desktop_env.desktop_default_site_url("0.0.0.0", 8080, "http") == "http://10.0.0.8:8080"
