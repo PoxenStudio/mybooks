@@ -119,6 +119,41 @@ def test_merge_overwrite_writes_annotations_and_social(db, tmp_path):
     assert "林间" in read_zip(source, "OEBPS/Text/ch2.xhtml")
 
 
+def test_merge_locates_cfi_only_note(db, tmp_path):
+    source = tmp_path / "book.epub"
+    make_epub(source)
+    db.add(
+        ReadingRecord(
+            reader_id=1,
+            book_hash="cloud-8502-epub",
+            book_id=8502,
+            kind=ReadingRecord.KIND_NOTES,
+            record_id="note-cfi",
+            uid=1,
+            updated_at=int(time.time()),
+            payload={
+                "id": "note-cfi",
+                "type": "annotation",
+                "style": "highlight",
+                "color": "yellow",
+                "text": "出海的人",
+                "note": "",
+                "cfi": "epubcfi(/6/4!/4/2,/1:4,/1:8)",
+                "createdAt": "2026-12-01T10:00:00+08:00",
+            },
+        )
+    )
+    db.commit()
+    service = make_service(tmp_path, db, source)
+    _task, log = run_merge(service, {"scope": "self", "mode": "overwrite"})
+    assert log["status"] == STATUS_SUCCEEDED, log.get("error")
+    assert log["summary"]["annotations"] == 2
+    assert log["summary"]["unlocated"] == 0
+    assert log["summary"]["fragments"] == 2
+    assert "mbk-anno--id-" in read_zip(source, "OEBPS/Text/ch2.xhtml")
+    assert "出海的人" in read_zip(source, "OEBPS/Text/ch2.xhtml")
+
+
 def test_merge_append_skips_known_notes_and_stays_idempotent(db, tmp_path):
     source = tmp_path / "book.epub"
     make_epub(source)

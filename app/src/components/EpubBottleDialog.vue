@@ -182,17 +182,16 @@ export default {
                             this.timer = setTimeout(check, 1200);
                             return;
                         }
-                        this.running = false;
                         if (log.status === "succeeded") {
-                            this.pending = [];
                             this.$alert(
                                 "success",
                                 this.$t("book.epubBottleDone", { count: log.stats?.bottles ?? 0 })
                             );
-                            this.load();
+                            this.visible = false;
                             this.$emit("done");
                             return;
                         }
+                        this.running = false;
                         this.$alert("error", log.error?.message || "");
                     })
                     .catch(() => {

@@ -39,6 +39,7 @@ class TextIndex:
         self._norm_text = ""
         self._norm_to_raw: list[int] = []
         self._raw_to_norm: list[int] = []
+        self._node_lookup: dict[int, int] = {}
         self._build()
 
     def _eligible(self, node: NavigableString) -> bool:
@@ -66,6 +67,7 @@ class TextIndex:
             text = str(node)
             if not text:
                 continue
+            self._node_lookup[id(node)] = len(self.nodes)
             self.nodes.append(node)
             self.node_starts.append(offset)
             offset += len(text)
@@ -146,6 +148,26 @@ class TextIndex:
                 raw_end -= 1
             ranges.append(TextRange(raw_start, max(raw_start + 1, raw_end)))
         return ranges
+
+    def node_position(self, node: NavigableString, offset: int = 0) -> int | None:
+        index = self._node_lookup.get(id(node))
+        if index is None:
+            return None
+        return self.node_starts[index] + max(0, min(int(offset), len(str(node))))
+
+    def element_position(self, element: Tag, edge: str = "start") -> int | None:
+        if not isinstance(element, Tag):
+            return None
+        matches: list[int] = []
+        for index, node in enumerate(self.nodes):
+            parent = node.parent
+            while isinstance(parent, Tag) and parent is not element:
+                parent = parent.parent
+            if parent is element:
+                matches.append(index)
+        if not matches:
+            return None
+        return self.node_starts[matches[0]] if edge == "start" else self.node_ends[matches[-1]]
 
     def position_ratio(self, position: int) -> float:
         total = len(self._norm_text)

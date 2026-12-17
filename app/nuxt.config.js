@@ -82,6 +82,7 @@ export default {
     treeShake: true,
     defaultAssets: false,
     iconfont: 'mdi',
+    customVariables: ['~/assets/css/vuetify-variables.scss'],
     // 调色板对齐 document/DESIGN.md。primary 只是首帧兜底：
     // 运行时由 utils/appearance.js 按用户的强调色写入（浅/深两套都会更新）。
     theme: {

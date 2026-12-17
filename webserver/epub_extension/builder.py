@@ -12,6 +12,7 @@ from typing import Any
 from bs4 import BeautifulSoup
 
 from .annotations import AnnotationRenderer, strip_chapter
+from .cfi import parse_cfi, resolve_cfi_offset
 from .epub import EpubArchive, normalize_href
 from .errors import IssueCollector, PreflightError
 from .locator import TextLocator
@@ -23,7 +24,7 @@ from .social_assembler import (
     derive_variant_id,
     json_bytes,
 )
-from .xhtml import XhtmlDocument
+from .xhtml import TextIndex, XhtmlDocument
 
 logger = logging.getLogger(__name__)
 
@@ -80,7 +81,8 @@ class EpubExtensionBuilder:
             original_modified = opf.meta_properties.get("dcterms:modified") or opf.meta_names.get("dcterms:modified")
             if not options.source_modified:
                 options.source_modified = original_modified or ""
-            chapter_index = {href: index for index, href in enumerate(opf.spine_hrefs())}
+            spine_hrefs = opf.spine_hrefs()
+            chapter_index = {href: index for index, href in enumerate(spine_hrefs)}
             by_chapter: dict[str, list] = {}
             for annotation in parsed.annotations:
                 raw_href = annotation.locator.href
@@ -90,10 +92,20 @@ class EpubExtensionBuilder:
                 ]
                 target_href = next((item for item in candidates if item in chapter_index), "")
                 if not target_href and annotation.locator.chapter_index is not None:
-                    hrefs = opf.spine_hrefs()
                     index = annotation.locator.chapter_index
-                    if 0 <= index < len(hrefs):
-                        target_href = hrefs[index]
+                    if 0 <= index < len(spine_hrefs):
+                        target_href = spine_hrefs[index]
+                if not target_href and annotation.locator.cfi:
+                    spine_index = parse_cfi(annotation.locator.cfi).spine_index
+                    if spine_index is not None and 0 <= spine_index < len(spine_hrefs):
+                        target_href = spine_hrefs[spine_index]
+                        logger.info(
+                            "[EPUB_VARIANT] annotation chapter by cfi book_id=%s item=%s spine=%s href=%s",
+                            options.book_id,
+                            annotation.id,
+                            spine_index,
+                            target_href,
+                        )
                 if not target_href or target_href not in chapter_index:
                     annotation.unlocated = True
                     stats.unlocated += 1
@@ -136,22 +148,41 @@ class EpubExtensionBuilder:
                             stripped_spans,
                             stripped_notes,
                         )
-                for annotation in by_chapter.get(href, []):
+                chapter_annotations = by_chapter.get(href, [])
+                cfi_annotations = [item for item in chapter_annotations if item.locator.cfi]
+                anchors: dict[int, int | None] = {}
+                if cfi_annotations:
+                    base_index = TextIndex(document)
+                    anchors = {
+                        id(item): resolve_cfi_offset(document, base_index, item.locator.cfi)
+                        for item in cfi_annotations
+                    }
+                for annotation in chapter_annotations:
                     located = locator.resolve(
                         document,
                         annotation.locator,
                         all_occurrences=annotation.global_match,
                         weak_anchor=annotation.weak_anchor,
+                        anchor_offset=anchors.get(id(annotation)),
                     )
                     if not located:
                         annotation.unlocated = True
                         stats.unlocated += 1
-                        self.issues.add(
-                            "annotation.unlocated",
-                            "引文无法定位，转入未定位列表",
-                            item_id=annotation.id,
-                            chapter=href,
-                        )
+                        if located.ambiguous and annotation.weak_anchor:
+                            annotation.ambiguous = True
+                            self.issues.add(
+                                "annotation.ambiguous",
+                                "短引文在章节内多处命中且缺少可用 CFI 定位，转入未定位列表",
+                                item_id=annotation.id,
+                                chapter=href,
+                            )
+                        else:
+                            self.issues.add(
+                                "annotation.unlocated",
+                                "引文无法定位，转入未定位列表",
+                                item_id=annotation.id,
+                                chapter=href,
+                            )
                         continue
                     if located.ambiguous:
                         annotation.ambiguous = True

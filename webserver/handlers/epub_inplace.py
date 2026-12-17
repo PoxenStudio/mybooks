@@ -7,6 +7,7 @@ from webserver.epub_extension.errors import ExtensionError
 from webserver.handlers.base import is_admin, js
 from webserver.handlers.epub_revision import EpubRevisionBase
 from webserver.services.epub_inplace_service import EpubInplaceService
+from webserver.services.epub_variant_service import EpubVariantService
 
 CONF = loader.get_settings()
 logger = logging.getLogger(__name__)
@@ -68,25 +69,21 @@ class EpubAnnotationMergeHandler(EpubInplaceBase):
         book, error = self.check_target(int(book_id))
         if error:
             return error
-        service = self.service()
-        denied = self.enabled(service)
-        if denied:
-            return denied
+        service = EpubVariantService(calibre_db=self.calibre_db)
         try:
-            result = service.submit_annotation_merge(
+            result = service.create_annotation_merge_task(
                 int(book_id),
                 self.body(),
-                self.operator_id(),
                 source_path=book.get("fmt_epub"),
+                source_title=book.get("title") or "",
+                source_hash=f"cloud-{int(book_id)}-epub",
+                operator_id=self.operator_id(),
             )
         except ExtensionError as exc:
             return self.fail(exc)
         finally:
             service.close()
-        return {
-            "err": "ok",
-            "task": {"revisionId": result["revisionId"], "serviceTaskId": result["backgroundTaskId"]},
-        }
+        return {"err": "ok", "task": result}
 
 
 class EpubBottlesHandler(EpubInplaceBase):

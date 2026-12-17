@@ -30,6 +30,8 @@ STAGE_LABELS = {
     "queued": "排队等待",
     "collect": "读取批注与评论",
     "preflight": "检查原书结构",
+    "merge": "合并批注",
+    "strip": "剥离旧标记",
     "render": "写入批注",
     "social": "组装社交内容",
     "pack": "打包 EPUB",
@@ -376,7 +378,7 @@ class VariantCleaner:
 
 
 def install_cleaner() -> VariantCleaner | None:
-    if not CONF.get("EPUB_VARIANT_ENABLED", False):
+    if not (CONF.get("EPUB_VARIANT_ENABLED", False) or CONF.get("EPUB_REVISION_ENABLED", False)):
         return None
     cleaner = VariantCleaner(
         interval_sec=int(CONF.get("EPUB_VARIANT_CLEANUP_INTERVAL_SEC", 3600)),
@@ -548,17 +550,9 @@ class EpubVariantService:
                 "sha256": hit.get("sha256"),
                 "downloadUrl": f"/api/book/{book_id}.epub?variant=current",
             }
-        start = False
-        with self.lock_for(book_id):
-            current = self._tasks().get(book_id)
-            if current and current.get("status") in {"queued", "running"}:
-                current["pending"] = self._new_task(book_id, context, operator_id)
-                return {**self._public_task(current), "merged": True, "queuePosition": 1, "hit": False}
-            task = self._new_task(book_id, context, operator_id)
-            self._tasks()[book_id] = task
-            start = True
-        if start:
-            EpubVariantService.executor().submit(self._run_queue, book_id, task["taskId"])
+        task, merged = self._enqueue_context(book_id, context, operator_id)
+        if merged:
+            return {**self._public_task(task), "merged": True, "queuePosition": 1, "hit": False}
         audit.log_event(
             "variant.create",
             operator_id=operator_id,
@@ -568,6 +562,170 @@ class EpubVariantService:
             fingerprint=context["fingerprint"],
         )
         return {**self._public_task(task), "hit": False, "queueDepth": self._queue_depth(), "bookId": book_id}
+
+    def _enqueue_context(
+        self, book_id: int, context: dict[str, Any], operator_id: int
+    ) -> tuple[dict[str, Any], bool]:
+        with self.lock_for(book_id):
+            current = self._tasks().get(book_id)
+            if current and current.get("status") in {"queued", "running"}:
+                current["pending"] = self._new_task(book_id, context, operator_id)
+                return current, True
+            task = self._new_task(book_id, context, operator_id)
+            self._tasks()[book_id] = task
+            self.store.write_state(book_id, task["state"])
+        EpubVariantService.executor().submit(self._run_queue, book_id, task["taskId"])
+        return task, False
+
+    def create_annotation_merge_task(
+        self,
+        book_id: int,
+        request: dict[str, Any] | None = None,
+        *,
+        source_path: str | Path | None = None,
+        source_title: str = "",
+        source_hash: str = "",
+        operator_id: int = 0,
+    ) -> dict[str, Any]:
+        if not CONF.get("EPUB_REVISION_ENABLED", False):
+            raise ExtensionError("inplace.disabled", "书库写回功能未开启", 403)
+        book_id = int(book_id)
+        from .epub_revision_service import EpubRevisionService
+
+        if EpubRevisionService.running_for(book_id):
+            raise ExtensionError("revision.running", "同一本书正在原地修订", 409)
+        try:
+            context = self._prepare_annotation_merge(
+                book_id,
+                request,
+                source_path=source_path,
+                source_title=source_title,
+                source_hash=source_hash,
+                operator_id=operator_id,
+            )
+            hit = self._hit_state(book_id, context)
+        finally:
+            self.close()
+        meta = context["merge"]
+        if hit:
+            audit.log_event(
+                "epub_inplace.annotation_merge",
+                operator_id=operator_id,
+                book_id=book_id,
+                result="hit",
+                revision_id=hit.get("taskId"),
+                scope=meta["scope"],
+                mode=meta["mode"],
+                write_profiles=meta["writeProfiles"],
+                reader_ids=meta["readerIds"],
+                total=meta["summary"].get("collected"),
+            )
+            return {
+                "hit": True,
+                "bookId": book_id,
+                "status": "succeeded",
+                "variantId": hit.get("variantId"),
+                "label": hit.get("label"),
+                "size": hit.get("size"),
+                "sha256": hit.get("sha256"),
+                "downloadUrl": f"/api/book/{book_id}.epub?variant=current",
+                "stats": hit.get("stats"),
+                "report": hit.get("report"),
+                "summary": hit.get("summary"),
+            }
+        task, merged = self._enqueue_context(book_id, context, operator_id)
+        if merged:
+            return {**self._public_task(task), "merged": True, "queuePosition": 1, "hit": False}
+        audit.log_event(
+            "epub_inplace.annotation_merge",
+            operator_id=operator_id,
+            book_id=book_id,
+            result="queued",
+            revision_id=task.get("taskId"),
+            scope=meta["scope"],
+            mode=meta["mode"],
+            write_profiles=meta["writeProfiles"],
+            reader_ids=meta["readerIds"],
+            total=meta["summary"].get("collected"),
+        )
+        logger.info(
+            "[EPUB_VARIANT] annotation merge queued book_id=%s task_id=%s scope=%s mode=%s readers=%s total=%s",
+            book_id,
+            task.get("taskId"),
+            meta["scope"],
+            meta["mode"],
+            meta["readerIds"],
+            meta["summary"].get("collected"),
+        )
+        return {**self._public_task(task), "hit": False, "queueDepth": self._queue_depth(), "bookId": book_id}
+
+    def _prepare_annotation_merge(
+        self,
+        book_id: int,
+        request: dict[str, Any] | None,
+        *,
+        source_path: str | Path | None = None,
+        source_title: str = "",
+        source_hash: str = "",
+        operator_id: int = 0,
+    ) -> dict[str, Any]:
+        from .epub_inplace_service import EpubInplaceService
+
+        helper = EpubInplaceService(db=self.db, calibre_db=self.calibre_db)
+        try:
+            info = helper._merge_request(book_id, request or {}, operator_id)
+            path = Path(source_path) if source_path else self._find_epub(book_id)
+            if not path or not path.is_file():
+                raise ExtensionError("book.no_epub", "原书 EPUB 不存在", 404)
+            existing = helper._read_social(path, book_id)
+            payload, summary = helper._merge_payload(book_id, info, operator_id, existing)
+        finally:
+            helper.close()
+        collected_avatars = payload.pop("collected_avatars", None) or {}
+        avatars = dict(existing.get("avatars") or {})
+        avatars.update(collected_avatars)
+        keep_refs = {
+            str(profile.get("avatar") or "")
+            for profile in payload.get("profiles") or []
+            if profile.get("avatar") and str(profile.get("avatar")) not in avatars
+        }
+        params = normalized_request(
+            {
+                "label": "批注合并版",
+                "include": {key: True for key in INCLUDE_KEYS},
+                "annotation": {"readerIds": info["readerIds"]},
+            }
+        )
+        stamp = file_stamp(path)
+        state = self.store.read_raw(book_id)
+        source_sha = ""
+        if state.get("status") == "succeeded" and state.get("sourceStamp") == stamp:
+            source_sha = state.get("sourceSha256") or ""
+        if not source_sha:
+            source_sha = file_sha256(path)
+        return {
+            "bookId": book_id,
+            "sourcePath": path,
+            "sourceTitle": source_title or self._book_title(book_id),
+            "sourceHash": source_hash or f"cloud-{book_id}-epub",
+            "sourceSha256": source_sha,
+            "sourceModified": self._source_modified(self._calibre_book(book_id)),
+            "sourceStamp": stamp,
+            "payload": payload,
+            "avatars": avatars,
+            "params": params,
+            "fingerprint": fingerprint_payload(payload, source_sha),
+            "operatorId": operator_id,
+            "merge": {
+                "scope": info["scope"],
+                "mode": info["mode"],
+                "writeProfiles": info["writeProfiles"],
+                "readerIds": info["readerIds"],
+                "summary": summary,
+                "avatars": avatars,
+                "keepAvatarRefs": keep_refs,
+            },
+        }
 
     def prepare(
         self,
@@ -704,7 +862,7 @@ class EpubVariantService:
             if key not in {"context", "pending", "cancelEvent", "state", "deadline", "startedAt"}
         }
         result.setdefault("bookId", state.get("bookId"))
-        for key in ("variantId", "sha256", "size", "downloadUrl", "error", "report"):
+        for key in ("variantId", "sha256", "size", "downloadUrl", "error", "report", "stats", "summary"):
             if key in state:
                 result[key] = state[key]
         return result
@@ -779,7 +937,8 @@ class EpubVariantService:
             suffix = "：未定位批注过多，等待管理员确认"
         if stage in {"failed", "canceled"} and data.get("error"):
             suffix = f"：{str(data['error'])[:80]}"
-        return f"《{title}》派生版 · {label}{suffix}"
+        prefix = f"《{title}》合并批注" if context.get("merge") else f"《{title}》派生版"
+        return f"{prefix} · {label}{suffix}"
 
     def _background_finished(self, task: dict[str, Any], state: dict[str, Any]) -> None:
         task_id = task.get("backgroundTaskId") or state.get("backgroundTaskId")
@@ -919,36 +1078,39 @@ class EpubVariantService:
         self._prepare_work(book_id, task)
         try:
             self._report_progress(task, book_id, "collect", 8)
-            options = BuildOptions(
-                book_id=book_id,
-                source_title=context.get("sourceTitle") or "",
-                source_hash=context.get("sourceHash") or "",
-                source_sha256=context.get("sourceSha256") or "",
-                source_modified=context.get("sourceModified") or "",
-                label=context["params"].get("label") or "共读版",
-                description=context["params"].get("description") or "",
-                task_id=task.get("taskId") or "",
-                avatars=context.get("avatars") or {},
-                include_annotations=context["params"]["include"]["annotations"],
-                include_bottles=context["params"]["include"]["bottles"],
-                include_reviews=context["params"]["include"]["reviews"],
-                include_avatars=context["params"]["include"]["avatars"],
-                include_profiles=context["params"]["include"]["profiles"],
-                max_annotations=context["params"]["limits"]["maxAnnotations"],
-                max_reviews=context["params"]["limits"]["maxReviews"],
-                max_profiles=context["params"]["limits"]["maxProfiles"],
-                max_social_bytes=int(CONF.get("EPUB_VARIANT_MAX_SOCIAL_MB", 24)) * 1024 * 1024,
-                max_source_bytes=int(CONF.get("EPUB_VARIANT_MAX_MB", 500)) * 1024 * 1024,
-                max_output_bytes=int(CONF.get("EPUB_VARIANT_MAX_OUTPUT_MB", 600)) * 1024 * 1024,
-                max_entries=int(CONF.get("EPUB_VARIANT_MAX_ENTRIES", 20000)),
-                max_zip_ratio=int(CONF.get("EPUB_VARIANT_ZIP_MAX_RATIO", 100)),
-                strip_signature=bool(CONF.get("EPUB_VARIANT_STRIP_SIGNATURE", False)),
-                unlocated_max_ratio=float(CONF.get("EPUB_VARIANT_UNLOCATED_MAX_RATIO", 0.2)),
-                operator_id=context.get("operatorId") or 0,
-                progress_callback=lambda stage, progress, data: self._report_progress(
-                    task, book_id, stage, progress, data
-                ),
-            )
+            if context.get("merge"):
+                options = self._merge_options(task, book_id, context)
+            else:
+                options = BuildOptions(
+                    book_id=book_id,
+                    source_title=context.get("sourceTitle") or "",
+                    source_hash=context.get("sourceHash") or "",
+                    source_sha256=context.get("sourceSha256") or "",
+                    source_modified=context.get("sourceModified") or "",
+                    label=context["params"].get("label") or "共读版",
+                    description=context["params"].get("description") or "",
+                    task_id=task.get("taskId") or "",
+                    avatars=context.get("avatars") or {},
+                    include_annotations=context["params"]["include"]["annotations"],
+                    include_bottles=context["params"]["include"]["bottles"],
+                    include_reviews=context["params"]["include"]["reviews"],
+                    include_avatars=context["params"]["include"]["avatars"],
+                    include_profiles=context["params"]["include"]["profiles"],
+                    max_annotations=context["params"]["limits"]["maxAnnotations"],
+                    max_reviews=context["params"]["limits"]["maxReviews"],
+                    max_profiles=context["params"]["limits"]["maxProfiles"],
+                    max_social_bytes=int(CONF.get("EPUB_VARIANT_MAX_SOCIAL_MB", 24)) * 1024 * 1024,
+                    max_source_bytes=int(CONF.get("EPUB_VARIANT_MAX_MB", 500)) * 1024 * 1024,
+                    max_output_bytes=int(CONF.get("EPUB_VARIANT_MAX_OUTPUT_MB", 600)) * 1024 * 1024,
+                    max_entries=int(CONF.get("EPUB_VARIANT_MAX_ENTRIES", 20000)),
+                    max_zip_ratio=int(CONF.get("EPUB_VARIANT_ZIP_MAX_RATIO", 100)),
+                    strip_signature=bool(CONF.get("EPUB_VARIANT_STRIP_SIGNATURE", False)),
+                    unlocated_max_ratio=float(CONF.get("EPUB_VARIANT_UNLOCATED_MAX_RATIO", 0.2)),
+                    operator_id=context.get("operatorId") or 0,
+                    progress_callback=lambda stage, progress, data: self._report_progress(
+                        task, book_id, stage, progress, data
+                    ),
+                )
             result = EpubExtensionBuilder().build(ExtensionBuildInput(source, output, context["payload"], options))
             state = task.get("state") or {}
             state.update(
@@ -970,6 +1132,8 @@ class EpubVariantService:
                 durationMs=int((time.monotonic() - started) * 1000),
                 expiresAt=datetime.fromtimestamp(time.time() + self.store.ttl_sec, timezone.utc).isoformat(),
             )
+            if context.get("merge"):
+                state["summary"] = context["merge"].get("summary") or {}
             if result.requires_confirm:
                 state["downloadUrl"] = ""
                 state["tmpFile"] = output.name
@@ -986,6 +1150,24 @@ class EpubVariantService:
                 updatedAt=state["updatedAt"],
             )
             self._background_finished(task, state)
+            if context.get("merge"):
+                meta = context["merge"]
+                audit.log_event(
+                    "epub_inplace.annotation_merge",
+                    operator_id=context.get("operatorId") or 0,
+                    book_id=book_id,
+                    result="ok" if not result.requires_confirm else "needs_confirm",
+                    revision_id=task.get("taskId"),
+                    scope=meta.get("scope"),
+                    mode=meta.get("mode"),
+                    write_profiles=meta.get("writeProfiles"),
+                    reader_ids=meta.get("readerIds"),
+                    annotations=(state.get("stats") or {}).get("annotations"),
+                    unlocated=result.report.get("unlocated"),
+                    skipped=(meta.get("summary") or {}).get("skipped"),
+                    duration_ms=state.get("durationMs"),
+                    result_sha256=result.sha256,
+                )
             logger.info(
                 "[EPUB_VARIANT] task=%s book_id=%s status=%s size=%s unlocated=%s",
                 task.get("taskId"),
@@ -1006,6 +1188,25 @@ class EpubVariantService:
 
     def _tmp_kept(self, book_id: int) -> bool:
         return self.store.read_raw(book_id).get("status") == "needs_confirm"
+
+    def _merge_options(self, task: dict[str, Any], book_id: int, context: dict[str, Any]) -> BuildOptions:
+        from .epub_inplace_service import EpubInplaceService
+
+        helper = EpubInplaceService(db=self.db, calibre_db=self.calibre_db)
+        try:
+            return helper._build_options(
+                book_id,
+                task.get("taskId") or "",
+                int(context.get("operatorId") or 0),
+                lambda stage, progress, data=None: self._report_progress(
+                    task, book_id, stage, progress, data or {}
+                ),
+                label=(context.get("params") or {}).get("label") or "批注合并版",
+                avatars=context["merge"]["avatars"],
+                keep_avatar_refs=context["merge"]["keepAvatarRefs"],
+            )
+        finally:
+            helper.close()
 
     def _prepare_work(self, book_id: int, task: dict[str, Any]) -> Path:
         work = self.store.work_dir(book_id) / f"{task.get('taskId') or 'unknown'}"

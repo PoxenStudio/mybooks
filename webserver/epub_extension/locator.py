@@ -5,6 +5,7 @@
 
 from dataclasses import dataclass, field
 
+from .cfi import resolve_cfi_offset
 from .models import Locator
 from .xhtml import TextIndex, TextRange, XhtmlDocument
 
@@ -26,8 +27,12 @@ class TextLocator:
         *,
         all_occurrences: bool = False,
         weak_anchor: bool = False,
+        anchor_offset: int | None = None,
     ) -> LocateResult:
         index = TextIndex(document)
+        anchor = anchor_offset
+        if anchor is None and locator.cfi:
+            anchor = resolve_cfi_offset(document, index, locator.cfi)
         if locator.quote_text:
             ranges = index.find(
                 locator.quote_text,
@@ -36,7 +41,15 @@ class TextLocator:
                 all_occurrences=all_occurrences or weak_anchor,
             )
             if ranges:
-                return LocateResult(ranges if all_occurrences else ranges[:1], len(ranges) > 1)
+                if all_occurrences:
+                    return LocateResult(ranges, False)
+                if len(ranges) > 1:
+                    if anchor is not None:
+                        closest = min(ranges, key=lambda item: abs(item.start - anchor))
+                        return LocateResult([closest], False)
+                    if weak_anchor:
+                        return LocateResult([], True)
+                return LocateResult(ranges[:1], len(ranges) > 1)
         if locator.position is not None and 0 <= locator.position <= 1 and not locator.quote_text:
             total = len(index.text)
             point = int(total * locator.position)

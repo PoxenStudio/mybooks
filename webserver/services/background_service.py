@@ -195,7 +195,8 @@ class BackgroundService:
                 task.error_message = error_message
                 task.status = BackgroundTask.STATUS_FAILED
 
-            logging.debug(f"Updated task {task_id} progress to {progress}%")
+            if progress % 5 == 0:
+                logging.debug(f"Updated task {task_id} progress to {progress}%")
             return True
 
     def complete_task(self, task_id: int, error_message: Optional[str] = None) -> bool:

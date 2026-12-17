@@ -417,6 +417,8 @@
                             <div>
                                 <p class='title mb-0'>
                                     {{ book.title }}
+                                </p>
+                                <div class="title-actions">
                                     <v-icon v-if="isAdmin && shareLinkEnabled && book.shared" color="teal"
                                         @click="dialog_book_share = true"
                                         class="ml-1"
@@ -505,7 +507,7 @@
                                         </template>
                                         <span>{{ $t('book.soledBooks') }}</span>
                                     </v-tooltip>
-                                </p>
+                                </div>
                                 <div class="authors-container">
                                     <template v-for="(author, index) in book.authors.slice(0, 5)">
                                         <div class="author-item" :key="'author-' + index">
@@ -577,28 +579,12 @@
                             </div>
                             <span class="grey--text"> {{ book.collector }} @ {{ book.timestamp }}</span>
                             <!-- 阅读信息：在读/收藏/推荐人数，三项都为 0 时组件本身不渲染 -->
-                            <book-social-info :book-id="book.id" ref="socialInfo"></book-social-info>
-                            <!-- Reading state display -->
-                            <div v-if="book.state && book.state.read_state === this.READING_STATE.READING" class="mt-2">
-                                <v-chip
-                                    small
-                                    color="indigo"
-                                    text-color="white"
-                                >
-                                    <v-icon small left>mdi-book-open</v-icon>
-                                    {{ readingDaysText }}
-                                </v-chip>
-                            </div>
-                            <div v-else-if="book.state && book.state.read_state === this.READING_STATE.FINISHED" class="mt-2">
-                                <v-chip
-                                    small
-                                    color="grey darken-2"
-                                    text-color="white"
-                                >
-                                    <v-icon small left>mdi-check</v-icon>
-                                    {{ completedReadingText }}
-                                </v-chip>
-                            </div>
+                            <book-social-info
+                                :book-id="book.id"
+                                :state-text="readingStateText"
+                                :state-icon="readingStateIcon"
+                                ref="socialInfo"
+                            ></book-social-info>
                             <div class="tag-chips" style="margin-top: 5px;">
                                 <v-chip rounded color="primary" class="white--text chip-my-2px"
                                         :disabled="!hasCompatibleFormats"
@@ -618,15 +604,16 @@
                                     <v-icon v-else left>mdi-rotate-orbit</v-icon>
                                     {{ readingStateButtonText }}
                                 </v-chip>
-                                <v-chip v-if="aiModuleOn" rounded color="indigo" class="white--text chip-my-2px"
-                                        @click="aiFillBook" :loading="ai_filling">
-                                    <v-icon left>mdi-robot</v-icon>
-                                    {{ $t('book.aiUpdate') }}
-                                </v-chip>
                                 <v-chip v-if="isAdmin && shareLinkEnabled && book.shared" rounded color="#006400" class="white--text chip-my-2px"
                                         @click="dialog_book_share = true">
                                     <v-icon left>mdi-cloud-outline</v-icon>
                                     {{ $t('share.manageShare') }}
+                                </v-chip>
+                                <br/>
+                                <v-chip v-if="aiModuleOn" rounded color="indigo" class="white--text chip-my-2px"
+                                        @click="aiFillBook" :loading="ai_filling">
+                                    <v-icon left>mdi-robot</v-icon>
+                                    {{ $t('book.aiUpdate') }}
                                 </v-chip>
                                 <v-chip
                                     v-if="isAdmin && mynexusEnabled && !book.ai_companion_available"
@@ -708,6 +695,7 @@
                                         </v-list-item>
                                     </v-list>
                                 </v-menu>
+                                <br />
                                 <v-chip v-if="book.ext_link" dark small color="indigo" :href="book.ext_link" target="_blank" rel="noopener noreferrer">
                                     <v-icon left>mdi-link-variant</v-icon>
                                     {{ $t('book.ext_link')}}
@@ -728,7 +716,6 @@
                                     <v-icon>mdi-compass</v-icon>
                                     {{ $t('book.series') }}: {{ book.series }} {{ book.series_index ? '(#' + book.series_index + ')' : '' }}
                                 </v-chip>
-                                <br/>
                                 <v-chip rounded dark small color="grey darken-2" v-if="book.isbn">
                                     <v-icon>mdi-compass</v-icon>
                                     ISBN：{{ book.isbn }}
@@ -1404,6 +1391,16 @@ export default {
             } else {
                 return this.$t('readingState.setUnRead');
             }
+        },
+        readingStateText: function () {
+            if (!this.book.state) return '';
+            if (this.book.state.read_state === this.READING_STATE.READING) return this.readingDaysText;
+            if (this.book.state.read_state === this.READING_STATE.FINISHED) return this.completedReadingText;
+            return '';
+        },
+        readingStateIcon: function () {
+            if (this.book.state && this.book.state.read_state === this.READING_STATE.FINISHED) return 'mdi-check';
+            return 'mdi-book-open';
         },
         readingDaysText: function () {
             if (!this.book.state || !this.book.state.read_date) return '';
@@ -2518,8 +2515,15 @@ export default {
         openBottles() {
             this.$refs.epub_bottles.open(this.book.id);
         },
-        onInlineEpubWritten() {
-            location.reload();
+        async onInlineEpubWritten() {
+            try {
+                const rsp = await this.$backend(`/book/${this.book.id}`);
+                if (rsp && rsp.id) {
+                    this.book = rsp;
+                }
+            } catch (error) {
+                console.error("Failed to refresh book detail:", error);
+            }
         },
         onReadingTimeSaved() {
             location.reload();
@@ -3807,6 +3811,12 @@ h1.book-detail-title {
 }
 .avatar .v-image__image {
     background-size: cover !important;
+}
+.title-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 8px;
 }
 .authors-container {
     display: flex;

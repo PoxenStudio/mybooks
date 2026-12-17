@@ -391,6 +391,90 @@ def test_real_book_end_to_end(tmp_path):
         assert "mbk-anno--id-an-4d8979dd7979" in zf.read(href).decode("utf-8")
 
 
+def test_cfi_parse_spine_and_content_path():
+    from webserver.epub_extension.cfi import parse_cfi
+
+    parsed = parse_cfi("epubcfi(/6/14!/4[分光镜-正文]/2/8,/1:7,/1:9)")
+    assert parsed.spine_index == 6
+    assert [step.index for step in parsed.start_path] == [4, 2, 8, 1]
+    assert parsed.start_path[-1].offset == 7
+    chapter_only = parse_cfi("epubcfi(/6/32)")
+    assert chapter_only.spine_index == 15
+    assert chapter_only.start_path == []
+    assert parse_cfi("not-a-cfi").spine_index is None
+
+
+def test_cfi_resolves_chapter_and_disambiguates_short_quote(tmp_path):
+    from bs4 import BeautifulSoup
+
+    source = tmp_path / "repeat.epub"
+    paragraphs = [
+        "<p>托米爾走進雪地。</p><p>廣袤的冰原上，托米爾停下腳步。</p>",
+        "<p>第二章。</p>",
+    ]
+    make_epub(source, paragraphs=paragraphs)
+    payload = {
+        "profiles": [{"id": "p-0001", "nickname": "阿澈"}],
+        "annotations": [
+            {
+                "id": "an-cfi00000001",
+                "noteId": "note-cfi",
+                "author": "p-0001",
+                "style": "highlight",
+                "color": "yellow",
+                "text": "托米爾",
+                "cfi": "epubcfi(/6/2!/4/4,/1:7,/1:10)",
+            }
+        ],
+        "bottles": [],
+        "reviews": [],
+    }
+    output = tmp_path / "repeat-variant.epub"
+    result = EpubExtensionBuilder().build(
+        ExtensionBuildInput(source, output, payload, BuildOptions(book_id=8502))
+    )
+    assert result.stats.annotations == 1
+    assert result.stats.unlocated == 0
+    assert result.stats.fragments == 1
+    assert not any(item["code"] == "annotation.ambiguous" for item in result.issues)
+    with zipfile.ZipFile(output) as zf:
+        chapter = zf.read("OEBPS/Text/ch1.xhtml").decode("utf-8")
+    soup = BeautifulSoup(chapter, "html.parser")
+    paragraphs = soup.find_all("p")
+    assert "mbk-anno--id-an-cfi00000001" not in str(paragraphs[0])
+    assert "mbk-anno--id-an-cfi00000001" in str(paragraphs[1])
+
+
+def test_weak_anchor_without_cfi_becomes_unlocated(tmp_path):
+    source = tmp_path / "repeat.epub"
+    make_epub(source, paragraphs=["<p>托米爾走進雪地。</p><p>廣袤的冰原上，托米爾停下腳步。</p>", "<p>第二章。</p>"])
+    payload = {
+        "annotations": [
+            {
+                "id": "an-weak00000001",
+                "noteId": "note-weak",
+                "style": "highlight",
+                "color": "yellow",
+                "text": "托米爾",
+                "href": "OEBPS/Text/ch1.xhtml",
+            }
+        ],
+        "profiles": [],
+        "bottles": [],
+        "reviews": [],
+    }
+    output = tmp_path / "weak.epub"
+    result = EpubExtensionBuilder().build(
+        ExtensionBuildInput(source, output, payload, BuildOptions(book_id=8502))
+    )
+    assert result.stats.unlocated == 1
+    assert any(item["code"] == "annotation.ambiguous" for item in result.issues)
+    with zipfile.ZipFile(output) as zf:
+        social = json.loads(zf.read("mybooks/social.json"))
+        assert social["annotations"][0]["unlocated"] is True
+        assert social["annotations"][0]["ambiguous"] is True
+
+
 def test_stylesheet_href_accounts_for_opf_directory():
     from webserver.epub_extension.xhtml import chapter_stylesheet_href
 

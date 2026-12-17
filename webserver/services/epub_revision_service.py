@@ -181,6 +181,7 @@ class EpubRevisionService:
             self._ensure_idle(book_id)
             revision_id = new_revision_id()
             EpubRevisionService._running[book_id] = revision_id
+        self._write_initial_log(book_id, revision_id, operator_id, fmt)
         task_id = self._start_background(book_id, revision_id)
         EpubRevisionService.executor().submit(
             self._run_apply, book_id, revision_id, rules, operator_id, fmt, source_path, task_id
@@ -478,9 +479,8 @@ class EpubRevisionService:
                 if EpubRevisionService._running.get(book_id) == revision_id:
                     EpubRevisionService._running.pop(book_id, None)
 
-    def _apply_locked(self, book_id, revision_id, rules, operator_id, fmt, source_path, task_id) -> dict:
-        started = time.monotonic()
-        base_log = {
+    def _initial_log(self, book_id: int, revision_id: str, operator_id: int, fmt: str) -> dict[str, Any]:
+        return {
             "revisionId": revision_id,
             "bookId": book_id,
             "format": fmt.upper(),
@@ -490,6 +490,26 @@ class EpubRevisionService:
             "rules": [],
             "startedAt": utc_now(),
         }
+
+    def _write_initial_log(
+        self, book_id: int, revision_id: str, operator_id: int, fmt: str, extra: dict[str, Any] | None = None
+    ) -> None:
+        log = self._initial_log(book_id, revision_id, operator_id, fmt)
+        if extra:
+            log.update(extra)
+        try:
+            self.store.write_log(book_id, revision_id, log)
+        except OSError:
+            logger.warning(
+                "[EPUB_REVISION] initial log failed book_id=%s revision_id=%s",
+                book_id,
+                revision_id,
+                exc_info=True,
+            )
+
+    def _apply_locked(self, book_id, revision_id, rules, operator_id, fmt, source_path, task_id) -> dict:
+        started = time.monotonic()
+        base_log = self._initial_log(book_id, revision_id, operator_id, fmt)
         try:
             rules_parsed = self._parse_rules(rules)
             base_log["rules"] = [rule.__dict__ for rule in rules_parsed]

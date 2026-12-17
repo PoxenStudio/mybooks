@@ -12,9 +12,13 @@
             <v-icon small left>mdi-heart</v-icon>
             {{ $t('book.favoriteCount', { count: stats.favorite_count }) }}
         </v-chip>
-        <v-chip v-if="stats.recommend_count > 0" small outlined class="mb-1">
+        <v-chip v-if="stats.recommend_count > 0" small outlined class="mr-2 mb-1">
             <v-icon small left>mdi-thumb-up</v-icon>
             {{ $t('book.recommendCount', { count: stats.recommend_count }) }}
+        </v-chip>
+        <v-chip v-if="stateText" small outlined class="mb-1">
+            <v-icon small left>{{ stateIcon }}</v-icon>
+            {{ stateText }}
         </v-chip>
     </div>
 </template>
@@ -26,6 +30,14 @@ export default {
             type: [Number, String],
             required: true,
         },
+        stateText: {
+            type: String,
+            default: '',
+        },
+        stateIcon: {
+            type: String,
+            default: 'mdi-book-open',
+        },
     },
     data() {
         return {
@@ -35,7 +47,8 @@ export default {
     computed: {
         hasAny() {
             return this.stats.reading_count > 0 || this.stats.finished_count > 0
-                || this.stats.favorite_count > 0 || this.stats.recommend_count > 0;
+                || this.stats.favorite_count > 0 || this.stats.recommend_count > 0
+                || !!this.stateText;
         },
     },
     watch: {

@@ -141,6 +141,7 @@ class EpubInplaceService(EpubRevisionService):
             revision_id = new_revision_id()
             EpubRevisionService._running[book_id] = revision_id
         self._pending[revision_id] = {"op": OP_ANNOTATION_MERGE, **payload}
+        self._write_initial_log(book_id, revision_id, operator_id, fmt)
         task_id = self._start_background(book_id, revision_id)
         EpubRevisionService.executor().submit(
             self._run_apply, book_id, revision_id, [], operator_id, fmt, source_path, task_id
@@ -192,6 +193,7 @@ class EpubInplaceService(EpubRevisionService):
             "avatar": avatar,
             "dropped": dropped,
         }
+        self._write_initial_log(book_id, revision_id, operator_id, fmt)
         task_id = self._start_background(book_id, revision_id)
         EpubRevisionService.executor().submit(
             self._run_apply, book_id, revision_id, [], operator_id, fmt, source_path, task_id
