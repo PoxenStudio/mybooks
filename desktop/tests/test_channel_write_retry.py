@@ -52,6 +52,9 @@ class _FakeChannel:
     def _write_post_unlocked(self, *args, **kwargs):
         return Channel._write_post_unlocked(self, *args, **kwargs)
 
+    def _reset_dead_server(self):
+        return Channel._reset_dead_server(self)
+
     def _write_headers(self):
         return Channel._write_headers(self)
 
@@ -141,3 +144,61 @@ def test_log_path_error_does_not_mask_http_500(tmp_path, monkeypatch):
     else:
         raise AssertionError("expected ChannelError")
     assert opener.calls == 1
+
+
+class _AbortOpener:
+    def __init__(self, failures, body=b"{}"):
+        self.calls = 0
+        self.failures = failures
+        self.body = body
+
+    def open(self, req, timeout=None):
+        self.calls += 1
+        if self.calls <= self.failures:
+            raise ConnectionAbortedError(10053, "你的主机中的软件中止了一个已建立的连接")
+        return io.BytesIO(self.body)
+
+
+def test_connection_abort_retries_once(tmp_path, monkeypatch):
+    _patch_sleep(monkeypatch)
+    opener = _AbortOpener(failures=1)
+    ch = _FakeChannel(opener, str(tmp_path / "unused.log"))
+
+    assert ch._write_post_unlocked("/cdb/set-fields/27", {"changes": {}}) == {}
+    assert opener.calls == 2
+
+
+def test_connection_abort_exhausted_raises_channel_error(tmp_path, monkeypatch):
+    _patch_sleep(monkeypatch)
+    opener = _AbortOpener(failures=5)
+    ch = _FakeChannel(opener, str(tmp_path / "unused.log"))
+
+    try:
+        ch._write_post_unlocked("/cdb/set-fields/27", {"changes": {}})
+    except channel_mod.ChannelError as err:
+        assert "连接中断" in str(err)
+    else:
+        raise AssertionError("expected ChannelError")
+    assert opener.calls == 2
+
+
+def test_connection_abort_cmd_add_is_not_retried(tmp_path, monkeypatch):
+    _patch_sleep(monkeypatch)
+    opener = _AbortOpener(failures=1)
+    ch = _FakeChannel(opener, str(tmp_path / "unused.log"))
+
+    try:
+        ch._write_post_unlocked("/cdb/cmd/add/0", {"changes": {}})
+    except channel_mod.ChannelError:
+        pass
+    else:
+        raise AssertionError("expected ChannelError")
+    assert opener.calls == 1
+
+
+def test_reset_dead_server_clears_external_only_when_aborted():
+    ch = _FakeChannel(_AbortOpener(0), "/tmp/unused.log")
+    ch._external = True
+    Channel._reset_dead_server(ch)
+    assert ch._external is False
+    assert ch._proc is None
