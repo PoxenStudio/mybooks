@@ -226,9 +226,9 @@ class Layout:
             "audio_output_folder": os.path.join(self.data_dir, "audios"),
         }
         if not user_saved("AUTO_CHECKING_NEW_VERSION"):
-            # 桌面端默认关闭：上游版本检查只给「请重新构建容器」的服务器版
-            # 提示，桌面端更新走安装包；用户在设置页手动打开后则尊重其选择。
-            settings["AUTO_CHECKING_NEW_VERSION"] = False
+            # 与上游默认一致：桌面端默认开启自动检查版本更新；用户在设置页
+            # 关闭后写入 auto.py，后续启动尊重其选择。
+            settings["AUTO_CHECKING_NEW_VERSION"] = True
         # 上游 /read/<id> 在 EPUB_VIEWER=MyReader 时 302 到 /readerx/open，
         # 由静态服务器的 302 转给 MyReader；静态层缺失时必须回退到内置
         # 阅读器（epubjs / pdf.js），否则 /readerx 会 404。
@@ -481,6 +481,64 @@ def read_auto_settings(settings_dir: str) -> dict:
             return {}
     except Exception:
         return {}
+
+
+AUTO_CHECK_DEFAULT_MARKER = ".desktop-auto-check-default"
+
+
+def write_auto_settings(settings_dir: str, settings: dict) -> str:
+    """按上游 dumpfile 的格式原子写回 auto.py。"""
+    os.makedirs(settings_dir, exist_ok=True)
+    path = os.path.join(settings_dir, "auto.py")
+    lines = [
+        "#!/usr/bin/env python3\n",
+        "#-*- coding: UTF-8 -*-\n\n",
+        "import os\n",
+        "settings = {\n",
+    ]
+    for key in sorted(settings):
+        lines.append("%-30s: %s,\n" % (repr(key), repr(settings[key])))
+    lines.append("}\n")
+    content = "".join(lines)
+    fd, tmp = tempfile.mkstemp(prefix=".auto-", suffix=".tmp", dir=settings_dir)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+            f.write(content)
+        os.replace(tmp, path)
+    finally:
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        except OSError:
+            pass
+    return path
+
+
+def migrate_auto_check_default(settings_dir: str, data_dir: str) -> bool:
+    """旧版桌面端强制关闭自动检查更新，且可能被整份 dump 进 auto.py。
+
+    旧版设置页即使打开也无法持久化（manual.py 每次写回 False），所以迁移前
+    auto.py 里的 False 都是旧桌面默认值，不是用户主动关闭。首次运行新版本
+    时一次性改为 True 并落盘标记；之后用户在设置页关闭会持久保留。
+    """
+    marker = os.path.join(data_dir, AUTO_CHECK_DEFAULT_MARKER)
+    if os.path.exists(marker):
+        return False
+    try:
+        saved = read_auto_settings(settings_dir)
+        if saved.get("AUTO_CHECKING_NEW_VERSION") is False:
+            saved["AUTO_CHECKING_NEW_VERSION"] = True
+            write_auto_settings(settings_dir, saved)
+    except Exception:
+        logging.exception("[desktop] 迁移 auto.py 自动检查更新默认值失败")
+        return False
+    try:
+        os.makedirs(data_dir, exist_ok=True)
+        with open(marker, "w", encoding="utf-8", newline="\n") as f:
+            f.write("1\n")
+    except OSError:
+        logging.warning("[desktop] 写入自动检查更新迁移标记失败", exc_info=True)
+    return True
 
 
 def detect_installed(settings_dir: str) -> bool:
