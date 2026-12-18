@@ -69,7 +69,7 @@ class AdminToolList(BaseHandler):
             "err": "ok",
             "tools": tools,
             "dev_mode": bool(CONF.get("ENABLE_TOOLBOX_DEV_MODE", False)),
-            "store_enabled": ToolboxStoreClient.enabled(),
+            "store_enabled": True,  # 工具商店始终开启，字段保留以兼容旧前端
         }
 
 
@@ -186,11 +186,7 @@ class AdminToolUninstall(BaseHandler):
 
 
 class AdminToolStoreIndex(BaseHandler):
-    """商店可安装工具列表
-
-    `ENABLE_TOOLBOX_STORE=False` 时 `get_cached_index()` 恒为空列表，接口照常返回
-    `200`，前端商店面板展示"暂无可安装工具"而不是报错
-    """
+    """商店可安装工具列表"""
 
     @js
     @is_admin
@@ -205,7 +201,7 @@ class AdminToolStoreIndex(BaseHandler):
             data["installed"] = record is not None
             data["installed_revision"] = record.installed_revision if record else ""
             tools.append(data)
-        return {"err": "ok", "enabled": ToolboxStoreClient.enabled(), "tools": tools}
+        return {"err": "ok", "enabled": True, "tools": tools}
 
 
 class AdminToolStoreInstall(BaseHandler):
@@ -218,10 +214,6 @@ class AdminToolStoreInstall(BaseHandler):
     @js
     @is_admin
     def post(self, tool_id):
-        if not ToolboxStoreClient.enabled():
-            self.set_status(403)
-            return {"err": "store.disabled", "msg": _("工具商店未开启")}
-
         entry = find_in_index(tool_id)
         if not entry:
             return {"err": "store.not_found", "msg": _("商店中未找到工具「%s」") % tool_id}

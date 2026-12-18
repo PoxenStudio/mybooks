@@ -4528,18 +4528,18 @@ POST `tools/call` 响应（`text` 为工具结果的 JSON 字符串）：
 - **响应**：
   - `tools` (array): `id`、`name`、`description`、`revision`、`author`、`publish_date`、`page`、`repo_url`、`type`（`builtin`/`tool`）、`source`、`status`（`enabled`/`disabled`）、`pending_restart`
   - `dev_mode` (bool): 是否开启开发者模式（允许上传安装）
-  - `store_enabled` (bool): 是否开启工具商店
+  - `store_enabled` (bool): 恒为 `true`（工具商店始终开启，字段保留兼容旧前端）
 
 #### GET 工具商店索引
 
 - **路径**：`/api/toolbox/store/index`
 - **参数**：`refresh` (string, 可选): `1` 时强制刷新
-- **响应**：`enabled` (bool)、`tools` (array): 商店工具列表
+- **响应**：`enabled` (bool，恒为 `true`)、`tools` (array): 商店工具列表
 
 #### POST 从商店安装/更新
 
 - **路径**：`/api/toolbox/<tool_id>/install`
-- **响应**：`err`: `ok` / `store.disabled` / `store.not_found` / `store.invalid` / `store.download_failed` / `tool.invalid` / `tool.state`；成功时 `data` 为安装记录。重启后生效。
+- **响应**：`err`: `ok` / `store.not_found` / `store.invalid` / `store.download_failed` / `tool.invalid` / `tool.state`；成功时 `data` 为安装记录。重启后生效。
 
 #### POST 上传安装包
 

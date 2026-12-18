@@ -1512,7 +1512,6 @@
     "enable_koreader_service": "启用 KOReader 同步支持（含书库浏览、下载与进度/标注同步）",
     "enable_podcast_service": "启用Podcast订阅服务（用于播放器通过Podcast协议访问有声书）",
     "enable_toolbox_dev_mode": "启用工具箱开发者模式（允许在工具箱管理页手动上传 zip 安装/更新工具）",
-    "enable_toolbox_store": "启用工具箱商店（从MyBooks网站获取可安装工具列表与更新）",
     "allow_user_disable_statistic": "允许用户自行关闭阅读及下载数据采集（关闭后默认采集所有用户的数据）",
     "enable_homepage_reading_stats": "在首页显示阅读统计 Banner（默认开启）",
     "enable_homepage_reading_books": "在首页显示在读书籍（默认开启）",

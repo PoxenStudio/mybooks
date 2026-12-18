@@ -118,10 +118,9 @@
       </v-col>
     </v-row>
 
-    <!-- 工具商店：ENABLE_TOOLBOX_STORE=False（默认开启，可在设置页关闭）时后端 store_enabled 恒为 false，整块不展示。
+    <!-- 工具商店：始终展示（开关已移除）。
          商店索引单独异步加载，不阻塞上面的工具列表渲染。 -->
-    <template v-if="storeEnabled">
-      <v-row class="mt-6 mb-2" align="center">
+    <v-row class="mt-6 mb-2" align="center">
         <v-col>
           <span class="text-h6 font-weight-bold">{{ $t('toolbox.storeTitle') }}</span>
           <v-btn icon small class="ml-1" :title="$t('toolbox.storeRefresh')" :loading="storeLoading" @click="fetchStore(true)">
@@ -191,7 +190,6 @@
           </v-card>
         </v-col>
       </v-row>
-    </template>
 
     <!-- 本地上传安装（开发者模式） -->
     <AppDialog
@@ -279,7 +277,6 @@ export default {
     loading: false,
     error: null,
     devMode: false,
-    storeEnabled: false,
     storeTools: [],
     storeLoading: false,
     busyToolId: null,
@@ -389,7 +386,6 @@ export default {
         }
         this.tools = listRsp.tools || [];
         this.devMode = !!listRsp.dev_mode;
-        this.storeEnabled = !!listRsp.store_enabled;
         this.cleanPinned();
       } catch (e) {
         this.error = String(e);
