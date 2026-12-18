@@ -62,6 +62,12 @@ SHA256 = {
 }
 GPL_LOCAL = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                          "licenses", "GPL-3.0.txt")
+# 许可文本固定来源但未纳入二进制 SHA 表，显式白名单放行；其余未 pin 资产一律拒绝。
+UNPINNED_LICENSE_ASSETS = frozenset({
+    "darwin-arm64.LICENSE", "darwin-x64.LICENSE",
+    "linux-arm64.LICENSE", "linux-x64.LICENSE",
+    "gpl-3.0.txt",
+})
 
 
 def log(message: str) -> None:
@@ -76,12 +82,19 @@ def _asset_name(url: str) -> str:
         os.path.basename(urllib.parse.urlparse(url).path))
 
 
+def _require_pinned(asset: str) -> None:
+    if asset not in SHA256:
+        raise SystemExit("缺少固定 SHA-256：%s" % asset)
+
+
 def _verify_sha256(path: str, url: str) -> None:
     name = _asset_name(url)
     expected = SHA256.get(name)
     if not expected:
-        log("no pinned sha256 for %s, skip verify" % name)
-        return
+        if name in UNPINNED_LICENSE_ASSETS:
+            log("license text without pinned sha256: %s" % name)
+            return
+        raise OSError("缺少固定 SHA-256：%s" % name)
     digest = hashlib.sha256()
     with open(path, "rb") as fh:
         for chunk in iter(lambda: fh.read(1024 * 1024), b""):
@@ -155,6 +168,7 @@ def _copy_calibre_tree(src: str, stage: str) -> None:
 
 def fetch_calibre_macos(version: str, stage: str, work: str) -> str:
     asset = "calibre-%s.dmg" % version
+    _require_pinned(asset)
     url = "https://download.calibre-ebook.com/%s/%s" % (version, asset)
     mirror = "%s/calibre-%s/%s" % (MIRROR_BASE, version, asset)
     dmg = os.path.join(work, asset)
@@ -176,6 +190,7 @@ def fetch_calibre_macos(version: str, stage: str, work: str) -> str:
 
 def fetch_calibre_linux(version: str, arch: str, stage: str, work: str) -> str:
     asset = "calibre-%s-%s.txz" % (version, arch)
+    _require_pinned(asset)
     url = "https://download.calibre-ebook.com/%s/%s" % (version, asset)
     mirror = "%s/calibre-%s/%s" % (MIRROR_BASE, version, asset)
     archive = os.path.join(work, asset)
@@ -212,6 +227,7 @@ def fetch_ffmpeg(stage: str, work: str) -> str:
     hashes = []
     for name in ("ffmpeg", "ffprobe"):
         asset = "%s-%s-%s.gz" % (name, os_name, arch)
+        _require_pinned(asset)
         archive = os.path.join(work, asset)
         sha = download(mirror_base + asset, archive, mirrors=(base + asset,))
         target = os.path.join(ffmpeg_dst, name)
@@ -256,27 +272,26 @@ def python_asset_url(asset: str) -> str:
 def _python_child_env() -> dict:
     env = dict(os.environ)
     for key in list(env):
-        if key.startswith("_PYI_") or key in ("PYTHONHOME", "PYTHONPATH"):
+        if key.startswith("_PYI_") or key in (
+                "PYTHONHOME", "PYTHONPATH",
+                "LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH",
+                "DYLD_FALLBACK_LIBRARY_PATH", "LD_PRELOAD",
+                "DYLD_INSERT_LIBRARIES"):
             env.pop(key, None)
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
     return env
 
 
 def _find_python_license(root: str) -> str:
-    for rel in ("LICENSE.txt", "LICENSE",
-                os.path.join("share", "doc", "python3", "LICENSE.txt")):
-        path = os.path.join(root, rel)
-        if os.path.isfile(path):
-            return path
-    for dirpath, _dirnames, filenames in os.walk(root):
-        if "LICENSE.txt" in filenames:
-            return os.path.join(dirpath, "LICENSE.txt")
-    return ""
+    minor = ".".join(PYTHON_VERSION.split(".")[:2])
+    path = os.path.join(root, "lib", "python%s" % minor, "LICENSE.txt")
+    return path if os.path.isfile(path) else ""
 
 
 def fetch_tool_python(stage: str, work: str) -> str:
     asset = python_asset_name()
-    if asset not in SHA256:
-        raise SystemExit("缺少固定 SHA-256：%s" % asset)
+    _require_pinned(asset)
     url = python_asset_url(asset)
     archive = os.path.join(work, asset)
     sha = download(url, archive)

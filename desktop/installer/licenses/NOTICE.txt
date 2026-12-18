@@ -102,7 +102,9 @@ MyBooks Desktop — 第三方组件与许可说明
        子进程。独立解释器，不加入系统 PATH，不参与 MyBooks 后端本身。
    - pip 26.3.1（Windows：纯 Python wheel；macOS / Linux：随 standalone Python 内置）
      - 主页：https://pip.pypa.io
-     - 许可：MIT（全文见 licenses/PIP-LICENSES/LICENSE.txt；wheel 内 vendored
+     - 许可：MIT（全文见 licenses/PIP-LICENSES/LICENSE.txt；pip 内 vendored
        第三方组件的许可文本亦随该目录分发）
      - 说明：未修改发行包；各平台具体版本、来源与 SHA-256 见
-       licenses/THIRD-PARTY-SOURCES.txt。
+       licenses/THIRD-PARTY-SOURCES.txt。python-build-standalone 归档还包含
+       上游构建时附带/链接的第三方运行库，其构建与许可说明见
+       https://github.com/astral-sh/python-build-standalone 。

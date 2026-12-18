@@ -419,6 +419,39 @@ jobs:
             --stage dist/stage \
             --out dist/installer
 
+      - name: "Verify packaged tool Python (macOS / Linux)"
+        if: matrix.platform != 'windows'
+        shell: bash
+        run: |
+          set -e
+          if [ "${{ matrix.platform }}" = "macos" ]; then
+            dmg=$(ls dist/installer/*.dmg 2>/dev/null | head -1)
+            if [ -z "$dmg" ] || [ ! -f "$dmg" ]; then echo "缺少 .dmg 产物" >&2; exit 1; fi
+            mnt="$RUNNER_TEMP/mybooks-dmg"
+            rm -rf "$mnt"; mkdir -p "$mnt"
+            hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$dmg" >/dev/null
+            trap 'hdiutil detach "$mnt" -force >/dev/null 2>&1 || true' EXIT
+            app="$mnt/MyBooks.app"
+            py="$app/Contents/Resources/tool-python/bin/python3"
+            lic="$app/Contents/Resources/licenses"
+            if [ ! -x "$py" ]; then echo "安装包缺少 tool-python：$py" >&2; exit 1; fi
+            codesign --verify --deep --strict --verbose=2 "$app"
+          else
+            deb=$(ls dist/installer/*.deb 2>/dev/null | head -1)
+            if [ -z "$deb" ] || [ ! -f "$deb" ]; then echo "缺少 .deb 产物" >&2; exit 1; fi
+            root="$RUNNER_TEMP/mybooks-deb"
+            rm -rf "$root"; mkdir -p "$root"
+            dpkg-deb -x "$deb" "$root"
+            app="$root/usr/lib/mybooks-desktop"
+            py="$app/tool-python/bin/python3"
+            lic="$app/licenses"
+            if [ ! -x "$py" ]; then echo "安装包缺少 tool-python：$py" >&2; exit 1; fi
+          fi
+          test -f "$lic/PYTHON-LICENSE.txt"
+          test -f "$lic/PIP-LICENSES/LICENSE.txt"
+          env PYTHONDONTWRITEBYTECODE=1 "$py" -m pip --version
+          env PYTHONDONTWRITEBYTECODE=1 "$py" -c "import ssl, sqlite3"
+
       - name: Package WSL2 migration tool
         if: matrix.platform == 'windows'
         shell: pwsh

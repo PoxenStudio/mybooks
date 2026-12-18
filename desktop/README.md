@@ -114,6 +114,8 @@ libwebkit2gtk-4.1 与 libayatana-appindicator3。
 
 桌面安装包随 `tool-python`：Windows 为 Python 3.13 embeddable + pip，macOS / Linux 为 python-build-standalone 的 Python 3.13（`install_only_stripped`，自带 pip）。桌面后端启动时把解释器路径写入环境变量 `MYBOOKS_TOOL_PYTHON`，供需要 `pip install --target` / 独立 worker 子进程的外置工具箱工具（如「有声书字幕」的 faster-whisper）使用。该解释器不加入系统 `PATH`。容器 / 源码开发态没有该变量时工具回退到真实 `sys.executable`（行为不变）；冻结桌面端如缺少 `tool-python`，需自行用 `MYBOOKS_TOOL_PYTHON`（绝对路径、可执行文件）指向可用 Python，否则依赖 Python 的工具会报环境未就绪。
 
+外置工具启动 `tool-python` 子进程时应剥离桌面后端继承的 PyInstaller 动态库变量（`LD_LIBRARY_PATH` / `DYLD_LIBRARY_PATH` / `DYLD_FALLBACK_LIBRARY_PATH` / `LD_PRELOAD` / `DYLD_INSERT_LIBRARIES`），并设置 `PYTHONDONTWRITEBYTECODE=1`（隔离查询用 `-B`），避免安装后的 wheel 误加载后端 `_internal` 的同名库，或向只读/已签名的运行时目录写 `__pycache__`；`tool_audiobook_srt` 已按此处理。
+
 运行时来源与许可证见 `licenses/THIRD-PARTY-SOURCES.txt`、`licenses/PYTHON-LICENSE.txt` 与 `licenses/PIP-LICENSES/`。
 
 ## 从旧版 WSL2 迁移
