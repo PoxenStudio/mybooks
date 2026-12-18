@@ -1,6 +1,6 @@
 # MyBooks Desktop
 
-Windows / macOS / Linux 桌面版 MyBooks：不依赖 WSL2、Docker 或单独安装 calibre。安装包自带 calibre 7.6、FFmpeg 和 Python 后端，用 Tauri 2 承载 MyBooks 前端与 MyReader 静态阅读器。
+Windows / macOS / Linux 桌面版 MyBooks：不依赖 WSL2、Docker 或单独安装 calibre。安装包自带 calibre 7.6、FFmpeg、Python 后端和外置工具 Python 运行时，用 Tauri 2 承载 MyBooks 前端与 MyReader 静态阅读器。
 
 ## 组成
 
@@ -58,7 +58,7 @@ cd desktop/src-tauri
 tauri build --no-bundle
 cd ../..
 
-# 第三方运行时（calibre / FFmpeg / WebView2 bootstrapper）
+# 第三方运行时（calibre / FFmpeg / WebView2 bootstrapper / 外置工具 Python）
 ./desktop/installer/fetch_vendor.ps1 -Stage dist/vendor
 
 # 组装安装器输入并编译 Inno Setup
@@ -77,7 +77,7 @@ ISCC.exe /DMyAppVersion=0.0.0 /DSourceDir="$PWD\dist\stage" `
 前端、后端、MyReader 静态导出的命令与 Windows 相同，第三方运行时和打包换成跨平台脚本：
 
 ```bash
-# 第三方运行时（calibre 7.6 + FFmpeg）
+# 第三方运行时（calibre 7.6 + FFmpeg + tool-python）
 python desktop/installer/fetch_vendor.py --stage dist/vendor
 
 # Tauri 壳（不需要 --bundle，打包由下面的脚本负责）
@@ -110,6 +110,12 @@ libwebkit2gtk-4.1 与 libayatana-appindicator3。
 
 卸载/升级不会删除 `data` 和 `library`。
 
+## 外置工具 Python 运行时
+
+桌面安装包随 `tool-python`：Windows 为 Python 3.13 embeddable + pip，macOS / Linux 为 python-build-standalone 的 Python 3.13（`install_only_stripped`，自带 pip）。桌面后端启动时把解释器路径写入环境变量 `MYBOOKS_TOOL_PYTHON`，供需要 `pip install --target` / 独立 worker 子进程的外置工具箱工具（如「有声书字幕」的 faster-whisper）使用。该解释器不加入系统 `PATH`。容器 / 源码开发态没有该变量时工具回退到真实 `sys.executable`（行为不变）；冻结桌面端如缺少 `tool-python`，需自行用 `MYBOOKS_TOOL_PYTHON`（绝对路径、可执行文件）指向可用 Python，否则依赖 Python 的工具会报环境未就绪。
+
+运行时来源与许可证见 `licenses/THIRD-PARTY-SOURCES.txt`、`licenses/PYTHON-LICENSE.txt` 与 `licenses/PIP-LICENSES/`。
+
 ## 从旧版 WSL2 迁移
 
 如果你之前用过旧版 **MyBooks Service（WSL2 版）**，新版 Windows 安装器检测到旧数据后，会在文件复制完成后自动执行迁移（静默安装跳过）；也可以从开始菜单运行「迁移旧版 WSL2 数据」，或手动执行 `<安装目录>\tools\migrate-from-wsl2.ps1`。书库、账号、书单、阅读记录、站点设置和用户头像会复制到桌面版，旧数据保持不动。详细说明见 [docs/migrate-from-wsl2.md](docs/migrate-from-wsl2.md)。
@@ -123,6 +129,7 @@ libwebkit2gtk-4.1 与 libayatana-appindicator3。
 - MyReader 静态产物：AGPL-3.0
 - edge-tts：GPL-3.0
 - Lato 字体：SIL OFL 1.1
+- Python 3.13（embeddable / python-build-standalone）：PSF-2.0；pip：MIT
 - WebView2 Bootstrapper：Microsoft 许可
 
 完整来源与合规说明见 [`installer/licenses/NOTICE.txt`](installer/licenses/NOTICE.txt)。

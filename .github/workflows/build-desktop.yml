@@ -336,15 +336,35 @@ jobs:
           export PATH="$NODE24_BIN:$PATH"
           tauri build --no-bundle
 
-      - name: "Fetch vendor (Windows: calibre portable + ffmpeg + webview2)"
+      - name: "Fetch vendor (Windows: calibre portable + ffmpeg + webview2 + tool-python)"
         if: matrix.platform == 'windows'
         shell: pwsh
         run: ./desktop/installer/fetch_vendor.ps1 -Stage dist/vendor
 
-      - name: "Fetch vendor (macOS / Linux: calibre + ffmpeg)"
+      - name: "Check tool Python runtime (Windows)"
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $py = "dist\vendor\tool-python\python.exe"
+          if (-not (Test-Path $py)) { throw "缺少 tool-python 解释器：$py" }
+          & $py -m pip --version
+          if ($LASTEXITCODE -ne 0) { throw "tool-python pip 自检失败：$LASTEXITCODE" }
+          & $py -c "import ssl, sqlite3"
+          if ($LASTEXITCODE -ne 0) { throw "tool-python ssl/sqlite3 自检失败：$LASTEXITCODE" }
+
+      - name: "Fetch vendor (macOS / Linux: calibre + ffmpeg + tool-python)"
         if: matrix.platform != 'windows'
         shell: bash
         run: python desktop/installer/fetch_vendor.py --stage dist/vendor
+
+      - name: "Check tool Python runtime (macOS / Linux)"
+        if: matrix.platform != 'windows'
+        shell: bash
+        run: |
+          py="dist/vendor/tool-python/bin/python3"
+          if [ ! -x "$py" ]; then echo "缺少 tool-python 解释器：$py" >&2; exit 1; fi
+          "$py" -m pip --version
+          "$py" -c "import ssl, sqlite3"
 
       - name: Build synthetic test fixture (calibre 7.6)
         shell: bash

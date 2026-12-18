@@ -118,6 +118,29 @@ def _search_ffmpeg(root: str) -> str:
     return ""
 
 
+def _tool_python_executable(path: str) -> bool:
+    if not path or not os.path.isfile(path):
+        return False
+    if os.name == "posix" and not os.access(path, os.X_OK):
+        return False
+    return True
+
+
+def _tool_python_in(directory: str) -> str:
+    """在目录里找随包工具 Python 解释器（Windows 嵌入包 / POSIX 独立构建）。"""
+    if not directory:
+        return ""
+    if os.name == "nt":
+        relative = (("python.exe",),)
+    else:
+        relative = (("bin", "python3"), ("bin", "python"))
+    for parts in relative:
+        path = os.path.join(directory, *parts)
+        if _tool_python_executable(path):
+            return _abspath(path)
+    return ""
+
+
 @dataclass(frozen=True)
 class Layout:
     app_dir: str          # 安装根（Tauri exe 所在目录）
@@ -135,6 +158,7 @@ class Layout:
     log_dir: str
     myreader_static_dir: str = ""  # MyReader 静态导出产物（readerx/open.html 所在）
     fonts_dir: str = ""           # 随包字体（Lato；AZW3 转换用）
+    tool_python: str = ""         # 随包工具 Python 解释器（MYBOOKS_TOOL_PYTHON）
 
     @property
     def db_path(self) -> str:
@@ -411,6 +435,28 @@ def resolve_layout(environ=None, frozen=None, executable=None,
         ]
     myreader_static_dir = _first_existing_dir(myreader_candidates)
 
+    # 外置工具箱工具的运行解释器（如 audiobook_srt 的 faster-whisper 依赖）。
+    # 显式环境变量优先（测试/自定义部署）；无效时告警并回退随包运行时，避免
+    # 残留的环境变量把后端启动直接卡死。
+    explicit_tool_python = _env(environ, "MYBOOKS_TOOL_PYTHON")
+    if (len(explicit_tool_python) >= 2
+            and explicit_tool_python[0] == explicit_tool_python[-1]
+            and explicit_tool_python[0] in ("'", '"')):
+        explicit_tool_python = explicit_tool_python[1:-1].strip()
+    tool_python = ""
+    if explicit_tool_python:
+        expanded = os.path.expanduser(explicit_tool_python)
+        if os.path.isabs(expanded) and _tool_python_executable(expanded):
+            tool_python = _abspath(expanded)
+        else:
+            logging.warning(
+                "[desktop] 忽略无效的 MYBOOKS_TOOL_PYTHON=%r（需要绝对路径且为可执行文件）",
+                explicit_tool_python)
+    if not tool_python and frozen:
+        tool_python = _tool_python_in(os.path.join(app_dir, "tool-python"))
+        if not tool_python:
+            tool_python = _tool_python_in(os.path.join(meipass, "tool-python"))
+
     library_default = (default_library_dir(environ, app_dir) if frozen
                        else default_library_dir(environ))
     library_dir = _abspath(_env(environ, "MYBOOKS_LIBRARY") or library_default)
@@ -431,6 +477,7 @@ def resolve_layout(environ=None, frozen=None, executable=None,
         system_plugins_dir=system_plugins,
         myreader_static_dir=myreader_static_dir,
         fonts_dir=fonts_dir,
+        tool_python=tool_python,
         library_dir=library_dir,
         settings_dir=settings_dir,
         log_dir=log_dir,
@@ -967,6 +1014,12 @@ def apply_env(layout: Layout, environ=None) -> dict:
     environ["PYTHONUTF8"] = "1"
     environ["PYTHONIOENCODING"] = "utf-8"
     environ["MYBOOKS_DESKTOP"] = "1"
+    if layout.tool_python:
+        # 可选宿主能力：外置工具需要独立 Python（pip/worker）时使用；不加入 PATH。
+        environ["MYBOOKS_TOOL_PYTHON"] = layout.tool_python
+    else:
+        # 清理外部残留/空白值，避免工具读到不可用的解释器路径。
+        environ.pop("MYBOOKS_TOOL_PYTHON", None)
     path_parts = [layout.calibre_dir]
     if layout.ffmpeg_dir:
         path_parts.append(layout.ffmpeg_dir)
@@ -975,6 +1028,93 @@ def apply_env(layout: Layout, environ=None) -> dict:
         path_parts.append(old_path)
     environ["PATH"] = os.pathsep.join(path_parts)
     return environ
+
+
+_JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000
+_child_job_handle = None
+
+
+def install_child_process_job(log=logging) -> bool:
+    """Windows：把后端进程放进 KILL_ON_JOB_CLOSE 的 Job，退出/崩溃时随带结束全部子进程。
+
+    外置工具会经 tool-python 启动 worker / pip / ffmpeg 子进程，桌面后端优雅退出时
+    Python 进程的退出不会终止它们（会占 CPU、锁住安装目录文件）。Job 由内核在进程退出
+    时关闭并终止成员进程。失败只告警、不阻断启动；非 Windows 返回 False。
+    """
+    global _child_job_handle
+    if os.name != "nt":
+        return False
+    if _child_job_handle is not None:
+        return True
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class _BasicLimit(ctypes.Structure):
+            _fields_ = [
+                ("PerProcessUserTimeLimit", ctypes.c_longlong),
+                ("PerJobUserTimeLimit", ctypes.c_longlong),
+                ("LimitFlags", wintypes.DWORD),
+                ("MinimumWorkingSetSize", ctypes.c_size_t),
+                ("MaximumWorkingSetSize", ctypes.c_size_t),
+                ("ActiveProcessLimit", wintypes.DWORD),
+                ("Affinity", ctypes.c_size_t),
+                ("PriorityClass", wintypes.DWORD),
+                ("SchedulingClass", wintypes.DWORD),
+            ]
+
+        class _IoCounters(ctypes.Structure):
+            _fields_ = [
+                ("ReadOperationCount", ctypes.c_ulonglong),
+                ("WriteOperationCount", ctypes.c_ulonglong),
+                ("OtherOperationCount", ctypes.c_ulonglong),
+                ("ReadTransferCount", ctypes.c_ulonglong),
+                ("WriteTransferCount", ctypes.c_ulonglong),
+                ("OtherTransferCount", ctypes.c_ulonglong),
+            ]
+
+        class _ExtendedLimit(ctypes.Structure):
+            _fields_ = [
+                ("BasicLimitInformation", _BasicLimit),
+                ("IoInfo", _IoCounters),
+                ("ProcessMemoryLimit", ctypes.c_size_t),
+                ("JobMemoryLimit", ctypes.c_size_t),
+                ("PeakProcessMemoryUsed", ctypes.c_size_t),
+                ("PeakJobMemoryUsed", ctypes.c_size_t),
+            ]
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+        kernel32.CreateJobObjectW.restype = wintypes.HANDLE
+        kernel32.SetInformationJobObject.argtypes = [
+            wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+        kernel32.SetInformationJobObject.restype = wintypes.BOOL
+        kernel32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+        kernel32.AssignProcessToJobObject.restype = wintypes.BOOL
+        kernel32.GetCurrentProcess.argtypes = []
+        kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        kernel32.CloseHandle.restype = wintypes.BOOL
+
+        job = kernel32.CreateJobObjectW(None, None)
+        if not job:
+            raise OSError(ctypes.get_last_error(), "CreateJobObjectW 失败")
+        info = _ExtendedLimit()
+        info.BasicLimitInformation.LimitFlags = _JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        if not kernel32.SetInformationJobObject(
+                job, 9, ctypes.byref(info), ctypes.sizeof(info)):
+            err = ctypes.get_last_error()
+            kernel32.CloseHandle(job)
+            raise OSError(err, "SetInformationJobObject 失败")
+        if not kernel32.AssignProcessToJobObject(job, kernel32.GetCurrentProcess()):
+            err = ctypes.get_last_error()
+            kernel32.CloseHandle(job)
+            raise OSError(err, "AssignProcessToJobObject 失败")
+        _child_job_handle = job
+        return True
+    except Exception as exc:  # noqa: BLE001 - Job 安装失败不能阻断桌面启动
+        log.warning("[desktop] 安装子进程 Job 失败（退出时可能残留子进程）：%s", exc)
+        return False
 
 
 def calibre_tool(layout: Layout, name: str) -> str:

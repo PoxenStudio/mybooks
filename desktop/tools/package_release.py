@@ -102,6 +102,9 @@ def build_macos(stage: str, version: str, out: str, work: str) -> str:
     shutil.copy2(os.path.join(stage, "MyBooks"), os.path.join(macos, "MyBooks"))
     for name in ("backend", "calibre", "ffmpeg", "licenses"):
         _copytree(os.path.join(stage, name), os.path.join(resources, name))
+    tool_python = os.path.join(stage, "tool-python")
+    if os.path.isdir(tool_python):
+        _copytree(tool_python, os.path.join(resources, "tool-python"))
     with open(os.path.join(contents, "Info.plist"), "w", encoding="utf-8",
               newline="\n") as fh:
         fh.write(INFO_PLIST % (APP_BUNDLE_ID, version, version))
@@ -191,6 +194,9 @@ def build_linux(stage: str, version: str, out: str, work: str) -> list:
                  os.path.join(libdir, "mybooks-desktop"))
     for name in ("backend", "calibre", "ffmpeg", "licenses"):
         _copytree(os.path.join(stage, name), os.path.join(libdir, name))
+    tool_python = os.path.join(stage, "tool-python")
+    if os.path.isdir(tool_python):
+        _copytree(tool_python, os.path.join(libdir, "tool-python"))
     os.symlink("../lib/mybooks-desktop/mybooks-desktop",
                os.path.join(bindir, "mybooks-desktop"))
     _png(os.path.join(icon_dir, "mybooks.png"), 256)
