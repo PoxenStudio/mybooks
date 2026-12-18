@@ -43,7 +43,11 @@ class SocialAssembler:
                     if source not in avatar_by_source:
                         result = avatar_processor.process(raw, profile.id)
                         if result:
-                            name = avatar_processor.avatar_name(result.data, result.ext)
+                            name = avatar_processor.avatar_name(
+                                result.data,
+                                result.ext,
+                                options.avatar_names.get(source, ""),
+                            )
                             avatar_by_source[source] = name
                             self.avatars[name] = (name, result.data, result.media_type)
                     profile.avatar = avatar_by_source.get(source, "")

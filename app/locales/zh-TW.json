@@ -718,6 +718,7 @@
     "epubStage_pack": "正在打包 EPUB…",
     "epubStage_apply": "正在覆蓋原書…",
     "epubStage_done": "寫回完成",
+    "epubRevisionFailed": "修訂任務失敗",
     "syncBookInfo": "從網際網路同步書籍資訊",
     "noMatchingInfo": "無相符的書籍資訊",
     "selectMatchingRecord": "請選擇最相符的記錄複製為本書的描述資訊",

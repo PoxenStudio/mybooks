@@ -87,6 +87,9 @@ class AvatarProcessor:
         return output.getvalue()
 
     @staticmethod
-    def avatar_name(data: bytes, ext: str) -> str:
+    def avatar_name(data: bytes, ext: str, stem: str = "") -> str:
+        safe = "".join(ch for ch in str(stem or "") if ch.isalnum() or ch in "-_")[:64]
+        if safe:
+            return f"mybooks/avatars/{safe}.{ext}"
         digest = hashlib.sha256(data).hexdigest()[:16]
         return f"mybooks/avatars/{digest}.{ext}"

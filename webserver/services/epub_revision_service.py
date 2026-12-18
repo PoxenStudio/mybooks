@@ -113,11 +113,24 @@ class RevisionStore:
                 if state:
                     yield book_id, state
 
+    def _backup_order_key(self, book_id: int, path: Path) -> tuple[str, float, str]:
+        state = self.read_log(book_id, path.stem) or {}
+        started = str(state.get("startedAt") or "")
+        try:
+            mtime = path.stat().st_mtime
+        except OSError:
+            mtime = 0.0
+        return started, mtime, path.name
+
     def prune_backups(self, book_id: int) -> None:
         directory = self.backup_dir(book_id)
         if not directory.is_dir():
             return
-        backups = sorted((path for path in directory.glob("*.epub")), key=lambda item: item.name, reverse=True)
+        backups = sorted(
+            directory.glob("*.epub"),
+            key=lambda item: self._backup_order_key(book_id, item),
+            reverse=True,
+        )
         for path in backups[self.keep:]:
             try:
                 path.unlink()

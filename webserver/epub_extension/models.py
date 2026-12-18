@@ -218,6 +218,7 @@ class BuildOptions:
     bottle_dedupe: str = "author"
     unlocated_max_ratio: float = 0.2
     avatars: dict[str, bytes] = field(default_factory=dict)
+    avatar_names: dict[str, str] = field(default_factory=dict)
     keep_avatar_refs: set[str] = field(default_factory=set)
     operator_id: int = 0
     progress_callback: Callable[[str, int, dict[str, Any]], None] | None = None

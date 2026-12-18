@@ -43,7 +43,7 @@
             </div>
             <div class="bottle-identity">
                 <v-avatar size="36" class="bottle-avatar">
-                    <img v-if="avatarUrl" :src="avatarUrl" alt="" />
+                    <img v-if="showAvatar" :src="avatarSrc" alt="" @error="avatarFailed = true" />
                     <span v-else class="bottle-avatar__initial">{{ (nickname || "?").slice(0, 1) }}</span>
                 </v-avatar>
                 <v-switch
@@ -79,10 +79,20 @@ export default {
             consent: false,
             nickname: "",
             avatarUrl: "",
+            avatarFailed: false,
             useAvatar: true,
         };
     },
     computed: {
+        avatarSrc() {
+            const url = this.avatarUrl;
+            if (!url) return "";
+            if (/^(https?:)?\/\//.test(url) || url.startsWith("/") || url.startsWith("data:")) return url;
+            return `/avatar/${url}`;
+        },
+        showAvatar() {
+            return !!this.avatarSrc && !this.avatarFailed;
+        },
         canSubmit() {
             if (!this.message.trim()) return false;
             return !this.consent || !!this.address.trim();
@@ -96,6 +106,7 @@ export default {
             this.consent = false;
             this.nickname = options_.nickname || "";
             this.avatarUrl = options_.avatar || "";
+            this.avatarFailed = false;
             this.useAvatar = !!this.avatarUrl;
             this.visible = true;
         },
@@ -159,7 +170,7 @@ export default {
 
 .bottle-avatar {
     border: 1px solid var(--ds-hairline);
-    background: var(--ds-surface-strong);
+    background: var(--primary-color, #1976d2);
 }
 
 .bottle-avatar img {
@@ -171,7 +182,7 @@ export default {
 .bottle-avatar__initial {
     font-size: 14px;
     font-weight: 600;
-    color: var(--ds-secondary);
+    color: #fff;
 }
 
 .bottle-identity .bottle-identity__switch {

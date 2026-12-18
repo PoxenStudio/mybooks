@@ -1300,6 +1300,7 @@
     "epubStage_pack": "Packing EPUB…",
     "epubStage_apply": "Replacing the book…",
     "epubStage_done": "Write-back finished",
+    "epubRevisionFailed": "Revision task failed",
     "syncBookInfo": "Sync meta from the internet",
     "noMatchingInfo": "No matching book information",
     "selectMatchingRecord": "Please select the most matching record to copy as the book's description",

@@ -378,6 +378,8 @@ class EpubInplaceService(EpubRevisionService):
             avatars=avatars,
             keep_avatar_refs=set(),
         )
+        if avatar_bytes:
+            options.avatar_names = {avatar_bytes[0]: avatar_bytes[0]}
         options.include_annotations = False
         options.include_reviews = False
         options.include_bottles = True
@@ -416,11 +418,19 @@ class EpubInplaceService(EpubRevisionService):
             processor = AvatarProcessor(IssueCollector())
             processed = processor.process(avatar_data, avatar_entry)
             if processed:
-                avatar_name = processor.avatar_name(processed.data, processed.ext)
+                avatar_name = processor.avatar_name(processed.data, processed.ext, avatar_entry)
                 additions[avatar_name] = processed.data
                 for profile in profiles:
-                    if profile.get("id") in new_profile_ids:
+                    if profile.get("id") in new_profile_ids and profile.get("avatar") == avatar_entry:
                         profile["avatar"] = avatar_name
+            for profile in profiles:
+                if profile.get("id") in new_profile_ids and profile.get("avatar") == avatar_entry:
+                    profile.pop("avatar", None)
+        valid_avatars = set((existing.get("avatars") or {}).keys()) | set(additions)
+        for profile in profiles:
+            avatar = profile.get("avatar")
+            if avatar and avatar not in valid_avatars:
+                profile.pop("avatar", None)
         options = self._build_options(
             book_id,
             revision_id,
@@ -711,7 +721,7 @@ class EpubInplaceService(EpubRevisionService):
         if isinstance(avatar, str) and avatar and not avatar.startswith(("http://", "https://", "data:")):
             data = self._read_static_avatar(avatar)
             if data:
-                avatar_ref = avatar_basename(avatar)
+                avatar_ref = writer_key or avatar_basename(avatar)
                 avatar_bytes = data
         for raw in raw_items:
             message = clean_text(raw.get("message"), 500).strip()
@@ -914,7 +924,7 @@ class EpubInplaceService(EpubRevisionService):
     def _merge_bottle_profiles(self, social: dict, profiles: list[dict]) -> list[dict]:
         merged = {str(item.get("id")): dict(item) for item in self._dict_list(social.get("profiles")) if item.get("id")}
         for profile in profiles:
-            merged.setdefault(profile["id"], dict(profile))
+            merged[profile["id"]] = dict(profile)
         return list(merged.values())
 
     def _merge_bottles(self, social: dict, entries: list[dict]) -> list[dict]:
@@ -1082,9 +1092,19 @@ class EpubInplaceService(EpubRevisionService):
         if not base.is_dir():
             return b""
         candidate = (base / "avatar" / avatar_basename(name)).resolve()
-        if base.resolve() not in candidate.parents:
+        base_resolved = base.resolve()
+        if base_resolved not in candidate.parents:
             return b""
         try:
+            if candidate.suffix.lower() == ".svg":
+                fallback = candidate.with_suffix(".png")
+                if fallback.is_file() and base_resolved in fallback.resolve().parents:
+                    logger.info(
+                        "[EPUB_INPLACE] avatar svg fallback name=%s fallback=%s",
+                        candidate.name,
+                        fallback.name,
+                    )
+                    return fallback.read_bytes()
             return candidate.read_bytes()
         except OSError:
             return b""

@@ -719,6 +719,7 @@
     "epubStage_pack": "正在打包 EPUB…",
     "epubStage_apply": "正在覆盖原书…",
     "epubStage_done": "写回完成",
+    "epubRevisionFailed": "修订任务失败",
     "syncBookInfo": "从互联网同步书籍信息",
     "noMatchingInfo": "无匹配的书籍信息",
     "selectMatchingRecord": "请选择最匹配的记录复制为本书的描述信息",

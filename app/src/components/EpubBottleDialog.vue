@@ -31,41 +31,43 @@
                 <v-progress-linear :value="progress" color="primary" height="6" rounded class="mb-3"></v-progress-linear>
             </template>
 
-            <div v-if="pending.length === 0 && items.length === 0" class="bottle-empty">
-                <v-icon size="32" class="bottle-empty__icon">mdi-bottle-tonic-outline</v-icon>
-                <span class="bottle-empty__text">{{ $t("book.epubBottleEmpty") }}</span>
-            </div>
+            <div class="bottle-list">
+                <div v-if="pending.length === 0 && items.length === 0" class="bottle-empty">
+                    <v-icon size="32" class="bottle-empty__icon">mdi-bottle-tonic-outline</v-icon>
+                    <span class="bottle-empty__text">{{ $t("book.epubBottleEmpty") }}</span>
+                </div>
 
-            <div v-for="entry in pending" :key="entry.key" class="bottle-row pending">
-                <v-avatar size="32" class="bottle-avatar">
-                    <span class="bottle-avatar__initial">{{ initial(entry.nickname) }}</span>
-                </v-avatar>
-                <div class="flex-grow-1 bottle-row__content">
-                    <div class="d-flex align-center">
-                        <span class="bottle-row__name">{{ entry.nickname }}</span>
-                        <v-chip small class="bottle-row__chip ml-2" color="primary" text-color="white">{{ $t("book.epubBottlePending") }}</v-chip>
-                    </div>
-                    <div class="bottle-row__text">
-                        <span v-if="entry.address" class="bottle-row__address">{{ entry.address }}</span>
-                        <span v-if="entry.address" class="bottle-row__sep">·</span>
-                        <span class="bottle-row__message">{{ entry.message }}</span>
+                <div v-for="entry in pending" :key="entry.key" class="bottle-row pending">
+                    <v-avatar size="32" class="bottle-avatar">
+                        <span class="bottle-avatar__initial">{{ initial(entry.nickname) }}</span>
+                    </v-avatar>
+                    <div class="flex-grow-1 bottle-row__content">
+                        <div class="d-flex align-center">
+                            <span class="bottle-row__name">{{ entry.nickname }}</span>
+                            <v-chip small class="bottle-row__chip ml-2" color="primary" text-color="white">{{ $t("book.epubBottlePending") }}</v-chip>
+                        </div>
+                        <div class="bottle-row__text">
+                            <span v-if="entry.address" class="bottle-row__address">{{ entry.address }}</span>
+                            <span v-if="entry.address" class="bottle-row__sep">·</span>
+                            <span class="bottle-row__message">{{ entry.message }}</span>
+                        </div>
                     </div>
                 </div>
-            </div>
 
-            <div v-for="item in items" :key="item.id" class="bottle-row">
-                <v-avatar size="32" class="bottle-avatar">
-                    <span class="bottle-avatar__initial">{{ initial(item.nickname) }}</span>
-                </v-avatar>
-                <div class="flex-grow-1 bottle-row__content">
-                    <div class="bottle-row__name">{{ item.nickname }}</div>
-                    <div class="bottle-row__text">
-                        <span v-if="item.address" class="bottle-row__address">{{ item.address }}</span>
-                        <span v-if="item.address" class="bottle-row__sep">·</span>
-                        <span class="bottle-row__message">{{ item.message }}</span>
+                <div v-for="item in items" :key="item.id" class="bottle-row">
+                    <v-avatar size="32" class="bottle-avatar">
+                        <span class="bottle-avatar__initial">{{ initial(item.nickname) }}</span>
+                    </v-avatar>
+                    <div class="flex-grow-1 bottle-row__content">
+                        <div class="bottle-row__name">{{ item.nickname }}</div>
+                        <div class="bottle-row__text">
+                            <span v-if="item.address" class="bottle-row__address">{{ item.address }}</span>
+                            <span v-if="item.address" class="bottle-row__sep">·</span>
+                            <span class="bottle-row__message">{{ item.message }}</span>
+                        </div>
                     </div>
+                    <span class="bottle-row__time">{{ shortTime(item.createdAt) }}</span>
                 </div>
-                <span class="bottle-row__time">{{ shortTime(item.createdAt) }}</span>
             </div>
         </template>
 
@@ -132,7 +134,7 @@ export default {
         },
         onAdd(entry) {
             this.seq += 1;
-            this.pending.unshift({ ...entry, key: `pending-${this.seq}` });
+            this.pending = [{ ...entry, key: `pending-${this.seq}` }];
         },
         onConfirm() {
             if (!this.canSubmit) return;
@@ -175,7 +177,7 @@ export default {
                             this.timer = setTimeout(check, 1200);
                             return;
                         }
-                        if (log.status === "succeeded") {
+                        if (log.status === "succeeded" || log.status === "backup_expired") {
                             this.$alert(
                                 "success",
                                 this.$t("book.epubBottleDone", { count: log.stats?.bottles ?? 0 })
@@ -185,7 +187,7 @@ export default {
                             return;
                         }
                         this.running = false;
-                        this.$alert("error", log.error?.message || "");
+                        this.$alert("error", log.error?.message || this.$t("book.epubRevisionFailed"));
                     })
                     .catch(() => {
                         this.timer = setTimeout(check, 2000);
@@ -231,6 +233,22 @@ export default {
 .bottle-empty__text {
     font-size: 13px;
     line-height: 1.4;
+}
+
+.bottle-list {
+    max-height: 360px;
+    padding-right: 4px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.bottle-list::-webkit-scrollbar {
+    width: 6px;
+}
+
+.bottle-list::-webkit-scrollbar-thumb {
+    border-radius: 3px;
+    background: var(--ds-hairline);
 }
 
 .bottle-row {

@@ -14,10 +14,11 @@ from webserver.epub_extension.builder import EpubExtensionBuilder
 from webserver.epub_extension.errors import ExtensionError
 from webserver.epub_extension.models import BuildOptions, ExtensionBuildInput
 from webserver.models import Base, Item, Reader, ReadingRecord
+from webserver.services import epub_inplace_service
 from webserver.services.epub_inplace_service import EpubInplaceService, bottle_writer_key
 from webserver.services.epub_revision_service import STATUS_SUCCEEDED, RevisionStore
 
-from .test_epub_extension_builder import base_payload, make_epub
+from .test_epub_extension_builder import avatar_bytes, base_payload, make_epub
 from .test_epub_revision_service import FakeCalibre
 
 pytestmark = pytest.mark.filterwarnings("ignore::sqlalchemy.exc.SAWarning")
@@ -207,6 +208,94 @@ def test_bottle_write_keeps_existing_annotations(db, tmp_path):
     assert [item["noteId"] for item in rewritten["annotations"]] == ["note-1"]
     assert len(rewritten["bottles"]) == 1
     assert rewritten["bottles"][0]["message"] == "替换后的留言"
+
+
+def test_bottle_write_embeds_avatar_named_by_writer_key(db, tmp_path, monkeypatch):
+    static = tmp_path / "static"
+    avatar_dir = static / "avatar"
+    avatar_dir.mkdir(parents=True)
+    (avatar_dir / "user.png").write_bytes(avatar_bytes())
+    (avatar_dir / "reader.png").write_bytes(avatar_bytes(color=(20, 60, 180)))
+    (avatar_dir / "reader.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'></svg>", encoding="utf-8")
+    monkeypatch.setitem(epub_inplace_service.CONF, "static_path", str(static))
+    source = tmp_path / "book.epub"
+    make_epub(source)
+    service = make_service(tmp_path, db, source)
+    first = service.submit_bottle_write(
+        BOOK_ID,
+        {"add": [entry()], "avatar": "user.png"},
+        operator_id=1,
+        source_path=source,
+    )
+    assert wait(service, first["revisionId"])["status"] == STATUS_SUCCEEDED
+    writer_key = bottle_writer_key(BOOK_ID, db.query(Reader).filter(Reader.id == 1).one().guid)
+    avatar_path = f"mybooks/avatars/{writer_key}.png"
+    with zipfile.ZipFile(source) as zf:
+        names = set(zf.namelist())
+        assert avatar_path in names
+        social = json.loads(zf.read("mybooks/social.json"))
+        assert social["profiles"][0]["avatar"] == avatar_path
+        first_avatar = zf.read(avatar_path)
+
+    second = service.submit_bottle_write(
+        BOOK_ID,
+        {"add": [entry("替换头像")], "avatar": "reader.svg"},
+        operator_id=1,
+        source_path=source,
+    )
+    assert wait(service, second["revisionId"])["status"] == STATUS_SUCCEEDED
+    with zipfile.ZipFile(source) as zf:
+        assert avatar_path in zf.namelist()
+        assert zf.read(avatar_path) != first_avatar
+        social = json.loads(zf.read("mybooks/social.json"))
+        assert social["profiles"][0]["avatar"] == avatar_path
+        assert len(social["bottles"]) == 1
+
+
+def test_bottle_write_drops_unusable_avatar_reference(db, tmp_path, monkeypatch):
+    static = tmp_path / "static"
+    avatar_dir = static / "avatar"
+    avatar_dir.mkdir(parents=True)
+    (avatar_dir / "broken.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'></svg>", encoding="utf-8")
+    monkeypatch.setitem(epub_inplace_service.CONF, "static_path", str(static))
+    source = tmp_path / "book.epub"
+    make_epub(source)
+    service = make_service(tmp_path, db, source)
+    first = service.submit_bottle_write(BOOK_ID, {"add": [entry()]}, operator_id=1, source_path=source)
+    assert wait(service, first["revisionId"])["status"] == STATUS_SUCCEEDED
+    second = service.submit_bottle_write(
+        BOOK_ID,
+        {"add": [entry("换头像失败")], "avatar": "broken.svg"},
+        operator_id=1,
+        source_path=source,
+    )
+    assert wait(service, second["revisionId"])["status"] == STATUS_SUCCEEDED
+    social = social_of(source)
+    assert "avatar" not in social["profiles"][0]
+    assert not any(name.startswith("mybooks/avatars/") for name in zipfile.ZipFile(source).namelist())
+
+
+def test_prune_backups_keeps_latest_by_started_at(tmp_path):
+    store = RevisionStore(tmp_path / "logs", tmp_path / "backups", keep=2)
+    entries = [
+        ("20261218-9999-aaaa", "2026-12-18T01:00:00+00:00"),
+        ("20261218-1111-bbbb", "2026-12-18T02:00:00+00:00"),
+        ("20261218-0001-cccc", "2026-12-18T03:00:00+00:00"),
+    ]
+    for revision_id, started_at in entries:
+        backup = store.backup_path(1, revision_id)
+        backup.parent.mkdir(parents=True, exist_ok=True)
+        backup.write_bytes(b"epub")
+        store.write_log(
+            1,
+            revision_id,
+            {"revisionId": revision_id, "startedAt": started_at, "status": "succeeded"},
+        )
+    store.prune_backups(1)
+    remaining = {path.stem for path in store.backup_dir(1).glob("*.epub")}
+    assert remaining == {"20261218-1111-bbbb", "20261218-0001-cccc"}
+    assert store.read_log(1, "20261218-9999-aaaa")["status"] == "backup_expired"
+    assert store.read_log(1, "20261218-0001-cccc")["status"] == "succeeded"
 
 
 def test_bottle_write_backfills_missing_reader_guid(db, tmp_path):
