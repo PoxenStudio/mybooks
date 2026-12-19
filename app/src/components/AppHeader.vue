@@ -410,13 +410,26 @@
             dismiss-icon
         >
             <div class="text-center pt-2 pb-2">
-                <v-img
-                    src="/logo/link_gongzhonghao.jpg"
-                    max-width="200"
-                    class="mx-auto rounded elevation-2 mb-5"
-                    contain
-                ></v-img>
-                <p class="body-1 font-weight-medium mb-1">{{ $t('appHeader.feedbackScanQrCode') }}</p>
+                <v-row dense>
+                    <v-col cols="6">
+                        <v-img
+                            src="/logo/link_qq_group.jpg"
+                            max-width="160"
+                            class="mx-auto rounded elevation-2 mb-3"
+                            contain
+                        ></v-img>
+                        <p class="body-1 font-weight-medium mb-1">{{ $t('appHeader.feedbackScanQrCodeQQ') }}</p>
+                    </v-col>
+                    <v-col cols="6">
+                        <v-img
+                            src="/logo/link_gongzhonghao.jpg"
+                            max-width="160"
+                            class="mx-auto rounded elevation-2 mb-3"
+                            contain
+                        ></v-img>
+                        <p class="body-1 font-weight-medium mb-1">{{ $t('appHeader.feedbackScanQrCode') }}</p>
+                    </v-col>
+                </v-row>
                 <p class="body-2 grey--text mt-3 mb-0">{{ $t('appHeader.feedbackOrGithub') }}</p>
             </div>
             <template v-slot:actions>
