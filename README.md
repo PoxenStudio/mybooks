@@ -163,8 +163,12 @@ AI 工具里的书库操作见 [MyBooks Skill](https://clawhub.ai/poxenstudio/my
 
 ## 联系
 
+QQ 群: 660105725
+![QQ 群](document/qq_group.png)
+
 公众号:
+![MyBooks](document/gongzhonghao_mybooks.jpg)
 
-![Talebook](document/gongzhonghao_talebook.jpg)
+邮箱: 📧 [poxenstudio@gmail.com](mailto:poxenstudio@gmail.com)
 
-📧 [poxenstudio@gmail.com](mailto:poxenstudio@gmail.com)
+项目首页：[https://mybooks.top](https://mybooks.top)
