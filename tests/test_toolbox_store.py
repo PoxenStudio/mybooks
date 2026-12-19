@@ -2,9 +2,8 @@
 """ToolboxStoreClient 单元测试（M5 milestone）。
 
 覆盖 document/Toolbox_Dynamic_Design.md 3.4 / 3.4.1 节：
-- `ENABLE_TOOLBOX_STORE=False` 时 get_index() 不发起任何网络请求，直接返回空结果；
-  download() 直接拒绝。
-- 开启后走真实请求路径（用 mock 替身，不打真实网络，请求的是 mybooks.top/toolbox/ 静态文件服务
+- 工具商店始终开启，旧配置里残留的 `ENABLE_TOOLBOX_STORE=False` 会被忽略。
+- 走真实请求路径（用 mock 替身，不打真实网络，请求的是 mybooks.top/toolbox/ 静态文件服务
   的 fulllist.json），并且 sha256 校验失败时拒绝安装。
 """
 import hashlib
@@ -18,43 +17,8 @@ from webserver.services.toolbox_store import ToolboxStoreClient, ToolboxStoreErr
 CONF = get_settings()
 
 
-class TestStoreDisabled(unittest.TestCase):
-    """ENABLE_TOOLBOX_STORE=False：不发网络请求，直接返回空结果。"""
-
-    def setUp(self):
-        self._old = CONF.get("ENABLE_TOOLBOX_STORE")
-        self._had = "ENABLE_TOOLBOX_STORE" in CONF
-        CONF["ENABLE_TOOLBOX_STORE"] = False
-
-    def tearDown(self):
-        if self._had:
-            CONF["ENABLE_TOOLBOX_STORE"] = self._old
-        else:
-            CONF.pop("ENABLE_TOOLBOX_STORE", None)
-
-    @patch("requests.get")
-    def test_get_index_returns_empty_without_request(self, mock_get):
-        self.assertEqual(ToolboxStoreClient().get_index(), [])
-        mock_get.assert_not_called()
-
-    def test_download_raises_without_request(self):
-        with self.assertRaises(ToolboxStoreError):
-            ToolboxStoreClient().download("https://mybooks.top/toolbox/files/favorite/demo.zip", "deadbeef")
-
-
 class TestStoreEnabled(unittest.TestCase):
-    """ENABLE_TOOLBOX_STORE=True：走真实请求路径（mock 掉 requests）。"""
-
-    def setUp(self):
-        self._old = CONF.get("ENABLE_TOOLBOX_STORE")
-        self._had = "ENABLE_TOOLBOX_STORE" in CONF
-        CONF["ENABLE_TOOLBOX_STORE"] = True
-
-    def tearDown(self):
-        if self._had:
-            CONF["ENABLE_TOOLBOX_STORE"] = self._old
-        else:
-            CONF.pop("ENABLE_TOOLBOX_STORE", None)
+    """商店始终开启：走真实请求路径（mock 掉 requests）。"""
 
     VALID_ENTRY = {
         "tool_id": "demo_tool",
@@ -142,16 +106,9 @@ class TestIndexCache(unittest.TestCase):
     """get_cached_index() / find_in_index() 的 TTL 缓存。"""
 
     def setUp(self):
-        self._old = CONF.get("ENABLE_TOOLBOX_STORE")
-        self._had = "ENABLE_TOOLBOX_STORE" in CONF
-        CONF["ENABLE_TOOLBOX_STORE"] = True
         toolbox_store._index_cache = {"tools": [], "ts": 0.0}
 
     def tearDown(self):
-        if self._had:
-            CONF["ENABLE_TOOLBOX_STORE"] = self._old
-        else:
-            CONF.pop("ENABLE_TOOLBOX_STORE", None)
         toolbox_store._index_cache = {"tools": [], "ts": 0.0}
 
     @patch.object(ToolboxStoreClient, "get_index")
@@ -183,16 +140,25 @@ class TestIndexCache(unittest.TestCase):
         self.assertEqual(toolbox_store.find_in_index("missing"), {})
 
 
-class TestStoreDefaultEnabled(unittest.TestCase):
-    def test_missing_setting_defaults_enabled(self):
-        old = CONF.pop("ENABLE_TOOLBOX_STORE", None)
+class TestStoreAlwaysEnabled(unittest.TestCase):
+    """商店始终开启：旧配置里残留的 ENABLE_TOOLBOX_STORE=False 不再生效。"""
+
+    @patch("requests.get")
+    def test_legacy_disabled_config_is_ignored(self, mock_get):
+        mock_resp = MagicMock()
+        mock_resp.json.return_value = {"tools": [TestStoreEnabled.VALID_ENTRY]}
+        mock_get.return_value = mock_resp
+        old = CONF.get("ENABLE_TOOLBOX_STORE")
+        had = "ENABLE_TOOLBOX_STORE" in CONF
+        CONF["ENABLE_TOOLBOX_STORE"] = False
         try:
-            self.assertTrue(ToolboxStoreClient.enabled())
+            self.assertEqual(ToolboxStoreClient().get_index(), [TestStoreEnabled.VALID_ENTRY])
+            mock_get.assert_called_once()
         finally:
-            if old is None:
-                CONF.pop("ENABLE_TOOLBOX_STORE", None)
-            else:
+            if had:
                 CONF["ENABLE_TOOLBOX_STORE"] = old
+            else:
+                CONF.pop("ENABLE_TOOLBOX_STORE", None)
 
 
 if __name__ == "__main__":

@@ -1132,7 +1132,6 @@
     "enable_koreader_service": "Enable KOReader sync (library browsing, downloads, progress and annotation sync)",
     "enable_podcast_service": "Enable Podcast catalog service (allows readers to access the library via the Podcast protocol)",
     "enable_toolbox_dev_mode": "Enable Toolbox developer mode (lets admins upload a zip to install/update a tool from the Toolbox admin page)",
-    "enable_toolbox_store": "Enable Toolbox store (fetch installable tools/updates from mybooks.top)",
     "allow_user_disable_statistic": "Allow users to opt out of reading/download statistics (when off, all users are tracked by default)",
     "enable_homepage_reading_stats": "Show reading stats banner on the homepage (enabled by default)",
     "enable_homepage_reading_books": "Show currently-reading books on the homepage (enabled by default)",

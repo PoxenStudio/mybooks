@@ -7,8 +7,8 @@
 接口 —— 商店索引就是一份托管的 `fulllist.json`（`{"tools": [...]}`），"检查更新"直接在这份
 索引里按 `tool_id` 比对 `latest_revision`，不需要单独的查询接口；下载就是普通的静态文件 GET。
 
-本客户端仍受 `ENABLE_TOOLBOX_STORE` 开关控制（3.4.1 节）：默认开启，开关为 `False` 时
-`get_index()` 不发起任何网络请求，直接返回空结果；`download()` 直接拒绝。
+工具商店对所有部署始终开启，不再提供设置开关；旧配置里残留的
+`ENABLE_TOOLBOX_STORE=False` 会被忽略。
 """
 import hashlib
 import logging
@@ -19,11 +19,8 @@ from urllib.parse import urlparse
 
 import requests
 
-from webserver import loader
 from webserver.i18n import _
 from webserver.version import VERSION
-
-CONF = loader.get_settings()
 
 # 索引缓存 TTL（秒）：管理员打开 /admin/toolbox 时不必每次都请求外网，见 3.4 节。
 INDEX_CACHE_TTL = 60 * 60
@@ -56,19 +53,12 @@ class ToolboxStoreClient:
     def __init__(self):
         self.headers = {"MyBooks-Client": f"MyBooks/{VERSION}"}
 
-    @staticmethod
-    def enabled() -> bool:
-        return bool(CONF.get("ENABLE_TOOLBOX_STORE", True))
-
     def get_index(self) -> list:
         """返回商店当前可安装的全部工具列表（`fulllist.json` 的 `tools` 数组）。
 
-        `ENABLE_TOOLBOX_STORE=False` 时直接返回空列表，不发起任何网络请求。条目的
-        `icon_url`/`download_url` 必须落在 `mybooks.top` 域名下，否则整条丢弃并记日志
+        条目的 `icon_url`/`download_url` 必须落在 `mybooks.top` 域名下，否则整条丢弃并记日志
         （见模块顶部 `_is_allowed_url` 的说明）。
         """
-        if not self.enabled():
-            return []
         try:
             resp = requests.get(self.INDEX_URL, headers=self.headers, timeout=30, verify=True)
             resp.raise_for_status()
@@ -96,11 +86,8 @@ class ToolboxStoreClient:
         sha256（**必须**校验，3.4 节），返回临时文件路径。
 
         调用方负责在用完（无论成功还是失败）后删除返回的临时文件。
-        :raises ToolboxStoreError: 商店未开启 / 下载地址不在白名单域名下 / 下载失败 /
-            sha256 校验不通过。
+        :raises ToolboxStoreError: 下载地址不在白名单域名下 / 下载失败 / sha256 校验不通过。
         """
-        if not self.enabled():
-            raise ToolboxStoreError(_("工具商店未开启"))
         if not expected_sha256:
             raise ToolboxStoreError(_("商店索引缺少 sha256 校验码，拒绝安装"))
         if not _is_allowed_url(download_url):
@@ -158,11 +145,7 @@ _index_cache = {"tools": [], "ts": 0.0}
 
 
 def get_cached_index(force: bool = False) -> list:
-    """带 TTL 缓存的商店索引；`ENABLE_TOOLBOX_STORE=False` 时缓存内容恒为空列表。"""
-    if not ToolboxStoreClient.enabled():
-        _index_cache["tools"] = []
-        _index_cache["ts"] = 0.0
-        return []
+    """带 TTL 缓存的商店索引。"""
     now = time.time()
     if force or not _index_cache["tools"] or now - _index_cache["ts"] > INDEX_CACHE_TTL:
         _index_cache["tools"] = ToolboxStoreClient().get_index()

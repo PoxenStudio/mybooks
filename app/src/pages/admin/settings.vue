@@ -1622,9 +1622,9 @@ const SEARCH_ALIASES = {
     字幕: ["ENABLE_AUDIO_SUBTITLE"], srt: ["ENABLE_AUDIO_SUBTITLE"],
     重启: ["autoreload"], 生效: ["autoreload"], 超时: ["convert_timeout"], 时间: ["convert_timeout"], 转换超时: ["convert_timeout"],
     // 系统与性能 · 更新与工具箱
-    更新: ["AUTO_CHECKING_NEW_VERSION", "ENABLE_TOOLBOX_STORE"], 版本: ["AUTO_CHECKING_NEW_VERSION"], 升级: ["AUTO_CHECKING_NEW_VERSION"], 检查: ["AUTO_CHECKING_NEW_VERSION"], 检查更新: ["AUTO_CHECKING_NEW_VERSION"],
-    工具箱: ["ENABLE_TOOLBOX_DEV_MODE", "ENABLE_TOOLBOX_STORE"], 开发者: ["ENABLE_TOOLBOX_DEV_MODE"], 商店: ["ENABLE_TOOLBOX_STORE"], 插件: ["ENABLE_TOOLBOX_STORE", "ENABLE_TXT_TO_TXTZ_PLUGIN"],
-    插件市场: ["ENABLE_TOOLBOX_STORE"], 上传zip: ["ENABLE_TOOLBOX_DEV_MODE"],
+    更新: ["AUTO_CHECKING_NEW_VERSION"], 版本: ["AUTO_CHECKING_NEW_VERSION"], 升级: ["AUTO_CHECKING_NEW_VERSION"], 检查: ["AUTO_CHECKING_NEW_VERSION"], 检查更新: ["AUTO_CHECKING_NEW_VERSION"],
+    工具箱: ["ENABLE_TOOLBOX_DEV_MODE"], 开发者: ["ENABLE_TOOLBOX_DEV_MODE"], 插件: ["ENABLE_TXT_TO_TXTZ_PLUGIN"],
+    上传zip: ["ENABLE_TOOLBOX_DEV_MODE"],
     // 系统与性能 · 维护与清理
     回收站: ["TRASH"], 清理: ["TRASH", "REMOVE_IMPORTED_FILE"], 磁盘: ["TRASH"], 空间: ["TRASH", "CACHE_MAX_MB"], 删除: ["TRASH", "REMOVE_IMPORTED_FILE", "NEW_USER_PERMISSION_DELETE"], 垃圾桶: ["TRASH"],
   },
@@ -1774,9 +1774,9 @@ const SEARCH_ALIASES = {
     字幕: ["ENABLE_AUDIO_SUBTITLE"], srt: ["ENABLE_AUDIO_SUBTITLE"],
     重新啟動: ["autoreload"], 重啟: ["autoreload"], 生效: ["autoreload"], 逾時: ["convert_timeout"], 超時: ["convert_timeout"], 時間: ["convert_timeout"],
     // 系統與效能 · 更新與工具箱
-    更新: ["AUTO_CHECKING_NEW_VERSION", "ENABLE_TOOLBOX_STORE"], 版本: ["AUTO_CHECKING_NEW_VERSION"], 升級: ["AUTO_CHECKING_NEW_VERSION"], 檢查: ["AUTO_CHECKING_NEW_VERSION"], 檢查更新: ["AUTO_CHECKING_NEW_VERSION"],
-    工具箱: ["ENABLE_TOOLBOX_DEV_MODE", "ENABLE_TOOLBOX_STORE"], 開發者: ["ENABLE_TOOLBOX_DEV_MODE"], 商店: ["ENABLE_TOOLBOX_STORE"], 外掛: ["ENABLE_TOOLBOX_STORE", "ENABLE_TXT_TO_TXTZ_PLUGIN"],
-    外掛商店: ["ENABLE_TOOLBOX_STORE"], 上傳zip: ["ENABLE_TOOLBOX_DEV_MODE"],
+    更新: ["AUTO_CHECKING_NEW_VERSION"], 版本: ["AUTO_CHECKING_NEW_VERSION"], 升級: ["AUTO_CHECKING_NEW_VERSION"], 檢查: ["AUTO_CHECKING_NEW_VERSION"], 檢查更新: ["AUTO_CHECKING_NEW_VERSION"],
+    工具箱: ["ENABLE_TOOLBOX_DEV_MODE"], 開發者: ["ENABLE_TOOLBOX_DEV_MODE"], 外掛: ["ENABLE_TXT_TO_TXTZ_PLUGIN"],
+    上傳zip: ["ENABLE_TOOLBOX_DEV_MODE"],
     // 系統與效能 · 檔案清理
     回收筒: ["TRASH"], 回收桶: ["TRASH"], 垃圾桶: ["TRASH"], 清理: ["TRASH", "REMOVE_IMPORTED_FILE"], 磁碟: ["TRASH"], 硬碟: ["TRASH"], 空間: ["TRASH", "CACHE_MAX_MB"], 刪除: ["TRASH", "REMOVE_IMPORTED_FILE", "NEW_USER_PERMISSION_DELETE"],
   },
@@ -1904,8 +1904,8 @@ const SEARCH_ALIASES = {
     subtitle: ["ENABLE_AUDIO_SUBTITLE"], subtitles: ["ENABLE_AUDIO_SUBTITLE"], srt: ["ENABLE_AUDIO_SUBTITLE"],
     restart: ["autoreload"], reboot: ["autoreload"], reload: ["autoreload"], "take effect": ["autoreload"], timeout: ["convert_timeout"], "conversion timeout": ["convert_timeout"],
     // System & Performance · updates & toolbox
-    update: ["AUTO_CHECKING_NEW_VERSION", "ENABLE_TOOLBOX_STORE"], updates: ["AUTO_CHECKING_NEW_VERSION", "ENABLE_TOOLBOX_STORE", "MAIN_PAGE_RECENT_COUNT"], version: ["AUTO_CHECKING_NEW_VERSION"], upgrade: ["AUTO_CHECKING_NEW_VERSION"], "check update": ["AUTO_CHECKING_NEW_VERSION"],
-    toolbox: ["ENABLE_TOOLBOX_DEV_MODE", "ENABLE_TOOLBOX_STORE"], tools: ["ENABLE_TOOLBOX_DEV_MODE", "ENABLE_TOOLBOX_STORE"], developer: ["ENABLE_TOOLBOX_DEV_MODE"], "dev mode": ["ENABLE_TOOLBOX_DEV_MODE"], store: ["ENABLE_TOOLBOX_STORE"], marketplace: ["ENABLE_TOOLBOX_STORE"], plugin: ["ENABLE_TOOLBOX_STORE", "ENABLE_TXT_TO_TXTZ_PLUGIN"], plugins: ["ENABLE_TOOLBOX_STORE", "ENABLE_TXT_TO_TXTZ_PLUGIN"], extension: ["ENABLE_TOOLBOX_STORE"], zip: ["ENABLE_TOOLBOX_DEV_MODE"],
+    update: ["AUTO_CHECKING_NEW_VERSION"], updates: ["AUTO_CHECKING_NEW_VERSION", "MAIN_PAGE_RECENT_COUNT"], version: ["AUTO_CHECKING_NEW_VERSION"], upgrade: ["AUTO_CHECKING_NEW_VERSION"], "check update": ["AUTO_CHECKING_NEW_VERSION"],
+    toolbox: ["ENABLE_TOOLBOX_DEV_MODE"], tools: ["ENABLE_TOOLBOX_DEV_MODE"], developer: ["ENABLE_TOOLBOX_DEV_MODE"], "dev mode": ["ENABLE_TOOLBOX_DEV_MODE"], plugin: ["ENABLE_TXT_TO_TXTZ_PLUGIN"], plugins: ["ENABLE_TXT_TO_TXTZ_PLUGIN"], zip: ["ENABLE_TOOLBOX_DEV_MODE"],
     // System & Performance · cleanup
     "recycle bin": ["TRASH"], trash: ["TRASH"], "trash bin": ["TRASH"], cleanup: ["TRASH", "REMOVE_IMPORTED_FILE"], "clean up": ["TRASH", "REMOVE_IMPORTED_FILE"], disk: ["TRASH"], space: ["TRASH", "CACHE_MAX_MB"], delete: ["TRASH", "REMOVE_IMPORTED_FILE", "NEW_USER_PERMISSION_DELETE"],
   },
@@ -3107,12 +3107,6 @@ export default {
                 icon: "mdi-toolbox-outline",
                 key: "ENABLE_TOOLBOX_DEV_MODE",
                 label: "settings.enable_toolbox_dev_mode",
-                type: "checkbox",
-              },
-              {
-                icon: "mdi-storefront-outline",
-                key: "ENABLE_TOOLBOX_STORE",
-                label: "settings.enable_toolbox_store",
                 type: "checkbox",
               },
             ],
