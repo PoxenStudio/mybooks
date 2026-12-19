@@ -98,6 +98,10 @@
   content: "\F0BF9";
 }
 
+.mdi-alpha-m-circle-outline::before {
+  content: "\F0C11";
+}
+
 .mdi-animation::before {
   content: "\F05D8";
 }

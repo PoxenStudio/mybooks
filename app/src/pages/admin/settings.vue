@@ -2265,7 +2265,7 @@ export default {
                 type: "select",
                 items: [
                   { text: this.$t("settings.epubjs"), value: "epubjs.html", icon: "mdi-alpha-e-circle-outline" },
-                  { text: this.$t("settings.myreader"), value: "MyReader", icon: "mdi-book-open-variant" }
+                  { text: this.$t("settings.myreader"), value: "MyReader", icon: "mdi-alpha-m-circle-outline" }
                 ],
               },
               {
@@ -2275,7 +2275,7 @@ export default {
                 type: "select",
                 items: [
                   { text: this.$t("settings.pdf_viewer_default"), value: PDF_READER_DEFAULT, icon: "mdi-file-pdf-box" },
-                  { text: this.$t("settings.myreader"), value: "MyReader", icon: "mdi-book-open-variant" }
+                  { text: this.$t("settings.myreader"), value: "MyReader", icon: "mdi-alpha-m-circle-outline" }
                 ],
               },
               { icon: "mdi-sync", key: "ENABLE_DATA_SYNC", label: "settings.enable_data_sync", type: "checkbox" },
