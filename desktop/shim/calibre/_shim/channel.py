@@ -794,6 +794,7 @@ class Channel:
                 "--port", str(self.port),
                 "--listen-on", "127.0.0.1",
                 "--enable-local-write",
+                "--max-request-body-size", "1024",
             ]
             log_path = self._server_log_path()
             self._log_handle = open(log_path, "ab")
