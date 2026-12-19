@@ -6,7 +6,8 @@
               MacOS + Frameworks + Resources，二进制在 Contents/MacOS；
               Linux 取自官方的 txz 包）
   ffmpeg/     ffmpeg + ffprobe（eugeneware/ffmpeg-static 静态构建）
-  licenses/   GPL-3.0 全文 + 第三方来源说明
+  tool-python/ Python 3.13（python-build-standalone install_only_stripped）+ pip
+  licenses/   GPL-3.0 全文 + 第三方来源说明 + Python/pip 许可
 
 用法：
   python desktop/installer/fetch_vendor.py --stage dist/vendor
@@ -14,6 +15,7 @@
 from __future__ import annotations
 
 import argparse
+import glob
 import gzip
 import hashlib
 import os
@@ -29,6 +31,11 @@ import urllib.parse
 import urllib.request
 
 FFMPEG_STATIC_TAG = os.environ.get("FFMPEG_STATIC_TAG", "b6.1.1")
+PYTHON_RELEASE_TAG = "20261215"
+PYTHON_VERSION = "3.13.18"
+PYTHON_RELEASE_BASE = (
+    "https://github.com/astral-sh/python-build-standalone/releases/download/%s"
+    % PYTHON_RELEASE_TAG)
 MIRROR_BASE = os.environ.get(
     "VENDOR_MIRROR_BASE",
     "https://github.com/PoxenStudio/vendor-binaries/releases/download")
@@ -44,9 +51,23 @@ SHA256 = {
     "ffprobe-darwin-x64.gz": "d4da574d6e2e197bd259b47d69cf262df9e312af24ad960444f6d806d3d4c186",
     "ffprobe-linux-arm64.gz": "2ab6aba60ee84412dff9188720703376cb4e7aaf7e0b5e43aa8249f2acae5bf8",
     "ffprobe-linux-x64.gz": "25d9b6ccb05e3d9de9e04e31e2506d8dd7f9f0418981965ac6df12e8d3afd067",
+    "cpython-3.13.18+20261215-aarch64-apple-darwin-install_only_stripped.tar.gz":
+        "d48c41b0e03bb060c3a87e18b00e4b1947671fb0286fa6c9066e1637f40c82c8",
+    "cpython-3.13.18+20261215-x86_64-apple-darwin-install_only_stripped.tar.gz":
+        "f42a1c210e73a27dcbecb5bafc0ef6733b5d9f2606c73fc714ecef3e3428cfc0",
+    "cpython-3.13.18+20261215-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz":
+        "ff74eb4cbfedf13968cb04545b4626bbcd1c05bf976f7dbaa625cb5143ef44b7",
+    "cpython-3.13.18+20261215-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz":
+        "6ba18019c976442543df14609e3c8d32943a85dff417900cea3fc9290a61748d",
 }
 GPL_LOCAL = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                          "licenses", "GPL-3.0.txt")
+# 许可文本固定来源但未纳入二进制 SHA 表，显式白名单放行；其余未 pin 资产一律拒绝。
+UNPINNED_LICENSE_ASSETS = frozenset({
+    "darwin-arm64.LICENSE", "darwin-x64.LICENSE",
+    "linux-arm64.LICENSE", "linux-x64.LICENSE",
+    "gpl-3.0.txt",
+})
 
 
 def log(message: str) -> None:
@@ -57,15 +78,23 @@ RETRY_DELAYS = (5, 15, 30)
 
 
 def _asset_name(url: str) -> str:
-    return os.path.basename(urllib.parse.urlparse(url).path)
+    return urllib.parse.unquote(
+        os.path.basename(urllib.parse.urlparse(url).path))
+
+
+def _require_pinned(asset: str) -> None:
+    if asset not in SHA256:
+        raise SystemExit("缺少固定 SHA-256：%s" % asset)
 
 
 def _verify_sha256(path: str, url: str) -> None:
     name = _asset_name(url)
     expected = SHA256.get(name)
     if not expected:
-        log("no pinned sha256 for %s, skip verify" % name)
-        return
+        if name in UNPINNED_LICENSE_ASSETS:
+            log("license text without pinned sha256: %s" % name)
+            return
+        raise OSError("缺少固定 SHA-256：%s" % name)
     digest = hashlib.sha256()
     with open(path, "rb") as fh:
         for chunk in iter(lambda: fh.read(1024 * 1024), b""):
@@ -139,6 +168,7 @@ def _copy_calibre_tree(src: str, stage: str) -> None:
 
 def fetch_calibre_macos(version: str, stage: str, work: str) -> str:
     asset = "calibre-%s.dmg" % version
+    _require_pinned(asset)
     url = "https://download.calibre-ebook.com/%s/%s" % (version, asset)
     mirror = "%s/calibre-%s/%s" % (MIRROR_BASE, version, asset)
     dmg = os.path.join(work, asset)
@@ -160,6 +190,7 @@ def fetch_calibre_macos(version: str, stage: str, work: str) -> str:
 
 def fetch_calibre_linux(version: str, arch: str, stage: str, work: str) -> str:
     asset = "calibre-%s-%s.txz" % (version, arch)
+    _require_pinned(asset)
     url = "https://download.calibre-ebook.com/%s/%s" % (version, asset)
     mirror = "%s/calibre-%s/%s" % (MIRROR_BASE, version, asset)
     archive = os.path.join(work, asset)
@@ -196,6 +227,7 @@ def fetch_ffmpeg(stage: str, work: str) -> str:
     hashes = []
     for name in ("ffmpeg", "ffprobe"):
         asset = "%s-%s-%s.gz" % (name, os_name, arch)
+        _require_pinned(asset)
         archive = os.path.join(work, asset)
         sha = download(mirror_base + asset, archive, mirrors=(base + asset,))
         target = os.path.join(ffmpeg_dst, name)
@@ -211,8 +243,118 @@ def fetch_ffmpeg(stage: str, work: str) -> str:
     return "\n  ".join(hashes)
 
 
+def python_asset_name(plat: str = None, machine: str = None) -> str:
+    plat = sys.platform if plat is None else plat
+    machine = (platform.machine() if machine is None else machine).lower()
+    if machine in ("arm64", "aarch64"):
+        arch = "arm64"
+    elif machine in ("x86_64", "amd64"):
+        arch = "x64"
+    else:
+        raise SystemExit("不支持的 CPU 架构：%s" % machine)
+    if plat == "darwin":
+        triple = ("aarch64-apple-darwin" if arch == "arm64"
+                  else "x86_64-apple-darwin")
+    elif plat.startswith("linux"):
+        triple = ("aarch64-unknown-linux-gnu" if arch == "arm64"
+                  else "x86_64-unknown-linux-gnu")
+    else:
+        raise SystemExit("不支持的平台：%s" % plat)
+    return "cpython-%s+%s-%s-install_only_stripped.tar.gz" % (
+        PYTHON_VERSION, PYTHON_RELEASE_TAG, triple)
+
+
+def python_asset_url(asset: str) -> str:
+    return "%s/%s" % (
+        PYTHON_RELEASE_BASE, urllib.parse.quote(asset, safe=""))
+
+
+def _python_child_env() -> dict:
+    env = dict(os.environ)
+    for key in list(env):
+        if key.startswith("_PYI_") or key in (
+                "PYTHONHOME", "PYTHONPATH",
+                "LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH",
+                "DYLD_FALLBACK_LIBRARY_PATH", "LD_PRELOAD",
+                "DYLD_INSERT_LIBRARIES"):
+            env.pop(key, None)
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
+    return env
+
+
+def _find_python_license(root: str) -> str:
+    minor = ".".join(PYTHON_VERSION.split(".")[:2])
+    path = os.path.join(root, "lib", "python%s" % minor, "LICENSE.txt")
+    return path if os.path.isfile(path) else ""
+
+
+def fetch_tool_python(stage: str, work: str) -> str:
+    asset = python_asset_name()
+    _require_pinned(asset)
+    url = python_asset_url(asset)
+    archive = os.path.join(work, asset)
+    sha = download(url, archive)
+    extract_dir = os.path.join(work, "tool-python-extract")
+    if os.path.isdir(extract_dir):
+        shutil.rmtree(extract_dir)
+    os.makedirs(extract_dir)
+    with tarfile.open(archive, "r:gz") as tar:
+        tar.extractall(extract_dir)
+    src = os.path.join(extract_dir, "python")
+    if not os.path.isfile(os.path.join(src, "bin", "python3")):
+        raise SystemExit("tool-python 归档布局异常（缺 python/bin/python3）：%s" % asset)
+    dst = os.path.join(stage, "tool-python")
+    if os.path.isdir(dst):
+        shutil.rmtree(dst)
+    shutil.copytree(src, dst, symlinks=True)
+    py_exe = os.path.join(dst, "bin", "python3")
+    os.chmod(py_exe, os.stat(py_exe).st_mode | stat.S_IXUSR
+             | stat.S_IXGRP | stat.S_IXOTH)
+    env = _python_child_env()
+    pip_proc = subprocess.run(
+        [py_exe, "-m", "pip", "--version"], check=True, env=env,
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    pip_line = (pip_proc.stdout or "").strip()
+    subprocess.run([py_exe, "-c", "import ssl, sqlite3"], check=True, env=env)
+    license_dst = os.path.join(stage, "licenses")
+    os.makedirs(license_dst, exist_ok=True)
+    python_license = _find_python_license(dst)
+    if not python_license:
+        raise SystemExit("tool-python 里找不到 LICENSE.txt")
+    shutil.copy2(python_license,
+                 os.path.join(license_dst, "PYTHON-LICENSE.txt"))
+    pip_lic_dirs = glob.glob(os.path.join(
+        dst, "lib", "python3.*", "site-packages", "pip-*.dist-info", "licenses"))
+    if not pip_lic_dirs:
+        raise SystemExit("tool-python 里找不到 pip 的 dist-info/licenses")
+    pip_lic_dst = os.path.join(license_dst, "PIP-LICENSES")
+    if os.path.isdir(pip_lic_dst):
+        shutil.rmtree(pip_lic_dst)
+    shutil.copytree(pip_lic_dirs[0], pip_lic_dst)
+    pip_version = "?"
+    parts = pip_line.split()
+    if len(parts) >= 2 and parts[0] == "pip":
+        pip_version = parts[1]
+    log("tool-python: Python %s + %s" % (PYTHON_VERSION, pip_line))
+    return (
+        "Python %s (python-build-standalone %s, install_only_stripped)\n"
+        "  binary:  %s\n"
+        "  sha256:  %s\n"
+        "  source:  https://github.com/astral-sh/python-build-standalone/releases/tag/%s\n"
+        "  license: PSF-2.0 (see PYTHON-LICENSE.txt); bundled as a separate program.\n"
+        "  note:    stripped standalone interpreter archive; extracted into tool-python/\n"
+        "           for external toolbox tools.\n"
+        "\n"
+        "pip %s (bundled in the standalone Python distribution)\n"
+        "  license: MIT (see PIP-LICENSES/LICENSE.txt; vendored dependencies keep their\n"
+        "           own licenses under PIP-LICENSES/src/pip/_vendor/)\n"
+        % (PYTHON_VERSION, PYTHON_RELEASE_TAG, url, sha, PYTHON_RELEASE_TAG,
+           pip_version))
+
+
 def write_sources(stage: str, calibre_line: str, ffmpeg_lines: str,
-                  version: str) -> None:
+                  version: str, python_block: str = "") -> None:
     text = """calibre %s (unmodified, bundled as a separate program)
   binary:  %s
   mirror:  %s/calibre-%s/
@@ -226,6 +368,8 @@ FFmpeg (eugeneware/ffmpeg-static %s, static build)
            executable for WMA -> MP3 conversion.
 """ % (version, calibre_line, MIRROR_BASE, version, version,
        FFMPEG_STATIC_TAG, ffmpeg_lines, MIRROR_BASE, FFMPEG_STATIC_TAG)
+    if python_block:
+        text += "\n" + python_block.strip() + "\n"
     with open(os.path.join(stage, "licenses", "THIRD-PARTY-SOURCES.txt"),
               "w", encoding="utf-8", newline="\n") as fh:
         fh.write(text)
@@ -252,12 +396,14 @@ def main(argv=None) -> int:
             calibre_line = fetch_calibre_linux(
                 args.calibre_version, calibre_arch(), stage, work)
         ffmpeg_lines = fetch_ffmpeg(stage, work)
+        python_block = fetch_tool_python(stage, work)
         if os.path.isfile(GPL_LOCAL):
             shutil.copy2(GPL_LOCAL, os.path.join(stage, "licenses", "GPL-3.0.txt"))
         else:
             download("https://www.gnu.org/licenses/gpl-3.0.txt",
                      os.path.join(stage, "licenses", "GPL-3.0.txt"))
-        write_sources(stage, calibre_line, ffmpeg_lines, args.calibre_version)
+        write_sources(stage, calibre_line, ffmpeg_lines, args.calibre_version,
+                      python_block=python_block)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     log("OK -> %s" % stage)

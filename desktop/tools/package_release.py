@@ -81,6 +81,33 @@ def _copytree(src: str, dst: str) -> None:
     shutil.copytree(src, dst, symlinks=True)
 
 
+_MACHO_MAGICS = (
+    b"\xfe\xed\xfa\xce", b"\xce\xfa\xed\xfe",
+    b"\xfe\xed\xfa\xcf", b"\xcf\xfa\xed\xfe",
+    b"\xca\xfe\xba\xbe", b"\xca\xfe\xba\xbf",
+)
+
+
+def _sign_nested_macho(root: str) -> None:
+    """先给资源目录里的独立 Mach-O（Python 可执行文件 / .so / .dylib）签名。
+
+    codesign --deep 对 Resources 下任意位置的独立可执行文件覆盖不保证完整；
+    逐个签好后再整体 deep 签名/校验，避免浑然遗漏。
+    """
+    for dirpath, _dirnames, filenames in os.walk(root):
+        for name in filenames:
+            path = os.path.join(dirpath, name)
+            if os.path.islink(path) or not os.path.isfile(path):
+                continue
+            try:
+                with open(path, "rb") as fh:
+                    magic = fh.read(4)
+            except OSError:
+                continue
+            if magic in _MACHO_MAGICS:
+                _run(["codesign", "--force", "--sign", "-", path])
+
+
 # ---------------- macOS ----------------
 
 def _make_icns(target: str, work: str) -> None:
@@ -102,6 +129,11 @@ def build_macos(stage: str, version: str, out: str, work: str) -> str:
     shutil.copy2(os.path.join(stage, "MyBooks"), os.path.join(macos, "MyBooks"))
     for name in ("backend", "calibre", "ffmpeg", "licenses"):
         _copytree(os.path.join(stage, name), os.path.join(resources, name))
+    tool_python = os.path.join(stage, "tool-python")
+    if os.path.isdir(tool_python):
+        tool_python_dst = os.path.join(resources, "tool-python")
+        _copytree(tool_python, tool_python_dst)
+        _sign_nested_macho(tool_python_dst)
     with open(os.path.join(contents, "Info.plist"), "w", encoding="utf-8",
               newline="\n") as fh:
         fh.write(INFO_PLIST % (APP_BUNDLE_ID, version, version))
@@ -109,6 +141,7 @@ def build_macos(stage: str, version: str, out: str, work: str) -> str:
     # 未做 Apple 公证：ad-hoc 签名（Apple Silicon 上未签名的可执行文件无法启动）
     _run(["xattr", "-cr", app], check=False)
     _run(["codesign", "--force", "--deep", "--sign", "-", app])
+    _run(["codesign", "--verify", "--deep", "--strict", "--verbose=2", app])
 
     dmg_root = os.path.join(work, "dmg")
     os.makedirs(dmg_root)
@@ -191,6 +224,9 @@ def build_linux(stage: str, version: str, out: str, work: str) -> list:
                  os.path.join(libdir, "mybooks-desktop"))
     for name in ("backend", "calibre", "ffmpeg", "licenses"):
         _copytree(os.path.join(stage, name), os.path.join(libdir, name))
+    tool_python = os.path.join(stage, "tool-python")
+    if os.path.isdir(tool_python):
+        _copytree(tool_python, os.path.join(libdir, "tool-python"))
     os.symlink("../lib/mybooks-desktop/mybooks-desktop",
                os.path.join(bindir, "mybooks-desktop"))
     _png(os.path.join(icon_dir, "mybooks.png"), 256)

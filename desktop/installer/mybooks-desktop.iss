@@ -5,6 +5,7 @@
 ;   backend\mybooks-backend.exe  PyInstaller onedir（含 shim / webserver / app dist）
 ;   calibre\...                  calibre portable（未修改的独立程序，GPL-3.0）
 ;   ffmpeg\ffmpeg.exe
+;   tool-python\...              外置工具 Python 3.13 embeddable + pip（PSF-2.0）
 ;   licenses\...                 GPL-3.0 全文 / 第三方来源说明
 ;   tools\migrate-from-wsl2.*    旧版 WSL2 数据迁移工具
 ;
@@ -63,11 +64,17 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "{app}\data"; Flags: uninsneveruninstall
 Name: "{app}\library"; Flags: uninsneveruninstall
 
+[InstallDelete]
+; 升级/重装先清掉旧工具 Python（版本命名文件与运行期可能写入的 site-packages 会残留）
+Type: filesandordirs; Name: "{app}\tool-python"
+
 [Files]
 Source: "{#SourceDir}\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\backend\*"; DestDir: "{app}\backend"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#SourceDir}\calibre\*"; DestDir: "{app}\calibre"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#SourceDir}\ffmpeg\*"; DestDir: "{app}\ffmpeg"; Flags: ignoreversion recursesubdirs createallsubdirs
+; 外置工具箱工具的独立 Python 运行时（MYBOOKS_TOOL_PYTHON；不加入 PATH）
+Source: "{#SourceDir}\tool-python\*"; DestDir: "{app}\tool-python"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#SourceDir}\licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion recursesubdirs
 ; 旧版 WSL2 数据迁移工具（书库/账号/书单/阅读记录）
 Source: "{#SourceDir}\tools\*"; DestDir: "{app}\tools"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -97,6 +104,7 @@ Filename: "{sys}\taskkill.exe"; Parameters: "/IM calibre-server.exe /F"; Flags: 
 Type: filesandordirs; Name: "{app}\backend"
 Type: filesandordirs; Name: "{app}\calibre"
 Type: filesandordirs; Name: "{app}\ffmpeg"
+Type: filesandordirs; Name: "{app}\tool-python"
 
 [CustomMessages]
 chinesesimplified.WebView2InstallFailed=WebView2 Runtime 自动安装失败（可能没有网络或被代理拦截）。继续安装后需要手动安装 WebView2 才能启动，是否继续？

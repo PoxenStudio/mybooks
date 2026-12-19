@@ -3,7 +3,9 @@
 import os
 import socket
 import sqlite3
+import subprocess
 import sys
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -21,6 +23,18 @@ def _touch(path, content=b""):
         f.write(content)
 
 
+def _tool_python_rel():
+    if os.name == "nt":
+        return os.path.join("tool-python", "python.exe")
+    return os.path.join("tool-python", "bin", "python3")
+
+
+def _touch_tool_python(path):
+    _touch(str(path), b"py")
+    if os.name == "posix":
+        os.chmod(str(path), 0o755)
+
+
 def _make_frozen_tree(tmp_path):
     bundle = tmp_path / "bundle"
     app = tmp_path / "app"
@@ -35,6 +49,7 @@ def _make_frozen_tree(tmp_path):
     _touch(str(app / "calibre" / "calibredb.exe"), b"exe")
     _touch(str(app / "ffmpeg" / "ffmpeg.exe"), b"exe")
     _touch(str(app / "backend" / "mybooks-backend.exe"), b"exe")
+    _touch_tool_python(app / _tool_python_rel())
     return str(app), str(bundle)
 
 
@@ -64,6 +79,7 @@ def test_resolve_layout_frozen(tmp_path):
         os.path.join(bundle, "system-plugins"))
     assert layout.myreader_static_dir == os.path.abspath(
         os.path.join(bundle, "myreader-static"))
+    assert layout.tool_python == os.path.abspath(os.path.join(app, _tool_python_rel()))
     # 路径键全部是绝对路径
     settings = layout.managed_settings(install_pending=True)
     for key in ("html_path", "with_library", "user_database", "settings_path"):
@@ -77,6 +93,148 @@ def test_resolve_layout_frozen(tmp_path):
     assert reader_settings["EPUB_VIEWER"] == "MyReader"
     assert reader_settings["PDF_READER"] == "MyReader"
     assert settings["static_url_prefix"] == "/__mybooks_static__/"
+
+
+def test_resolve_layout_tool_python_env_override(tmp_path):
+    app, bundle = _make_frozen_tree(tmp_path)
+    custom = tmp_path / "custom-python" / "python.exe"
+    _touch_tool_python(custom)
+    env = {
+        "MYBOOKS_DATA_DIR": str(tmp_path / "data"),
+        "MYBOOKS_LIBRARY": r"C:\mb-short-lib",
+        "MYBOOKS_TOOL_PYTHON": str(custom),
+    }
+    layout = desktop_env.resolve_layout(
+        environ=env, frozen=True,
+        executable=os.path.join(app, "backend", "mybooks-backend.exe"),
+        bundle_dir=bundle)
+    assert layout.tool_python == os.path.abspath(str(custom))
+
+
+def test_resolve_layout_quoted_tool_python_override(tmp_path):
+    app, bundle = _make_frozen_tree(tmp_path)
+    custom = tmp_path / "quoted-python" / "python.exe"
+    _touch_tool_python(custom)
+    env = {
+        "MYBOOKS_DATA_DIR": str(tmp_path / "data"),
+        "MYBOOKS_LIBRARY": r"C:\mb-short-lib",
+        "MYBOOKS_TOOL_PYTHON": '"%s"' % custom,
+    }
+    layout = desktop_env.resolve_layout(
+        environ=env, frozen=True,
+        executable=os.path.join(app, "backend", "mybooks-backend.exe"),
+        bundle_dir=bundle)
+    assert layout.tool_python == os.path.abspath(str(custom))
+
+
+def test_resolve_layout_invalid_tool_python_override_falls_back(tmp_path):
+    app, bundle = _make_frozen_tree(tmp_path)
+    env = {
+        "MYBOOKS_DATA_DIR": str(tmp_path / "data"),
+        "MYBOOKS_LIBRARY": r"C:\mb-short-lib",
+        "MYBOOKS_TOOL_PYTHON": str(tmp_path / "missing-python.exe"),
+    }
+    layout = desktop_env.resolve_layout(
+        environ=env, frozen=True,
+        executable=os.path.join(app, "backend", "mybooks-backend.exe"),
+        bundle_dir=bundle)
+    assert layout.tool_python == os.path.abspath(
+        os.path.join(app, _tool_python_rel()))
+
+
+def test_resolve_layout_ignores_relative_tool_python_override(tmp_path):
+    app, bundle = _make_frozen_tree(tmp_path)
+    env = {
+        "MYBOOKS_DATA_DIR": str(tmp_path / "data"),
+        "MYBOOKS_LIBRARY": r"C:\mb-short-lib",
+        "MYBOOKS_TOOL_PYTHON": "tool-python/python.exe",
+    }
+    layout = desktop_env.resolve_layout(
+        environ=env, frozen=True,
+        executable=os.path.join(app, "backend", "mybooks-backend.exe"),
+        bundle_dir=bundle)
+    assert layout.tool_python == os.path.abspath(
+        os.path.join(app, _tool_python_rel()))
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX executable bit check")
+def test_resolve_layout_ignores_non_executable_tool_python(tmp_path):
+    app, bundle = _make_frozen_tree(tmp_path)
+    custom = tmp_path / "nonexec-python"
+    _touch(str(custom), b"x")
+    os.chmod(str(custom), 0o644)
+    env = {
+        "MYBOOKS_DATA_DIR": str(tmp_path / "data"),
+        "MYBOOKS_LIBRARY": r"C:\mb-short-lib",
+        "MYBOOKS_TOOL_PYTHON": str(custom),
+    }
+    layout = desktop_env.resolve_layout(
+        environ=env, frozen=True,
+        executable=os.path.join(app, "backend", "mybooks-backend.exe"),
+        bundle_dir=bundle)
+    assert layout.tool_python == os.path.abspath(
+        os.path.join(app, _tool_python_rel()))
+
+
+def test_resolve_layout_tool_python_meipass_fallback(tmp_path):
+    app, bundle = _make_frozen_tree(tmp_path)
+    os.remove(os.path.join(app, _tool_python_rel()))
+    bundled = os.path.join(bundle, _tool_python_rel())
+    _touch_tool_python(bundled)
+    env = {
+        "MYBOOKS_DATA_DIR": str(tmp_path / "data"),
+        "MYBOOKS_LIBRARY": r"C:\mb-short-lib",
+    }
+    layout = desktop_env.resolve_layout(
+        environ=env, frozen=True,
+        executable=os.path.join(app, "backend", "mybooks-backend.exe"),
+        bundle_dir=bundle)
+    assert layout.tool_python == os.path.abspath(bundled)
+
+
+def test_resolve_layout_without_bundled_tool_python(tmp_path):
+    app, bundle = _make_frozen_tree(tmp_path)
+    os.remove(os.path.join(app, _tool_python_rel()))
+    env = {
+        "MYBOOKS_DATA_DIR": str(tmp_path / "data"),
+        "MYBOOKS_LIBRARY": r"C:\mb-short-lib",
+    }
+    layout = desktop_env.resolve_layout(
+        environ=env, frozen=True,
+        executable=os.path.join(app, "backend", "mybooks-backend.exe"),
+        bundle_dir=bundle)
+    assert layout.tool_python == ""
+
+
+def test_resolve_layout_dev_tool_python_override(tmp_path):
+    clone = tmp_path / "clone"
+    (clone / "webserver" / "resources").mkdir(parents=True)
+    (clone / "webserver" / "i18n").mkdir(parents=True)
+    html = tmp_path / "html"
+    html.mkdir()
+    _touch(str(html / "index.html"), "<html></html>")
+    shim = tmp_path / "shim"
+    (shim / "calibre").mkdir(parents=True)
+    calibre = tmp_path / "calibre"
+    calibre.mkdir()
+    _touch(str(calibre / ("calibre-server.exe" if os.name == "nt" else "calibre-server")), b"x")
+    ffmpeg = tmp_path / "ffmpeg"
+    ffmpeg.mkdir()
+    _touch(str(ffmpeg / ("ffmpeg.exe" if os.name == "nt" else "ffmpeg")), b"x")
+    custom = tmp_path / "custom-python" / "python.exe"
+    _touch_tool_python(custom)
+    env = {
+        "MYBOOKS_CLONE": str(clone),
+        "MYBOOKS_SHIM": str(shim),
+        "MYBOOKS_HTML_DIR": str(html),
+        "MYBOOKS_CALIBRE_DIR": str(calibre),
+        "MYBOOKS_FFMPEG_DIR": str(ffmpeg),
+        "MYBOOKS_DATA_DIR": str(tmp_path / "data"),
+        "MYBOOKS_LIBRARY": r"C:\mb-short-lib",
+        "MYBOOKS_TOOL_PYTHON": str(custom),
+    }
+    layout = desktop_env.resolve_layout(environ=env, frozen=False)
+    assert layout.tool_python == os.path.abspath(str(custom))
 
 
 def test_search_calibre_and_ffmpeg_accept_posix_names(tmp_path):
@@ -261,7 +419,7 @@ def test_apply_env(tmp_path):
         html_dir=str(tmp_path), resource_dir=str(tmp_path),
         i18n_dir=str(tmp_path), system_plugins_dir=str(tmp_path),
         library_dir=str(tmp_path / "lib"), settings_dir=str(tmp_path / "settings"),
-        log_dir=str(tmp_path / "logs"))
+        log_dir=str(tmp_path / "logs"), tool_python=str(tmp_path / "py" / "python.exe"))
     env = {"PATH": r"C:\Windows"}
     desktop_env.apply_env(layout, env)
     assert env["SHIM_CALIBRE_BIN"] == layout.calibre_dir
@@ -269,6 +427,60 @@ def test_apply_env(tmp_path):
     assert env["PATH"].startswith(layout.calibre_dir)
     assert env["PYTHONUTF8"] == "1"
     assert env["MYBOOKS_DESKTOP"] == "1"
+    assert env["MYBOOKS_TOOL_PYTHON"] == layout.tool_python
+    assert layout.tool_python not in env["PATH"]
+
+
+def test_apply_env_omits_tool_python_when_unset(tmp_path):
+    layout = desktop_env.Layout(
+        app_dir=str(tmp_path), data_dir=str(tmp_path / "data"),
+        runtime_root=str(tmp_path), shim_dir=str(tmp_path / "shim"),
+        calibre_dir=str(tmp_path / "calibre"), ffmpeg_dir=str(tmp_path / "ffmpeg"),
+        html_dir=str(tmp_path), resource_dir=str(tmp_path),
+        i18n_dir=str(tmp_path), system_plugins_dir=str(tmp_path),
+        library_dir=str(tmp_path / "lib"), settings_dir=str(tmp_path / "settings"),
+        log_dir=str(tmp_path / "logs"))
+    env = {"MYBOOKS_TOOL_PYTHON": "stale-value"}
+    desktop_env.apply_env(layout, env)
+    assert "MYBOOKS_TOOL_PYTHON" not in env
+
+
+def test_install_child_process_job_noop_on_posix():
+    if os.name == "nt":
+        pytest.skip("POSIX only")
+    assert desktop_env.install_child_process_job() is False
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows Job Object")
+def test_install_child_process_job_kills_child_on_exit():
+    code = (
+        "import os, subprocess, sys\n"
+        "sys.path.insert(0, %r)\n"
+        "import desktop_env\n"
+        "assert desktop_env.install_child_process_job()\n"
+        "p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'],"
+        " stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,"
+        " stderr=subprocess.DEVNULL)\n"
+        "print(p.pid, flush=True)\n"
+        "os._exit(0)\n"
+    ) % os.path.join(REPO, "backend")
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+    assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
+    child_pid = int(result.stdout.decode("utf-8").strip().splitlines()[-1])
+    deadline = time.time() + 8
+    alive = True
+    while time.time() < deadline:
+        info = subprocess.run(
+            ["tasklist", "/FI", "PID eq %d" % child_pid, "/FO", "CSV", "/NH"],
+            capture_output=True, timeout=15)
+        text = (info.stdout or b"").decode("utf-8", "replace")
+        alive = str(child_pid) in text and "," in text
+        if not alive:
+            break
+        time.sleep(0.2)
+    assert not alive
 
 
 def test_install_calibre_fonts(tmp_path):

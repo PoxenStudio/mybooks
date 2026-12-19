@@ -48,6 +48,56 @@ def _find_file(directory: str, names) -> str:
     return ""
 
 
+def _copy_license_tree(src_dir: str, dst_dir: str) -> None:
+    if not os.path.isdir(src_dir):
+        return
+    for name in os.listdir(src_dir):
+        src = os.path.join(src_dir, name)
+        dst = os.path.join(dst_dir, name)
+        if os.path.isdir(src):
+            if os.path.isdir(dst):
+                shutil.rmtree(dst)
+            shutil.copytree(src, dst, symlinks=True)
+        elif os.path.isfile(src):
+            shutil.copy2(src, dst)
+
+
+def _check_tool_python(tool_python_dir: str) -> bool:
+    """校验随包 tool-python；返回是否存在（Windows 必需，POSIX 可选）。"""
+    if not os.path.isdir(tool_python_dir):
+        if WIN:
+            raise SystemExit(
+                "缺少 tool-python（工具 Python 运行时）：%s\n"
+                "先运行 installer/fetch_vendor.ps1" % tool_python_dir)
+        return False
+    if WIN:
+        py_candidates = (os.path.join(tool_python_dir, "python.exe"),)
+    else:
+        py_candidates = (os.path.join(tool_python_dir, "bin", "python3"),
+                         os.path.join(tool_python_dir, "bin", "python"))
+    if WIN:
+        py_exe = next(
+            (path for path in py_candidates if os.path.isfile(path)), "")
+    else:
+        py_exe = next(
+            (path for path in py_candidates
+             if os.path.isfile(path) and os.access(path, os.X_OK)), "")
+    if not py_exe:
+        raise SystemExit("缺少 tool-python 解释器：%s（候选：%s）" % (
+            tool_python_dir, "、".join(py_candidates)))
+    if WIN:
+        _require(os.path.join(tool_python_dir, "Lib", "site-packages",
+                              "pip", "__init__.py"), "tool-python pip")
+    return True
+
+
+def _check_tool_python_licenses(licenses_dst: str) -> None:
+    _require(os.path.join(licenses_dst, "PYTHON-LICENSE.txt"),
+             "Python 许可文本")
+    _require(os.path.join(licenses_dst, "PIP-LICENSES", "LICENSE.txt"),
+             "pip 许可文本")
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="stage mybooks desktop release")
     parser.add_argument("--shell", required=True, help="Tauri 构建出的壳（文件或目录）")
@@ -101,6 +151,8 @@ def main(argv=None) -> int:
         raise SystemExit("缺少 ffmpeg：%s" % ffmpeg_dir)
     if not _find_file(ffmpeg_dir, FFPROBE_NAMES):
         raise SystemExit("缺少 ffprobe（有声书合并）：%s" % ffmpeg_dir)
+    tool_python_dir = os.path.join(vendor, "tool-python")
+    has_tool_python = _check_tool_python(tool_python_dir)
     webview2 = os.path.join(vendor, "webview2", "MicrosoftEdgeWebview2Setup.exe")
     if WIN and not os.path.isfile(webview2):
         raise SystemExit(
@@ -122,23 +174,18 @@ def main(argv=None) -> int:
     _copytree(backend, os.path.join(stage, "backend"))
     _copytree(calibre_dir, os.path.join(stage, "calibre"))
     _copytree(ffmpeg_dir, os.path.join(stage, "ffmpeg"))
+    if has_tool_python:
+        _copytree(tool_python_dir, os.path.join(stage, "tool-python"))
     if WIN:
         _copytree(os.path.join(vendor, "webview2"), os.path.join(stage, "webview2"))
 
     licenses_dst = os.path.join(stage, "licenses")
     os.makedirs(licenses_dst, exist_ok=True)
-    if os.path.isdir(args.licenses):
-        for name in os.listdir(args.licenses):
-            src = os.path.join(args.licenses, name)
-            if os.path.isfile(src):
-                shutil.copy2(src, os.path.join(licenses_dst, name))
-    vendor_licenses = os.path.join(vendor, "licenses")
-    if os.path.isdir(vendor_licenses):
-        for name in os.listdir(vendor_licenses):
-            src = os.path.join(vendor_licenses, name)
-            if os.path.isfile(src):
-                shutil.copy2(src, os.path.join(licenses_dst, name))
+    _copy_license_tree(args.licenses, licenses_dst)
+    _copy_license_tree(os.path.join(vendor, "licenses"), licenses_dst)
     _require(os.path.join(licenses_dst, "GPL-3.0.txt"), "GPL-3.0 文本")
+    if has_tool_python:
+        _check_tool_python_licenses(licenses_dst)
 
     # 旧版 WSL2 数据迁移工具（仅 Windows 安装器使用；保持 stage 自包含）
     if WIN:

@@ -41,6 +41,7 @@ from desktop_env import (  # noqa: E402
     ensure_library,
     ensure_release_assets,
     install_calibre_fonts,
+    install_child_process_job,
     migrate_desktop_defaults,
     pick_port,
     preload_settings_modules,
@@ -372,9 +373,14 @@ def run(argv=None) -> int:
             for name in ("app_dir", "data_dir", "runtime_root", "shim_dir",
                          "calibre_dir", "ffmpeg_dir", "html_dir", "library_dir",
                          "settings_dir", "system_plugins_dir",
-                         "myreader_static_dir", "fonts_dir", "log_dir"):
+                         "myreader_static_dir", "fonts_dir", "tool_python",
+                         "log_dir"):
                 print("%-20s %s" % (name, getattr(layout, name)))
             return 0
+        if os.name == "nt" and getattr(sys, "frozen", False) and not args.syncdb:
+            # 退出/重启/崩溃时由内核一并结束 tool-python worker、pip、ffmpeg 等子进程，
+            # 避免孤儿进程占用 CPU 或锁住安装目录（升级/卸载前也能顺利替换文件）。
+            install_child_process_job()
         layout.ensure_dirs()
         # 上游 AZW3 转换固定嵌入 Lato；calibre 只扫描配置目录下的 fonts/。
         # 必须在 calibre-server / ebook-convert 启动前就位。

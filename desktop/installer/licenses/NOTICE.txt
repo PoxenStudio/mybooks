@@ -89,3 +89,22 @@ MyBooks Desktop — 第三方组件与许可说明
    - 说明：安装包内嵌未修改的 bootstrapper；仅当系统缺少 WebView2 Runtime
      时由 Inno 安装器静默运行 `/silent /install`，安装过程需要联网。
      版本、SHA-256 与签名者见 licenses/THIRD-PARTY-SOURCES.txt。
+
+12. 外置工具 Python 运行时（tool-python/）
+   - Python 3.13（Windows：3.13.17 embeddable package；macOS / Linux：3.13.18
+     python-build-standalone install_only_stripped）
+     - 主页：https://www.python.org 与 https://github.com/astral-sh/python-build-standalone
+     - 许可：PSF-2.0（全文见 licenses/PYTHON-LICENSE.txt）
+     - 说明：Python 可执行文件与运行库未改写功能；Windows embeddable 仅改写
+       python313._pth（启用 Lib\site-packages 与 import site）并解出 pip；
+       macOS / Linux 使用 python-build-standalone 官方精简归档（仅提取）。
+       仅供外置工具箱工具经 MYBOOKS_TOOL_PYTHON 安装依赖与运行独立 worker
+       子进程。独立解释器，不加入系统 PATH，不参与 MyBooks 后端本身。
+   - pip 26.3.1（Windows：纯 Python wheel；macOS / Linux：随 standalone Python 内置）
+     - 主页：https://pip.pypa.io
+     - 许可：MIT（全文见 licenses/PIP-LICENSES/LICENSE.txt；pip 内 vendored
+       第三方组件的许可文本亦随该目录分发）
+     - 说明：未修改发行包；各平台具体版本、来源与 SHA-256 见
+       licenses/THIRD-PARTY-SOURCES.txt。python-build-standalone 归档还包含
+       上游构建时附带/链接的第三方运行库，其构建与许可说明见
+       https://github.com/astral-sh/python-build-standalone 。
