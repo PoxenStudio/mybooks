@@ -161,16 +161,18 @@ AI 工具里的书库操作见 [MyBooks Skill](https://clawhub.ai/poxenstudio/my
 * 中国境内个人不允许在线出版，维护公开书籍网站属于违法违规行为，请仅作个人使用
 * 代码以 BSD-2-Clause 协议开源，随包分发的第三方组件遵循各自许可
 
-## 联系
+## 联系我们
 
-QQ 群: 660105725
+<div align="center">
+  <img src="document/qq_group.jpg" alt="QQ 群" />
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="document/gongzhonghao_mybooks.jpg" alt="MyBooks" />
+</div>
 
-![QQ 群](document/qq_group.png)
+---
 
-公众号:
-
-![MyBooks](document/gongzhonghao_mybooks.jpg)
-
-邮箱: 📧 [poxenstudio@gmail.com](mailto:poxenstudio@gmail.com)
-
-项目首页：[https://mybooks.top](https://mybooks.top)
+<div align="center">
+  邮箱: 📧 <a href="mailto:poxenstudio@gmail.com">poxenstudio@gmail.com</a>
+  &nbsp;·&nbsp;
+  项目首页: <a href="https://mybooks.top">https://mybooks.top</a>
+</div>
