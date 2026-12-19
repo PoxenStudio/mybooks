@@ -1399,6 +1399,21 @@ class Channel:
                         _busy_retries - 1, _busy_deadline)
             raise ChannelError(
                 "写端点 HTTP %s %s: %s" % (e.code, path, text[:600]))
+        except ConnectionAbortedError as e:
+            # Windows 上 server 中途退出/被重置时，getresponse/read 可能抛出
+            # 裸 WinError 10053（ConnectionAbortedError），不是 URLError。
+            # 只对这个类型在可重入写端点上重试一次；ConnectionResetError /
+            # RemoteDisconnected 等仍走下面通用分支，保持 P1-3 契约不变。
+            if _retry and getattr(self, "_external", False):
+                self._recover_external_connection(e)
+                return self._write_post(path, payload, timeout, _retry=False)
+            if _retry and not path.startswith("/cdb/cmd/add"):
+                sys.stderr.write(
+                    "[shim] calibre 写端点连接中断，重试 %s: %s\n" % (path, e))
+                self._reset_dead_server()
+                return self._write_post_unlocked(path, payload, timeout,
+                                                 _retry=False)
+            raise ChannelError("写端点连接中断 %s: %s" % (path, e))
         except (urllib.error.URLError, ConnectionError, TimeoutError,
                 http.client.HTTPException, OSError) as e:
             # 请求发出后 socket 断开/超时可能抛原始 ConnectionError/
@@ -1410,14 +1425,6 @@ class Channel:
             if _retry and getattr(self, "_external", False):
                 self._recover_external_connection(e)
                 return self._write_post(path, payload, timeout, _retry=False)
-            if isinstance(e, ConnectionError):
-                if _retry and not path.startswith("/cdb/cmd/add"):
-                    sys.stderr.write(
-                        "[shim] calibre 写端点连接中断，重试 %s: %s\n" % (path, e))
-                    self._reset_dead_server()
-                    return self._write_post_unlocked(path, payload, timeout,
-                                                     _retry=False)
-                raise ChannelError("写端点连接中断 %s: %s" % (path, e))
             raise ChannelError("写端点连接失败 %s: %s" % (path, e))
         try:
             ans = json.loads(body.decode("utf-8")) if body else None
