@@ -68,7 +68,16 @@
                                     </v-combobox>
                                 </v-col>
                                 <v-col class='py-0' cols=8 sm=4>
-                                    <v-text-field :label="$t('book.edit.fields.series')" v-model="book.series">{{ book.series }}</v-text-field>
+                                    <v-combobox
+                                        :label="$t('book.edit.fields.series')"
+                                        v-model="book.series"
+                                        :items="seriesNames"
+                                        :search-input.sync="series_input"
+                                        :loading="series_loading"
+                                        clearable
+                                        hide-no-data
+                                        :filter="seriesFilter"
+                                    ></v-combobox>
                                 </v-col>
                                 <v-col class='py-0' cols=4 sm=2>
                                     <v-text-field
@@ -193,6 +202,9 @@ export default {
         publisher_input: null,
         publishers: [],
         publishers_loading: false,
+        series_input: null,
+        series_list: [],
+        series_loading: false,
         tags_list: [],
         tags_loading: false,
         authors_list: [],
@@ -216,6 +228,9 @@ export default {
         },
         publisherNames() {
             return this.publishers.map(p => p.name);
+        },
+        seriesNames() {
+            return this.series_list.map(s => s.name);
         },
         tagNames() {
             return this.tags_list.map(t => t.name);
@@ -248,15 +263,20 @@ export default {
     async mounted() {
         this.cameFromBookDetail = sessionStorage.getItem('edit_cameFromDetail') === '1';
         this.publishers_loading = true;
+        this.series_loading = true;
         this.tags_loading = true;
         try {
-            const [pubRsp, tagRsp] = await Promise.all([
+            const [pubRsp, seriesRsp, tagRsp] = await Promise.all([
                 this.$backend('/publisher'),
+                this.$backend('/series'),
                 this.$backend('/tag'),
                 this.searchAuthors(''),
             ]);
             if (pubRsp && pubRsp.items) {
                 this.publishers = pubRsp.items.slice(0, 100);
+            }
+            if (seriesRsp && seriesRsp.items) {
+                this.series_list = seriesRsp.items.slice(0, 100);
             }
             if (tagRsp && tagRsp.items) {
                 this.tags_list = tagRsp.items.slice(0, 100);
@@ -265,6 +285,7 @@ export default {
             // ignore
         } finally {
             this.publishers_loading = false;
+            this.series_loading = false;
             this.tags_loading = false;
         }
     },
@@ -333,6 +354,9 @@ export default {
                 });
         },
         publisherFilter(item, queryText) {
+            return item.toLowerCase().includes(queryText.toLowerCase());
+        },
+        seriesFilter(item, queryText) {
             return item.toLowerCase().includes(queryText.toLowerCase());
         },
         tagFilter(item, queryText) {
