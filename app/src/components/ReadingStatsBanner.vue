@@ -43,10 +43,25 @@
                 </div>
 
                 <!-- 书籍状态分布 -->
-                <div class="stats-card">
+                <div class="stats-card book-status-card">
                     <div class="stats-card-label">{{ $t('index.readingStats.bookStatus') }}</div>
                     <div class="stats-card-body chart-body">
-                        <doughnut-chart :chart-data="bookStatusData" :chart-options="bookStatusOptions" :styles="chartCanvasStyle" />
+                        <div class="book-status-content">
+                            <div class="book-status-donut">
+                                <doughnut-chart :chart-data="bookStatusData" :chart-options="bookStatusOptions" :styles="chartCanvasStyle" />
+                                <div class="book-status-center">
+                                    <span class="book-status-total">{{ bookStatusTotal }}</span>
+                                    <span class="book-status-caption">{{ $t('index.readingStats.bookStatus') }}</span>
+                                </div>
+                            </div>
+                            <div class="book-status-legend">
+                                <div v-for="item in bookStatusItems" :key="item.key" class="book-status-legend-item">
+                                    <span class="book-status-dot" :style="{ backgroundColor: item.color }"></span>
+                                    <span class="book-status-name" :title="item.name">{{ item.name }}</span>
+                                    <span class="book-status-count">{{ item.count }}</span>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -142,17 +157,27 @@ export default {
         bookStatus() {
             return (this.stats && this.stats.book_status) || { reading: 0, to_read: 0, finished: 0 };
         },
-        bookStatusData() {
+        bookStatusItems() {
             const s = this.bookStatus;
+            return [
+                { key: 'reading', name: this.$t('index.readingStats.reading'), count: s.reading, color: '#FFB74D' },
+                { key: 'to_read', name: this.$t('index.readingStats.toRead'), count: s.to_read, color: '#BDBDBD' },
+                { key: 'finished', name: this.$t('index.readingStats.finished'), count: s.finished, color: '#66BB6A' },
+            ];
+        },
+        bookStatusTotal() {
+            return this.bookStatusItems.reduce((sum, i) => sum + i.count, 0);
+        },
+        bookStatusData() {
             return {
-                labels: [
-                    `${this.$t('index.readingStats.reading')} (${s.reading})`,
-                    `${this.$t('index.readingStats.toRead')} (${s.to_read})`,
-                    `${this.$t('index.readingStats.finished')} (${s.finished})`,
-                ],
+                labels: this.bookStatusItems.map((i) => i.name),
                 datasets: [{
-                    data: [s.reading, s.to_read, s.finished],
-                    backgroundColor: ['rgba(255,152,0,0.85)', 'rgba(158,158,158,0.85)', 'rgba(76,175,80,0.85)'],
+                    data: this.bookStatusItems.map((i) => i.count),
+                    backgroundColor: this.bookStatusItems.map((i) => i.color),
+                    borderWidth: 0,
+                    borderRadius: 4,
+                    spacing: 2,
+                    hoverOffset: 6,
                 }],
             };
         },
@@ -182,7 +207,24 @@ export default {
             return {
                 maintainAspectRatio: false,
                 responsive: true,
-                plugins: { legend: { display: true, position: 'right', labels: { color: this.chartTickColor, boxWidth: 10, font: { size: 10 } } } },
+                layout: { padding: 8 },
+                cutout: '62%',
+                animation: { animateRotate: true, animateScale: true, duration: 700, easing: 'easeOutQuart' },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: 'rgba(17, 24, 39, 0.92)',
+                        padding: 10,
+                        cornerRadius: 8,
+                        displayColors: false,
+                        callbacks: {
+                            label: (ctx) => {
+                                const item = this.bookStatusItems[ctx.dataIndex];
+                                return item ? String(item.count) : '';
+                            },
+                        },
+                    },
+                },
             };
         },
     },
@@ -289,6 +331,109 @@ export default {
 
 .chart-body {
     padding-top: 4px;
+}
+
+.book-status-card {
+    flex: 1 1 220px;
+}
+
+.book-status-content {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 100%;
+    min-height: 0;
+}
+
+.book-status-donut {
+    position: relative;
+    flex: 0 0 84px;
+    width: 84px;
+    height: 84px;
+}
+
+.book-status-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    pointer-events: none;
+}
+
+.book-status-total {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.1;
+    color: rgba(0, 0, 0, 0.87);
+    font-variant-numeric: tabular-nums;
+}
+
+.book-status-caption {
+    font-size: 8px;
+    letter-spacing: 0.2px;
+    color: rgba(0, 0, 0, 0.5);
+    white-space: nowrap;
+}
+
+.reading-stats-banner.is-dark .book-status-total {
+    color: rgba(255, 255, 255, 0.92);
+}
+
+.reading-stats-banner.is-dark .book-status-caption {
+    color: rgba(255, 255, 255, 0.55);
+}
+
+.book-status-legend {
+    flex: 1;
+    min-width: 0;
+    max-height: 100%;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.book-status-legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex: 0 0 auto;
+    font-size: 11px;
+    line-height: 18px;
+}
+
+.book-status-dot {
+    flex: 0 0 7px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+}
+
+.book-status-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: rgba(0, 0, 0, 0.75);
+}
+
+.book-status-count {
+    flex: 0 0 auto;
+    font-size: 10px;
+    color: rgba(0, 0, 0, 0.45);
+    font-variant-numeric: tabular-nums;
+}
+
+.reading-stats-banner.is-dark .book-status-name {
+    color: rgba(255, 255, 255, 0.8);
+}
+
+.reading-stats-banner.is-dark .book-status-count {
+    color: rgba(255, 255, 255, 0.5);
 }
 
 .total-hours-body {
