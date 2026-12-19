@@ -243,32 +243,40 @@ class BookBarnClient:
             "token": token,
             "configKey": "resources"
         }
+        url = self.HOST_BASE + self.GET_CONFIG_API
+        start = time.time()
         try:
-            response = requests.get(self.HOST_BASE + self.GET_CONFIG_API,
+            response = requests.get(url,
                                     headers=self.headers,
                                     params=params,
                                     timeout=30,
                                     verify=True)
         except Exception as e:
-            logging.error(f"Exception occurred while getting resource list: {str(e)}")
+            logging.exception("[BARN][Resources] request failed url=%s elapsed=%.2fs error=%s", url, time.time() - start, e)
             return None
 
         if response.status_code == 200:
-            data = response.json().get("data")
+            try:
+                payload = response.json()
+            except Exception as e:
+                logging.error("[BARN][Resources] invalid json: %s body=%s", e, response.text[:300])
+                return None
+            data = payload.get("data")
             if data:
                 try:
                     array_data = json.loads(data)
                     if isinstance(array_data, list):
                         data = array_data
                 except Exception as e:
-                    logging.error(f"Failed to parse resource list: {str(e)}")
+                    logging.error("[BARN][Resources] failed to parse resource list: %s data=%s", e, str(data)[:300])
             if data is not None:
+                logging.info("[BARN][Resources] parsed count=%d", len(data) if isinstance(data, (list, dict)) else 0)
                 return data
             else:
-                logging.warning("No data found in the response.")
+                logging.warning("[BARN][Resources] no data in response body=%s", response.text[:300])
                 return None
         else:
-            logging.error(f"Failed to get resource list: {response.status_code} - {response.text}")
+            logging.error("[BARN][Resources] failed status=%s body=%s", response.status_code, response.text[:300])
             return None
 
     def download_file(self, token, download_url, book_id, filename, filesize):
