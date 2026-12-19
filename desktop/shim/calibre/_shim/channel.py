@@ -1410,17 +1410,15 @@ class Channel:
             if _retry and getattr(self, "_external", False):
                 self._recover_external_connection(e)
                 return self._write_post(path, payload, timeout, _retry=False)
+            if isinstance(e, ConnectionError):
+                if _retry and not path.startswith("/cdb/cmd/add"):
+                    sys.stderr.write(
+                        "[shim] calibre 写端点连接中断，重试 %s: %s\n" % (path, e))
+                    self._reset_dead_server()
+                    return self._write_post_unlocked(path, payload, timeout,
+                                                     _retry=False)
+                raise ChannelError("写端点连接中断 %s: %s" % (path, e))
             raise ChannelError("写端点连接失败 %s: %s" % (path, e))
-        except ConnectionError as e:
-            # Windows 上 server 中途退出/被重置时，getresponse/read 抛出的裸
-            # WinError 10053/10054 不是 URLError，这里统一兜住并重试一次。
-            if _retry and not path.startswith("/cdb/cmd/add"):
-                sys.stderr.write(
-                    "[shim] calibre 写端点连接中断，重试 %s: %s\n" % (path, e))
-                self._reset_dead_server()
-                return self._write_post_unlocked(path, payload, timeout,
-                                                 _retry=False)
-            raise ChannelError("写端点连接中断 %s: %s" % (path, e))
         try:
             ans = json.loads(body.decode("utf-8")) if body else None
         except ValueError:
