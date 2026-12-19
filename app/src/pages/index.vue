@@ -28,9 +28,6 @@
                             <div class="stat-separator">|</div>
                             <div class="stat-group">
                                 <span class="stat-label">{{ $t('index.monthNewBooks') }}:</span>
-                                <!-- 原来这里把「电子书」当标签塞进数值里：
-                                     「本月新增: 电子书 60 + 实体书 0」读起来像一条算式。
-                                     现在只给合计，细分在下面的详情面板里。 -->
                                 <span class="stat-value month-new" :class="{ 'is-pending': statText('month_new') === null }">{{ statText('month_new') }}</span>
                             </div>
                         </div>
