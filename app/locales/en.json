@@ -2103,6 +2103,9 @@
       "error": "Failed to start"
     },
     "pendingRestart": "Pending restart",
+    "loadError": "Failed to load tool",
+    "viewError": "View error",
+    "errorDialogTitle": "\"{name}\" failed to load",
     "update": "Update",
     "uninstall": "Uninstall",
     "selectZip": "Select a zip or 7z file",
