@@ -2096,6 +2096,9 @@
       "error": "啟動失敗"
     },
     "pendingRestart": "待重啟生效",
+    "loadError": "載入工具時出錯",
+    "viewError": "檢視錯誤",
+    "errorDialogTitle": "「{name}」載入失敗",
     "update": "更新",
     "uninstall": "解除安裝",
     "selectZip": "選擇 zip 或 7z 檔案",

@@ -83,8 +83,11 @@
             <div class="tool-desc text-body-2 grey--text text--darken-1 mb-3">
               {{ tool.description }}
             </div>
-            <div v-if="tool.status === 'error' && tool.error" class="text-caption error--text mb-3">
-              {{ tool.error }}
+            <div v-if="tool.status === 'error'" class="d-flex align-center justify-space-between mb-3">
+              <span class="text-caption error--text">{{ $t('toolbox.loadError') }}</span>
+              <v-btn x-small text color="error" @click.stop="openErrorDialog(tool)">
+                {{ $t('toolbox.viewError') }}
+              </v-btn>
             </div>
             <div class="d-flex justify-space-between align-center text-caption grey--text mt-auto mb-2">
               <span><v-icon x-small>mdi-account-outline</v-icon> {{ tool.author }}</span>
@@ -104,7 +107,7 @@
                 class="mt-0 pt-0"
               ></v-switch>
               <v-spacer></v-spacer>
-              <v-btn v-if="canUpdate(tool)" x-small text :loading="busyToolId === tool.id" :disabled="busyToolId === tool.id" @click="handleUpdate(tool)">
+              <v-btn v-if="devMode && tool.source === 'dev'" x-small text @click="openUpdateDialog(tool)">
                 <v-icon x-small left>mdi-file-upload-outline</v-icon>{{ $t('toolbox.update') }}
               </v-btn>
               <v-btn
@@ -255,6 +258,19 @@
       {{ $t('toolbox.uninstallConfirm', { name: uninstallTarget && uninstallTarget.name }) }}
     </AppDialog>
 
+    <!-- 工具加载失败详情 -->
+    <AppDialog
+      v-model="errorDialog"
+      :persistent="false"
+      type="action"
+      :title="$t('toolbox.errorDialogTitle', { name: errorTarget && errorTarget.name })"
+      max-width="560"
+      :dismiss-label="$t('common.close')"
+      hide-footer-button
+    >
+      <div class="tool-error-detail">{{ errorTarget && errorTarget.error }}</div>
+    </AppDialog>
+
     <!-- 安装/更新完成后：提示需要重启服务才能生效，询问是否现在重启 -->
     <AppDialog
       v-model="restartDialog"
@@ -297,6 +313,8 @@ export default {
     uninstallTarget: null,
     restartDialog: false,
     restarting: false,
+    errorDialog: false,
+    errorTarget: null,
     pinnedIds: [],
   }),
   computed: {
@@ -368,20 +386,9 @@ export default {
       }
       this.savePinned();
     },
-    storeEntry(toolId) {
-      return this.storeTools.find((e) => e.tool_id === toolId) || null;
-    },
-    canUpdate(tool) {
-      if (tool.status === 'error') return this.devMode || !!this.storeEntry(tool.id);
-      return this.devMode && tool.source === 'dev';
-    },
-    handleUpdate(tool) {
-      if (tool.status === 'error' && !this.devMode) {
-        const entry = this.storeEntry(tool.id);
-        if (entry) this.installFromStore(entry);
-        return;
-      }
-      this.openUpdateDialog(tool);
+    openErrorDialog(tool) {
+      this.errorTarget = tool;
+      this.errorDialog = true;
     },
     goToTool(tool) {
       if (tool.status === 'error') return;
@@ -584,6 +591,14 @@ export default {
 }
 .theme--dark .store-subtitle >>> a {
   color: yellow
+}
+.tool-error-detail {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: monospace;
+  font-size: 13px;
+  max-height: 50vh;
+  overflow-y: auto;
 }
 /* 简介固定为 3 行高度：文字不足时占位保持一致，超出时省略号截断 */
 .tool-desc {

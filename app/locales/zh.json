@@ -2102,6 +2102,9 @@
       "error": "启动失败"
     },
     "pendingRestart": "待重启生效",
+    "loadError": "加载工具时出错",
+    "viewError": "查看错误",
+    "errorDialogTitle": "「{name}」加载失败",
     "update": "更新",
     "uninstall": "卸载",
     "selectZip": "选择 zip 或 7z 文件",
