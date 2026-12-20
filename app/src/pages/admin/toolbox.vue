@@ -107,7 +107,7 @@
                 class="mt-0 pt-0"
               ></v-switch>
               <v-spacer></v-spacer>
-              <v-btn v-if="canUpdate(tool)" x-small text :loading="busyToolId === tool.id" :disabled="busyToolId === tool.id" @click="handleUpdate(tool)">
+              <v-btn v-if="devMode && tool.source === 'dev'" x-small text @click="openUpdateDialog(tool)">
                 <v-icon x-small left>mdi-file-upload-outline</v-icon>{{ $t('toolbox.update') }}
               </v-btn>
               <v-btn
@@ -389,21 +389,6 @@ export default {
     openErrorDialog(tool) {
       this.errorTarget = tool;
       this.errorDialog = true;
-    },
-    storeEntry(toolId) {
-      return this.storeTools.find((e) => e.tool_id === toolId) || null;
-    },
-    canUpdate(tool) {
-      if (tool.status === 'error') return this.devMode || !!this.storeEntry(tool.id);
-      return this.devMode && tool.source === 'dev';
-    },
-    handleUpdate(tool) {
-      if (tool.status === 'error' && !this.devMode) {
-        const entry = this.storeEntry(tool.id);
-        if (entry) this.installFromStore(entry);
-        return;
-      }
-      this.openUpdateDialog(tool);
     },
     goToTool(tool) {
       if (tool.status === 'error') return;
