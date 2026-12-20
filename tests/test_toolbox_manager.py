@@ -179,6 +179,7 @@ class TestToolboxManager(unittest.TestCase):
         ToolSet._tool_set.clear()
         toolbox_manager._loaded_classes.clear()
         toolbox_manager._loaded_at_startup.clear()
+        toolbox_manager._load_failures.clear()
 
         self._collect_tools_patcher = patch.object(ToolSet, "collect_tools", side_effect=_fake_collect_tools)
         self._collect_tools_patcher.start()
@@ -196,6 +197,7 @@ class TestToolboxManager(unittest.TestCase):
         ToolSet._tool_set.clear()
         toolbox_manager._loaded_classes.clear()
         toolbox_manager._loaded_at_startup.clear()
+        toolbox_manager._load_failures.clear()
 
     def _install(self, **kwargs):
         zip_path = _write_demo_tool(**kwargs)
@@ -421,6 +423,40 @@ class TestToolboxManager(unittest.TestCase):
 
         tool = ToolSet.get_tool(builtin_id)
         self.assertEqual(tool.revision, "9.9.9")
+
+    def test_failed_tool_reported_as_error_and_can_update_or_uninstall(self):
+        zip_path = self._install(tool_id="demo_tool")
+        toolbox_manager.install_from_zip(zip_path, is_update=False)
+
+        backend_file = os.path.join(toolbox_manager._tool_dir("demo_tool"), "backend", "tool.py")
+        with open(backend_file, "w", encoding="utf-8") as f:
+            f.write("raise RuntimeError('boom')\n")
+
+        toolbox_manager.load_all()
+        self.assertIsNone(ToolSet.get_tool("demo_tool"))
+        self.assertIn("demo_tool", toolbox_manager.failed_tool_ids())
+        self.assertFalse(toolbox_manager.is_pending_restart("demo_tool"))
+
+        state = toolbox_manager.tool_state("demo_tool")
+        self.assertEqual(state["status"], "error")
+        self.assertIn("boom", state["error"])
+        self.assertFalse(state["pending_restart"])
+
+        entry = toolbox_manager.failed_tool_entry(InstalledTool.get("demo_tool"))
+        self.assertEqual(entry["id"], "demo_tool")
+        self.assertEqual(entry["name"], "Demo Tool")
+        self.assertEqual(entry["status"], "error")
+        self.assertIn("boom", entry["error"])
+
+        fixed_zip = self._install(tool_id="demo_tool", revision="1.0.1")
+        toolbox_manager.install_from_zip(fixed_zip, is_update=True, expected_tool_id="demo_tool")
+        toolbox_manager.load_all()
+        self.assertIsNotNone(ToolSet.get_tool("demo_tool"))
+        self.assertNotIn("demo_tool", toolbox_manager.failed_tool_ids())
+        self.assertEqual(toolbox_manager.tool_state("demo_tool")["status"], "enabled")
+
+        toolbox_manager.uninstall_tool("demo_tool")
+        self.assertIsNone(InstalledTool.get("demo_tool"))
 
     def test_builtin_records_synced_on_first_load(self):
         toolbox_manager.load_all()
