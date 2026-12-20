@@ -2092,7 +2092,8 @@
       "dev": "開發者模式"
     },
     "status": {
-      "disabled": "已停用"
+      "disabled": "已停用",
+      "error": "啟動失敗"
     },
     "pendingRestart": "待重啟生效",
     "update": "更新",

@@ -2098,7 +2098,8 @@
       "dev": "开发者模式"
     },
     "status": {
-      "disabled": "已禁用"
+      "disabled": "已禁用",
+      "error": "启动失败"
     },
     "pendingRestart": "待重启生效",
     "update": "更新",

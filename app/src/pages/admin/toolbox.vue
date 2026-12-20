@@ -37,7 +37,7 @@
           rounded="xl"
           outlined
           @click="goToTool(tool)"
-          style="cursor: pointer; border: 2px solid #90CAF9; height: 100%; position: relative;"
+          :style="{ cursor: tool.status === 'error' ? 'default' : 'pointer', border: `2px solid ${tool.status === 'error' ? '#EF9A9A' : '#90CAF9'}`, height: '100%', position: 'relative' }"
         >
           <v-btn
             icon
@@ -71,6 +71,9 @@
                   <v-chip v-if="tool.status === 'disabled'" x-small color="grey" text-color="white" class="mt-1">
                     {{ $t('toolbox.status.disabled') }}
                   </v-chip>
+                  <v-chip v-if="tool.status === 'error'" x-small color="error" text-color="white" class="mt-1">
+                    {{ $t('toolbox.status.error') }}
+                  </v-chip>
                   <v-chip v-if="tool.pending_restart" x-small color="warning" text-color="white" class="mt-1">
                     {{ $t('toolbox.pendingRestart') }}
                   </v-chip>
@@ -80,6 +83,9 @@
             <div class="tool-desc text-body-2 grey--text text--darken-1 mb-3">
               {{ tool.description }}
             </div>
+            <div v-if="tool.status === 'error' && tool.error" class="text-caption error--text mb-3">
+              {{ tool.error }}
+            </div>
             <div class="d-flex justify-space-between align-center text-caption grey--text mt-auto mb-2">
               <span><v-icon x-small>mdi-account-outline</v-icon> {{ tool.author }}</span>
               <span v-if="tool.publish_date"><v-icon x-small>mdi-calendar-outline</v-icon> {{ tool.publish_date }}</span>
@@ -88,7 +94,7 @@
             <v-divider class="mb-2" />
             <div class="d-flex align-center" style="gap: 4px;" @click.stop>
               <v-switch
-                v-if="tool.type === 'tool'"
+                v-if="tool.type === 'tool' && tool.status !== 'error'"
                 :input-value="tool.status === 'enabled'"
                 dense
                 hide-details
@@ -98,7 +104,7 @@
                 class="mt-0 pt-0"
               ></v-switch>
               <v-spacer></v-spacer>
-              <v-btn v-if="devMode && tool.source === 'dev'" x-small text @click="openUpdateDialog(tool)">
+              <v-btn v-if="canUpdate(tool)" x-small text :loading="busyToolId === tool.id" :disabled="busyToolId === tool.id" @click="handleUpdate(tool)">
                 <v-icon x-small left>mdi-file-upload-outline</v-icon>{{ $t('toolbox.update') }}
               </v-btn>
               <v-btn
@@ -362,7 +368,23 @@ export default {
       }
       this.savePinned();
     },
+    storeEntry(toolId) {
+      return this.storeTools.find((e) => e.tool_id === toolId) || null;
+    },
+    canUpdate(tool) {
+      if (tool.status === 'error') return this.devMode || !!this.storeEntry(tool.id);
+      return this.devMode && tool.source === 'dev';
+    },
+    handleUpdate(tool) {
+      if (tool.status === 'error' && !this.devMode) {
+        const entry = this.storeEntry(tool.id);
+        if (entry) this.installFromStore(entry);
+        return;
+      }
+      this.openUpdateDialog(tool);
+    },
     goToTool(tool) {
+      if (tool.status === 'error') return;
       const toolPage = tool.page || tool.id;
       // 统一走 /toolbox/{page}：内置工具（source==='bundled'）有自己构建期就存在的静态页面，
       // Nuxt 按"静态路由优先于动态路由"自动匹配到它；没有静态页面的工具（外部工具，或被

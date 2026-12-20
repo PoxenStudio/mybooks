@@ -53,6 +53,7 @@ class AdminToolList(BaseHandler):
         # include_disabled=1：仅供 /admin/toolbox 管理页使用（同样要求 is_admin）
         include_disabled = self.get_argument("include_disabled", "") == "1"
         tools = []
+        listed_ids = set()
         for t in ToolSet.all_tools():
             state = toolbox_manager.tool_state(t.id)
             if state is None:
@@ -65,6 +66,17 @@ class AdminToolList(BaseHandler):
             data = t.to_dict()
             data.update(state)
             tools.append(data)
+            listed_ids.add(t.id)
+
+        for tool_id in toolbox_manager.failed_tool_ids():
+            if tool_id in listed_ids:
+                continue
+            record = toolbox_manager.InstalledTool.get(tool_id)
+            if not record:
+                continue
+            if record.type == "tool" and not record.enabled and not include_disabled:
+                continue
+            tools.append(toolbox_manager.failed_tool_entry(record))
         return {
             "err": "ok",
             "tools": tools,

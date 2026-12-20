@@ -58,6 +58,8 @@ _SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+$")
 _loaded_classes: Dict[str, Type[BaseTool]] = {}
 # 进程启动这次 load_all() 时，实际成功加载了覆盖产物的 tool_id 集合，用于计算 pending_restart
 _loaded_at_startup: Set[str] = set()
+# 启动加载失败的 tool_id -> 失败原因，供管理页展示异常卡片
+_load_failures: Dict[str, str] = {}
 
 
 class ToolValidationError(ValueError):
@@ -463,6 +465,7 @@ def load_all() -> None:
 
     _loaded_classes.clear()
     _loaded_at_startup.clear()
+    _load_failures.clear()
     _module_cache.clear()
     _package_cache.clear()
     sync_builtin_records()
@@ -477,32 +480,34 @@ def load_all() -> None:
                 logging.warning(
                     "[toolbox_manager] 已安装的工具 %s 缺少目录 %s，跳过加载", record.tool_id, tool_dir
                 )
+                _load_failures[record.tool_id] = _("工具目录不存在")
             continue  # builtin 且没有覆盖目录：沿用仓库自带实现，ToolSet 里已经有静态注册
 
         try:
             cls = _load_tool_class(record.tool_id, tool_dir)
+            if record.type == InstalledTool.TYPE_TOOL:
+                cls.TOOL_SERVICE_TYPE = f"tool:{record.tool_id}"
+
+            # ToolSet 的元数据来自 cls.info()（BaseTool 子类必须实现的 staticmethod），但
+            # manifest.json 里 page/repo_url 这两个"打包描述"字段不要求工具作者在 info() 里
+            # 重复一遍——那样两处容易改一处漏一处（tool_builder 生成的模板都会填，但手写的
+            # manifest.json 未必会记得同步）。这里把 manifest.json 当兜底：只在 info() 没给出
+            # 时才用 manifest 里的值补上，不覆盖 info() 已经给出的值。
+            try:
+                manifest = _read_manifest(tool_dir)
+            except ToolValidationError:
+                manifest = {}
+            info = cls.info()
+            for field in ("page", "repo_url"):
+                if not info.get(field) and manifest.get(field):
+                    info[field] = manifest[field]
+
+            ToolSet.register(info)
         except Exception as err:
             logging.error("[toolbox_manager] 加载工具 %s 失败，跳过: %s", record.tool_id, err)
+            _load_failures[record.tool_id] = str(err)
             continue
 
-        if record.type == InstalledTool.TYPE_TOOL:
-            cls.TOOL_SERVICE_TYPE = f"tool:{record.tool_id}"
-
-        # ToolSet 的元数据来自 cls.info()（BaseTool 子类必须实现的 staticmethod），但
-        # manifest.json 里 page/repo_url 这两个"打包描述"字段不要求工具作者在 info() 里
-        # 重复一遍——那样两处容易改一处漏一处（tool_builder 生成的模板都会填，但手写的
-        # manifest.json 未必会记得同步）。这里把 manifest.json 当兜底：只在 info() 没给出
-        # 时才用 manifest 里的值补上，不覆盖 info() 已经给出的值。
-        try:
-            manifest = _read_manifest(tool_dir)
-        except ToolValidationError:
-            manifest = {}
-        info = cls.info()
-        for field in ("page", "repo_url"):
-            if not info.get(field) and manifest.get(field):
-                info[field] = manifest[field]
-
-        ToolSet.register(info)
         _loaded_classes[record.tool_id] = cls
         _loaded_at_startup.add(record.tool_id)
 
@@ -525,7 +530,38 @@ def is_tool_enabled(tool_id: str) -> bool:
 def is_pending_restart(tool_id: str) -> bool:
     """磁盘上有覆盖产物、但进程这次启动时没有加载它 —— 说明是安装/更新/卸载发生在本次
     进程启动之后，需要重启才能生效。"""
+    if tool_id in _load_failures:
+        return False
     return has_override(tool_id) and tool_id not in _loaded_at_startup
+
+
+def failed_tool_ids() -> List[str]:
+    return list(_load_failures.keys())
+
+
+def failed_tool_entry(record: InstalledTool) -> dict:
+    manifest = {}
+    tool_dir = _tool_dir(record.tool_id)
+    if os.path.isdir(tool_dir):
+        try:
+            manifest = _read_manifest(tool_dir)
+        except ToolValidationError:
+            manifest = {}
+    return {
+        "id": record.tool_id,
+        "name": manifest.get("name") or record.tool_id,
+        "description": manifest.get("description", ""),
+        "revision": manifest.get("revision") or record.installed_revision,
+        "author": manifest.get("author", ""),
+        "publish_date": manifest.get("publish_date", ""),
+        "page": manifest.get("page", ""),
+        "repo_url": manifest.get("repo_url", ""),
+        "type": record.type,
+        "source": record.source,
+        "status": "error",
+        "pending_restart": False,
+        "error": _load_failures.get(record.tool_id, ""),
+    }
 
 
 def tool_state(tool_id: str) -> Optional[dict]:
@@ -541,11 +577,13 @@ def tool_state(tool_id: str) -> Optional[dict]:
     record = InstalledTool.get(tool_id)
     if not record:
         return None
+    error = _load_failures.get(tool_id)
     return {
         "type": record.type,
         "source": record.source,
-        "status": "enabled" if record.enabled else "disabled",
+        "status": "error" if error else ("enabled" if record.enabled else "disabled"),
         "pending_restart": is_pending_restart(tool_id),
+        "error": error or "",
     }
 
 
