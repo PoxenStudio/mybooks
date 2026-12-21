@@ -208,6 +208,7 @@ class TestAdminOwnerModeCookies(unittest.TestCase):
         for name, call in calls.items():
             self.assertTrue(call.kwargs.get("httponly"), name)
             self.assertEqual(call.kwargs.get("samesite"), "Lax", name)
+            self.assertIsInstance(call.args[1], str, name)
         handler.redirect.assert_called_once_with("/", 302)
 
 

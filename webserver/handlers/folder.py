@@ -28,7 +28,7 @@ class BookFolder(BaseHandler):
             return {"err": "params.book.invalid", "msg": _("书籍不存在")}
         if not self.current_user.can_edit():
             return {"err": "user.no_permission", "msg": _("无权限")}
-        if not (self.is_admin() or self.is_book_owner(book_id, self.user_id())):
+        if not (self.is_admin() or self.is_book_owner(book_id, self._current_viewer_user_id())):
             return {"err": "user.no_permission", "msg": _("无权限")}
 
         data = tornado.escape.json_decode(self.request.body)

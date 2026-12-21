@@ -62,7 +62,7 @@ def _book_id_exists(handler, book_id):
     try:
         return bool(has_id(int(book_id)))
     except Exception:
-        return True
+        return False
 
 
 def _is_book_readable(handler, book):
@@ -110,7 +110,7 @@ class ImageHandler(BaseHandler):
         known = ImageHandler._cover_paths.get(id)
         if not (known and known[1] and known[0] > time.time()):
             if not await asyncio.get_running_loop().run_in_executor(_executor, self.calibre_db.has_id, id):
-                raise web.HTTPError(404, "id:%d does not exist in database" % id)
+                raise web.HTTPError(404, "id:%d not found" % id)
         if not _can_view_with_permission(self, id, "any") and not self._shared_cover_allowed(id, fmt):
             raise web.HTTPError(404, "id:%d not found" % id)
         if fmt == "thumb" or fmt.startswith("thumb_"):
@@ -377,7 +377,7 @@ class ProxyImageHandler(BaseHandler):
 class ProgressHandler(BaseHandler):
     def get(self, id):
         book_id = int(id)
-        if not self.calibre_db_cache.has_id(book_id) or not _can_view_with_permission(self, book_id, "read"):
+        if not _book_id_exists(self, book_id) or not _can_view_with_permission(self, book_id, "read"):
             raise web.HTTPError(404, log_message="nothing")
         self._check_read_access(book_id)
         path = ConverterService().get_path_progress(book_id)
@@ -425,7 +425,7 @@ class EpubReader(BaseHandler):
             else:
                 raise web.HTTPError(403, reason=_(u"无权在线阅读"))
 
-        book = self.get_book(bid, check_visibility=False)
+        book = self.get_book(bid, raise_exception=False, check_visibility=False)
         if not book or not _is_book_readable(self, book):
             raise web.HTTPError(404)
         fpath = book.get("fmt_epub", None)

@@ -395,7 +395,7 @@ def is_admin(func):
     def do(self, *args, **kwargs):
         if not self.current_user:
             return {"err": "user.need_login", "msg": _("请先登录")}
-        if not self.admin_user:
+        if not self.is_admin():
             return {
                 "err": "permission.not_admin",
                 "msg": _("当前用户非管理员, 无权限操作"),
@@ -1022,11 +1022,7 @@ class BaseHandler(web.RequestHandler):
         return user
 
     def is_admin(self):
-        if self.admin_user:
-            return True
-        if not self.current_user:
-            return False
-        return self.current_user.is_admin()
+        return self._viewer_is_admin()
 
     @staticmethod
     def _user_is_admin(user):
@@ -1333,6 +1329,15 @@ class BaseHandler(web.RequestHandler):
         # set_cookie=False 用于 ?token= 这类"凭据即身份"的场景：token 会出现在 RSS URL、
         # 日志、Referer 里，绝不能因为它给客户端种下 7 天有效的整站会话 cookie。
         if set_cookie:
+            try:
+                previous_uid = self.user_id()
+            except Exception:
+                previous_uid = None
+            if previous_uid is not None and str(previous_uid) != str(user.id):
+                # 切换到其他账号时清除管理员视角 Cookie，避免残留 admin_id 越权
+                self.clear_cookie("admin_id")
+                self.clear_cookie("admin_auth_version")
+                self.admin_user = None
             self.set_secure_cookie("user_id", str(user.id), httponly=True, samesite="Lax")
             self.set_secure_cookie(
                 "auth_version",
@@ -1676,7 +1681,13 @@ class BaseHandler(web.RequestHandler):
         formats = self.calibre_db_cache.formats(book_id)
         return formats
 
-    def is_book_owner(self, book_id, user_id):
+    def is_book_owner(self, book_id, user_id=None):
+        if user_id is None:
+            viewer_fn = getattr(self, "_current_viewer_user_id", None)
+            if callable(viewer_fn):
+                user_id = viewer_fn()
+        if user_id is None:
+            return False
         query = self.sqlite_session.query(Item)
         query = query.filter(Item.book_id == book_id)
         query = query.filter(Item.collector_id == user_id)

@@ -318,7 +318,7 @@ class TestShareEndpointPermissions(_HandlerFixture):
                     mock.patch.object(BookAccessService, "share_download_granted", return_value=False):
                 handler.get("2", "OEBPS/ch1.xhtml")
             self.assertEqual(handler.write.call_args[0][0], b"<html>ok</html>")
-            handler.get_book.assert_called_once_with("2", check_visibility=False)
+            handler.get_book.assert_called_once_with("2", raise_exception=False, check_visibility=False)
 
             denied = self.make_handler(EpubReader, viewer=None, uid=None)
             denied.get_book = mock.Mock(return_value={"fmt_epub": epub_path})

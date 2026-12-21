@@ -16,7 +16,7 @@ from webserver import models
 from webserver.handlers import base as base_module
 from webserver.handlers import book as book_module
 from webserver.handlers.base import BaseHandler, ListHandler
-from webserver.handlers.book import BookDownload, BookRefer, TxtRead, _can_edit_book
+from webserver.handlers.book import BookDownload, BookRefer, TxtRead, _can_edit_book, _parse_positive_int_arg
 from webserver.handlers.static_files import EpubReader
 from webserver.models import Item, Reader
 from webserver.services.book_access_service import BookAccessService
@@ -266,6 +266,64 @@ class TestAdminIdentityAndTokenOwner(unittest.TestCase):
         )
         self.assertTrue(_can_edit_book(handler, 5))
         self.assertFalse(_can_edit_book(handler, 6))
+
+    def test_is_book_owner_never_matches_null_collector_for_token_user(self):
+        session = _new_session()
+        self.addCleanup(session.close)
+        self.alice = _add_reader(session, 2, "alice")
+        _add_item(session, 3, 2, False)
+        _add_item(session, 4, None, True)
+        session.commit()
+        handler = BaseHandler.__new__(BaseHandler)
+        handler.sqlite_session = session
+        handler.current_user = self.alice
+        handler.user_id = lambda: None
+        self.assertTrue(handler.is_book_owner(3, None))
+        self.assertFalse(handler.is_book_owner(4, None))
+
+    def test_is_admin_consistent_with_viewer_state(self):
+        handler = BaseHandler.__new__(BaseHandler)
+        handler.current_user = None
+        handler.admin_user = object()
+        self.assertFalse(handler.is_admin())
+        handler.current_user = _User(uid=2, admin=False)
+        self.assertTrue(handler.is_admin())
+        handler.admin_user = None
+        self.assertFalse(handler.is_admin())
+        handler.current_user = _User(uid=1, admin=True)
+        self.assertTrue(handler.is_admin())
+
+    def test_login_clears_admin_cookies_when_switching_user(self):
+        handler = BaseHandler.__new__(BaseHandler)
+        handler.user_id = lambda: 3
+        handler.set_secure_cookie = mock.Mock()
+        handler.clear_cookie = mock.Mock()
+        handler.set_refresh_cookie = mock.Mock()
+        handler.admin_user = object()
+        user = types.SimpleNamespace(id=2, auth_version=0)
+        handler.login_user(user, persist=False)
+        cleared = [c.args[0] for c in handler.clear_cookie.call_args_list]
+        self.assertIn("admin_id", cleared)
+        self.assertIn("admin_auth_version", cleared)
+        self.assertIsNone(handler.admin_user)
+
+    def test_login_same_user_keeps_admin_owner_mode(self):
+        handler = BaseHandler.__new__(BaseHandler)
+        handler.user_id = lambda: 2
+        handler.set_secure_cookie = mock.Mock()
+        handler.clear_cookie = mock.Mock()
+        handler.set_refresh_cookie = mock.Mock()
+        marker = object()
+        handler.admin_user = marker
+        user = types.SimpleNamespace(id=2, auth_version=0)
+        handler.login_user(user, persist=False)
+        handler.clear_cookie.assert_not_called()
+        self.assertIs(handler.admin_user, marker)
+
+    def test_huge_int_id_rejected(self):
+        for raw in (10**30, str(10**30), "9223372036854775808"):
+            self.assertIsNone(_parse_positive_int_arg(raw))
+        self.assertEqual(_parse_positive_int_arg("9223372036854775807"), 9223372036854775807)
 
 
 class TestListSoleFiltering(unittest.TestCase):

@@ -478,7 +478,7 @@ class AdminOwnerMode(BaseHandler):
             target = self.sqlite_session.get(Reader, int(user_id))
             if target and target.is_active() and target.can_login():
                 self.set_secure_cookie(
-                    "admin_id", admin.id, httponly=True, samesite="Lax"
+                    "admin_id", str(admin.id), httponly=True, samesite="Lax"
                 )
                 self.set_secure_cookie(
                     "admin_auth_version",
@@ -487,7 +487,7 @@ class AdminOwnerMode(BaseHandler):
                     samesite="Lax",
                 )
                 self.set_secure_cookie(
-                    "user_id", target.id, httponly=True, samesite="Lax"
+                    "user_id", str(target.id), httponly=True, samesite="Lax"
                 )
                 self.set_secure_cookie(
                     "auth_version",

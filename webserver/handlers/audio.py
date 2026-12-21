@@ -23,7 +23,7 @@ from webserver import loader
 from webserver.base.formatter import BookFormatter
 from webserver.base.modules import MODULE_AUDIO, ModuleGateMixin
 from webserver.handlers.base import BaseHandler, auth, js, is_admin
-from webserver.models import BizKey, ReaderPaidBook, ReaderLog, Message
+from webserver.models import BizKey, Reader, ReaderPaidBook, ReaderLog, Message
 from webserver.worker.epub2audio_worker import EpubToAudioWorker
 from webserver.constants import ENABLE_VIP_QUOTA_KEY, SUPPORTED_AUDIO_FORMATS, SUPPORTED_SUBTITLE_FORMATS
 from webserver.services.background_service import BackgroundService, BackgroundTask
@@ -985,7 +985,7 @@ class AudioCollection(ModuleGateMixin, BaseHandler):
             book_id = int(book_id)
 
             # 获取当前用户
-            user = self.get_current_user()
+            user = self.current_user or self.get_current_user()
             if not user:
                 return {"err": "auth.required", "msg": _("需要登录")}
             # 合集下载属于「下载」权限，与电子书下载同口径
@@ -1000,7 +1000,7 @@ class AudioCollection(ModuleGateMixin, BaseHandler):
             db_log.set_extra("book_id", book_id)
 
             # 检查书籍是否存在
-            book = self.get_book(book_id)
+            book = self.get_book(book_id, raise_exception=False)
             if not book:
                 db_log.set_extra("result", -1)
                 db_log.set_extra("reason", "book.not_found")
@@ -1150,8 +1150,12 @@ class AudioCollectionDownloadFile(ModuleGateMixin, BaseHandler):
                 biz_key.delete()
                 raise web.HTTPError(403, "Download key expired")
 
-            # 检查zip文件
-            if not self.can_view_book(book_id, "download"):
+            # 检查zip文件（按下载 key 所属用户的可见性判断，无 Cookie 下载器也可用）
+            owner = self.sqlite_session.get(Reader, biz_key.reader_id)
+            if owner is None:
+                raise web.HTTPError(404, "合集文件不存在")
+            hidden_ids = self._existing_invisible_private_book_ids_for(owner)
+            if getattr(hidden_ids, "HIDE_ALL", False) or book_id in hidden_ids:
                 raise web.HTTPError(404, "合集文件不存在")
             audio_dir = os.path.join(AUDIO_OUTPUT_FOLDER, str(book_id))
             zip_filename = f"audio_collection_{book_id}.zip"
@@ -1168,7 +1172,7 @@ class AudioCollectionDownloadFile(ModuleGateMixin, BaseHandler):
                 raise web.HTTPError(404, "合集文件不存在")
 
             # 获取书籍信息用于文件名
-            book = self.get_book(book_id)
+            book = self.get_book(book_id, raise_exception=False)
             safe_title = "".join(
                 c
                 for c in (
