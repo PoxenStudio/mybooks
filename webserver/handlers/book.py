@@ -219,8 +219,13 @@ def _can_edit_book(handler, book_id):
         return False
     if _handler_is_admin(handler):
         return True
-    user_id_fn = getattr(handler, "user_id", None)
-    user_id = user_id_fn() if callable(user_id_fn) else getattr(user, "id", None)
+    user_id = getattr(user, "id", None)
+    if user_id is None:
+        viewer_fn = getattr(handler, "_current_viewer_user_id", None)
+        user_id = viewer_fn() if callable(viewer_fn) else None
+    if user_id is None:
+        user_id_fn = getattr(handler, "user_id", None)
+        user_id = user_id_fn() if callable(user_id_fn) else None
     owner_fn = getattr(handler, "is_book_owner", None)
     return bool(callable(owner_fn) and owner_fn(book_id, user_id))
 
@@ -331,6 +336,30 @@ def _can_access_book(handler, book_id, permission="read"):
             return bool(BookAccessService.share_download_granted(handler, book_id))
         return bool(BookAccessService.share_read_granted(handler, book_id))
     except Exception:
+        return False
+
+
+def _book_id_exists(handler, book_id):
+    """确认书籍 id 真实存在；无 has_id 的测试替身沿用旧行为视为存在。"""
+    cache = getattr(handler, "calibre_db_cache", None)
+    has_id = getattr(cache, "has_id", None)
+    if not callable(has_id):
+        return True
+    try:
+        return bool(has_id(int(book_id)))
+    except Exception:
+        return True
+
+
+def _is_book_readable(handler, book):
+    """阅读范围（ALLOW_READ_RANGE_SETTING）校验；测试替身无该方法时视为可读。"""
+    checker = getattr(handler, "is_book_visible", None)
+    if not callable(checker):
+        return True
+    try:
+        return bool(checker(book))
+    except Exception:
+        logging.exception("read-range visibility check failed")
         return False
 
 
@@ -1597,6 +1626,9 @@ class BookRefer(BaseHandler):
     async def get(self, id):
         book_id = int(id)
         if not _can_access_book(self, book_id, "any"):
+            return {"err": "params.book.invalid", "msg": _("书籍已不存在")}
+        # 带 title/isbn 参数时也必须先确认真实存在，避免区分隐藏书与不存在书
+        if not _book_id_exists(self, book_id):
             return {"err": "params.book.invalid", "msg": _("书籍已不存在")}
         # 优先使用URL参数中的书籍信息，避免查询数据库
         title = self.get_argument('title', "")
@@ -3112,6 +3144,8 @@ class BookDownload(BaseHandler, web.StaticFileHandler):
         # 私藏（sole）书籍对他人的 id 猜测同样不可见：须在格式存在性检查与缓存命中前校验
         if not _can_access_book(self, bid, "download"):
             raise web.HTTPError(404, reason=_("书籍不存在"))
+        if not _book_id_exists(self, bid):
+            raise web.HTTPError(404, reason=_("书籍不存在"))
         try:
             variant = self.get_argument("variant", "")
         except (TypeError, AttributeError):
@@ -3503,33 +3537,16 @@ class SearchBook(ListHandler):
             logging.error(traceback.format_exc())
         return await self._render_book_ids(ids, title, exclude_id, order_by)
 
-    @staticmethod
-    def _sole_book_ids(session, ids, user_id):
-        sole_book_ids = set()
-        for offset in range(0, len(ids), 500):
-            batch = ids[offset : offset + 500]
-            sole_book_ids.update(
-                book_id
-                for (book_id,) in session.query(Item.book_id)
-                .filter(
-                    Item.book_id.in_(batch),
-                    Item.sole == 1,
-                    Item.collector_id != user_id,
-                )
-                .all()
-            )
-        return sole_book_ids
-
     async def _render_book_ids(self, ids, title, exclude_id, order_by):
         if exclude_id > 0 and exclude_id in ids:
             ids.remove(exclude_id)
 
-        # 查询被别的用户标记为sole的图书ID，并将ids中对应的ID去除
-        sole_book_ids = await self.run_sqlite_async(
-            self._sole_book_ids, ids, self.user_id()
-        )
-
-        ids = [book_id for book_id in ids if book_id not in sole_book_ids]
+        # 按当前访问者统一可见性口径过滤隐藏私藏书（含 collector_id 为空、token 身份、管理员）
+        hidden_ids = self._invisible_private_book_ids()
+        if getattr(hidden_ids, "HIDE_ALL", False):
+            ids = []
+        elif hidden_ids:
+            ids = [book_id for book_id in ids if book_id not in hidden_ids]
         return await self.render_book_list([], ids=ids, title=title, sort_fields=order_by)
 
 
@@ -4796,7 +4813,7 @@ class BookFilePath(BaseHandler):
         if not _can_access_book(self, bid, "read"):
             return {"err": "params.book.invalid", "msg": _("书籍已不存在")}
         book = await _get_book_async_unchecked(self, bid, raise_exception=False)
-        if not book:
+        if not book or not _is_book_readable(self, book):
             return {"err": "params.book.invalid", "msg": _("书籍已不存在")}
 
         fmt_arg = self.get_argument("format", "").lower()
@@ -4815,7 +4832,7 @@ class TxtRead(BaseHandler):
         if not _can_access_book(self, bid, "read"):
             return {"err": "params.book.invalid", "msg": _("书籍已不存在")}
         book = _get_book_unchecked(self, bid, raise_exception=False)
-        if not book:
+        if not book or not _is_book_readable(self, book):
             return {"err": "params.book.invalid", "msg": _("书籍已不存在")}
         start = int(self.get_argument("start", "0"))
         end = int(self.get_argument("end", "-1"))
@@ -4855,7 +4872,7 @@ class BookTxtParser(BaseHandler):
         if not _can_access_book(self, bid, "read"):
             return {"err": "params.book.invalid", "msg": _("书籍已不存在")}
         book = _get_book_unchecked(self, bid, raise_exception=False)
-        if not book:
+        if not book or not _is_book_readable(self, book):
             return {"err": "params.book.invalid", "msg": _("书籍已不存在")}
         fpath = book.get("fmt_txt", None)
         if not fpath:

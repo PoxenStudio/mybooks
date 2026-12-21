@@ -1807,7 +1807,9 @@ class BaseHandler(web.RequestHandler):
             books = [b for b in books if b["id"] not in soled_books]
 
         # Apply per-user reading range filter (only when read_limit is set)
-        if check_visibility and CONF.get(constants.ALLOW_READ_RANGE_SETTING, False):
+        # 读范围限制独立于私藏可见性：check_visibility=False 只跳过私藏隐藏，
+        # 不能绕过 ALLOW_READ_RANGE_SETTING。
+        if CONF.get(constants.ALLOW_READ_RANGE_SETTING, False):
             books = [b for b in books if self.is_book_visible(b)]
 
         PerfMonitor.instance().record_stage("list.merge_total", (time.perf_counter() - merge_start) * 1000)
@@ -1860,9 +1862,6 @@ class BaseHandler(web.RequestHandler):
                 continue
             book.update(book_item)
             visible.append(book)
-
-        if check_visibility and CONF.get(constants.ALLOW_READ_RANGE_SETTING, False):
-            visible = [book for book in visible if self.is_book_visible(book)]
 
         logging.debug(
             "[%5d ms] select books from database (count = %d)"
@@ -2610,23 +2609,12 @@ class ListHandler(BaseHandler):
             ids = set(random.sample(list(ids), max_count))
         books = self.calibre_db.get_data_as_dict(ids=ids, **calibre_fast.list_kwargs())
 
-        # 提前查询被标记为sole的图书ID并过滤
-        ids = [book["id"] for book in books]
-        sole_book_ids = (
-            set(
-                item.book_id
-                for item in self.sqlite_session.query(Item)
-                .filter(
-                    Item.book_id.in_(ids),
-                    Item.sole == 1,
-                    Item.collector_id != self.user_id(),
-                )
-                .all()
-            )
-            if ids
-            else set()
-        )
-        books = [b for b in books if b["id"] not in sole_book_ids]
+        # 按当前访问者可见性过滤（包含 collector_id 为 NULL 的陈旧私藏，以及 token 身份/管理员）
+        hidden_ids = self._invisible_private_book_ids()
+        if getattr(hidden_ids, "HIDE_ALL", False):
+            return []
+        if hidden_ids:
+            books = [b for b in books if b["id"] not in hidden_ids]
 
         # 应用阅读范围过滤
         if CONF.get(constants.ALLOW_READ_RANGE_SETTING, False):

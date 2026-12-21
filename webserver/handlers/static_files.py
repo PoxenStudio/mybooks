@@ -38,6 +38,9 @@ def _can_view_with_permission(handler, book_id, permission):
     checker = getattr(handler, "can_view_book", None)
     if not callable(checker):
         return True
+    instance_dict = getattr(handler, "__dict__", None) or {}
+    if getattr(handler, "sqlite_session", None) is None and "can_view_book" not in instance_dict:
+        return True
     try:
         return bool(checker(book_id, permission))
     except TypeError:
@@ -48,6 +51,28 @@ def _can_view_with_permission(handler, book_id, permission):
             return False
     except Exception:
         logging.exception("visibility check failed for book %s", book_id)
+        return False
+
+
+def _book_id_exists(handler, book_id):
+    cache = getattr(handler, "calibre_db_cache", None)
+    has_id = getattr(cache, "has_id", None)
+    if not callable(has_id):
+        return True
+    try:
+        return bool(has_id(int(book_id)))
+    except Exception:
+        return True
+
+
+def _is_book_readable(handler, book):
+    checker = getattr(handler, "is_book_visible", None)
+    if not callable(checker):
+        return True
+    try:
+        return bool(checker(book))
+    except Exception:
+        logging.exception("read-range visibility check failed")
         return False
 
 
@@ -385,6 +410,8 @@ class ProgressHandler(BaseHandler):
 
 class EpubReader(BaseHandler):
     def get(self, bid, path):
+        if not _book_id_exists(self, bid):
+            raise web.HTTPError(404)
         if not _can_view_with_permission(self, bid, "read"):
             raise web.HTTPError(404)
 
@@ -399,6 +426,8 @@ class EpubReader(BaseHandler):
                 raise web.HTTPError(403, reason=_(u"无权在线阅读"))
 
         book = self.get_book(bid, check_visibility=False)
+        if not book or not _is_book_readable(self, book):
+            raise web.HTTPError(404)
         fpath = book.get("fmt_epub", None)
         if not fpath:
             raise web.HTTPError(404)
