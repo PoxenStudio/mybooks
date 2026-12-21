@@ -318,7 +318,7 @@ settings = {
     "BAIDU_PAN_ACCESS_TOKEN_EXPIRES_AT": 0,
     "BAIDU_PAN_ACCOUNT": "",
 
-    "PDF_TILE_WITH_FILE_NAME": False,
+    "PDF_TILE_WITH_FILE_NAME": True,
 
     "TOOL_ROOT": "/data/books/tools/",
     "ENABLE_TOOLBOX_DEV_MODE": False,
