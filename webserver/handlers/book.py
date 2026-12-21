@@ -84,6 +84,77 @@ MAX_SHOWN_IDS = 500
 SUGGESTION_COUNT = 12
 SUGGESTION_SPARE = 4
 
+_UNSET = object()
+
+
+def _handler_is_admin(handler):
+    is_admin = getattr(handler, "is_admin", None)
+    if callable(is_admin):
+        try:
+            return bool(is_admin())
+        except Exception:
+            return False
+    return bool(is_admin)
+
+
+def _can_edit_book(handler, book_id):
+    """单个书籍的编辑权限：can_edit + (管理员 或 所有者)。"""
+    user = getattr(handler, "current_user", None)
+    can_edit = getattr(user, "can_edit", None)
+    if not user or not callable(can_edit) or not can_edit():
+        return False
+    if _handler_is_admin(handler):
+        return True
+    user_id_fn = getattr(handler, "user_id", None)
+    user_id = user_id_fn() if callable(user_id_fn) else getattr(user, "id", None)
+    owner_fn = getattr(handler, "is_book_owner", None)
+    return bool(callable(owner_fn) and owner_fn(book_id, user_id))
+
+
+def _editable_merge_book_ids(handler):
+    """上传同名合并的候选过滤：返回当前用户可编辑的 book_id 集合。
+
+    - 有编辑权限且为管理员：返回 None（全部可编辑）；
+    - 其他普通用户：只返回自己作为 collector_id 的书籍（他人私有 sole 书自然排除）；
+    - 无编辑权限/未登录：返回空集合。
+    """
+    user = getattr(handler, "current_user", None)
+    can_edit = getattr(user, "can_edit", None)
+    if not user or not callable(can_edit) or not can_edit():
+        return set()
+    if _handler_is_admin(handler):
+        return None
+    user_id_fn = getattr(handler, "user_id", None)
+    user_id = user_id_fn() if callable(user_id_fn) else getattr(user, "id", None)
+    if not user_id:
+        user_id = getattr(user, "id", None)
+    if not user_id:
+        return set()
+    try:
+        rows = (
+            handler.sqlite_session.query(Item.book_id)
+            .filter(Item.collector_id == user_id)
+            .all()
+        )
+    except Exception:
+        logging.exception("Failed to resolve editable merge book ids for user %s", user_id)
+        return set()
+    return {row[0] for row in rows}
+
+
+def _filter_merge_books(handler, books, editable_ids=_UNSET):
+    """按编辑权限过滤同名合并候选，返回实际可并入的 book_id 列表。"""
+    books = list(books)
+    if editable_ids is _UNSET:
+        if not hasattr(handler, "current_user"):
+            return books
+        if not hasattr(handler, "sqlite_session"):
+            return [bid for bid in books if _can_edit_book(handler, bid)]
+        editable_ids = _editable_merge_book_ids(handler)
+    if editable_ids is not None:
+        books = [bid for bid in books if bid in editable_ids]
+    return books
+
 
 class Index(BaseHandler):
     def fmt(self, b, cover_only=False):
@@ -3539,7 +3610,11 @@ class BookUpload(BaseHandler):
             if CONF.get("UPLOAD_IGNORE_TITLE_CHECKING", False):
                 kind, payload = "new", True
             else:
-                kind, payload = await self.run_calibre_async(self._resolve_same_title, mi, fmt)
+                if hasattr(self, "current_user") and hasattr(self, "sqlite_session"):
+                    editable_ids = _editable_merge_book_ids(self)
+                else:
+                    editable_ids = _UNSET
+                kind, payload = await self.run_calibre_async(self._resolve_same_title, mi, fmt, editable_ids)
             if kind == "samebook":
                 return payload
             if kind == "existing":
@@ -3627,9 +3702,12 @@ class BookUpload(BaseHandler):
             mi.cover_data = ("jpeg", ImageHelper.convert_to_jpeg(mi.cover_data[1]))
         return None, fpath, mi, translators
 
-    def _resolve_same_title(self, mi, fmt):
+    def _resolve_same_title(self, mi, fmt, editable_ids=_UNSET):
         with PerfMonitor.instance().stage("upload.same_title"):
             books = self.calibre_db.books_with_same_title(mi)
+        # 仅当前用户可编辑（can_edit + 管理员/所有者）的同名候选可被合并，
+        # 他人私有/无权书籍一律忽略（走新建书籍），samebook 不回显他人 book_id。
+        books = _filter_merge_books(self, books, editable_ids)
         if books and fmt in SCANNED_DOCUMENT_FORMATS and len(books) > 1:
             logging.info("upload: %d same-title candidates for scanned document, import as new book", len(books))
             books = []
@@ -3642,10 +3720,7 @@ class BookUpload(BaseHandler):
             logging.info(f"  existed formats: {b.formats}")
             if b.get(CALIBRE_COLUMN_BOOK_TYPE, BOOK_TYPE_EBOOK) == BOOK_TYPE_PHYSICAL:
                 continue
-            if book_id is None:
-                book_id = b.get("id")
             if b.get("authors", "") != mi.authors:
-                book_id = None
                 continue
             if fmt.upper() in b.formats:
                 return "samebook", {
@@ -3653,6 +3728,8 @@ class BookUpload(BaseHandler):
                     "msg": _("同名书籍《%s》已存在这一图书格式 %s") % (mi.title, fmt),
                     "book_id": b.get("id")
                 }
+            if book_id is None:
+                book_id = b.get("id")
         logging.info("import [%s] with format %s", repr(mi.title), fmt)
         if book_id is None:
             return "new", False
@@ -3868,8 +3945,8 @@ class BookUploadChunk(BaseHandler):
 
             logging.info("chunked upload mi.title = " + repr(mi.title))
 
-            # Check for existing books
-            books = self.calibre_db.books_with_same_title(mi)
+            # Check for existing books（只允许并入当前用户可编辑的同名候选）
+            books = _filter_merge_books(self, self.calibre_db.books_with_same_title(mi))
             if books and fmt in SCANNED_DOCUMENT_FORMATS and len(books) > 1:
                 # 扫描版作者多来自文件名、不可信：多个同名候选一律按新书入库，避免误并
                 logging.info("chunked upload: %d same-title candidates for scanned document, import as new book", len(books))
@@ -3881,12 +3958,9 @@ class BookUploadChunk(BaseHandler):
                     # 如果是实体书，则跳过
                     if b.get(CALIBRE_COLUMN_BOOK_TYPE, BOOK_TYPE_EBOOK) == BOOK_TYPE_PHYSICAL:
                         continue
-                    if book_id is None:
-                        book_id = b.get("id")
                     if b.get("authors", "") != mi.authors:
                         # 与 BookUpload.post 对齐：作者不匹配的候选不可作为并入目标，
                         # 否则扫描版（作者多来自文件名、不可信）会误并入同名不同作者的书
-                        book_id = None
                         continue
                     if fmt.upper() in b.formats:
                         return {
@@ -3894,6 +3968,8 @@ class BookUploadChunk(BaseHandler):
                             "msg": _("同名书籍《%s》已存在这一图书格式 %s") % (mi.title, fmt),
                             "book_id": b.get("id")
                         }
+                    if book_id is None:
+                        book_id = b.get("id")
                 logging.info("import [%s] from %s with format %s", repr(mi.title), final_path, fmt)
                 if book_id is None:
                     # New EBOOK
@@ -4047,7 +4123,19 @@ class BookUploadBatch(BaseHandler):
             return {"err": "params.format.unsupported", "msg": _("未找到支持的书籍格式文件")}
 
         self._remember_owner(import_id, self.user_id())
-        ScanService().do_import(batch_dir, self.user_id(), ImportOptions(import_id=import_id, cleanup_dir=batch_dir))
+        is_admin_user = _handler_is_admin(self)
+        editable_ids = _editable_merge_book_ids(self)
+        ScanService().do_import(
+            batch_dir,
+            self.user_id(),
+            ImportOptions(
+                import_id=import_id,
+                cleanup_dir=batch_dir,
+                editable_book_ids=None if editable_ids is None else frozenset(editable_ids),
+                allow_replace=is_admin_user,
+                require_author_match=True,
+            ),
+        )
         return {"err": "ok", "msg": _("已开始导入"), "import_id": import_id, "file_count": saved}
 
 
@@ -4057,7 +4145,7 @@ class BookUploadBatchStatus(BaseHandler):
         import_id = int(self.get_argument("import_id", 0))
         if not import_id:
             return {"err": "params.error", "msg": _("参数错误")}
-        if not BookUploadBatch.is_owner(import_id, self.user_id(), self.is_admin()):
+        if not BookUploadBatch.is_owner(import_id, self.user_id(), _handler_is_admin(self)):
             return {"err": "permission", "msg": _("无权限查看该导入任务")}
 
         num = max(1, min(500, int(self.get_argument("num", 200))))
@@ -4068,15 +4156,23 @@ class BookUploadBatchStatus(BaseHandler):
             .limit(num)
             .all()
         )
-        items = [{
-            "id": s.id,
-            "path": s.path,
-            "name": s.name,
-            "title": s.title,
-            "author": s.author,
-            "status": s.status,
-            "book_id": s.book_id,
-        } for s in rows]
+        # 非管理员只回显自己可编辑书籍的 id（避免历史/异常导入结果回显他人书 id）
+        is_admin_user = _handler_is_admin(self)
+        allowed_book_ids = None if is_admin_user else (_editable_merge_book_ids(self) or set())
+        items = []
+        for s in rows:
+            row_book_id = s.book_id
+            if allowed_book_ids is not None and row_book_id and row_book_id not in allowed_book_ids:
+                row_book_id = None
+            items.append({
+                "id": s.id,
+                "path": s.path,
+                "name": s.name,
+                "title": s.title,
+                "author": s.author,
+                "status": s.status,
+                "book_id": row_book_id,
+            })
         running = ScanService.is_importing() and ScanService.importing_id() == import_id
         return {"err": "ok", "items": items, "importing": running}
 
