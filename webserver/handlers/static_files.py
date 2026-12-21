@@ -80,6 +80,45 @@ def get_author_hash(author):
     return hashlib.md5(author.encode('utf-8')).hexdigest()
 
 
+_SENSITIVE_CONFIG_SEGMENTS = frozenset({
+    "password", "passwd", "pwd", "pass", "passphrase", "secret", "secrets",
+    "token", "tokens", "credential", "credentials", "cookie", "cookies",
+    "auth", "key", "keys", "apikey", "accesskey", "privatekey",
+})
+
+
+def _is_sensitive_config_key(key):
+    if not isinstance(key, str):
+        return False
+    normalized = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", key)
+    normalized = re.sub(r"[^A-Za-z0-9]+", "_", normalized).lower()
+    return any(part in _SENSITIVE_CONFIG_SEGMENTS for part in normalized.split("_") if part)
+
+
+def _collect_sensitive_config_values(value, sensitive, collected):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            _collect_sensitive_config_values(
+                item, sensitive or _is_sensitive_config_key(key), collected
+            )
+    elif isinstance(value, (list, tuple, set, frozenset)):
+        for item in value:
+            _collect_sensitive_config_values(item, sensitive, collected)
+    elif sensitive and isinstance(value, str):
+        # 敏感键下的短值（如 3 字符口令）也替换，但跳过空白/空串，避免 replace 破坏正文
+        if value and len(value) >= 3 and value.strip():
+            collected.add(value)
+
+
+def _redact_settings_values(txt):
+    """按敏感配置键递归收集密钥并脱敏；绝不按短值/普通值做全局替换。"""
+    hidden_values = set()
+    _collect_sensitive_config_values(CONF, False, hidden_values)
+    for hidden in sorted(hidden_values, key=len, reverse=True):
+        txt = txt.replace(hidden, "XXX")
+    return txt
+
+
 class ImageHandler(BaseHandler):
     _cover_paths = {}
     _thumb_inflight = {}
@@ -386,9 +425,7 @@ class ProgressHandler(BaseHandler):
         txt = open(path).read()
 
         # erase all settings values from txt content
-        for hidden in CONF.values():
-            if isinstance(hidden, str):
-                txt.replace(hidden, "XXX")
+        txt = _redact_settings_values(txt)
         self.write(txt)
 
     def _check_read_access(self, book_id):

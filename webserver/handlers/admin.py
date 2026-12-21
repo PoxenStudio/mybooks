@@ -474,7 +474,10 @@ class AdminOwnerMode(BaseHandler):
     def get(self):
         user_id = self.get_argument("user_id", None)
         if user_id and self.is_admin():
-            admin = self.current_user
+            admin = getattr(self, "admin_user", None) or self.current_user
+            if not admin or not admin.is_admin():
+                self.redirect("/", 302)
+                return
             target = self.sqlite_session.get(Reader, int(user_id))
             if target and target.is_active() and target.can_login():
                 self.set_secure_cookie(

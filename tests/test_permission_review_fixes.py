@@ -307,6 +307,21 @@ class TestAdminIdentityAndTokenOwner(unittest.TestCase):
         self.assertIn("admin_auth_version", cleared)
         self.assertIsNone(handler.admin_user)
 
+    def test_login_clears_admin_cookies_when_previous_session_invalid(self):
+        handler = BaseHandler.__new__(BaseHandler)
+        handler.user_id = lambda: None
+        handler.cookies_cache = {"admin_id": b"old", "admin_auth_version": b"1"}
+        handler.set_secure_cookie = mock.Mock()
+        handler.clear_cookie = mock.Mock()
+        handler.set_refresh_cookie = mock.Mock()
+        handler.admin_user = object()
+        user = types.SimpleNamespace(id=2, auth_version=0)
+        handler.login_user(user, persist=False)
+        cleared = [c.args[0] for c in handler.clear_cookie.call_args_list]
+        self.assertIn("admin_id", cleared)
+        self.assertIn("admin_auth_version", cleared)
+        self.assertIsNone(handler.admin_user)
+
     def test_login_same_user_keeps_admin_owner_mode(self):
         handler = BaseHandler.__new__(BaseHandler)
         handler.user_id = lambda: 2

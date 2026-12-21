@@ -466,7 +466,7 @@ class BaseHandler(web.RequestHandler):
         return value
 
     def get_secure_cookie(self, key):
-        if not self.cookies_cache.get(key, ""):
+        if key not in self.cookies_cache:
             self.cookies_cache[key] = super(BaseHandler, self).get_secure_cookie(key)
         return self.cookies_cache[key]
 
@@ -501,6 +501,10 @@ class BaseHandler(web.RequestHandler):
         self.cookies_cache[key] = val
         super(BaseHandler, self).set_secure_cookie(key, val, **kwargs)
         return None
+
+    def clear_cookie(self, name, *args, **kwargs):
+        self.cookies_cache[name] = None
+        super(BaseHandler, self).clear_cookie(name, *args, **kwargs)
 
     def head(self, *args, **kwargs):
         return self.get(*args, **kwargs)
@@ -1333,10 +1337,13 @@ class BaseHandler(web.RequestHandler):
                 previous_uid = self.user_id()
             except Exception:
                 previous_uid = None
-            if previous_uid is not None and str(previous_uid) != str(user.id):
-                # 切换到其他账号时清除管理员视角 Cookie，避免残留 admin_id 越权
-                self.clear_cookie("admin_id")
-                self.clear_cookie("admin_auth_version")
+            if previous_uid is None or str(previous_uid) != str(user.id):
+                # 切换到其他账号（或旧会话已失效）时清除管理员视角 Cookie，避免残留 admin_id 越权
+                for cookie_name in ("admin_id", "admin_auth_version"):
+                    try:
+                        self.clear_cookie(cookie_name)
+                    except Exception:
+                        self.cookies_cache[cookie_name] = None
                 self.admin_user = None
             self.set_secure_cookie("user_id", str(user.id), httponly=True, samesite="Lax")
             self.set_secure_cookie(

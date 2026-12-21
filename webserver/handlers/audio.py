@@ -854,6 +854,10 @@ class AudioFile(ModuleGateMixin, BaseHandler):
             raise web.HTTPError(404, "Audio file not found")
         try:
             book_id = int(book_id)
+            # 不存在与隐藏统一按 404 处理，且不把 HTTPError 吞成 500
+            has_id = getattr(getattr(self, "calibre_db_cache", None), "has_id", None)
+            if callable(has_id) and not has_id(book_id):
+                raise web.HTTPError(404, "Audio file not found")
 
             # URL解码文件名
             filename = urllib.parse.unquote(filename)
@@ -953,6 +957,8 @@ class AudioFile(ModuleGateMixin, BaseHandler):
                     self.write(chunk)
         except ValueError:
             raise web.HTTPError(400, "Invalid book ID")
+        except web.HTTPError:
+            raise
         except Exception as e:
             logging.error(f"Error in AudioFile.get: {e}")
             raise web.HTTPError(500, "内部错误")
@@ -1115,6 +1121,8 @@ class AudioCollection(ModuleGateMixin, BaseHandler):
             }
         except ValueError:
             return {"err": "params.invalid", "msg": _("无效的书籍ID")}
+        except web.HTTPError:
+            raise
         except Exception as e:
             logging.error(f"Error in AudioCollectionDownload.get: {e}")
             logging.error(f"Stack trace: {traceback.format_exc()}")
@@ -1226,6 +1234,8 @@ class AudioCollectionDownloadFile(ModuleGateMixin, BaseHandler):
                 logging.error(f"Error deleting BizKey after download: {e}")
         except ValueError:
             raise web.HTTPError(400, "Invalid book ID")
+        except web.HTTPError:
+            raise
         except Exception as e:
             logging.error(f"Error in AudioCollectionDownloadFile.get: {e}")
             raise web.HTTPError(500, "Internal server error")
