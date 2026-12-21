@@ -183,7 +183,7 @@ class ScanImportTestCase(unittest.TestCase):
 class TestScanOwnershipMerge(ScanImportTestCase):
     def test_only_editable_candidates_are_merge_targets(self):
         db = FakeScanDB(
-            books=[5, 6],
+            books=[6, 5],
             metas={
                 5: FakeCalibreMeta(5, ["Author A"], ["PDF"]),
                 6: FakeCalibreMeta(6, ["Author A"], ["PDF"]),

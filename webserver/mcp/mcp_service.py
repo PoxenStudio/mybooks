@@ -919,7 +919,7 @@ class MCPService:
                         owned_ids = {
                             row[0]
                             for row in self.base_handler.sqlite_session.query(Item.book_id)
-                            .filter(Item.collector_id == user.id)
+                            .filter(Item.collector_id == user.id, Item.book_id.in_(books))
                             .all()
                         }
                         books = [bid for bid in books if bid in owned_ids]

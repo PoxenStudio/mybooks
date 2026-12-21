@@ -192,9 +192,9 @@ def _as_author_text(value):
 
 def normalize_person(name):
     """人名归一化：去掉国籍等标记与角色后缀后去空白标点并折叠大小写。"""
-    text = _PERSON_NOISE_PATTERN.sub("", _as_author_text(name))
+    text = unicodedata.normalize("NFKC", _as_author_text(name))
+    text = _PERSON_NOISE_PATTERN.sub("", text)
     text = _PERSON_ROLE_SUFFIX_PATTERN.sub("", text)
-    text = unicodedata.normalize("NFKC", text)
     return _AUTHOR_KEY_NON_WORD.sub("", text).casefold()
 
 

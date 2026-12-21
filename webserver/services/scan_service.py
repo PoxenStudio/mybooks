@@ -1587,9 +1587,16 @@ class ScanService(AsyncService):
                                     "[IMPORT] Replace existing %s file for book %d with different file: %s",
                                     fmt.upper(), bid, fpath,
                                 )
-                                self.db.add_format(bid, fmt.upper(), fpath, True, replace=True)
-                                row.status = ScanFile.IMPORTED
-                                replaced_ebook = True
+                                added = self.db.add_format(bid, fmt.upper(), fpath, True, replace=True)
+                                if added is False:
+                                    logging.info(
+                                        "[IMPORT] Replace existing %s file for book %d failed, keep existing",
+                                        fmt.upper(), bid,
+                                    )
+                                    row.status = ScanFile.EXIST
+                                else:
+                                    row.status = ScanFile.IMPORTED
+                                    replaced_ebook = True
                             else:
                                 if same_content is None:
                                     logging.warning(
@@ -1601,9 +1608,16 @@ class ScanService(AsyncService):
                         row.book_id = matched[0][0]
                 if existed_ebook and not replaced_ebook and row.status != ScanFile.EXIST:
                     logging.info("[IMPORT] Adding format %s to existing book %d", fmt, row.book_id)
-                    self.db.add_format(row.book_id, fmt.upper(), fpath, True, replace=allow_replace)
-                    row.status = ScanFile.IMPORTED
-                    logging.info("[IMPORT] Added format to existing book, book_id=%d [%.3fs]", row.book_id, time.time() - start_time)
+                    added = self.db.add_format(row.book_id, fmt.upper(), fpath, True, replace=allow_replace)
+                    if added is False:
+                        logging.info(
+                            "[IMPORT] Format %s already exists for book %d, keep existing",
+                            fmt.upper(), row.book_id,
+                        )
+                        row.status = ScanFile.EXIST
+                    else:
+                        row.status = ScanFile.IMPORTED
+                        logging.info("[IMPORT] Added format to existing book, book_id=%d [%.3fs]", row.book_id, time.time() - start_time)
 
             if not existed_ebook:
                 logging.info("[IMPORT] Importing new book [%s] from %s", repr(mi.title), fpath)

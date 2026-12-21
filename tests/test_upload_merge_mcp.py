@@ -12,9 +12,13 @@ import unittest
 from contextlib import contextmanager
 from unittest import mock
 
+from sqlalchemy import create_engine
+from sqlalchemy.orm import scoped_session, sessionmaker
+
+from webserver import models
 from webserver.mcp import mcp_service as mcp_module
 from webserver.mcp.mcp_service import MCPService
-from webserver.models import Reader
+from webserver.models import Item, Reader
 
 
 class FakeUser:
@@ -74,6 +78,25 @@ class FakeSession:
 
     def commit(self):
         pass
+
+
+class HybridSession:
+    """Reader 查询走 fake，其余走真实 SQLite ORM，用于验证过滤谓词。"""
+
+    def __init__(self, session, user):
+        self.session = session
+        self.user = user
+
+    def query(self, model):
+        if model is Reader:
+            return _Query(get_result=self.user)
+        return self.session.query(model)
+
+    def add(self, obj):
+        self.session.add(obj)
+
+    def commit(self):
+        self.session.commit()
 
 
 class FakeMI:
@@ -170,9 +193,11 @@ class TestMCPUploadSameTitleMerge(unittest.TestCase):
         conf_patch.start()
         self.addCleanup(conf_patch.stop)
 
-    def _upload(self, user, db, item_rows=(), meta=None, filename="new.epub"):
+    def _upload(self, user, db, item_rows=(), meta=None, filename="new.epub", session=None):
         with tempfile.TemporaryDirectory() as upload_dir:
             handler = FakeBaseHandler(user, db=db, item_rows=item_rows)
+            if session is not None:
+                handler.sqlite_session = HybridSession(session, user)
             svc = make_service(handler)
             args = {
                 "token": "tk",
@@ -232,6 +257,27 @@ class TestMCPUploadSameTitleMerge(unittest.TestCase):
         self.assertEqual(result["book_id"], 5)
         self.assertEqual(len(db.add_format_calls), 1)
         self.assertEqual(db.add_format_calls[0][0], 5)
+
+    def test_foreign_candidate_filter_uses_real_orm(self):
+        engine = create_engine("sqlite://")
+        session = scoped_session(sessionmaker(bind=engine, autoflush=True, autocommit=False))
+        self.addCleanup(session.remove)
+        models.bind_session(session)
+        models.Base.metadata.create_all(engine)
+        for bid, uid in [(5, 2), (6, 3)]:
+            item = Item()
+            item.book_id = bid
+            item.collector_id = uid
+            session.add(item)
+        session.commit()
+        user = FakeUser(uid=2, admin=False, can_edit=True)
+        metas = {6: FakeBookMeta(6, ["A"], ["EPUB"])}
+        db = FakeDB(books=[6], metas=metas)
+        result, db = self._upload(user, db, session=session)
+        self.assertEqual(result["status"], "success")
+        self.assertEqual(result["book_id"], 99)
+        self.assertEqual(len(db.import_calls), 1)
+        self.assertEqual(db.add_format_calls, [])
 
 
 if __name__ == "__main__":

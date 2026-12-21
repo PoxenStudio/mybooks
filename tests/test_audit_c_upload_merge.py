@@ -2,6 +2,8 @@
 # -*- coding: UTF-8 -*-
 """上传同名合并所有权过滤回归测试。"""
 
+import os
+import tempfile
 import types
 import unittest
 from unittest import mock
@@ -143,6 +145,14 @@ class TestUploadSameTitleFilter(unittest.TestCase):
         }
         self.assertEqual(self.resolve(h, [6, 5], metas), ("existing", 5))
 
+    def test_author_mismatch_after_match_does_not_reset_target(self):
+        h = make_upload_handler(uid=2, owned_ids=(5, 6))
+        metas = {
+            5: _FakeMeta(5, ["A"], ["PDF"]),
+            6: _FakeMeta(6, ["B"], ["PDF"]),
+        }
+        self.assertEqual(self.resolve(h, [5, 6], metas), ("existing", 5))
+
     def test_scanned_doc_candidate_count_uses_only_editable(self):
         h = make_upload_handler(uid=2, owned_ids=(5,))
         metas = {5: _FakeMeta(5, ["A"], ["PDF"]), 6: _FakeMeta(6, ["A"], ["PDF"])}
@@ -162,6 +172,62 @@ class TestUploadSameTitleFilter(unittest.TestCase):
         h.calibre_db.books_with_same_title.return_value = [7]
         h.calibre_db.get_metadata.side_effect = lambda bid, **kw: _FakeMeta(7, ["A"], ["PDF"])
         self.assertEqual(book_module.BookUpload._resolve_same_title(h, _FakeMI(), "epub"), ("existing", 7))
+
+
+class TestUploadChunkOwnership(unittest.TestCase):
+    def _run(self, owned_ids, books, metas):
+        handler = types.SimpleNamespace()
+        handler.current_user = _User(2)
+        handler.sqlite_session = types.SimpleNamespace(
+            query=lambda *args: _Query([(bid,) for bid in owned_ids])
+        )
+        handler.is_admin = lambda: False
+        handler.user_id = lambda: 2
+        handler.is_book_owner = lambda bid, u=None: bid in owned_ids
+        handler._sanitize_uploaded_filename = lambda name: name
+        handler.calibre_db = mock.Mock()
+        handler.calibre_db.books_with_same_title.return_value = books
+        handler.calibre_db.get_metadata.side_effect = lambda bid, **kw: metas[bid]
+        handler.calibre_db_cache = mock.Mock()
+        handler.add_msg = mock.Mock()
+        handler._add_new_book = mock.Mock(return_value=42)
+        with tempfile.TemporaryDirectory() as tmpdir:
+            handler._safe_upload_path = lambda name: os.path.join(tmpdir, name)
+            temp_dir = os.path.join(tmpdir, "chunks")
+            os.makedirs(temp_dir)
+            with open(os.path.join(temp_dir, "chunk_0"), "wb") as f:
+                f.write(b"epubdata")
+            with mock.patch.object(book_module, "validate_book_file"), \
+                    mock.patch.object(book_module, "read_book_metadata",
+                                      return_value=_FakeMI(authors=("A",), title="T")):
+                rsp = book_module.BookUploadChunk._merge_chunks_and_import(
+                    handler, "book.epub", "abc123", 1, temp_dir
+                )
+        return rsp, handler
+
+    def test_foreign_candidate_not_merged_or_leaked(self):
+        metas = {6: _FakeMeta(6, ["A"], ["EPUB"])}
+        rsp, handler = self._run(owned_ids=(), books=[6], metas=metas)
+        self.assertEqual(rsp, {"err": "ok", "book_id": 42})
+        handler._add_new_book.assert_called_once()
+        handler.calibre_db.add_format.assert_not_called()
+
+    def test_owned_candidate_same_format_is_samebook(self):
+        metas = {5: _FakeMeta(5, ["A"], ["EPUB"])}
+        rsp, handler = self._run(owned_ids=(5,), books=[5], metas=metas)
+        self.assertEqual(rsp["err"], "samebook")
+        self.assertEqual(rsp["book_id"], 5)
+        handler._add_new_book.assert_not_called()
+
+    def test_author_mismatch_after_match_does_not_reset_target(self):
+        metas = {
+            5: _FakeMeta(5, ["A"], ["PDF"]),
+            6: _FakeMeta(6, ["B"], ["PDF"]),
+        }
+        rsp, handler = self._run(owned_ids=(5, 6), books=[5, 6], metas=metas)
+        self.assertEqual(rsp, {"err": "ok", "book_id": 5})
+        handler.calibre_db.add_format.assert_called_once_with(5, "EPUB", mock.ANY, True)
+        handler._add_new_book.assert_not_called()
 
 
 class TestEditableMergeBookIdsORM(unittest.TestCase):
@@ -197,6 +263,7 @@ class TestAuthorMatchHelpers(unittest.TestCase):
 
     def test_name_normalization(self):
         self.assertEqual(author_keys("[美] 刘慈欣 著"), {"刘慈欣"})
+        self.assertEqual(author_keys("［美］刘慈欣 著"), {"刘慈欣"})
         self.assertEqual(author_keys(["冯梦龙", "蔡元放"]), {"冯梦龙", "蔡元放"})
 
     def test_compatible_translated_name_variant(self):
