@@ -279,7 +279,11 @@ class AudioDetail(ModuleGateMixin, BaseHandler):
         # if found, return the worker status, otherwise return not found status.
         try:
             book_id = int(book_id)
-            book = self.get_book(book_id, fully=True, raise_exception=False)
+            if not self.can_view_book(book_id, "read"):
+                return {"err": "params.book.invalid", "msg": _("书籍未找到")}
+            book = self.get_book(
+                book_id, fully=True, raise_exception=False, check_visibility=False
+            )
             if not book:
                 return {"err": "params.book.invalid", "msg": _("书籍未找到")}
 
@@ -395,6 +399,11 @@ class AudioBooks(ModuleGateMixin, BaseHandler):
                         audio_book_ids.append(book_id)
                         if audio_files:
                             audios_cnt_map[book_id] = len(audio_files)
+
+            # 私藏（sole）书籍对当前访问者不可见时不计入总数、不占分页位置
+            hidden_ids = self._existing_invisible_private_book_ids()
+            if hidden_ids:
+                audio_book_ids = [bid for bid in audio_book_ids if bid not in hidden_ids]
 
             # 分页处理
             total = len(audio_book_ids)
@@ -833,7 +842,7 @@ class AudioFile(ModuleGateMixin, BaseHandler):
         """提供音频文件的静态文件服务"""
         logging.info(f"AudioFile requested: book_id={book_id}, filename={filename}")
         # 与 /api/book/<id>/read 同口径：分享授权优先，其次看阅读权限/激活状态
-        user = self.get_current_user()
+        user = self.current_user
         if user and not BookAccessService.share_read_granted(self, book_id):
             if not user.can_read():
                 raise web.HTTPError(403, "无权收听")
@@ -841,6 +850,8 @@ class AudioFile(ModuleGateMixin, BaseHandler):
                 raise web.HTTPError(403, "账号未激活")
         if not BookAccessService.guest_read_allowed(self, book_id) and not user:
             raise web.HTTPError(401, "未登录")
+        if not self.can_view_book(book_id, "read"):
+            raise web.HTTPError(404, "Audio file not found")
         try:
             book_id = int(book_id)
 
@@ -980,6 +991,8 @@ class AudioCollection(ModuleGateMixin, BaseHandler):
             # 合集下载属于「下载」权限，与电子书下载同口径
             if not user.can_save():
                 return {"err": "permission", "msg": _("无权下载")}
+            if not self.can_view_book(book_id, "download"):
+                return {"err": "book.not_found", "msg": _("书籍未找到")}
 
             db_log = ReaderLog(
                 user.id, ReaderLog.ACTION_COLLECTION_DOWNLOAD, user.id, revision=VERSION
@@ -1138,6 +1151,8 @@ class AudioCollectionDownloadFile(ModuleGateMixin, BaseHandler):
                 raise web.HTTPError(403, "Download key expired")
 
             # 检查zip文件
+            if not self.can_view_book(book_id, "download"):
+                raise web.HTTPError(404, "合集文件不存在")
             audio_dir = os.path.join(AUDIO_OUTPUT_FOLDER, str(book_id))
             zip_filename = f"audio_collection_{book_id}.zip"
             zip_path = os.path.join(audio_dir, zip_filename)

@@ -26,7 +26,9 @@ class BookFolder(BaseHandler):
         book_id = int(id)
         if not self.get_book(book_id, raise_exception=False):
             return {"err": "params.book.invalid", "msg": _("书籍不存在")}
-        if not self.is_admin() and not self.is_book_owner(book_id, self.user_id()):
+        if not self.current_user.can_edit():
+            return {"err": "user.no_permission", "msg": _("无权限")}
+        if not (self.is_admin() or self.is_book_owner(book_id, self.user_id())):
             return {"err": "user.no_permission", "msg": _("无权限")}
 
         data = tornado.escape.json_decode(self.request.body)
@@ -46,7 +48,7 @@ class BookFolderBatch(BaseHandler):
     @js
     @auth
     def post(self):
-        if not self.is_admin():
+        if not self.current_user.can_edit() or not self.is_admin():
             return {"err": "user.no_permission", "msg": _("无权限")}
 
         data = tornado.escape.json_decode(self.request.body)
@@ -106,7 +108,7 @@ class FolderRename(BaseHandler):
     @js
     @auth
     def post(self):
-        if not self.is_admin():
+        if not self.current_user.can_edit() or not self.is_admin():
             return {"err": "user.no_permission", "msg": _("无权限")}
 
         data = tornado.escape.json_decode(self.request.body)

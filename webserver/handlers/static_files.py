@@ -19,6 +19,7 @@ from tornado.httpclient import AsyncHTTPClient, HTTPRequest
 from webserver import constants, loader, perf
 from webserver.services.converter import ConverterService
 from webserver.services.book_access_service import BookAccessService
+from webserver.services.book_share_service import BookShareService
 from webserver.handlers.base import BaseHandler, js, is_admin
 from webserver.base import accel
 from webserver.base.image_generator import ImageGenerator
@@ -30,6 +31,24 @@ CONF = loader.get_settings()
 # 创建线程池用于执行阻塞操作
 _executor = ThreadPoolExecutor(max_workers=20, thread_name_prefix="mybooks-static-files")
 LITE_THUMB_SIZES = [(120, 200), (240, 320)]
+
+
+def _can_view_with_permission(handler, book_id, permission):
+    """按权限位检查可见性；兼容只接受一个参数的测试 handler。"""
+    checker = getattr(handler, "can_view_book", None)
+    if not callable(checker):
+        return True
+    try:
+        return bool(checker(book_id, permission))
+    except TypeError:
+        try:
+            return bool(checker(book_id))
+        except Exception:
+            logging.exception("visibility check failed for book %s", book_id)
+            return False
+    except Exception:
+        logging.exception("visibility check failed for book %s", book_id)
+        return False
 
 
 def get_author_hash(author):
@@ -67,6 +86,8 @@ class ImageHandler(BaseHandler):
         if not (known and known[1] and known[0] > time.time()):
             if not await asyncio.get_running_loop().run_in_executor(_executor, self.calibre_db.has_id, id):
                 raise web.HTTPError(404, "id:%d does not exist in database" % id)
+        if not _can_view_with_permission(self, id, "any") and not self._shared_cover_allowed(id, fmt):
+            raise web.HTTPError(404, "id:%d not found" % id)
         if fmt == "thumb" or fmt.startswith("thumb_"):
             try:
                 width, height = map(int, fmt.split("_")[1:])
@@ -78,6 +99,15 @@ class ImageHandler(BaseHandler):
         if fmt == "opf":
             return await self.get_metadata_as_opf_async(id)
         raise web.HTTPError(404, "bad url")
+
+    def _shared_cover_allowed(self, book_id, fmt):
+        """分享落地页在输入提取码前也需要封面/缩略图，仅放行存在有效分享的书。"""
+        if fmt != "cover" and not str(fmt).startswith("thumb"):
+            return False
+        try:
+            return BookAccessService.share_link_enabled() and int(book_id) in BookShareService.shared_book_ids()
+        except Exception:
+            return False
 
     @classmethod
     def thumb_cache(cls):
@@ -322,6 +352,9 @@ class ProxyImageHandler(BaseHandler):
 class ProgressHandler(BaseHandler):
     def get(self, id):
         book_id = int(id)
+        if not self.calibre_db_cache.has_id(book_id) or not _can_view_with_permission(self, book_id, "read"):
+            raise web.HTTPError(404, log_message="nothing")
+        self._check_read_access(book_id)
         path = ConverterService().get_path_progress(book_id)
         if not os.path.exists(path):
             raise web.HTTPError(404, log_message="nothing")
@@ -333,9 +366,28 @@ class ProgressHandler(BaseHandler):
                 txt.replace(hidden, "XXX")
         self.write(txt)
 
+    def _check_read_access(self, book_id):
+        """与 EpubReader 一致的阅读权限：访客看 guest_read_allowed，登录用户看
+        share_read_granted / can_read / is_active；未通过时 404/403。"""
+        if not self.current_user:
+            if not BookAccessService.guest_read_allowed(self, book_id):
+                raise web.HTTPError(404, log_message="nothing")
+            return
+        if BookAccessService.share_read_granted(self, book_id):
+            return
+        if not self.current_user.can_read():
+            raise web.HTTPError(403, reason=_("无权在线阅读"))
+        if not self.current_user.is_active():
+            raise web.HTTPError(
+                403, reason=_("无权在线阅读，请先登录注册邮箱激活账号。")
+            )
+
 
 class EpubReader(BaseHandler):
     def get(self, bid, path):
+        if not _can_view_with_permission(self, bid, "read"):
+            raise web.HTTPError(404)
+
         if not self.current_user and not BookAccessService.guest_read_allowed(self, bid):
             return self.redirect("/login")
 
@@ -346,7 +398,7 @@ class EpubReader(BaseHandler):
             else:
                 raise web.HTTPError(403, reason=_(u"无权在线阅读"))
 
-        book = self.get_book(bid)
+        book = self.get_book(bid, check_visibility=False)
         fpath = book.get("fmt_epub", None)
         if not fpath:
             raise web.HTTPError(404)

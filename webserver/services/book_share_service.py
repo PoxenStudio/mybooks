@@ -261,7 +261,9 @@ class BookShareService:
             if isinstance(entry, list) and len(entry) == 2 and isinstance(entry[1], (int, float)) and time.time() - entry[1] <= GRANT_TTL_SECONDS:
                 grants[share_id] = entry
         grants[str(share.id)] = [cls.fingerprint(share), int(time.time())]
-        handler.set_secure_cookie(GRANT_COOKIE, json.dumps(grants))
+        handler.set_secure_cookie(
+            GRANT_COOKIE, json.dumps(grants), httponly=True, samesite="Lax"
+        )
 
     @classmethod
     def granted_share(cls, handler, book_id) -> Optional[BookShare]:
