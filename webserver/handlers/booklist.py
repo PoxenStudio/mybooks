@@ -47,13 +47,27 @@ class BookListHandlerMixin:
             "avatar": _reader_avatar_url(self.site_url, reader),
         }
 
+    def _visible_book_ids(self, book_ids):
+        """按当前访问者统一可见性口径过滤隐藏私藏书。"""
+        hidden = self._invisible_private_book_ids()
+        if getattr(hidden, "HIDE_ALL", False):
+            return []
+        if not hidden:
+            return list(book_ids)
+        return [book_id for book_id in book_ids if book_id not in hidden]
+
+    def _visible_book_count(self, row):
+        ids = BookListService.list_book_ids(self.sqlite_session, row.id)
+        return len(self._visible_book_ids(ids))
+
     def _book_covers(self, book_ids):
         """构造封面卡片列表，做法同 user.py::UserReadingBooks（img/thumb/href 拼接）。"""
-        if not book_ids:
+        visible_ids = self._visible_book_ids(book_ids)
+        if not visible_ids:
             return []
-        books_by_id = {b["id"]: b for b in self.calibre_db.get_data_as_dict(ids=book_ids)}
+        books_by_id = {b["id"]: b for b in self.calibre_db.get_data_as_dict(ids=visible_ids)}
         result = []
-        for book_id in book_ids:
+        for book_id in visible_ids:
             b = books_by_id.get(book_id)
             if not b:
                 continue
@@ -73,6 +87,9 @@ class BookListHandlerMixin:
             liked_by_me = BookListService.is_liked(self.sqlite_session, row.id, viewer_id)
         else:
             liked_by_me = False
+        visible_book_ids = self._visible_book_ids(
+            BookListService.list_book_ids(self.sqlite_session, row.id, order="desc")
+        )
         data = {
             "id": row.id,
             "name": row.name,
@@ -83,7 +100,7 @@ class BookListHandlerMixin:
             "guest_read": bool(row.guest_read),
             "view_count": row.view_count,
             "like_count": row.like_count,
-            "book_count": row.book_count,
+            "book_count": len(visible_book_ids),
             "create_time": row.create_time.isoformat() if row.create_time else None,
             "update_time": row.update_time.isoformat() if row.update_time else None,
             "owner": self._owner_dict(row.reader),
@@ -91,8 +108,7 @@ class BookListHandlerMixin:
             "liked_by_me": liked_by_me,
         }
         if with_covers:
-            book_ids = BookListService.list_book_ids(self.sqlite_session, row.id, order="desc")[:MAX_COVER_BOOKS]
-            data["cover_books"] = self._book_covers(book_ids)
+            data["cover_books"] = self._book_covers(visible_book_ids[:MAX_COVER_BOOKS])
         return data
 
     def _serialize_many(self, rows, viewer_id=None):
@@ -112,7 +128,7 @@ class BookListHandlerMixin:
         row = BookListService.get(self.sqlite_session, booklist_id)
         if row is None:
             return None, {"err": "booklist.not_found", "msg": _("书单不存在")}
-        if row.reader_id != self.user_id() and not self.is_admin():
+        if row.reader_id != self._current_viewer_user_id() and not self.is_admin():
             return None, {"err": "permission.denied", "msg": _("没有权限操作这个书单")}
         return row, None
 
@@ -123,8 +139,8 @@ class BookListMineHandler(feature_modules.ModuleGateMixin, BaseHandler, BookList
     @js
     @auth
     def get(self):
-        rows = BookListService.list_mine(self.sqlite_session, self.user_id())
-        return {"err": "ok", "booklists": self._serialize_many(rows, viewer_id=self.user_id())}
+        rows = BookListService.list_mine(self.sqlite_session, self._current_viewer_user_id())
+        return {"err": "ok", "booklists": self._serialize_many(rows, viewer_id=self._current_viewer_user_id())}
 
 
 class BookListPublicHandler(feature_modules.ModuleGateMixin, BaseHandler, BookListHandlerMixin):
@@ -145,8 +161,8 @@ class BookListLikedHandler(feature_modules.ModuleGateMixin, BaseHandler, BookLis
     @js
     @auth
     def get(self):
-        rows = BookListService.list_liked(self.sqlite_session, self.user_id())
-        return {"err": "ok", "booklists": self._serialize_many(rows, viewer_id=self.user_id())}
+        rows = BookListService.list_liked(self.sqlite_session, self._current_viewer_user_id())
+        return {"err": "ok", "booklists": self._serialize_many(rows, viewer_id=self._current_viewer_user_id())}
 
 
 class BookListHomepageHandler(feature_modules.ModuleGateMixin, BaseHandler, BookListHandlerMixin):
@@ -183,13 +199,13 @@ class BookListCreateHandler(feature_modules.ModuleGateMixin, BaseHandler, BookLi
         if guest_read and not is_public:
             return {"err": "params.invalid", "msg": _("仅公开书单可以开启访客阅读")}
         try:
-            row = BookListService.create(self.sqlite_session, self.user_id(), name, description, color, is_public)
+            row = BookListService.create(self.sqlite_session, self._current_viewer_user_id(), name, description, color, is_public)
             if guest_read:
                 row = BookListService.update(self.sqlite_session, row, guest_read=True)
         except BookListLimitExceeded:
             return {"err": "booklist.limit_exceeded", "msg": _("最多只能创建 %(limit)s 个书单") % {"limit": BookList.MAX_PER_USER}}
-        logging.info("[booklist] user %s created booklist %s", self.user_id(), row.id)
-        return {"err": "ok", "booklist": self._serialize(row, viewer_id=self.user_id()), "msg": _("创建成功")}
+        logging.info("[booklist] user %s created booklist %s", self._current_viewer_user_id(), row.id)
+        return {"err": "ok", "booklist": self._serialize(row, viewer_id=self._current_viewer_user_id()), "msg": _("创建成功")}
 
 
 class BookListDetailHandler(feature_modules.ModuleGateMixin, BaseHandler, BookListHandlerMixin):
@@ -208,7 +224,9 @@ class BookListDetailHandler(feature_modules.ModuleGateMixin, BaseHandler, BookLi
         order = self.get_argument("order", "desc")
         page = int(self.get_argument("page", "1"))
         page_size = min(int(self.get_argument("page_size", "24")), 60)
-        book_ids = BookListService.list_book_ids(self.sqlite_session, booklist_id, order=order)
+        book_ids = self._visible_book_ids(
+            BookListService.list_book_ids(self.sqlite_session, booklist_id, order=order)
+        )
         total = len(book_ids)
         page_ids = book_ids[(page - 1) * page_size: page * page_size]
 
@@ -243,7 +261,7 @@ class BookListDetailHandler(feature_modules.ModuleGateMixin, BaseHandler, BookLi
         if guest_read and not (row.is_public if is_public is None else is_public):
             return {"err": "params.invalid", "msg": _("仅公开书单可以开启访客阅读")}
         row = BookListService.update(self.sqlite_session, row, name=name, description=description, color=color, is_public=is_public, guest_read=guest_read)
-        return {"err": "ok", "booklist": self._serialize(row, viewer_id=self.user_id()), "msg": _("已更新")}
+        return {"err": "ok", "booklist": self._serialize(row, viewer_id=self._current_viewer_user_id()), "msg": _("已更新")}
 
 
 class BookListDeleteHandler(feature_modules.ModuleGateMixin, BaseHandler, BookListHandlerMixin):
@@ -256,7 +274,7 @@ class BookListDeleteHandler(feature_modules.ModuleGateMixin, BaseHandler, BookLi
         if err:
             return err
         BookListService.delete(self.sqlite_session, row)
-        logging.info("[booklist] user %s deleted booklist %s", self.user_id(), id)
+        logging.info("[booklist] user %s deleted booklist %s", self._current_viewer_user_id(), id)
         return {"err": "ok", "msg": _("已删除")}
 
 
@@ -276,7 +294,7 @@ class BookListStickyHandler(feature_modules.ModuleGateMixin, BaseHandler, BookLi
         is_sticky = bool(data.get("is_sticky", not row.is_sticky))
         sticky_order = data.get("sticky_order")
         row = BookListService.set_sticky(self.sqlite_session, row, is_sticky, sticky_order)
-        return {"err": "ok", "booklist": self._serialize(row, viewer_id=self.user_id()), "msg": _("已更新")}
+        return {"err": "ok", "booklist": self._serialize(row, viewer_id=self._current_viewer_user_id()), "msg": _("已更新")}
 
 
 class BookListLikeHandler(feature_modules.ModuleGateMixin, BaseHandler, BookListHandlerMixin):
@@ -288,9 +306,9 @@ class BookListLikeHandler(feature_modules.ModuleGateMixin, BaseHandler, BookList
         row = BookListService.get(self.sqlite_session, int(id))
         if row is None:
             return {"err": "booklist.not_found", "msg": _("书单不存在")}
-        if not row.is_public and row.reader_id != self.user_id():
+        if not row.is_public and row.reader_id != self._current_viewer_user_id():
             return {"err": "permission.denied", "msg": _("私有书单不能点赞")}
-        liked = BookListService.toggle_like(self.sqlite_session, row.id, self.user_id())
+        liked = BookListService.toggle_like(self.sqlite_session, row.id, self._current_viewer_user_id())
         return {"err": "ok", "liked": liked}
 
 
@@ -332,14 +350,14 @@ class BookListBooksAddHandler(feature_modules.ModuleGateMixin, BaseHandler, Book
         except (TypeError, ValueError):
             return {"err": "params.invalid", "msg": _("书籍 ID 不合法")}
 
-        # 只加入真实存在的书籍
+        # 只加入真实存在且对当前用户可见的书籍
         existing_ids = {b["id"] for b in self.calibre_db.get_data_as_dict(ids=book_ids)}
-        valid_ids = [b for b in book_ids if b in existing_ids]
+        valid_ids = self._visible_book_ids([b for b in book_ids if b in existing_ids])
         if not valid_ids:
             return {"err": "params.book.invalid", "msg": _("书籍不存在")}
 
         added = BookListService.add_books(self.sqlite_session, row, valid_ids)
-        return {"err": "ok", "added": added, "book_count": row.book_count, "msg": _("已加入书单")}
+        return {"err": "ok", "added": added, "book_count": self._visible_book_count(row), "msg": _("已加入书单")}
 
 
 class BookListBooksRemoveHandler(feature_modules.ModuleGateMixin, BaseHandler, BookListHandlerMixin):
@@ -361,7 +379,7 @@ class BookListBooksRemoveHandler(feature_modules.ModuleGateMixin, BaseHandler, B
         ok = BookListService.remove_book(self.sqlite_session, row, int(book_id))
         if not ok:
             return {"err": "params.invalid", "msg": _("这本书不在书单中")}
-        return {"err": "ok", "book_count": row.book_count, "msg": _("已从书单移出")}
+        return {"err": "ok", "book_count": self._visible_book_count(row), "msg": _("已从书单移出")}
 
 
 class BookBookListsHandler(feature_modules.ModuleGateMixin, BaseHandler, BookListHandlerMixin):
@@ -373,8 +391,8 @@ class BookBookListsHandler(feature_modules.ModuleGateMixin, BaseHandler, BookLis
     @auth
     def get(self, id):
         book_id = int(id)
-        rows = BookListService.list_mine(self.sqlite_session, self.user_id())
-        contained = BookListService.booklists_containing_book(self.sqlite_session, self.user_id(), book_id)
+        rows = BookListService.list_mine(self.sqlite_session, self._current_viewer_user_id())
+        contained = BookListService.booklists_containing_book(self.sqlite_session, self._current_viewer_user_id(), book_id)
         booklists = [{
             "id": row.id,
             "name": row.name,

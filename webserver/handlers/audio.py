@@ -19,7 +19,7 @@ from webserver.version import VERSION
 import tornado
 from tornado import web
 
-from webserver import loader
+from webserver import loader, constants
 from webserver.base.formatter import BookFormatter
 from webserver.base.modules import MODULE_AUDIO, ModuleGateMixin
 from webserver.handlers.base import BaseHandler, auth, js, is_admin
@@ -852,6 +852,10 @@ class AudioFile(ModuleGateMixin, BaseHandler):
             raise web.HTTPError(401, "未登录")
         if not self.can_view_book(book_id, "read"):
             raise web.HTTPError(404, "Audio file not found")
+        if CONF.get(constants.ALLOW_READ_RANGE_SETTING, False):
+            readable_book = self.get_book(book_id, raise_exception=False)
+            if not readable_book or not self.is_book_visible(readable_book):
+                raise web.HTTPError(404, "Audio file not found")
         try:
             book_id = int(book_id)
             # 不存在与隐藏统一按 404 处理，且不把 HTTPError 吞成 500
@@ -1011,6 +1015,9 @@ class AudioCollection(ModuleGateMixin, BaseHandler):
                 db_log.set_extra("result", -1)
                 db_log.set_extra("reason", "book.not_found")
                 db_log.save()
+                return {"err": "book.not_found", "msg": _("书籍未找到")}
+            visible_checker = getattr(self, "is_book_visible", None)
+            if callable(visible_checker) and not visible_checker(book):
                 return {"err": "book.not_found", "msg": _("书籍未找到")}
 
             enable_vip_quota = CONF.get(ENABLE_VIP_QUOTA_KEY, False)

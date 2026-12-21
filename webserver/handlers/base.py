@@ -2717,6 +2717,11 @@ class ListHandler(BaseHandler):
 
         if ids:
             ids = list(ids)
+            hidden_ids = self._invisible_private_book_ids()
+            if getattr(hidden_ids, "HIDE_ALL", False):
+                ids = []
+            elif hidden_ids:
+                ids = [book_id for book_id in ids if book_id not in hidden_ids]
             count = len(ids)
             if count > 3 * size and sort_fields == "title":
                 sort_fields = "id"

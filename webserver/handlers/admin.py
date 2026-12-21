@@ -1757,7 +1757,7 @@ class AdminTrashBooksRestore(BaseHandler):
             if not existing_item:
                 item = Item()
                 item.book_id = book_id
-                item.collector_id = self.user_id()
+                item.collector_id = self._current_viewer_user_id()
                 self.sqlite_session.add(item)
                 self.sqlite_session.commit()
             if CONF.get(AUTO_FILL_META, False):

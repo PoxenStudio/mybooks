@@ -70,7 +70,7 @@ class BookReviewHandler(ModuleGateMixin, BaseHandler):
     @auth
     def get(self, id):
         """取当前用户对该书的评价，用于评价对话框预填充/判断编辑态。"""
-        row = BookReviewService.get_own(self.sqlite_session, int(id), self.user_id())
+        row = BookReviewService.get_own(self.sqlite_session, int(id), self._current_viewer_user_id())
         if row is None:
             return {"err": "ok", "review": None}
         return {"err": "ok", "review": _serialize_review(self.site_url, row, self.current_user)}
@@ -97,15 +97,16 @@ class BookReviewHandler(ModuleGateMixin, BaseHandler):
         if len(comment) > MAX_REVIEW_COMMENT_LENGTH:
             return {"err": "params.invalid", "msg": _("评价内容不能超过5000字")}
 
-        row = BookReviewService.upsert(self.sqlite_session, int(id), self.user_id(), rating, comment)
+        viewer_id = self._current_viewer_user_id()
+        row = BookReviewService.upsert(self.sqlite_session, int(id), viewer_id, rating, comment)
         self.invalidate_recommendation()
-        logging.info("[book_review] user %s reviewed book %s: rating=%s", self.user_id(), id, rating)
+        logging.info("[book_review] user %s reviewed book %s: rating=%s", viewer_id, id, rating)
         return {"err": "ok", "review": _serialize_review(self.site_url, row, self.current_user), "msg": _("评价已提交")}
 
     @js
     @auth
     def delete(self, id):
-        ok = BookReviewService.soft_delete(self.sqlite_session, int(id), self.user_id())
+        ok = BookReviewService.soft_delete(self.sqlite_session, int(id), self._current_viewer_user_id())
         self.invalidate_recommendation()
         if not ok:
             return {"err": "params.invalid", "msg": _("没有可删除的评价")}

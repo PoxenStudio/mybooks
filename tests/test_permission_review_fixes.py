@@ -16,7 +16,8 @@ from webserver import models
 from webserver.handlers import base as base_module
 from webserver.handlers import book as book_module
 from webserver.handlers.base import BaseHandler, ListHandler
-from webserver.handlers.book import BookDownload, BookRefer, TxtRead, _can_edit_book, _parse_positive_int_arg
+from webserver.handlers.book import BookDownload, BookRefer, TxtRead, _can_edit_book, _parse_positive_int_arg, _viewer_user_id
+from webserver.handlers.booklist import BookListHandlerMixin
 from webserver.handlers.static_files import EpubReader
 from webserver.models import Item, Reader
 from webserver.services.book_access_service import BookAccessService
@@ -339,6 +340,89 @@ class TestAdminIdentityAndTokenOwner(unittest.TestCase):
         for raw in (10**30, str(10**30), "9223372036854775808"):
             self.assertIsNone(_parse_positive_int_arg(raw))
         self.assertEqual(_parse_positive_int_arg("9223372036854775807"), 9223372036854775807)
+
+
+class _ListHandlerForTest(BookListHandlerMixin, ListHandler):
+    pass
+
+
+class TestListVisibilityAndTotals(unittest.TestCase):
+    def setUp(self):
+        self.session = _new_session()
+        self.alice = _add_reader(self.session, 2, "alice")
+        self.bob = _add_reader(self.session, 3, "bob")
+        self.admin = _add_reader(self.session, 1, "admin", admin=True)
+        _add_item(self.session, 1, 2, False)
+        _add_item(self.session, 2, 3, True)
+        _add_item(self.session, 3, 2, True)
+        _add_item(self.session, 4, None, True)
+        self.session.commit()
+
+    def tearDown(self):
+        self.session.close()
+
+    def _list_handler(self, viewer, uid, admin=False):
+        h = _ListHandlerForTest.__new__(_ListHandlerForTest)
+        h.sqlite_session = self.session
+        h.current_user = viewer
+        h.admin_user = viewer if admin else None
+        h.user_id = lambda: uid
+        h.request = types.SimpleNamespace(path="/", headers={})
+        return h
+
+    def test_booklist_visible_ids_filters_hidden_private_books(self):
+        alice = self._list_handler(self.alice, 2)
+        self.assertEqual(alice._visible_book_ids([1, 2, 3, 4]), [1, 3])
+        admin = self._list_handler(self.admin, 1, admin=True)
+        self.assertEqual(admin._visible_book_ids([1, 2, 3, 4]), [1, 2, 3, 4])
+
+    def test_get_book_list_hides_private_ids_before_total_and_paging(self):
+        h = self._list_handler(self.alice, 2)
+        h.get_argument = lambda name, default=None: "0" if name == "size" else (0 if name == "start" else default)
+        books = [
+            {"id": 1, "title": "public"},
+            {"id": 2, "title": "bob-private"},
+            {"id": 3, "title": "alice-private"},
+            {"id": 4, "title": "stale-private"},
+        ]
+        seen_ids = []
+
+        async def fake_books(ids=None, **kwargs):
+            seen_ids.extend(ids)
+            return [dict(b) for b in books if b["id"] in set(ids)]
+
+        h.get_books_for_list_async = fake_books
+        h.fmt = lambda b, **kwargs: b
+        result = asyncio.run(h.get_book_list([], ids=[1, 2, 3, 4], title="t"))
+        self.assertEqual(result["total"], 2)
+        self.assertEqual(seen_ids, [1, 3])
+        self.assertEqual([b["id"] for b in result["books"]], [1, 3])
+
+    def test_viewer_user_id_prefers_current_user_for_token(self):
+        h = BaseHandler.__new__(BaseHandler)
+        h.current_user = _User(uid=7)
+        h.user_id = lambda: None
+        self.assertEqual(_viewer_user_id(h), 7)
+
+    def test_download_read_range_rejects_out_of_range_book(self):
+        handler = types.SimpleNamespace()
+        handler.request = types.SimpleNamespace(method="GET")
+        handler.current_user = _User(uid=2)
+        handler.is_opds = False
+        handler.sqlite_session = types.SimpleNamespace()
+        handler.can_view_book = lambda bid: True
+        handler.calibre_db_cache = types.SimpleNamespace(has_id=lambda bid: True)
+        handler.get_argument = lambda name, default="": default
+        handler.get_book = mock.Mock(return_value={"id": 2, "title": "T"})
+        handler.is_book_visible = lambda book: False
+        handler._charge_download = mock.Mock()
+        handler.set_header = mock.Mock()
+        with mock.patch.dict(book_module.CONF, {book_module.constants.ALLOW_READ_RANGE_SETTING: True}):
+            with self.assertRaises(web.HTTPError) as ctx:
+                BookDownload.parse_url_path(handler, "2.epub")
+        self.assertEqual(ctx.exception.status_code, 404)
+        self.assertEqual(ctx.exception.reason, "书籍不存在")
+        handler._charge_download.assert_not_called()
 
 
 class TestListSoleFiltering(unittest.TestCase):

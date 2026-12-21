@@ -419,6 +419,13 @@ class ProgressHandler(BaseHandler):
         if not _book_id_exists(self, book_id) or not _can_view_with_permission(self, book_id, "read"):
             raise web.HTTPError(404, log_message="nothing")
         self._check_read_access(book_id)
+        if CONF.get(constants.ALLOW_READ_RANGE_SETTING, False):
+            try:
+                readable_book = self.get_book(book_id, raise_exception=False)
+            except Exception:
+                readable_book = None
+            if not readable_book or not self.is_book_visible(readable_book):
+                raise web.HTTPError(404, log_message="nothing")
         path = ConverterService().get_path_progress(book_id)
         if not os.path.exists(path):
             raise web.HTTPError(404, log_message="nothing")
