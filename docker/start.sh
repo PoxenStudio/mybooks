@@ -56,6 +56,7 @@ cd /prebuilt/books/;
 for f in *; do
   if [ -d "$f" -a ! -d "/data/books/$f" ]; then
     cp -rvf "/prebuilt/books/$f" /data/books/
+    chown -R mybooks:mybooks "/data/books/$f"
   fi
 done
 
@@ -64,6 +65,7 @@ find . \( -path ./library -o -name '*.pyc' -o -name '*.db*' \) -prune -o -type f
     target="/data/books/$f"
     if [ ! -e "$target" ]; then
         cp "$f" "$target"
+        chown mybooks:mybooks "$target"
     fi
 done
 echo "[MyBooks] Checked the library"
@@ -85,6 +87,7 @@ fi
 # 设置系统文件的权限
 chown -R mybooks:mybooks \
   /data/log/ \
+  /data/books/settings \
   /root/.config/calibre \
   /root/.npm \
   /var/www/mybooks/app/.env \
