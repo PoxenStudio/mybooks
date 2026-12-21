@@ -50,7 +50,7 @@ import traceback
 import weakref
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional
 
 from sqlalchemy import or_, inspect
@@ -145,6 +145,9 @@ class ImportInternalOptions:
     allow_replace: bool = True
     # 同名合并是否要求作者匹配
     require_author_match: bool = False
+    # 本轮导入中新建的 book_id（仅当 editable_book_ids 非 None 时记录）：
+    # 同一批次后续同名文件应允许合并到刚新建的本人书籍
+    created_book_ids: set = field(default_factory=set)
     scan_upload_path: str = None
     # Phase2 攒批提交窗口（行/链接每 N 本一次短写事务）
     batch_size: int = 20
@@ -1537,14 +1540,18 @@ class ScanService(AsyncService):
                 editable_ids = getattr(opts, "editable_book_ids", None)
                 require_author_match = getattr(opts, "require_author_match", False)
                 allow_replace = getattr(opts, "allow_replace", True)
+                created_ids = getattr(opts, "created_book_ids", None)
                 ids = self._title_dedup_ids(mi)
                 if editable_ids is not None:
-                    ids = [bid for bid in ids if bid in editable_ids]
+                    ids = [
+                        bid for bid in ids
+                        if bid in editable_ids or (created_ids is not None and bid in created_ids)
+                    ]
                 logging.info("[IMPORT] Same title %d book(s) for: %s", len(ids) if ids else 0, fpath)
             if ids and fmt in SCANNED_DOCUMENT_FORMATS and len(ids) > 1:
                 # 扫描版无可信作者元数据：多个同名候选一律按新书入库，避免误并。
-                # 注意入口差异（有意保留）：此处沿用 TXT 先例不校验作者，唯一同名候选即并入；
-                # 网页上传/分片路径（book.py）则要求作者匹配才并入。
+                # 批量上传等调用方可传 require_author_match=True 额外要求作者匹配；
+                # 默认（系统扫描）沿用 TXT 先例不校验作者，唯一同名候选即并入。
                 logging.info("[IMPORT] %d same-title candidates for scanned document, import as new book", len(ids))
                 ids = []
             existed_ebook = False
@@ -1580,7 +1587,7 @@ class ScanService(AsyncService):
                                     "[IMPORT] Replace existing %s file for book %d with different file: %s",
                                     fmt.upper(), bid, fpath,
                                 )
-                                self.db.add_format(bid, fmt.upper(), fpath, True)
+                                self.db.add_format(bid, fmt.upper(), fpath, True, replace=True)
                                 row.status = ScanFile.IMPORTED
                                 replaced_ebook = True
                             else:
@@ -1594,7 +1601,7 @@ class ScanService(AsyncService):
                         row.book_id = matched[0][0]
                 if existed_ebook and not replaced_ebook and row.status != ScanFile.EXIST:
                     logging.info("[IMPORT] Adding format %s to existing book %d", fmt, row.book_id)
-                    self.db.add_format(row.book_id, fmt.upper(), fpath, True)
+                    self.db.add_format(row.book_id, fmt.upper(), fpath, True, replace=allow_replace)
                     row.status = ScanFile.IMPORTED
                     logging.info("[IMPORT] Added format to existing book, book_id=%d [%.3fs]", row.book_id, time.time() - start_time)
 
@@ -1624,6 +1631,10 @@ class ScanService(AsyncService):
                     mi.languages = CONF.get("DEFAULT_LANGUAGE", constants.DEFAULT_LANGUAGE_CODE)
                 row.book_id = self.db.import_book(mi, [fpath], notify=False, import_hooks=False)
                 if row.book_id is not None:
+                    if getattr(opts, "editable_book_ids", None) is not None:
+                        created_ids = getattr(opts, "created_book_ids", None)
+                        if created_ids is not None:
+                            created_ids.add(row.book_id)
                     idx = ScanService.static_title_index
                     if idx:
                         # 运行内增量回填：本批后导入的同名书判重要能命中新书。

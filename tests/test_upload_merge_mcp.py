@@ -191,11 +191,12 @@ class TestMCPUploadSameTitleMerge(unittest.TestCase):
 
     def test_reordered_candidates_do_not_reset_same_title_target(self):
         user = FakeUser(uid=2, admin=False, can_edit=True)
+        # 作者不匹配的候选排在前面：旧实现会先锁定 6 并因 continue 不再重置
         metas = {
             5: FakeBookMeta(5, ["A"], ["PDF"]),
             6: FakeBookMeta(6, ["B"], ["PDF"]),
         }
-        db = FakeDB(books=[5, 6], metas=metas)
+        db = FakeDB(books=[6, 5], metas=metas)
         result, db = self._upload(user, db, item_rows=[(5,), (6,)])
         self.assertEqual(result["status"], "success")
         self.assertEqual(result["book_id"], 5)

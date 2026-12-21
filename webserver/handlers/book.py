@@ -107,16 +107,19 @@ def _can_edit_book(handler, book_id):
         return True
     user_id_fn = getattr(handler, "user_id", None)
     user_id = user_id_fn() if callable(user_id_fn) else getattr(user, "id", None)
+    if not user_id:
+        user_id = getattr(user, "id", None)
     owner_fn = getattr(handler, "is_book_owner", None)
     return bool(callable(owner_fn) and owner_fn(book_id, user_id))
 
 
-def _editable_merge_book_ids(handler):
+def _editable_merge_book_ids(handler, candidate_ids=None):
     """上传同名合并的候选过滤：返回当前用户可编辑的 book_id 集合。
 
     - 有编辑权限且为管理员：返回 None（全部可编辑）；
     - 其他普通用户：只返回自己作为 collector_id 的书籍（他人私有 sole 书自然排除）；
     - 无编辑权限/未登录：返回空集合。
+    - candidate_ids 非空时仅查询这些候选（用于状态轮询等小结果集场景）。
     """
     user = getattr(handler, "current_user", None)
     can_edit = getattr(user, "can_edit", None)
@@ -131,11 +134,10 @@ def _editable_merge_book_ids(handler):
     if not user_id:
         return set()
     try:
-        rows = (
-            handler.sqlite_session.query(Item.book_id)
-            .filter(Item.collector_id == user_id)
-            .all()
-        )
+        query = handler.sqlite_session.query(Item.book_id).filter(Item.collector_id == user_id)
+        if candidate_ids is not None:
+            query = query.filter(Item.book_id.in_(candidate_ids))
+        rows = query.all()
     except Exception:
         logging.exception("Failed to resolve editable merge book ids for user %s", user_id)
         return set()
@@ -4158,7 +4160,10 @@ class BookUploadBatchStatus(BaseHandler):
         )
         # 非管理员只回显自己可编辑书籍的 id（避免历史/异常导入结果回显他人书 id）
         is_admin_user = _handler_is_admin(self)
-        allowed_book_ids = None if is_admin_user else (_editable_merge_book_ids(self) or set())
+        candidate_ids = {s.book_id for s in rows if s.book_id}
+        allowed_book_ids = None if is_admin_user else (
+            _editable_merge_book_ids(self, candidate_ids) if candidate_ids else set()
+        )
         items = []
         for s in rows:
             row_book_id = s.book_id

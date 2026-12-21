@@ -77,6 +77,10 @@ _PERSON_ROLE_SUFFIX_PATTERN = re.compile(
 )
 _AUTHOR_KEY_NON_WORD = re.compile(r'[\W_]+')
 _AUTHOR_KEY_SEP = re.compile(r'[,，/&＆、;；]')
+# 占位作者 "n/a" 自带 "/" 分隔符，需在拆分前整体剔除
+_PLACEHOLDER_NA_PATTERN = re.compile(r'(?i)(?<![a-z])n\s*/\s*a(?![a-z])')
+# 仅中文/日文/韩文姓名启用译名简写包含匹配，避免英文姓氏互相误判（Smith vs John Smith）
+_CJK_PATTERN = re.compile(r'[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]')
 # 缺少作者信息时的占位值，这类作者不参与一致性校验。
 _PLACEHOLDER_AUTHORS = frozenset({
     '佚名', '未知', '未详', '无名氏', 'unknown', 'anonymous', 'n/a',
@@ -198,9 +202,14 @@ _PLACEHOLDER_AUTHOR_KEYS = frozenset(normalize_person(name) for name in _PLACEHO
 
 
 def _split_author_string(value):
-    for part in _AUTHOR_KEY_SEP.split(_as_author_text(value)):
+    text = _as_author_text(value)
+    whole = normalize_person(text)
+    if not whole or whole in _PLACEHOLDER_AUTHOR_KEYS:
+        return
+    text = _PLACEHOLDER_NA_PATTERN.sub(",", text)
+    for part in _AUTHOR_KEY_SEP.split(text):
         key = normalize_person(part)
-        if key:
+        if key and key not in _PLACEHOLDER_AUTHOR_KEYS:
             yield key
 
 
@@ -224,15 +233,17 @@ def author_keys(authors):
 def _person_keys_match(a, b):
     """比较两个归一化人名。
 
-    允许译名简写（如「马尔克斯」⊂「加西亚马尔克斯」），但拒绝短子串误判
+    允许中文译名简写（如「马尔克斯」⊂「加西亚马尔克斯」），但拒绝短子串误判
     （「张伟」不应匹配「张伟平」）：要求较短方至少 3 字且长短差 >= 2（4 字以上
-    可直接视为译名变体）。
-    """
+    可直接视为译名变体）；拉丁姓名只认归一化后完全相等，避免「Smith」误配
+    「John Smith」。"""
     if not a or not b:
         return False
     if a == b:
         return True
     shorter, longer = (a, b) if len(a) <= len(b) else (b, a)
+    if not _CJK_PATTERN.search(shorter):
+        return False
     if len(shorter) < 3:
         return False
     if shorter not in longer:

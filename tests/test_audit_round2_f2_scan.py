@@ -93,8 +93,9 @@ class FakeScanDB:
         self.import_calls.append((mi, list(fpaths), kwargs))
         return 99
 
-    def add_format(self, bid, fmt, fpath, replace):
+    def add_format(self, bid, fmt, fpath, index_is_id=False, replace=True):
         self.add_format_calls.append((bid, fmt, fpath, replace))
+        return True
 
     def format_abspath(self, bid, fmt, index_is_id=True):
         return os.path.join("/tmp", "%s.%s" % (bid, fmt.lower()))
@@ -286,6 +287,46 @@ class TestScanOwnershipMerge(ScanImportTestCase):
         self.assertEqual(len(db.add_format_calls), 1)
         self.assertEqual(db.add_format_calls[0][0], 5)
         self.assertEqual(db.import_calls, [])
+
+    def test_same_batch_new_book_is_merge_candidate(self):
+        class GrowingScanDB(FakeScanDB):
+            def __init__(self):
+                super().__init__(books=[], metas={})
+                self._next_id = 99
+
+            def import_book(self, mi, fpaths, **kwargs):
+                self.import_calls.append((mi, list(fpaths), kwargs))
+                bid = self._next_id
+                self._next_id += 1
+                fmt = os.path.splitext(fpaths[0])[1].lstrip(".").upper()
+                self.books.append(bid)
+                self.metas[bid] = FakeCalibreMeta(bid, list(mi.authors), [fmt])
+                return bid
+
+        fpath2 = os.path.join(self.tmpdir, "book2.pdf")
+        with open(fpath2, "wb") as f:
+            f.write(b"pdf")
+        db = GrowingScanDB()
+        opts = ImportInternalOptions(
+            user_id=2,
+            editable_book_ids=frozenset(),
+            allow_replace=False,
+            require_author_match=True,
+        )
+        row1, staged1, new_id1, status1 = self._run(db, FakeImportMeta(), opts)
+        self.assertEqual(status1, ScanFile.IMPORTED)
+        self.assertEqual(row1.book_id, 99)
+        row2 = make_row(fpath2, hash_value="sha256:def")
+        staged2 = []
+        with mock.patch.object(scan_module, "read_book_metadata", return_value=FakeImportMeta()), \
+                fake_calibre_metadata():
+            new_id2, status2 = self.svc._import_one_file(row2, None, staged_ops=staged2, opts=opts)
+        self.assertEqual(status2, ScanFile.IMPORTED)
+        self.assertEqual(row2.book_id, 99)
+        self.assertEqual(len(db.import_calls), 1)
+        self.assertEqual(len(db.add_format_calls), 1)
+        self.assertEqual(db.add_format_calls[0][0], 99)
+        self.assertEqual(db.add_format_calls[0][3], False)
 
 
 class FakeBatchSession:

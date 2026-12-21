@@ -6,8 +6,14 @@ import types
 import unittest
 from unittest import mock
 
+from sqlalchemy import create_engine
+from sqlalchemy.orm import scoped_session, sessionmaker
+
+from webserver import models
+from webserver.base.meta_helper import author_keys, authors_compatible
 from webserver.handlers import book as book_module
 from webserver.handlers.book import _editable_merge_book_ids
+from webserver.models import Item
 
 
 class _User:
@@ -156,6 +162,50 @@ class TestUploadSameTitleFilter(unittest.TestCase):
         h.calibre_db.books_with_same_title.return_value = [7]
         h.calibre_db.get_metadata.side_effect = lambda bid, **kw: _FakeMeta(7, ["A"], ["PDF"])
         self.assertEqual(book_module.BookUpload._resolve_same_title(h, _FakeMI(), "epub"), ("existing", 7))
+
+
+class TestEditableMergeBookIdsORM(unittest.TestCase):
+    """真实 ORM 查询：确认 collector_id 过滤谓词生效，而非依赖 fake query。"""
+
+    def setUp(self):
+        engine = create_engine("sqlite://")
+        self.session = scoped_session(sessionmaker(bind=engine, autoflush=True, autocommit=False))
+        models.bind_session(self.session)
+        models.Base.metadata.create_all(engine)
+        for bid, uid in [(5, 2), (6, 3), (7, 2)]:
+            item = Item()
+            item.book_id = bid
+            item.collector_id = uid
+            self.session.add(item)
+        self.session.commit()
+        self.addCleanup(self.session.remove)
+
+    def test_only_current_users_items_returned(self):
+        h = make_upload_handler(uid=2, owned_ids=())
+        h.sqlite_session = self.session
+        self.assertEqual(_editable_merge_book_ids(h), {5, 7})
+        self.assertEqual(_editable_merge_book_ids(h, {6, 7}), {7})
+        self.assertEqual(_editable_merge_book_ids(h, {6}), set())
+
+
+class TestAuthorMatchHelpers(unittest.TestCase):
+    def test_placeholder_authors_ignored(self):
+        self.assertEqual(author_keys(None), set())
+        self.assertEqual(author_keys("佚名"), set())
+        self.assertEqual(author_keys("N/A"), set())
+        self.assertEqual(author_keys(["Author A", "N/A"]), {"authora"})
+
+    def test_name_normalization(self):
+        self.assertEqual(author_keys("[美] 刘慈欣 著"), {"刘慈欣"})
+        self.assertEqual(author_keys(["冯梦龙", "蔡元放"]), {"冯梦龙", "蔡元放"})
+
+    def test_compatible_translated_name_variant(self):
+        self.assertTrue(authors_compatible(author_keys("马尔克斯"), author_keys("加西亚马尔克斯")))
+        self.assertTrue(authors_compatible(author_keys("冯梦龙"), author_keys("冯梦龙, 蔡元放")))
+
+    def test_conflict_and_latin_substring_not_matched(self):
+        self.assertFalse(authors_compatible(author_keys("Author A"), author_keys("Author B")))
+        self.assertFalse(authors_compatible(author_keys("Smith"), author_keys("John Smith")))
 
 
 if __name__ == "__main__":
