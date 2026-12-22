@@ -35,6 +35,16 @@ CONF = loader.get_settings()
 MCP_TOKEN_KEY = "AI_MCP_TOKEN"
 
 
+def _user_is_admin(user):
+    is_admin = getattr(user, "is_admin", False)
+    if callable(is_admin):
+        try:
+            return bool(is_admin())
+        except Exception:
+            return False
+    return bool(is_admin)
+
+
 class MCPService:
     """MCP协议处理服务类"""
     MAX_BOOKS_COUNT_IN_RESULT = 20  # 返回结果中最大书籍数量限制
@@ -898,8 +908,21 @@ class MCPService:
 
                 logging.info(f"Upload book title = {repr(mi.title)}")
 
-                # 检查是否存在同名书籍
+                # 检查是否存在同名书籍：只合并当前用户可编辑的候选（can_edit + 管理员/所有者）
                 books = self.base_handler.calibre_db.books_with_same_title(mi)
+                if books:
+                    if not user.can_edit():
+                        books = []
+                    elif not _user_is_admin(user):
+                        from webserver.models import Item
+
+                        owned_ids = {
+                            row[0]
+                            for row in self.base_handler.sqlite_session.query(Item.book_id)
+                            .filter(Item.collector_id == user.id, Item.book_id.in_(books))
+                            .all()
+                        }
+                        books = [bid for bid in books if bid in owned_ids]
                 if books:
                     book_id = None
                     for bid in books:
@@ -907,8 +930,6 @@ class MCPService:
                         # 如果是实体书，则跳过
                         if b.get(CALIBRE_COLUMN_BOOK_TYPE, BOOK_TYPE_EBOOK) == BOOK_TYPE_PHYSICAL:
                             continue
-                        if book_id is None:
-                            book_id = b.get("id")
                         if b.get("authors", "") != mi.authors:
                             continue
                         if fmt.upper() in b.formats:
@@ -917,14 +938,16 @@ class MCPService:
                                 "message": f"Book '{mi.title}' already has {fmt.upper()} format",
                                 "book_id": b.get("id")
                             }))]
+                        if book_id is None:
+                            book_id = b.get("id")
 
                     # 添加格式或创建新书
                     if book_id is None:
-                        book_id = self._add_new_book_via_mcp(mi, [fpath], user_info["user_id"])
+                        book_id = await self._add_new_book_via_mcp(mi, [fpath], user_info["user_id"])
                     else:
                         self.base_handler.calibre_db.add_format(book_id, fmt.upper(), fpath, True)
                 else:
-                    book_id = self._add_new_book_via_mcp(mi, [fpath], user_info["user_id"])
+                    book_id = await self._add_new_book_via_mcp(mi, [fpath], user_info["user_id"])
 
                 result = {
                     "status": "success",
@@ -951,8 +974,8 @@ class MCPService:
             logging.error(traceback.format_exc())
             return [TextContent(type="text", text=json.dumps({"status": "error", "message": error_msg}))]
 
-    def _add_new_book_via_mcp(self, mi, fpaths, user_id: int) -> int:
-        """添加新书籍（MCP专用版本）"""
+    async def _add_new_book_via_mcp(self, mi, fpaths, user_id: int) -> int:
+        """添加新书籍（MCP专用版本，自动补全不阻塞事件循环）"""
         from webserver.models import Item
 
         book_id = self.base_handler.calibre_db.import_book(mi, fpaths)
@@ -963,7 +986,16 @@ class MCPService:
         self.base_handler.sqlite_session.add(item)
         self.base_handler.sqlite_session.commit()
         if CONF.get(AUTO_FILL_META, False):
-            AutoFillService().auto_fill(book_id)
+            # auto_fill 含联网/AI 请求：经后台异步服务队列调度（正常模式仅入队立即返回）；
+            # 若单测/特殊环境关闭 async_mode，则下放线程池避免阻塞 ioloop。
+            try:
+                autofill_service = AutoFillService()
+                if autofill_service.async_mode():
+                    autofill_service.auto_fill_async(book_id)
+                else:
+                    await utils.run_in_threadpool(autofill_service.auto_fill, book_id)
+            except Exception as err:
+                logging.warning("[MCP]auto_fill after upload failed for book %s: %s", book_id, err)
         return book_id
 
     async def _add_format_to_existing_book(self, book_id: int, fpath: str,

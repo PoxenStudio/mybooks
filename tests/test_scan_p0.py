@@ -112,8 +112,9 @@ class FakeCalibreDB:
         self.import_calls.append((bid, mi.title))
         return bid
 
-    def add_format(self, bid, fmt, path, replace):
-        self.add_format_calls.append((bid, fmt, path))
+    def add_format(self, bid, fmt, path, index_is_id=False, replace=True):
+        self.add_format_calls.append((bid, fmt, path, replace))
+        return True
 
 
 class NoNewAPIDB(FakeCalibreDB):

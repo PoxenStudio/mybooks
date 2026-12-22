@@ -50,7 +50,8 @@ import traceback
 import weakref
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Optional
 
 from sqlalchemy import or_, inspect
 from sqlalchemy.exc import IntegrityError
@@ -59,7 +60,7 @@ from webserver.i18n import _
 from webserver.base.epub_helper import EpubHelper
 from webserver.base.image_helper import ImageHelper
 from webserver.base.image_generator import ImageGenerator
-from webserver.base.meta_helper import guess_authors, guess_tags
+from webserver.base.meta_helper import guess_authors, guess_tags, author_keys, authors_compatible
 from webserver.services import AsyncService
 from webserver.models import Item, ScanFile, Reader, ScanDirSnapshot
 from webserver import utils, constants
@@ -117,6 +118,12 @@ class ImportOptions:
     selector: tuple = None
     # 新建书籍全部设为私藏(Item.sole，仅收藏人可见)；只作用于新建 Item，命中已存在记录不受影响
     sole: bool = False
+    # 同名合并候选所有权过滤：None=不限制（管理员/旧调用）；frozenset=仅允许并入该集合内 book_id
+    editable_book_ids: Optional[frozenset] = None
+    # 是否允许替换已存在的同名同格式文件（SCAN_REPLACE_SAME_TITLE 且本项为 True 才替换）
+    allow_replace: bool = True
+    # 同名合并是否要求作者匹配（批量上传等用户场景，避免同名不同作者误并）
+    require_author_match: bool = False
 
 
 @dataclass
@@ -132,6 +139,15 @@ class ImportInternalOptions:
     force: bool = False
     # 直接以私有书籍导入
     sole: bool = False
+    # 同名合并候选过滤（None=不限制；frozenset=白名单）
+    editable_book_ids: Optional[frozenset] = None
+    # 是否允许替换同名已存在格式
+    allow_replace: bool = True
+    # 同名合并是否要求作者匹配
+    require_author_match: bool = False
+    # 本轮导入中新建的 book_id（仅当 editable_book_ids 非 None 时记录）：
+    # 同一批次后续同名文件应允许合并到刚新建的本人书籍
+    created_book_ids: set = field(default_factory=set)
     scan_upload_path: str = None
     # Phase2 攒批提交窗口（行/链接每 N 本一次短写事务）
     batch_size: int = 20
@@ -407,6 +423,21 @@ class ScanService(AsyncService):
             except Exception as err:
                 logging.warning("[IMPORT] Title index lookup failed, fallback to calibre scan: %s", err)
         return self.db.books_with_same_title(mi)
+
+    @staticmethod
+    def _merge_authors_match(candidate_meta, mi, require_author_match):
+        """同名合并候选的作者校验；require_author_match=False 时保持旧行为直接放行。"""
+        if not require_author_match:
+            return True
+        try:
+            left = author_keys(getattr(mi, "authors", None))
+            right = author_keys(candidate_meta.get("authors", None))
+        except Exception:
+            return False
+        if left and right:
+            return authors_compatible(left, right)
+        # 双方都无可用作者（如佚名）退回书名匹配；只有一边有作者时无法确认同一本书
+        return not left and not right
 
     @staticmethod
     def _begin_scan_batch(session):
@@ -1277,7 +1308,18 @@ class ScanService(AsyncService):
 
         ScanService.static_import_files_cnt = len(filelist)
         try:
-            internal_opts = ImportInternalOptions(user_id=user_id, task_id=task_id, imported_id=imported_id, force=options.force, sole=options.sole)
+            internal_opts = ImportInternalOptions(
+                user_id=user_id,
+                task_id=task_id,
+                imported_id=imported_id,
+                force=options.force,
+                sole=options.sole,
+                editable_book_ids=(
+                    None if options.editable_book_ids is None else frozenset(options.editable_book_ids)
+                ),
+                allow_replace=options.allow_replace,
+                require_author_match=options.require_author_match,
+            )
             self.do_import_internal(filelist, visited=visited, file_dir=file_dir, opts=internal_opts)
             if task_id:
                 BackgroundService().complete_task(task_id=task_id)
@@ -1495,51 +1537,87 @@ class ScanService(AsyncService):
             if opts.force or CONF.get("UPLOAD_IGNORE_TITLE_CHECKING", False):
                 ids = []
             else:
+                editable_ids = getattr(opts, "editable_book_ids", None)
+                require_author_match = getattr(opts, "require_author_match", False)
+                allow_replace = getattr(opts, "allow_replace", True)
+                created_ids = getattr(opts, "created_book_ids", None)
                 ids = self._title_dedup_ids(mi)
+                if editable_ids is not None:
+                    ids = [
+                        bid for bid in ids
+                        if bid in editable_ids or (created_ids is not None and bid in created_ids)
+                    ]
                 logging.info("[IMPORT] Same title %d book(s) for: %s", len(ids) if ids else 0, fpath)
             if ids and fmt in SCANNED_DOCUMENT_FORMATS and len(ids) > 1:
                 # 扫描版无可信作者元数据：多个同名候选一律按新书入库，避免误并。
-                # 注意入口差异（有意保留）：此处沿用 TXT 先例不校验作者，唯一同名候选即并入；
-                # 网页上传/分片路径（book.py）则要求作者匹配才并入。
+                # 批量上传等调用方可传 require_author_match=True 额外要求作者匹配；
+                # 默认（系统扫描）沿用 TXT 先例不校验作者，唯一同名候选即并入。
                 logging.info("[IMPORT] %d same-title candidates for scanned document, import as new book", len(ids))
                 ids = []
             existed_ebook = False
             replaced_ebook = False
             if ids:
                 row.book_id = 0
+                matched = []
                 for bid in ids:
                     b = self.db.get_metadata(bid, index_is_id=True, get_user_categories=False)
                     if b.get(CALIBRE_COLUMN_BOOK_TYPE, BOOK_TYPE_EBOOK) == BOOK_TYPE_PHYSICAL:
                         continue
+                    if not self._merge_authors_match(b, mi, require_author_match):
+                        logging.info("[IMPORT] Skip same-title candidate book %d: author mismatch", bid)
+                        continue
+                    matched.append((bid, b))
+                if matched:
                     existed_ebook = True
-                    row.book_id = bid
-                    if b.formats and fmt.upper() in b.formats:
-                        if not CONF.get("SCAN_REPLACE_SAME_TITLE", False):
+                    # 优先命中已有同格式的候选（保持替换/EXIST 判定），否则并入第一个匹配候选
+                    same_format = next(
+                        ((bid, b) for bid, b in matched if b.formats and fmt.upper() in b.formats),
+                        None,
+                    )
+                    if same_format is not None:
+                        bid, _b = same_format
+                        row.book_id = bid
+                        if not CONF.get("SCAN_REPLACE_SAME_TITLE", False) or not allow_replace:
                             row.status = ScanFile.EXIST
-                            break
-                        target_path = self.db.format_abspath(bid, fmt.upper(), index_is_id=True)
-                        same_content = self._scan_files_same_content(target_path, fpath, row.hash)
-                        if same_content is False:
-                            logging.info(
-                                "[IMPORT] Replace existing %s file for book %d with different file: %s",
-                                fmt.upper(), bid, fpath,
-                            )
-                            self.db.add_format(bid, fmt.upper(), fpath, True)
-                            row.status = ScanFile.IMPORTED
-                            replaced_ebook = True
                         else:
-                            if same_content is None:
-                                logging.warning(
-                                    "[IMPORT] Cannot compare existing %s file for book %d, keep it: %s",
+                            target_path = self.db.format_abspath(bid, fmt.upper(), index_is_id=True)
+                            same_content = self._scan_files_same_content(target_path, fpath, row.hash)
+                            if same_content is False:
+                                logging.info(
+                                    "[IMPORT] Replace existing %s file for book %d with different file: %s",
                                     fmt.upper(), bid, fpath,
                                 )
-                            row.status = ScanFile.EXIST
-                        break
+                                added = self.db.add_format(bid, fmt.upper(), fpath, True, replace=True)
+                                if added is False:
+                                    logging.info(
+                                        "[IMPORT] Replace existing %s file for book %d failed, keep existing",
+                                        fmt.upper(), bid,
+                                    )
+                                    row.status = ScanFile.EXIST
+                                else:
+                                    row.status = ScanFile.IMPORTED
+                                    replaced_ebook = True
+                            else:
+                                if same_content is None:
+                                    logging.warning(
+                                        "[IMPORT] Cannot compare existing %s file for book %d, keep it: %s",
+                                        fmt.upper(), bid, fpath,
+                                    )
+                                row.status = ScanFile.EXIST
+                    else:
+                        row.book_id = matched[0][0]
                 if existed_ebook and not replaced_ebook and row.status != ScanFile.EXIST:
                     logging.info("[IMPORT] Adding format %s to existing book %d", fmt, row.book_id)
-                    self.db.add_format(row.book_id, fmt.upper(), fpath, True)
-                    row.status = ScanFile.IMPORTED
-                    logging.info("[IMPORT] Added format to existing book, book_id=%d [%.3fs]", row.book_id, time.time() - start_time)
+                    added = self.db.add_format(row.book_id, fmt.upper(), fpath, True, replace=allow_replace)
+                    if added is False:
+                        logging.info(
+                            "[IMPORT] Format %s already exists for book %d, keep existing",
+                            fmt.upper(), row.book_id,
+                        )
+                        row.status = ScanFile.EXIST
+                    else:
+                        row.status = ScanFile.IMPORTED
+                        logging.info("[IMPORT] Added format to existing book, book_id=%d [%.3fs]", row.book_id, time.time() - start_time)
 
             if not existed_ebook:
                 logging.info("[IMPORT] Importing new book [%s] from %s", repr(mi.title), fpath)
@@ -1567,6 +1645,10 @@ class ScanService(AsyncService):
                     mi.languages = CONF.get("DEFAULT_LANGUAGE", constants.DEFAULT_LANGUAGE_CODE)
                 row.book_id = self.db.import_book(mi, [fpath], notify=False, import_hooks=False)
                 if row.book_id is not None:
+                    if getattr(opts, "editable_book_ids", None) is not None:
+                        created_ids = getattr(opts, "created_book_ids", None)
+                        if created_ids is not None:
+                            created_ids.add(row.book_id)
                     idx = ScanService.static_title_index
                     if idx:
                         # 运行内增量回填：本批后导入的同名书判重要能命中新书。
