@@ -2,6 +2,7 @@
 # -*- coding: UTF-8 -*-
 
 import datetime
+import hmac
 import json
 import logging
 import re
@@ -12,8 +13,9 @@ import urllib.parse
 from webserver.i18n import _
 
 import tornado.escape
+from sqlalchemy.orm import sessionmaker
 from tornado import web
-from webserver import loader, site_time
+from webserver import loader, site_time, utils
 from webserver.base import calibre_fast
 from webserver.base import modules as feature_modules
 from webserver.base.appearance import (
@@ -57,6 +59,98 @@ ENABLE_VIP_QUOTA_KEY = "ENABLE_VIP_QUOTA"
 
 # In-memory cache for user devices, keyed by user_id
 _user_devices_cache = {}
+
+
+def _send_mail_payload(payload):
+    """在线程池工作线程中发送邮件。
+
+    只接收纯数据元组，绝不触碰 handler / ORM 对象 / sqlite_session；邮件字段和正文
+    必须在 ioloop 主线程构造完成后再传进来。
+    """
+    mail_from, mail_to, mail_subject, mail_body = payload
+    MailService().do_send_mail(mail_from, mail_to, mail_subject, mail_body)
+
+
+def _independent_session_factory(handler):
+    """返回可新建独立 Session 的工厂，供 await 之后的失败清理使用。
+
+    请求的 self.sqlite_session 来自线程本地 ScopedSession：Tornado ioloop 单线程下
+    多个并发请求共享同一个 Session，且任一请求 on_finish 都会 close/remove 它。
+    因此 await 之后绝不能再用 self.sqlite_session；这里优先用应用配置的
+    ScopedSession.session_factory，测试等无 settings 场景退回按 bind 新建 sessionmaker。
+    """
+    settings = getattr(handler, "settings", None)
+    if isinstance(settings, dict):
+        scoped = settings.get("ScopedSession")
+        factory = getattr(scoped, "session_factory", None)
+        if callable(factory):
+            return factory
+    return sessionmaker(bind=handler.sqlite_session.get_bind())
+
+
+def _delete_user_after_failed_mail(session_factory, user_id, username):
+    """用独立 Session 删除注册失败的用户，避免污染/复用共享的请求 Session。"""
+    session = None
+    try:
+        session = session_factory()
+        # 仅删除仍未激活的账号：SMTP 等待窗口内可能已被管理员手动激活，此时不能误删。
+        deleted = (
+            session.query(Reader)
+            .filter(Reader.id == user_id, Reader.active.is_(False))
+            .delete(synchronize_session=False)
+        )
+        if deleted:
+            session.commit()
+        else:
+            logging.info(
+                "Skip removing user %s after activation email failure: "
+                "account missing or activated meanwhile",
+                username,
+            )
+    except Exception:
+        logging.exception(
+            "Failed to remove user %s after activation email failure", username
+        )
+        if session is not None:
+            try:
+                session.rollback()
+            except Exception:
+                logging.exception(
+                    "Failed to rollback cleanup session for user %s", username
+                )
+    finally:
+        if session is not None:
+            session.close()
+
+
+def _revoke_reset_token_in_cleanup_session(session_factory, user_id, token_hash):
+    """用独立 Session 撤销密码重置 token（仅当仍是本次发出的 token）。"""
+    session = None
+    try:
+        session = session_factory()
+        user = session.query(Reader).filter(Reader.id == user_id).first()
+        if user is not None and user.reset_token_hash and hmac.compare_digest(
+            user.reset_token_hash, token_hash
+        ):
+            user.reset_token_hash = ""
+            user.reset_expires_at = None
+            user.reset_used_at = None
+            user.reset_requested_at = None
+            session.commit()
+    except Exception:
+        logging.exception(
+            "Failed to revoke password reset token for user %s", user_id
+        )
+        if session is not None:
+            try:
+                session.rollback()
+            except Exception:
+                logging.exception(
+                    "Failed to rollback cleanup session for user %s", user_id
+                )
+    finally:
+        if session is not None:
+            session.close()
 
 
 class Done(BaseHandler):
@@ -297,7 +391,8 @@ class SignUp(BaseHandler):
         user.save()
         return self.redirect("/active/success")
 
-    def send_active_email(self, user):
+    def _build_active_mail(self, user):
+        """在主线程读取邮件字段并构造参数，避免工作线程触碰 SQLAlchemy 会话。"""
         code = user.get_active_code()
         link = "%s/api/active/%s/%s" % (self.site_url, user.username, code)
         args = {
@@ -309,10 +404,15 @@ class SignUp(BaseHandler):
         mail_to = user.email
         mail_from = CONF["smtp_username"]
         mail_body = CONF["SIGNUP_MAIL_CONTENT"] % args
-        MailService().send_mail(mail_from, mail_to, mail_subject, mail_body)
+        return (mail_from, mail_to, mail_subject, mail_body)
+
+    def send_active_email(self, user, mail_payload=None):
+        if mail_payload is None:
+            mail_payload = self._build_active_mail(user)
+        _send_mail_payload(mail_payload)
 
     @js
-    def post(self):
+    async def post(self):
         if not feature_modules.module_enabled(feature_modules.MODULE_MULTIUSER):
             return feature_modules.module_disabled_error(feature_modules.MODULE_MULTIUSER)
         if not CONF.get("ALLOW_REGISTER", False):
@@ -367,7 +467,31 @@ class SignUp(BaseHandler):
         except Exception:
             logging.error(traceback.format_exc())
             return {"err": "db.error", "msg": _("系统异常，请重试或更换注册信息")}
-        self.send_active_email(user)
+        user_id = user.id
+        username_log = user.username
+        user_is_active = bool(user.active)
+        session_factory = None
+        try:
+            mail_payload = self._build_active_mail(user)
+            session_factory = _independent_session_factory(self)
+            # SMTP/DNS 阻塞调用放到邮件线程池，避免卡住 Tornado ioloop；失败仍回滚用户。
+            await utils.run_in_mail_threadpool(_send_mail_payload, mail_payload)
+        except Exception:
+            logging.exception(
+                "Send activation email failed for user %s", username_log
+            )
+            if user_is_active:
+                # 自动审批等已激活账号不依赖激活邮件，邮件失败不应阻断注册/删除账号。
+                return {"err": "ok"}
+            # 激活邮件发送失败时回滚刚创建的用户，避免留下无法激活/无法登录的账号，
+            # 让用户在 SMTP 恢复后可以直接用原用户名重新注册。await 之后不能用
+            # self.sqlite_session（可能已被并发请求 on_finish 关闭/移除），改用独立 Session。
+            if session_factory is not None:
+                _delete_user_after_failed_mail(session_factory, user_id, username_log)
+            return {
+                "err": "email.server_error",
+                "msg": _("激活邮件发送失败，请稍后重试"),
+            }
         return {"err": "ok"}
 
 
@@ -503,14 +627,34 @@ class AdminUsersBatchPermissions(feature_modules.ModuleGateMixin, BaseHandler):
 
 
 class UserSendActive(SignUp):
+    """重新发送激活邮件。
+
+    注意：@auth 要求 current_user 已通过激活/可登录校验，因此未激活账号无法通过该
+    端点自助重发（激活邮件失败时注册流程已回滚账号）；保留该端点仅为已登录用户主动
+    触发发送，不新增匿名公开入口。
+    """
+
     @js
     @auth
-    def get(self):
-        self.send_active_email(self.current_user)
+    async def get(self):
+        user = self.current_user
+        # await 之后不能读 ORM 属性：并发请求 commit/close 会让 user expired/detached
+        username_log = getattr(user, "username", "")
+        try:
+            mail_payload = self._build_active_mail(user)
+            await utils.run_in_mail_threadpool(_send_mail_payload, mail_payload)
+        except Exception:
+            logging.exception(
+                "Send activation email failed for user %s", username_log
+            )
+            return {
+                "err": "email.server_error",
+                "msg": _("激活邮件发送失败，请稍后重试"),
+            }
         return {"err": "ok"}
 
-    def post(self):
-        return self.get()
+    async def post(self):
+        return await self.get()
 
 
 class UserActive(SignUp):
@@ -585,7 +729,7 @@ class UserReset(BaseHandler):
         return {"err": "ok", "username": user.username}
 
     @js
-    def post(self):
+    async def post(self):
         email = self.get_argument("email", "").strip().lower()
         username = self.get_argument("username", "").strip().lower()
         limited = self._rate_limited(username)
@@ -607,27 +751,33 @@ class UserReset(BaseHandler):
         raw_token = secrets.token_urlsafe(32)
         token_hash = Reader.hash_reset_token(raw_token)
         now = datetime.datetime.now()
+        user_id = user.id
+        mail_to = user.email
+        username_for_mail = user.username
         try:
             user.reset_token_hash = token_hash
             user.reset_expires_at = now + datetime.timedelta(minutes=30)
             user.reset_used_at = None
             user.reset_requested_at = now
-            self.sqlite_session.flush()
+            # 先提交 token 再 await 发信：ScopedSession 是线程本地的，Tornado ioloop
+            # 单线程下并发请求共享同一 Session，跨 await 持有未提交事务会被其它
+            # 请求的 on_finish close/remove 回滚，导致邮件已发但 token 丢失。
+            self.sqlite_session.commit()
         except Exception:
             self.sqlite_session.rollback()
-            logging.error("Failed to persist password reset token for user %s", user.id, exc_info=True)
+            logging.error("Failed to persist password reset token for user %s", user_id, exc_info=True)
             return {"err": "db.error", "msg": _("系统繁忙，请稍后重试")}
+        session_factory = _independent_session_factory(self)
 
         site_url = str(CONF.get("SITE_URL", "") or "").strip().rstrip("/") or self.get_site_url()
         reset_link = "%s/reset-password?token=%s" % (site_url, urllib.parse.quote(raw_token))
         args = {
             "site_title": CONF["site_title"],
-            "username": user.username,
+            "username": username_for_mail,
             "reset_link": reset_link,
             "password": reset_link,
             "site_url": site_url,
         }
-        user_id = user.id
         try:
             title_template = CONF["RESET_MAIL_TITLE"]
             body_template = CONF["RESET_MAIL_CONTENT"]
@@ -635,21 +785,19 @@ class UserReset(BaseHandler):
                 body_template = body_template.replace("%(password)s", "%(reset_link)s")
             mail_subject = _(title_template) % args
             mail_body = _(body_template) % args
-            MailService().do_send_mail(CONF["smtp_username"], user.email, mail_subject, mail_body)
+            mail_payload = (CONF["smtp_username"], mail_to, mail_subject, mail_body)
+            # 主题/正文在主线程构造完成，阻塞的 SMTP 发送放进邮件线程池，避免冻结 ioloop。
+            await utils.run_in_mail_threadpool(_send_mail_payload, mail_payload)
         except Exception:
-            self.sqlite_session.rollback()
-            user = self.sqlite_session.query(Reader).filter(Reader.id == user_id).first()
-            if user:
-                user.revoke_password_reset(mark_used=False, expected_hash=token_hash)
+            logging.exception(
+                "Failed to send password reset email for user %s", user_id
+            )
+            # await 之后不能再用 self.sqlite_session（可能已被并发请求关闭/移除），
+            # 用独立 Session 按 token_hash 核对后撤销，避免误清更新的 token。
+            _revoke_reset_token_in_cleanup_session(session_factory, user_id, token_hash)
             login_rate_limiter.record_failure("reset", username, self._client_ip())
             audit_auth("AUTH_RESET_MAIL_FAILED", "reset", username, self._client_ip(), user_id=user_id)
             return {"err": "mail.send_failed", "msg": _("重置邮件发送失败，请检查邮箱设置或稍后重试")}
-        try:
-            self.sqlite_session.commit()
-        except Exception:
-            self.sqlite_session.rollback()
-            logging.error("Failed to commit password reset request for user %s", user_id, exc_info=True)
-            return {"err": "db.error", "msg": _("系统繁忙，请稍后重试")}
         login_rate_limiter.record_success("reset", username, self._client_ip())
         audit_auth("AUTH_RESET_REQUESTED", "reset", username, self._client_ip(), user_id=user_id, result="sent")
         return {"err": "ok", "msg": self.RESET_RESPONSE}

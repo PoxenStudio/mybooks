@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: UTF-8 -*-
 
+import asyncio
 import base64
 import datetime
 import hashlib
@@ -391,7 +392,7 @@ class AuthenticationEntryTest(unittest.TestCase):
         handler.get_argument = lambda name, default=None, strip=True: values.get(name, default)
         sent = []
         with mock.patch.object(MailService, "do_send_mail", side_effect=lambda *args: sent.append(args)):
-            result = UserReset.post.__closure__[0].cell_contents(handler)
+            result = asyncio.run(UserReset.post.__closure__[0].cell_contents(handler))
         self.assertEqual(result["err"], "ok")
         self.assertEqual(len(sent), 1)
         body = sent[0][3]
@@ -416,7 +417,7 @@ class AuthenticationEntryTest(unittest.TestCase):
         values = {"username": "nobody", "email": "nobody@example.com"}
         handler.get_argument = lambda name, default=None, strip=True: values.get(name, default)
         with mock.patch("webserver.handlers.user.verify_dummy_password"):
-            result = UserReset.post.__closure__[0].cell_contents(handler)
+            result = asyncio.run(UserReset.post.__closure__[0].cell_contents(handler))
         self.assertEqual(result["err"], "ok")
         self.assertEqual(result["msg"], UserReset.RESET_RESPONSE)
 
@@ -428,13 +429,13 @@ class AuthenticationEntryTest(unittest.TestCase):
         values = {"username": "alice", "email": "alice@example.com"}
         handler.get_argument = lambda name, default=None, strip=True: values.get(name, default)
         with mock.patch.object(MailService, "do_send_mail", side_effect=RuntimeError("smtp down")):
-            result = UserReset.post.__closure__[0].cell_contents(handler)
+            result = asyncio.run(UserReset.post.__closure__[0].cell_contents(handler))
         self.assertEqual(result["err"], "mail.send_failed")
         self.session.expire_all()
         self.assertFalse(self.user.reset_token_hash)
         self.assertIsNone(self.user.reset_requested_at)
         with mock.patch.object(MailService, "do_send_mail"):
-            result = UserReset.post.__closure__[0].cell_contents(handler)
+            result = asyncio.run(UserReset.post.__closure__[0].cell_contents(handler))
         self.assertEqual(result["err"], "ok")
 
     def test_stale_mail_failure_does_not_clear_newer_token(self):
@@ -455,7 +456,7 @@ class AuthenticationEntryTest(unittest.TestCase):
 
         with mock.patch.object(MailService, "do_send_mail"):
             with mock.patch.object(self.session, "commit", side_effect=fail_first_commit):
-                result = UserReset.post.__closure__[0].cell_contents(handler)
+                result = asyncio.run(UserReset.post.__closure__[0].cell_contents(handler))
         self.assertEqual(result["err"], "db.error")
 
         raw_new = self.user.issue_password_reset()
@@ -473,8 +474,8 @@ class AuthenticationEntryTest(unittest.TestCase):
         values = {"username": "alice", "email": "alice@example.com"}
         handler.get_argument = lambda name, default=None, strip=True: values.get(name, default)
         with mock.patch.object(MailService, "do_send_mail"):
-            first = UserReset.post.__closure__[0].cell_contents(handler)
-            second = UserReset.post.__closure__[0].cell_contents(handler)
+            first = asyncio.run(UserReset.post.__closure__[0].cell_contents(handler))
+            second = asyncio.run(UserReset.post.__closure__[0].cell_contents(handler))
         self.assertEqual(first["err"], "ok")
         self.assertEqual(second["err"], "ok")
         self.assertEqual(second["msg"], UserReset.RESET_RESPONSE)

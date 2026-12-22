@@ -641,5 +641,6 @@
   "服务器地址包含非法字符": "Server address contains illegal characters",
   "用户名包含非法字符": "Username contains illegal characters",
   "密码包含非法字符": "Password contains illegal characters",
-  "测试连接仅允许已保存的服务器或公网地址": "Connection test only allows the saved server or a public address"
+  "测试连接仅允许已保存的服务器或公网地址": "Connection test only allows the saved server or a public address",
+  "激活邮件发送失败，请稍后重试": "Failed to send activation email. Please try again later."
 }
