@@ -3,6 +3,7 @@
 """Round-5 audit B: 分类/标签/作者搜索按私藏可见性过滤回归。"""
 
 import asyncio
+import json
 import sqlite3
 import types
 import unittest
@@ -139,6 +140,17 @@ class TestTagAndAuthorVisibility(_SearchFixture):
         for method, key in ((TagSearch.get, "tags"), (AuthorSearch.get, "authors")):
             handler = self._handler([])
             handler._existing_invisible_private_book_ids = lambda: HideAll()
+            rsp = self._invoke(handler, method)
+            self.assertEqual(rsp, {"err": "ok", key: []})
+
+    def test_invalid_limit_returns_params_invalid_and_negative_is_clamped(self):
+        for method, key in ((TagSearch.get, "tags"), (AuthorSearch.get, "authors")):
+            handler = self._handler([], {"q": "", "limit": "abc"})
+            rsp = self._invoke(handler, method)
+            self.assertEqual(rsp["err"], "params.invalid")
+            self.assertNotIn("traceback", json.dumps(rsp).lower())
+
+            handler = self._handler([], {"q": "", "limit": "-1"})
             rsp = self._invoke(handler, method)
             self.assertEqual(rsp, {"err": "ok", key: []})
 

@@ -29,6 +29,7 @@ from webserver.base.formatter import MCPBookFormatter
 from webserver.services.book_search import BookSearch
 from webserver.services.autofill import AutoFillService
 from webserver import loader, utils
+from webserver import constants
 from webserver.mcp.api_tools import API_TOOLS
 
 CONF = loader.get_settings()
@@ -310,6 +311,48 @@ class MCPService:
                 logging.exception("[MCP]failed to count visible authors from books")
         return 0
 
+    def _reading_range_enabled(self):
+        return bool(CONF.get(constants.ALLOW_READ_RANGE_SETTING, False))
+
+    def _book_in_user_reading_range(self, book, user):
+        """token 用户视角下的阅读范围校验；未启用阅读范围时恒为 True。"""
+        if not self._reading_range_enabled():
+            return True
+        if not isinstance(book, dict) or user is None:
+            return False
+        checker = getattr(self.base_handler, "is_book_in_reading_range", None)
+        if not callable(checker):
+            logging.error("[MCP]reading range checker unavailable; denying access")
+            return False
+        try:
+            return bool(checker(book, user))
+        except Exception:
+            logging.exception("[MCP]reading range check failed")
+            return False
+
+    def _filter_ids_by_reading_range(self, ids, user):
+        """按 token 用户阅读范围过滤 book_id，保持原有顺序。"""
+        ids = list(ids or [])
+        if not self._reading_range_enabled() or not ids:
+            return ids
+        raw_books = self._call_get_books_without_visibility(ids)
+        by_id = {}
+        for book in raw_books or []:
+            try:
+                by_id[int(book["id"])] = book
+            except (KeyError, TypeError, ValueError):
+                continue
+        result = []
+        for raw_id in ids:
+            try:
+                bid = int(raw_id)
+            except (TypeError, ValueError):
+                continue
+            book = by_id.get(bid)
+            if book is not None and self._book_in_user_reading_range(book, user):
+                result.append(raw_id)
+        return result
+
     def _fetch_book_for_mcp_user(self, book_id, user, raise_exception=False):
         """以 MCP token 用户身份取书：关闭 handler 可见性过滤后由 MCP 自行校验。"""
         if user is None:
@@ -321,6 +364,8 @@ class MCPService:
             return None
         actual_id = book.get("id", book_id) if isinstance(book, dict) else book_id
         if not self._user_can_view_book(actual_id, user):
+            return None
+        if not self._book_in_user_reading_range(book, user):
             return None
         return book
 
@@ -451,11 +496,38 @@ class MCPService:
             visible_ids = self._filter_visible_book_ids(all_ids, user)
 
             books = []
-            page_ids = visible_ids[start:end]
-            if page_ids:
-                cdn_url = self.base_handler.cdn_url
-                raw_books = self._call_get_books_without_visibility(page_ids)
-                books = [MCPBookFormatter(b, cdn_url).format(cmts) for b in raw_books]
+            if self._reading_range_enabled():
+                # 阅读范围需要读元数据判断：先按 token 用户过滤再分页
+                raw_books = (
+                    self._call_get_books_without_visibility(visible_ids)
+                    if visible_ids else []
+                )
+                by_id = {}
+                for raw_book in raw_books or []:
+                    try:
+                        by_id[int(raw_book["id"])] = raw_book
+                    except (KeyError, TypeError, ValueError):
+                        continue
+                filtered_ids = []
+                for raw_id in visible_ids:
+                    try:
+                        bid = int(raw_id)
+                    except (TypeError, ValueError):
+                        continue
+                    raw_book = by_id.get(bid)
+                    if raw_book is not None and self._book_in_user_reading_range(raw_book, user):
+                        filtered_ids.append(bid)
+                page_ids = filtered_ids[start:end]
+                page_books = [by_id[bid] for bid in page_ids if bid in by_id]
+                if page_books:
+                    cdn_url = self.base_handler.cdn_url
+                    books = [MCPBookFormatter(b, cdn_url).format(cmts) for b in page_books]
+            else:
+                page_ids = visible_ids[start:end]
+                if page_ids:
+                    cdn_url = self.base_handler.cdn_url
+                    raw_books = self._call_get_books_without_visibility(page_ids)
+                    books = [MCPBookFormatter(b, cdn_url).format(cmts) for b in raw_books]
 
             if not books:
                 return [TextContent(type="text", text=json.dumps({"status": "success", "message": _(u"没有找到书籍"), "books": []}))]
@@ -675,6 +747,7 @@ class MCPService:
                 # 搜索匹配的书籍，并过滤掉 token 用户不可见的私藏书
                 raw_search_ids = self.base_handler.calibre_db_cache.search(title) or []
                 search_ids = [bid for bid in raw_search_ids if self._user_can_view_book(bid, user)]
+                search_ids = self._filter_ids_by_reading_range(search_ids, user)
 
                 if not search_ids:
                     return [TextContent(type="text", text=json.dumps({
@@ -1279,6 +1352,35 @@ class MCPService:
                 if hidden_ids is None:
                     books_count = 0
                     author_count = 0
+                elif self._reading_range_enabled():
+                    visible_ids = None
+                    try:
+                        all_ids = self.base_handler.calibre_db_cache.all_book_ids()
+                        if isinstance(all_ids, (list, tuple, set, frozenset)):
+                            visible_ids = [
+                                bid for bid in all_ids if int(bid) not in hidden_ids
+                            ]
+                    except Exception:
+                        logging.exception("[MCP]failed to enumerate books for count")
+                        visible_ids = None
+                    if visible_ids is None:
+                        books_count = 0
+                        author_count = 0
+                    else:
+                        raw_books = (
+                            self._call_get_books_without_visibility(visible_ids)
+                            if visible_ids else []
+                        )
+                        allowed_books = [
+                            book for book in (raw_books or [])
+                            if self._book_in_user_reading_range(book, user)
+                        ]
+                        books_count = len(allowed_books)
+                        authors = set()
+                        for book in allowed_books:
+                            for author in book.get("authors") or []:
+                                authors.add(author)
+                        author_count = len(authors)
                 elif not hidden_ids:
                     db = self.base_handler.calibre_db
                     books_count = db.count()

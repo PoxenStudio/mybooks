@@ -511,5 +511,42 @@ class TestMCPUploadVisibility(_MCPVisibilityTestCase):
         self.assertEqual(handler.calibre_db.add_format_calls, [])
 
 
+class TestMCPReadingRangeVisibility(_MCPVisibilityTestCase):
+    def _range_service(self, user, allowed_ids):
+        handler = self.make_handler()
+        handler.is_book_in_reading_range = (
+            lambda book, u: int(book["id"]) in allowed_ids
+        )
+        svc, _ = self.make_service(handler, user)
+        return svc, handler
+
+    def test_get_books_and_fetch_apply_token_user_read_range(self):
+        with mock.patch.dict(mcp_module.CONF, {"ALLOW_READ_RANGE_SETTING": True}):
+            svc, handler = self._range_service(self.owner, {1, 5})
+
+            rsp = parse_result(asyncio.run(svc.get_books({"token": "tk"})))
+            self.assertEqual([b["id"] for b in rsp], [5, 1])
+
+            self.assertIsNone(svc._fetch_book_for_mcp_user(2, self.owner))
+            self.assertIsNotNone(svc._fetch_book_for_mcp_user(1, self.owner))
+
+            download = parse_result(
+                asyncio.run(svc.download_book({"token": "tk", "book_id": 2}))
+            )
+            self.assertIn("Book not found", download["message"])
+
+            count = parse_result(
+                asyncio.run(svc.get_books_count({"token": "tk"}))
+            )
+            self.assertEqual(count["data"], {"books": 2, "authors": 1})
+
+            titles = parse_result(
+                asyncio.run(svc.auto_fill_book_info({"token": "tk", "title": "Same"}))
+            )
+            self.assertEqual(titles["status"], "multiple_found")
+            self.assertEqual([b["id"] for b in titles["books"]], [1, 5])
+            self.assertEqual(titles["total"], 2)
+
+
 if __name__ == "__main__":
     unittest.main()

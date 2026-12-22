@@ -1050,7 +1050,10 @@ class TagSearch(BaseHandler):
     @js
     async def get(self):
         q = (self.get_argument("q", "") or "").strip()
-        limit = min(50, int(self.get_argument("limit", 20)))
+        try:
+            limit = max(0, min(50, int(self.get_argument("limit", 20))))
+        except (TypeError, ValueError):
+            return {"err": "params.invalid", "msg": _("参数无效")}
         hidden_ids = _hidden_book_ids_for_handler(self)
         if hidden_ids is None:
             return {"err": "ok", "tags": []}
@@ -1084,7 +1087,10 @@ class AuthorSearch(BaseHandler):
         不传q（或q为空）时，默认按藏书量降序返回前100位作者。
         """
         q = (self.get_argument("q", "") or "").strip()
-        limit = min(100, int(self.get_argument("limit", 100)))
+        try:
+            limit = max(0, min(100, int(self.get_argument("limit", 100))))
+        except (TypeError, ValueError):
+            return {"err": "params.invalid", "msg": _("参数无效")}
         hidden_ids = _hidden_book_ids_for_handler(self)
         if hidden_ids is None:
             return {"err": "ok", "authors": []}
