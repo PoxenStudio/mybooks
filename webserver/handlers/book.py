@@ -5192,8 +5192,9 @@ class BookSendMailBatch(BaseHandler):
             "[SEND_TO_MAIL_BATCH] user=%s email=%s books=%d groups=%d separate=%s skipped=%d",
             self.user_id(), mail_to, len(valid), len(groups), separate, len(skipped),
         )
+        site_url = utils.normalize_site_url(CONF.get("SITE_URL", "")) or self.site_url
         MailService().send_book_groups(
-            self.user_id(), self.site_url, mail_to, mail_groups, context_title=context_title
+            self.user_id(), site_url, mail_to, mail_groups, context_title=context_title
         )
 
         msg = _("已将 %(books)d 本书加入发送队列，将分 %(mails)d 封邮件发送至 %(email)s") % {

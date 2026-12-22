@@ -311,7 +311,7 @@ class MailService(AsyncService):
                         }
                     mail_body = _("分享 %(count)d 本书：%(books)s") % mail_args
                     if site_url:
-                        mail_body += "\n" + _("访问网址：") + site_url
+                        mail_body += "\n" + _("来自于MyBooks书库，访问网址：") + site_url
                 logging.info(
                     "[MAIL_BATCH] sending %d book(s) to %s, attachments=%d",
                     len(group), mail_to, len(attachments),

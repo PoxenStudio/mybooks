@@ -1,7 +1,10 @@
 # -*- coding: UTF-8 -*-
 
 import unittest
+from unittest import mock
 
+from webserver.services import mail as mail_module
+from webserver.services.mail import MailService
 from webserver.services.mail_batch import pack_minimal_groups
 
 
@@ -45,6 +48,22 @@ class PackMinimalGroupsTest(unittest.TestCase):
         self.assertEqual(list(range(20)), flat)
         for group in groups:
             self.assertLessEqual(len(group) * 7, 20)
+
+
+class ResolveSiteUrlTest(unittest.TestCase):
+
+    def test_configured_site_url_has_priority(self):
+        with mock.patch.dict(
+            mail_module.CONF,
+            {"SITE_URL": "https://configured.example/", "site_url": "https://legacy.example"},
+        ):
+            resolved = MailService()._resolve_site_url("http://request.example")
+        self.assertEqual("https://configured.example", resolved)
+
+    def test_request_site_url_used_when_not_configured(self):
+        with mock.patch.dict(mail_module.CONF, {"SITE_URL": "", "site_url": ""}):
+            resolved = MailService()._resolve_site_url("http://request.example")
+        self.assertEqual("http://request.example", resolved)
 
 
 if __name__ == "__main__":
