@@ -17,6 +17,36 @@ CONF = loader.get_settings()
 MAIL_SENDING_INTERVAL = 15 * 60  # 15 minutes
 
 
+def _decode_error_bytes(value):
+    if isinstance(value, bytes):
+        for encoding in ("utf-8", "gbk", "gb18030", "latin-1"):
+            try:
+                return value.decode(encoding)
+            except (UnicodeDecodeError, LookupError):
+                continue
+        return value.decode("utf-8", errors="replace")
+    return str(value)
+
+
+def format_mail_error(exc):
+    smtp_code = getattr(exc, "smtp_code", None)
+    smtp_error = getattr(exc, "smtp_error", None)
+    if smtp_error is not None:
+        text = _decode_error_bytes(smtp_error)
+        return ("%s %s" % (smtp_code, text)).strip() if smtp_code is not None else text
+
+    def _render(value):
+        if isinstance(value, bytes):
+            return _decode_error_bytes(value)
+        if isinstance(value, (tuple, list)):
+            return " ".join(_render(item) for item in value)
+        return str(value)
+
+    if getattr(exc, "args", None):
+        return " ".join(_render(arg) for arg in exc.args if arg is not None)
+    return _decode_error_bytes(str(exc))
+
+
 class MailService(AsyncService):
     _new_books_queue: list[str] = []
     _new_books_timer = None

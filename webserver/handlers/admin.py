@@ -28,7 +28,7 @@ from webserver.services.metadata_update import MetaDataUpdateService
 from webserver.services.batch_generate_cover import DynamicCoverUpdateService
 from webserver.services.resource_service import ResourceService
 from webserver.services.save_meta_to_files import SaveMetaToFilesService
-from webserver.services.mail import MailService
+from webserver.services.mail import MailService, format_mail_error
 from webserver.base.auth_security import audit_auth
 from webserver.services.book_barn import BookBarnClient, BookBarnService
 from webserver.services.download_quota_service import (
@@ -466,7 +466,7 @@ class AdminTestMail(BaseHandler):
                 "[MAIL_TEST] smtp send failed: server=%s port=%s encryption=%s user=%s",
                 mail_server, mail_port, mail_enc, mail_username,
             )
-            return {"err": "email.server_error", "msg": str(e)}
+            return {"err": "email.server_error", "msg": format_mail_error(e)}
 
 
 class AdminOwnerMode(BaseHandler):
