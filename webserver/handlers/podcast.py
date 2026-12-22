@@ -28,6 +28,7 @@ AUDIO_OUTPUT_FOLDER = CONF.get("audio_output_folder", "/data/books/audios/")
 
 # Module-level provider instance, initialized lazily
 _provider = None
+_HIDDEN_VIEWER_DEFAULT = object()
 
 
 def _get_provider(handler):
@@ -98,6 +99,26 @@ class PodcastBaseHandler(BaseHandler):
         except Exception as e:
             logging.error(f"Error looking up podcast token: {e}")
             return None
+
+    def _hidden_book_ids(self, viewer=_HIDDEN_VIEWER_DEFAULT):
+        """当前访问者（或显式 token 用户）不可见的私藏书籍 ID 集合。"""
+        try:
+            current = getattr(self, "current_user", None)
+        except Exception:
+            current = None
+        if viewer is _HIDDEN_VIEWER_DEFAULT:
+            viewer = current
+        if viewer is current:
+            try:
+                return self._existing_invisible_private_book_ids()
+            except Exception:
+                logging.exception("Failed to resolve podcast visibility")
+                return self._hide_all_existing_book_ids()
+        try:
+            return self._existing_invisible_private_book_ids_for(viewer)
+        except Exception:
+            logging.exception("Failed to resolve podcast visibility for token user")
+            return self._hide_all_existing_book_ids()
 
     def send_error_of_not_invited(self):
         """Override to return 401 for podcast endpoints (not JSON)."""
@@ -226,9 +247,10 @@ class PodcastIndex(PodcastBaseHandler):
         if user and hasattr(user, "podcast_token") and user.podcast_token:
             token_to_use = user.podcast_token
 
-        categories = provider.get_categories(self.current_user)
-        tags = provider.get_tags(self.current_user)
-        authors = provider.get_authors()
+        hidden_ids = self._hidden_book_ids()
+        categories = provider.get_categories(self.current_user, hidden_ids=hidden_ids)
+        tags = provider.get_tags(self.current_user, hidden_ids=hidden_ids)
+        authors = provider.get_authors(hidden_ids=hidden_ids)
 
         if token_to_use:
             feed_map = {
@@ -239,10 +261,10 @@ class PodcastIndex(PodcastBaseHandler):
             }
             has_items = False
             for feed_type, (label, getter) in feed_map.items():
-                book_ids = getter(user.id)
+                book_ids = getter(user.id, hidden_ids=hidden_ids)
                 if book_ids:
                     entries = provider.get_catalog_entries(
-                        book_ids, site_url, token=token_to_use
+                        book_ids, site_url, token=token_to_use, hidden_ids=hidden_ids
                     )
                     if entries:
                         has_items = True
@@ -343,8 +365,11 @@ class PodcastAll(PodcastBaseHandler):
         ):
             token = self.current_user.podcast_token
 
-        book_ids = provider.get_all_audiobook_ids()
-        entries = provider.get_catalog_entries(book_ids, site_url, token=token)
+        hidden_ids = self._hidden_book_ids()
+        book_ids = provider.get_all_audiobook_ids(hidden_ids=hidden_ids)
+        entries = provider.get_catalog_entries(
+            book_ids, site_url, token=token, hidden_ids=hidden_ids
+        )
 
         title = f"{self._get_site_title()} - 全部有声书"
         self.render_book_list(title, "所有有声书合集", entries, token)
@@ -371,11 +396,14 @@ class PodcastBook(PodcastBaseHandler):
         except ValueError as exc:
             raise web.HTTPError(400, reason="Invalid book ID") from exc
 
-        book_info = provider.get_book_info(book_id, site_url)
+        hidden_ids = self._hidden_book_ids()
+        book_info = provider.get_book_info(book_id, site_url, hidden_ids=hidden_ids)
         if not book_info:
             raise web.HTTPError(404, reason="Book not found")
 
-        episodes = provider.get_episodes(book_id, site_url, token=token)
+        episodes = provider.get_episodes(
+            book_id, site_url, token=token, hidden_ids=hidden_ids
+        )
         if not episodes:
             raise web.HTTPError(404, reason="No audio files found for this book")
 
@@ -401,14 +429,17 @@ class PodcastCategory(PodcastBaseHandler):
         ):
             token = self.current_user.podcast_token
 
-        categories = provider.get_categories()
+        hidden_ids = self._hidden_book_ids()
+        categories = provider.get_categories(hidden_ids=hidden_ids)
         book_ids = categories.get(name, [])
         if not book_ids:
             raise web.HTTPError(
                 404, reason=f"Category '{name}' not found or has no audiobooks"
             )
 
-        entries = provider.get_catalog_entries(book_ids, site_url, token=token)
+        entries = provider.get_catalog_entries(
+            book_ids, site_url, token=token, hidden_ids=hidden_ids
+        )
         title = f"{self._get_site_title()} - 分类：{name}"
         self.render_book_list(title, f"分类「{name}」下的有声书", entries, token)
 
@@ -430,14 +461,17 @@ class PodcastTag(PodcastBaseHandler):
         ):
             token = self.current_user.podcast_token
 
-        tags = provider.get_tags()
+        hidden_ids = self._hidden_book_ids()
+        tags = provider.get_tags(hidden_ids=hidden_ids)
         book_ids = tags.get(name, [])
         if not book_ids:
             raise web.HTTPError(
                 404, reason=f"Tag '{name}' not found or has no audiobooks"
             )
 
-        entries = provider.get_catalog_entries(book_ids, site_url, token=token)
+        entries = provider.get_catalog_entries(
+            book_ids, site_url, token=token, hidden_ids=hidden_ids
+        )
         title = f"{self._get_site_title()} - 标签：{name}"
         self.render_book_list(title, f"标签「{name}」下的有声书", entries, token)
 
@@ -459,14 +493,17 @@ class PodcastAuthor(PodcastBaseHandler):
         ):
             token = self.current_user.podcast_token
 
-        authors = provider.get_authors()
+        hidden_ids = self._hidden_book_ids()
+        authors = provider.get_authors(hidden_ids=hidden_ids)
         book_ids = authors.get(name, [])
         if not book_ids:
             raise web.HTTPError(
                 404, reason=f"Author '{name}' not found or has no audiobooks"
             )
 
-        entries = provider.get_catalog_entries(book_ids, site_url, token=token)
+        entries = provider.get_catalog_entries(
+            book_ids, site_url, token=token, hidden_ids=hidden_ids
+        )
         title = f"{self._get_site_title()} - 作者：{name}"
         self.render_book_list(title, f"作者「{name}」的有声书", entries, token)
 
@@ -493,11 +530,14 @@ class PodcastTokenBook(PodcastBaseHandler):
         except ValueError:
             raise web.HTTPError(400, reason="Invalid book ID")
 
-        book_info = provider.get_book_info(book_id, site_url)
+        hidden_ids = self._hidden_book_ids(user)
+        book_info = provider.get_book_info(book_id, site_url, hidden_ids=hidden_ids)
         if not book_info:
             raise web.HTTPError(404, reason="Book not found")
 
-        episodes = provider.get_episodes(book_id, site_url, token=token)
+        episodes = provider.get_episodes(
+            book_id, site_url, token=token, hidden_ids=hidden_ids
+        )
         if not episodes:
             raise web.HTTPError(404, reason="No audio files found for this book")
 
@@ -517,6 +557,7 @@ class PodcastTokenIndex(PodcastBaseHandler):
 
         site_url = self._get_full_site_url()
         provider = _get_provider(self)
+        hidden_ids = self._hidden_book_ids(user)
 
         html = []
         feed_map = {
@@ -528,9 +569,11 @@ class PodcastTokenIndex(PodcastBaseHandler):
 
         has_items = False
         for feed_type, (label, getter) in feed_map.items():
-            book_ids = getter(user.id)
+            book_ids = getter(user.id, hidden_ids=hidden_ids)
             if book_ids:
-                entries = provider.get_catalog_entries(book_ids, site_url, token=token)
+                entries = provider.get_catalog_entries(
+                    book_ids, site_url, token=token, hidden_ids=hidden_ids
+                )
                 if entries:
                     has_items = True
                     html.append('<div class="section">')
@@ -566,7 +609,7 @@ class PodcastTokenIndex(PodcastBaseHandler):
         html.append(self.render_feed_url(all_url))
         html.append("</div>")
 
-        categories = provider.get_categories()
+        categories = provider.get_categories(hidden_ids=hidden_ids)
         if categories:
             html.append('<div class="section"><h2>分类</h2><ul>')
             for cat in sorted(categories.keys()):
@@ -575,7 +618,7 @@ class PodcastTokenIndex(PodcastBaseHandler):
                 html.append(f'<li><a href="{url}">{cat}</a> ({count}本)</li>')
             html.append("</ul></div>")
 
-        tags = provider.get_tags()
+        tags = provider.get_tags(hidden_ids=hidden_ids)
         if tags:
             html.append('<div class="section"><h2>标签</h2><ul>')
             for tag in sorted(tags.keys()):
@@ -584,7 +627,7 @@ class PodcastTokenIndex(PodcastBaseHandler):
                 html.append(f'<li><a href="{url}">{tag}</a> ({count}本)</li>')
             html.append("</ul></div>")
 
-        authors = provider.get_authors()
+        authors = provider.get_authors(hidden_ids=hidden_ids)
         if authors:
             html.append('<div class="section"><h2>作者</h2><ul>')
             for author_name in sorted(authors.keys()):
@@ -606,9 +649,10 @@ class PodcastBookOpml(PodcastBaseHandler):
         provider = _get_provider(self)
 
         token = self.get_argument("token", None)
+        token_user = None
         if token:
-            user = self._get_user_by_token(token)
-            if not user:
+            token_user = self._get_user_by_token(token)
+            if not token_user:
                 token = None  # fall back to public audio URLs
 
         try:
@@ -616,11 +660,18 @@ class PodcastBookOpml(PodcastBaseHandler):
         except ValueError as exc:
             raise web.HTTPError(400, reason="Invalid book ID") from exc
 
-        book_info = provider.get_book_info(book_id, site_url)
+        hidden_ids = (
+            self._hidden_book_ids(token_user)
+            if token_user is not None
+            else self._hidden_book_ids()
+        )
+        book_info = provider.get_book_info(book_id, site_url, hidden_ids=hidden_ids)
         if not book_info:
             raise web.HTTPError(404, reason="Book not found")
 
-        episodes = provider.get_episodes(book_id, site_url, token=token)
+        episodes = provider.get_episodes(
+            book_id, site_url, token=token, hidden_ids=hidden_ids
+        )
         if not episodes:
             raise web.HTTPError(404, reason="No audio files found for this book")
 
@@ -654,6 +705,11 @@ class PodcastAudioFile(PodcastBaseHandler):
             book_id = int(book_id)
         except ValueError:
             raise web.HTTPError(400, reason="Invalid book ID")
+
+        # 私藏书籍对当前 token 用户不可见时按不存在处理，不泄露书/音频存在性
+        hidden_ids = self._hidden_book_ids(user)
+        if getattr(hidden_ids, "HIDE_ALL", False) or book_id in hidden_ids:
+            raise web.HTTPError(404, reason="Audio file not found")
 
         # URL decode filename
         filename = urllib.parse.unquote(filename)

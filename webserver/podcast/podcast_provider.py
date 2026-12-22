@@ -26,6 +26,41 @@ _aggregate_cache = {
 }
 
 
+def _hidden_contains(hidden_ids, book_id):
+    """book_id 是否属于当前访问者不可见的私藏集合（失败关闭）。"""
+    if not hidden_ids:
+        return False
+    if getattr(hidden_ids, "HIDE_ALL", False):
+        return True
+    try:
+        return int(book_id) in hidden_ids
+    except (TypeError, ValueError):
+        return True
+
+
+def _filter_hidden_ids(book_ids, hidden_ids):
+    if not hidden_ids:
+        return list(book_ids)
+    if getattr(hidden_ids, "HIDE_ALL", False):
+        return []
+    return [bid for bid in book_ids if bid not in hidden_ids]
+
+
+def _filter_aggregation_map(mapping, hidden_ids):
+    if not hidden_ids:
+        return mapping
+    if not isinstance(mapping, dict):
+        return mapping
+    if getattr(hidden_ids, "HIDE_ALL", False):
+        return {}
+    result = {}
+    for name, book_ids in mapping.items():
+        visible = [bid for bid in book_ids if bid not in hidden_ids]
+        if visible:
+            result[name] = visible
+    return result
+
+
 class PodcastProvider:
     """
     Data provider for podcast feeds. Fetches audiobook metadata and
@@ -51,23 +86,29 @@ class PodcastProvider:
 
         return AudioBooksCache.get_audio_book_ids_set()
 
-    def _filter_audio_ids(self, book_ids):
-        """Filter a list of book_ids to only those that have audio."""
+    def _filter_audio_ids(self, book_ids, hidden_ids=None):
+        """Filter a list of book_ids to only those that have audio (and are visible)."""
         audio_ids = self._get_audio_book_ids()
-        return [bid for bid in book_ids if bid in audio_ids]
+        return [
+            bid
+            for bid in book_ids
+            if bid in audio_ids and not _hidden_contains(hidden_ids, bid)
+        ]
 
     # ------------------------------------------------------------------
     # Book metadata
     # ------------------------------------------------------------------
 
-    def get_book_info(self, book_id, site_url):
+    def get_book_info(self, book_id, site_url, hidden_ids=None):
         """
         Get enriched metadata for a single book.
 
         Returns:
             dict with: id, title, authors, description, cover_url, pub_date, language
-            or None if book not found
+            or None if book not found (or hidden private book)
         """
+        if _hidden_contains(hidden_ids, book_id):
+            return None
         try:
             mi = self.cache.get_metadata(
                 book_id, get_cover=False, get_user_categories=False
@@ -121,7 +162,7 @@ class PodcastProvider:
     # Audio episodes
     # ------------------------------------------------------------------
 
-    def get_episodes(self, book_id, site_url, token=None):
+    def get_episodes(self, book_id, site_url, token=None, hidden_ids=None):
         """
         Get list of audio episodes (chapters) for a book.
 
@@ -129,10 +170,13 @@ class PodcastProvider:
             book_id: calibre book ID
             site_url: base URL for building audio file URLs
             token: optional podcast token for building authenticated URLs
+            hidden_ids: optional set of private book ids invisible to the viewer
 
         Returns:
             list of dicts with: title, url, size, duration, index
         """
+        if _hidden_contains(hidden_ids, book_id):
+            return []
         audio_dir = os.path.join(AUDIO_OUTPUT_FOLDER, str(book_id))
         if not os.path.exists(audio_dir):
             return []
@@ -220,13 +264,15 @@ class PodcastProvider:
     # Catalog book entries (for aggregation feeds)
     # ------------------------------------------------------------------
 
-    def _build_catalog_entry(self, book_id, site_url, token=None):
+    def _build_catalog_entry(self, book_id, site_url, token=None, hidden_ids=None):
         """Build a catalog entry dict for a single book."""
-        book_info = self.get_book_info(book_id, site_url)
+        if _hidden_contains(hidden_ids, book_id):
+            return None
+        book_info = self.get_book_info(book_id, site_url, hidden_ids=hidden_ids)
         if not book_info:
             return None
 
-        episodes = self.get_episodes(book_id, site_url, token=token)
+        episodes = self.get_episodes(book_id, site_url, token=token, hidden_ids=hidden_ids)
         first_ep_url = episodes[0]["url"] if episodes else ""
         first_ep_size = episodes[0]["size"] if episodes else 0
 
@@ -248,11 +294,13 @@ class PodcastProvider:
             "feed_url": feed_url,
         }
 
-    def get_catalog_entries(self, book_ids, site_url, token=None):
+    def get_catalog_entries(self, book_ids, site_url, token=None, hidden_ids=None):
         """Build catalog entries for a list of book IDs."""
         entries = []
-        for bid in book_ids:
-            entry = self._build_catalog_entry(bid, site_url, token=token)
+        for bid in _filter_hidden_ids(book_ids, hidden_ids):
+            entry = self._build_catalog_entry(
+                bid, site_url, token=token, hidden_ids=hidden_ids
+            )
             if entry:
                 entries.append(entry)
         return entries
@@ -311,7 +359,7 @@ class PodcastProvider:
         _aggregate_cache["authors"] = authors
         _aggregate_cache["timestamp"] = now
 
-    def get_categories(self, user=None):
+    def get_categories(self, user=None, hidden_ids=None):
         """
         Get categories that contain audiobooks.
 
@@ -332,9 +380,9 @@ class PodcastProvider:
                     categories = [category for category in categories if category in limit_categories]
                 else:
                     categories = [category for category in categories if category not in limit_categories]
-        return categories
+        return _filter_aggregation_map(categories, hidden_ids)
 
-    def get_tags(self, user=None):
+    def get_tags(self, user=None, hidden_ids=None):
         """
         Get tags that contain audiobooks.
 
@@ -353,9 +401,9 @@ class PodcastProvider:
                     tags = [tag for tag in tags if tag in limit_tags]
                 else:
                     tags = [tag for tag in tags if tag not in limit_tags]
-        return tags
+        return _filter_aggregation_map(tags, hidden_ids)
 
-    def get_authors(self):
+    def get_authors(self, hidden_ids=None):
         """
         Get authors that have audiobooks.
 
@@ -363,13 +411,13 @@ class PodcastProvider:
             dict of {author_name: [book_ids]}
         """
         self._refresh_aggregations()
-        return _aggregate_cache["authors"]
+        return _filter_aggregation_map(_aggregate_cache["authors"], hidden_ids)
 
     # ------------------------------------------------------------------
     # Aggregation: user reading states
     # ------------------------------------------------------------------
 
-    def _get_reading_state_books(self, user_id, filter_func):
+    def _get_reading_state_books(self, user_id, filter_func, hidden_ids=None):
         """Get audiobook IDs matching a reading state filter for a user."""
         if not user_id or not self.get_session_func:
             return []
@@ -383,27 +431,35 @@ class PodcastProvider:
                 .all()
             )
             book_ids = [s.book_id for s in states if filter_func(s)]
-            return self._filter_audio_ids(book_ids)
+            return self._filter_audio_ids(book_ids, hidden_ids=hidden_ids)
         except Exception as e:
             logging.error(f"Error getting reading state books: {e}")
             return []
 
-    def get_favorites(self, user_id):
+    def get_favorites(self, user_id, hidden_ids=None):
         """Get favorite audiobooks for a user."""
-        return self._get_reading_state_books(user_id, lambda s: s.favorite == 1)
+        return self._get_reading_state_books(
+            user_id, lambda s: s.favorite == 1, hidden_ids=hidden_ids
+        )
 
-    def get_wants(self, user_id):
+    def get_wants(self, user_id, hidden_ids=None):
         """Get to-read audiobooks for a user."""
-        return self._get_reading_state_books(user_id, lambda s: s.wants == 1)
+        return self._get_reading_state_books(
+            user_id, lambda s: s.wants == 1, hidden_ids=hidden_ids
+        )
 
-    def get_reading(self, user_id):
+    def get_reading(self, user_id, hidden_ids=None):
         """Get currently reading audiobooks for a user."""
-        return self._get_reading_state_books(user_id, lambda s: s.read_state == 1)
+        return self._get_reading_state_books(
+            user_id, lambda s: s.read_state == 1, hidden_ids=hidden_ids
+        )
 
-    def get_read_done(self, user_id):
+    def get_read_done(self, user_id, hidden_ids=None):
         """Get finished audiobooks for a user."""
-        return self._get_reading_state_books(user_id, lambda s: s.read_state == 2)
+        return self._get_reading_state_books(
+            user_id, lambda s: s.read_state == 2, hidden_ids=hidden_ids
+        )
 
-    def get_all_audiobook_ids(self):
-        """Get all book IDs that have audio files."""
-        return list(self._get_audio_book_ids())
+    def get_all_audiobook_ids(self, hidden_ids=None):
+        """Get all book IDs that have audio files (visible to the viewer)."""
+        return _filter_hidden_ids(list(self._get_audio_book_ids()), hidden_ids)

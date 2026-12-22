@@ -158,6 +158,30 @@ def _filter_merge_books(handler, books, editable_ids=_UNSET):
     return books
 
 
+def _hidden_book_ids_for_handler(handler):
+    """当前访问者不可见且存在的私藏书籍 ID 列表。
+
+    返回 [] 表示无需过滤；返回 None 表示可见性判定失败（调用方按全部隐藏失败关闭）。
+    管理员/所有者/游客口径复用 BaseHandler._existing_invisible_private_book_ids。
+    """
+    method = getattr(handler, "_existing_invisible_private_book_ids", None)
+    try:
+        if callable(method):
+            hidden = method()
+        else:
+            hidden = BaseHandler._existing_invisible_private_book_ids(handler)
+    except Exception:
+        logging.exception("Failed to resolve invisible private book ids")
+        return None
+    if getattr(hidden, "HIDE_ALL", False):
+        return None
+    try:
+        return sorted(int(book_id) for book_id in hidden)
+    except Exception:
+        logging.exception("Invalid invisible private book ids result")
+        return None
+
+
 class Index(BaseHandler):
     def fmt(self, b, cover_only=False):
         if cover_only:
@@ -961,26 +985,55 @@ class BookCategories(BaseHandler):
 
         # simple=1 时只返回自定义字段 #category 的分类列表，不统计数量
         simple = (self.get_argument("simple", "") or "").strip() == "1"
+        hidden_ids = _hidden_book_ids_for_handler(self)
+        if hidden_ids is None:
+            return {"err": "ok", "categories": []}
+        hidden_key = BaseHandler._visibility_cache_key(hidden_ids)
+        params = None
         if simple:
-            sql = f"SELECT t.value FROM {table} t ORDER BY t.value"
+            if hidden_ids:
+                sql = f"""
+                    SELECT DISTINCT t.value FROM {table} t
+                    JOIN {link_table} l ON t.id = l.value
+                    WHERE l.book NOT IN (SELECT value FROM json_each(?))
+                    ORDER BY t.value
+                """
+                params = (json.dumps(hidden_ids),)
+            else:
+                sql = f"SELECT t.value FROM {table} t ORDER BY t.value"
         else:
-            sql = f"""
-                SELECT t.value, count(l.book) as count
-                FROM {table} t
-                JOIN {link_table} l ON t.id = l.value
-                GROUP BY t.id
-                ORDER BY count DESC
-            """
+            if hidden_ids:
+                sql = f"""
+                    SELECT t.value, count(l.book) as count
+                    FROM {table} t
+                    JOIN {link_table} l ON t.id = l.value
+                    WHERE l.book NOT IN (SELECT value FROM json_each(?))
+                    GROUP BY t.id
+                    ORDER BY count DESC
+                """
+                params = (json.dumps(hidden_ids),)
+            else:
+                sql = f"""
+                    SELECT t.value, count(l.book) as count
+                    FROM {table} t
+                    JOIN {link_table} l ON t.id = l.value
+                    GROUP BY t.id
+                    ORDER BY count DESC
+                """
 
         try:
             version = self.library_version()
-            cache_key = ("categories_simple" if simple else "categories", sql)
+            cache_key = ("categories_simple" if simple else "categories", hidden_key)
             rows = BaseHandler._catalog_cache.get(cache_key, version)
             if rows is None:
-                if simple:
-                    rows = [(row[0], 0) for row in await self.run_calibre_sql(sql)]
+                if params is None:
+                    raw_rows = await self.run_calibre_sql(sql)
                 else:
-                    rows = [(row[0], row[1]) for row in await self.run_calibre_sql(sql)]
+                    raw_rows = await self.run_calibre_sql(sql, params)
+                if simple:
+                    rows = [(row[0], 0) for row in raw_rows]
+                else:
+                    rows = [(row[0], row[1]) for row in raw_rows]
                 BaseHandler._catalog_cache.put(cache_key, version, rows)
             categories = [{"name": row[0], "count": row[1]} for row in rows]
 
@@ -998,12 +1051,24 @@ class TagSearch(BaseHandler):
     async def get(self):
         q = (self.get_argument("q", "") or "").strip()
         limit = min(50, int(self.get_argument("limit", 20)))
-        sql = """SELECT tags.name, count(distinct book) as count
-        FROM tags left join books_tags_link on tags.id = books_tags_link.tag
-        WHERE tags.name LIKE ? ESCAPE '\\'
-        GROUP BY tags.id ORDER BY count DESC LIMIT ?"""
+        hidden_ids = _hidden_book_ids_for_handler(self)
+        if hidden_ids is None:
+            return {"err": "ok", "tags": []}
+        if hidden_ids:
+            sql = """SELECT tags.name, count(distinct books_tags_link.book) as count
+            FROM tags JOIN books_tags_link ON tags.id = books_tags_link.tag
+            WHERE tags.name LIKE ? ESCAPE '\\'
+            AND books_tags_link.book NOT IN (SELECT value FROM json_each(?))
+            GROUP BY tags.id ORDER BY count DESC LIMIT ?"""
+            params = (q + "%", json.dumps(hidden_ids), limit)
+        else:
+            sql = """SELECT tags.name, count(distinct book) as count
+            FROM tags left join books_tags_link on tags.id = books_tags_link.tag
+            WHERE tags.name LIKE ? ESCAPE '\\'
+            GROUP BY tags.id ORDER BY count DESC LIMIT ?"""
+            params = (q + "%", limit)
         try:
-            rows = await self.run_calibre_sql(sql, (q + "%", limit))
+            rows = await self.run_calibre_sql(sql, params)
             tags = [{"name": r[0], "count": r[1]} for r in rows]
             return {"err": "ok", "tags": tags}
         except Exception as e:
@@ -1020,13 +1085,26 @@ class AuthorSearch(BaseHandler):
         """
         q = (self.get_argument("q", "") or "").strip()
         limit = min(100, int(self.get_argument("limit", 100)))
-        sql = """SELECT authors.name, count(distinct book) as count
-        FROM authors left join books_authors_link on authors.id = books_authors_link.author
-        WHERE authors.name LIKE ? ESCAPE '\\'
-        AND LOWER(authors.name) NOT IN ('佚名', 'unknown', '未知')
-        GROUP BY authors.id ORDER BY count DESC LIMIT ?"""
+        hidden_ids = _hidden_book_ids_for_handler(self)
+        if hidden_ids is None:
+            return {"err": "ok", "authors": []}
+        if hidden_ids:
+            sql = """SELECT authors.name, count(distinct books_authors_link.book) as count
+            FROM authors JOIN books_authors_link ON authors.id = books_authors_link.author
+            WHERE authors.name LIKE ? ESCAPE '\\'
+            AND LOWER(authors.name) NOT IN ('佚名', 'unknown', '未知')
+            AND books_authors_link.book NOT IN (SELECT value FROM json_each(?))
+            GROUP BY authors.id ORDER BY count DESC LIMIT ?"""
+            params = (q + "%", json.dumps(hidden_ids), limit)
+        else:
+            sql = """SELECT authors.name, count(distinct book) as count
+            FROM authors left join books_authors_link on authors.id = books_authors_link.author
+            WHERE authors.name LIKE ? ESCAPE '\\'
+            AND LOWER(authors.name) NOT IN ('佚名', 'unknown', '未知')
+            GROUP BY authors.id ORDER BY count DESC LIMIT ?"""
+            params = (q + "%", limit)
         try:
-            rows = await self.run_calibre_sql(sql, (q + "%", limit))
+            rows = await self.run_calibre_sql(sql, params)
             authors = [{"name": r[0], "count": r[1]} for r in rows]
             return {"err": "ok", "authors": authors}
         except Exception as e:

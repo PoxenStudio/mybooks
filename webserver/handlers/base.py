@@ -8,6 +8,7 @@ import datetime
 import hashlib
 import hmac
 import ipaddress
+import json
 import logging
 import os
 import random
@@ -19,6 +20,7 @@ from urllib.parse import quote, urlparse
 from jinja2 import Environment, FileSystemLoader
 from sqlalchemy import func as sql_func
 from sqlalchemy import inspect as sa_inspect
+from sqlalchemy import or_ as sql_or
 from tornado import web
 from tornado.escape import utf8
 
@@ -50,6 +52,32 @@ from webserver.constants import UPGRABLE_REVISION
 messages = defaultdict(list)
 CONF = loader.get_settings()
 AUDIO_OUTPUT_FOLDER = CONF.get("audio_output_folder", "/data/books/audios/")
+
+
+class _AllBooksHidden(frozenset):
+    """Fail-closed visibility sentinel: every book is considered hidden.
+
+    Used only when ownership cannot be resolved and the library cannot be
+    enumerated either. Membership tests always return True so callers that
+    filter by ``book_id not in hidden_ids`` hide everything.
+    """
+
+    HIDE_ALL = True
+
+    def __contains__(self, item):
+        return True
+
+    def __bool__(self):
+        return True
+
+    def __iter__(self):
+        return iter(())
+
+
+# 兼容按属性判断的调用方（WebDAV/OPDS 等不导入 base 内部类的模块）
+def is_hide_all_visibility(hidden_ids):
+    return getattr(hidden_ids, "HIDE_ALL", False) is True
+
 
 # 「必须登录才能访问」(REQUIRE_LOGIN) 开启后，仍然允许匿名访问的路径。
 # 原则：只放行"没有登录就进不来"的必需品（登录/注册/激活/安装、登录页静态资源），
@@ -998,6 +1026,163 @@ class BaseHandler(web.RequestHandler):
             return False
         return self.current_user.is_admin()
 
+    @staticmethod
+    def _user_is_admin(user):
+        """判断给定用户对象是否为管理员（兼容真实 Reader 与测试替身）。"""
+        if not user:
+            return False
+        is_admin_attr = getattr(user, "is_admin", None)
+        try:
+            if callable(is_admin_attr):
+                return bool(is_admin_attr())
+        except Exception:
+            return False
+        if isinstance(is_admin_attr, bool):
+            return is_admin_attr
+        return bool(getattr(user, "admin", False))
+
+    def _viewer_is_admin(self):
+        """安全的管理员判断：兼容测试里裸构造的 handler 与管理员用户视角。"""
+        try:
+            user = self.current_user
+            if user is None:
+                # 残留 admin_id Cookie 但当前会话已失效时不得视为管理员
+                return False
+            if getattr(self, "admin_user", None):
+                return True
+            return self._user_is_admin(user)
+        except Exception:
+            return False
+
+    def _current_viewer_user_id(self):
+        """当前访问者的用户 ID。
+
+        优先用 ``current_user``（覆盖下载签名 ``?dl=``、podcast/MCP ``?token=`` /
+        ``X-MYBOOKS-TOKEN`` 等不走 Cookie 的身份），仅在未解析出用户时回退到
+        Cookie 会话，避免 token 认证的所有者被当成游客而看不到自己的私藏书。
+        """
+        try:
+            user = getattr(self, "current_user", None)
+            uid = getattr(user, "id", None) if user is not None else None
+            if isinstance(uid, bool):
+                uid = None
+            elif isinstance(uid, int):
+                return uid
+            elif isinstance(uid, str) and uid.isdigit():
+                return int(uid)
+        except Exception:
+            pass
+        try:
+            return self.user_id()
+        except Exception:
+            return None
+
+    def _hide_all_existing_book_ids(self):
+        """无法判定私藏归属时的 fail-closed 结果：隐藏所有现存书籍。"""
+        try:
+            all_ids = self.calibre_db_cache.all_book_ids()
+        except Exception:
+            logging.exception("Failed to enumerate books for fail-closed visibility")
+            return _AllBooksHidden()
+        if isinstance(all_ids, (list, tuple, set, frozenset)):
+            return set(all_ids)
+        return _AllBooksHidden()
+
+    def _invisible_private_book_ids(self):
+        """当前访问者不可见的私藏书籍 ID 集合（管理员返回空集合）。
+
+        无法读取私藏表（sqlite_session 缺失/查询异常）时按失败关闭处理：
+        非管理员隐藏所有现存书籍，绝不把他人的私藏当作公开书。
+        """
+        try:
+            if self._viewer_is_admin():
+                return set()
+        except Exception:
+            logging.exception("Failed to resolve admin flag for visibility")
+            return _AllBooksHidden()
+        try:
+            user_id = self._current_viewer_user_id()
+            session = getattr(self, "sqlite_session", None)
+            if session is None:
+                logging.error("sqlite_session unavailable; hiding all books for non-admin viewer")
+                return self._hide_all_existing_book_ids()
+            query = session.query(Item.book_id).filter(Item.sole == 1)
+            if user_id is not None:
+                query = query.filter(
+                    sql_or(Item.collector_id.is_(None), Item.collector_id != user_id)
+                )
+            return {row[0] for row in query.all()}
+        except Exception:
+            logging.exception("Failed to resolve invisible private book ids")
+            return self._hide_all_existing_book_ids()
+
+    def _existing_invisible_private_book_ids(self):
+        """不可见私藏 ID 与书库现存书籍的交集（忽略陈旧 Item 行）。"""
+        hidden = self._invisible_private_book_ids()
+        return self._intersect_invisible_private_book_ids(hidden)
+
+    def _invisible_private_book_ids_for(self, viewer):
+        """指定用户视角下不可见的私藏书籍 ID 集合（管理员返回空集合）。
+
+        与 ``_invisible_private_book_ids`` 采用同一可见性口径，但允许显式传入
+        访问者对象（播客路径 token 等尚未写入 ``current_user`` 的场景）。
+        无法读取私藏表时按失败关闭处理。
+        """
+        try:
+            if self._user_is_admin(viewer):
+                return set()
+        except Exception:
+            logging.exception("Failed to resolve admin flag for visibility")
+            return _AllBooksHidden()
+        try:
+            uid = None
+            raw = getattr(viewer, "id", None) if viewer is not None else None
+            if not isinstance(raw, bool) and raw is not None:
+                try:
+                    uid = int(raw)
+                except (TypeError, ValueError):
+                    uid = None
+            session = getattr(self, "sqlite_session", None)
+            if session is None:
+                logging.error("sqlite_session unavailable; hiding all books for non-admin viewer")
+                return self._hide_all_existing_book_ids()
+            query = session.query(Item.book_id).filter(Item.sole == 1)
+            if uid is not None:
+                query = query.filter(
+                    sql_or(Item.collector_id.is_(None), Item.collector_id != uid)
+                )
+            return {row[0] for row in query.all()}
+        except Exception:
+            logging.exception("Failed to resolve invisible private book ids")
+            return self._hide_all_existing_book_ids()
+
+    def _existing_invisible_private_book_ids_for(self, viewer):
+        hidden = self._invisible_private_book_ids_for(viewer)
+        return self._intersect_invisible_private_book_ids(hidden)
+
+    def _intersect_invisible_private_book_ids(self, hidden):
+        if not hidden:
+            return set()
+        if getattr(hidden, "HIDE_ALL", False):
+            return self._hide_all_existing_book_ids()
+        try:
+            all_ids = self.calibre_db_cache.all_book_ids()
+        except Exception:
+            return set(hidden)
+        if not isinstance(all_ids, (list, tuple, set, frozenset)):
+            return set(hidden)
+        return set(hidden) & set(all_ids)
+
+    @staticmethod
+    def _visibility_cache_key(hidden_ids):
+        if getattr(hidden_ids, "HIDE_ALL", False):
+            return "deny-all"
+        ids = sorted(int(book_id) for book_id in (hidden_ids or ()))
+        if not ids:
+            return "all"
+        digest = hashlib.sha1(",".join(str(i) for i in ids).encode("ascii")).hexdigest()[:16]
+        return "hidden-%s-%d" % (digest, len(ids))
+
     def _refresh_token_value(self, user):
         fingerprint = hashlib.sha256(utf8(getattr(user, "password", "") or "")).hexdigest()[:16]
         return "%d:%s:%s" % (user.id, int(getattr(user, "auth_version", 0) or 0), fingerprint)
@@ -1676,31 +1861,54 @@ class BaseHandler(web.RequestHandler):
             tag: count for tag, count in tags.items() if tag not in limit_tags
         }  # 黑名单
 
-    def query_all_tags_with_count(self):
-        """全库标签计数，不做阅读范围过滤；查询失败直接抛异常。"""
+    @staticmethod
+    def _tags_with_count_query(hidden_ids):
+        if hidden_ids:
+            sql = """SELECT tags.name, count(distinct book) as count
+        FROM tags left join books_tags_link on tags.id = books_tags_link.tag
+        where book not in (select value from json_each(?))
+        group by tags.id order by count desc"""
+            return sql, (json.dumps(sorted(hidden_ids)),)
         sql = """SELECT tags.name, count(distinct book) as count
         FROM tags left join books_tags_link on tags.id = books_tags_link.tag
         group by tags.id order by count desc"""
+        return sql, None
+
+    def query_all_tags_with_count(self, exclude_ids=None):
+        """标签计数；exclude_ids 非空时排除这些不可见私藏书籍。"""
+        exclude_ids = set(exclude_ids or ())
+        sql, params = self._tags_with_count_query(exclude_ids)
+        cache_key = "all_tags_with_count"
+        if exclude_ids:
+            cache_key = "all_tags_with_count:%s" % self._visibility_cache_key(exclude_ids)
         version = self.library_version()
-        tags = BaseHandler._catalog_cache.get("all_tags_with_count", version)
+        tags = BaseHandler._catalog_cache.get(cache_key, version)
         if tags is None:
             with self.db_lock:
-                tags = dict(
-                    (i[0], i[1]) for i in self.calibre_db_cache.backend.conn.get(sql)
-                )
-            BaseHandler._catalog_cache.put("all_tags_with_count", version, tags)
+                if params is None:
+                    rows = self.calibre_db_cache.backend.conn.get(sql)
+                else:
+                    rows = self.calibre_db_cache.backend.conn.get(sql, params)
+                tags = dict((i[0], i[1]) for i in rows)
+            BaseHandler._catalog_cache.put(cache_key, version, tags)
         return dict(tags)
 
-    async def query_all_tags_with_count_async(self):
-        """全库标签计数的非阻塞版本。"""
+    async def query_all_tags_with_count_async(self, exclude_ids=None):
+        """标签计数的非阻塞版本；exclude_ids 非空时排除不可见私藏书籍。"""
+        exclude_ids = set(exclude_ids or ())
+        sql, params = self._tags_with_count_query(exclude_ids)
+        cache_key = "all_tags_with_count"
+        if exclude_ids:
+            cache_key = "all_tags_with_count:%s" % self._visibility_cache_key(exclude_ids)
         version = self.library_version()
-        tags = BaseHandler._catalog_cache.get("all_tags_with_count", version)
+        tags = BaseHandler._catalog_cache.get(cache_key, version)
         if tags is None:
-            sql = """SELECT tags.name, count(distinct book) as count
-            FROM tags left join books_tags_link on tags.id = books_tags_link.tag
-            group by tags.id order by count desc"""
-            tags = dict((row[0], row[1]) for row in await self.run_calibre_sql(sql))
-            BaseHandler._catalog_cache.put("all_tags_with_count", version, tags)
+            if params is None:
+                rows = await self.run_calibre_sql(sql)
+            else:
+                rows = await self.run_calibre_sql(sql, params)
+            tags = dict((row[0], row[1]) for row in rows)
+            BaseHandler._catalog_cache.put(cache_key, version, tags)
         return dict(tags)
 
     def filter_tags_by_read_range(self, tags):
@@ -1709,9 +1917,14 @@ class BaseHandler(web.RequestHandler):
         return tags
 
     def all_tags_with_count(self):
+        hidden_ids = self._existing_invisible_private_book_ids()
+        if getattr(hidden_ids, "HIDE_ALL", False):
+            return self.filter_tags_by_read_range({})
         cache_key = "all_tags_with_count"
+        if hidden_ids:
+            cache_key = "all_tags_with_count:%s" % self._visibility_cache_key(hidden_ids)
         try:
-            tags = self.query_all_tags_with_count()
+            tags = self.query_all_tags_with_count(hidden_ids)
             BaseHandler._query_fallback_cache[cache_key] = tags
         except Exception as e:
             tags = BaseHandler._query_fallback_cache.get(cache_key, {})
@@ -1725,9 +1938,14 @@ class BaseHandler(web.RequestHandler):
         return self.filter_tags_by_read_range(tags)
 
     async def all_tags_with_count_async(self):
+        hidden_ids = self._existing_invisible_private_book_ids()
+        if getattr(hidden_ids, "HIDE_ALL", False):
+            return self.filter_tags_by_read_range({})
         cache_key = "all_tags_with_count"
+        if hidden_ids:
+            cache_key = "all_tags_with_count:%s" % self._visibility_cache_key(hidden_ids)
         try:
-            tags = await self.query_all_tags_with_count_async()
+            tags = await self.query_all_tags_with_count_async(hidden_ids)
             BaseHandler._query_fallback_cache[cache_key] = tags
         except Exception as e:
             tags = BaseHandler._query_fallback_cache.get(cache_key, {})
@@ -1739,6 +1957,13 @@ class BaseHandler(web.RequestHandler):
         return self.filter_tags_by_read_range(tags)
 
     def get_category_with_count(self, field):
+        hidden_ids = self._existing_invisible_private_book_ids()
+        if getattr(hidden_ids, "HIDE_ALL", False):
+            return []
+        return self._get_category_with_count_impl(field, hidden_ids)
+
+    def _get_category_with_count_impl(self, field, hidden_ids=None):
+        hidden_ids = set(hidden_ids or ())
         table = field if field in ["series"] else field + "s"
         name_column = "A.name"
         if field == "rating":
@@ -1747,18 +1972,39 @@ class BaseHandler(web.RequestHandler):
             name_column = "A.lang_code as name"
             field = "lang_code"
 
-        cache_key = f"get_category_with_count:{table}:{field}:{name_column}"
+        base_cache_key = f"get_category_with_count:{table}:{field}:{name_column}"
+        cache_key = base_cache_key
+        if hidden_ids:
+            cache_key = "%s:%s" % (
+                base_cache_key,
+                self._visibility_cache_key(hidden_ids),
+            )
         args = {"table": table, "field": field, "name_column": name_column}
-        sql = (
-            """SELECT A.id, %(name_column)s, count(distinct book) as count
+        if hidden_ids:
+            sql = (
+                """SELECT A.id, %(name_column)s, count(distinct B.book) as count
+            FROM %(table)s as A join books_%(table)s_link as B
+            on A.id = B.%(field)s
+            where B.book not in (select value from json_each(?))
+            group by A.id"""
+                % args
+            )
+            params = (json.dumps(sorted(hidden_ids)),)
+        else:
+            sql = (
+                """SELECT A.id, %(name_column)s, count(distinct book) as count
             FROM %(table)s as A left join books_%(table)s_link as B
             on A.id = B.%(field)s group by A.id"""
-            % args
-        )
+                % args
+            )
+            params = None
         logging.debug(sql)
         try:
             with self.db_lock:
-                rows = self.calibre_db_cache.backend.conn.get(sql)
+                if params is None:
+                    rows = self.calibre_db_cache.backend.conn.get(sql)
+                else:
+                    rows = self.calibre_db_cache.backend.conn.get(sql, params)
             items = [{"id": a, "name": b, "count": c} for a, b, c in rows]
             BaseHandler._query_fallback_cache[cache_key] = items
             return items
@@ -1775,7 +2021,12 @@ class BaseHandler(web.RequestHandler):
 
     async def get_category_with_count_async(self, field):
         """Non-blocking counterpart to get_category_with_count()."""
-        return await self.run_calibre_async(self.get_category_with_count, field)
+        hidden_ids = self._existing_invisible_private_book_ids()
+        if getattr(hidden_ids, "HIDE_ALL", False):
+            return []
+        return await self.run_calibre_async(
+            self._get_category_with_count_impl, field, hidden_ids
+        )
 
     def get_folder_count(self):
         """Return the number of distinct top-level folders in #folder."""

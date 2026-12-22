@@ -172,6 +172,158 @@ class MCPService:
 
         return self._validate_token(token)
 
+    def _user_can_view_book(self, book_id, user) -> bool:
+        """MCP 认证用户是否可见该书：管理员全部可见；私藏（sole）仅收藏人可见。
+
+        无法判定（无 sqlite 会话、查询失败、collector_id 为空）时失败关闭。
+        """
+        if user is None or book_id is None:
+            return False
+        try:
+            if _user_is_admin(user):
+                return True
+            session = getattr(self.base_handler, "sqlite_session", None)
+            if session is None:
+                # 无法判定 sole 归属时失败关闭，避免把他人私藏当作公开书
+                logging.error("[MCP]sqlite_session unavailable; denying book %s visibility", book_id)
+                return False
+            from webserver.models import Item
+            rows = (
+                session.query(Item.collector_id)
+                .filter(Item.book_id == int(book_id), Item.sole == 1)
+                .all()
+            )
+            for row in rows:
+                collector_id = row[0]
+                if collector_id is None or int(collector_id) != int(user.id):
+                    return False
+            return True
+        except Exception:
+            logging.exception("[MCP]visibility check failed for book %s", book_id)
+            return False
+
+    def _get_mcp_user(self, user_info):
+        """解析 MCP token 对应的 Reader；不存在/无法查询时返回 None。"""
+        if not user_info:
+            return None
+        try:
+            from webserver.models import Reader
+            session = getattr(self.base_handler, "sqlite_session", None)
+            if session is None:
+                return None
+            return session.query(Reader).get(user_info.get("user_id"))
+        except Exception:
+            logging.exception("[MCP]failed to resolve token user")
+            return None
+
+    def _call_get_book_without_visibility(self, book_id, raise_exception=False):
+        """调用 base_handler.get_book 并关闭 handler 侧（current_user=None）的可见性过滤。"""
+        getter = self.base_handler.get_book
+        try:
+            return getter(book_id, raise_exception=raise_exception, check_visibility=False)
+        except TypeError as err:
+            # 兼容不接收 check_visibility 的测试替身/旧 handler
+            if "check_visibility" not in str(err):
+                raise
+            return getter(book_id, raise_exception=raise_exception)
+
+    def _call_get_books_without_visibility(self, ids):
+        """调用 base_handler.get_books 并关闭 handler 侧可见性过滤（由 MCP 自行过滤）。"""
+        getter = self.base_handler.get_books
+        try:
+            return getter(ids=ids, check_visibility=False)
+        except TypeError as err:
+            if "check_visibility" not in str(err):
+                raise
+            return getter(ids=ids)
+
+    def _invisible_sole_book_ids(self, user):
+        """MCP token 用户不可见的私藏（sole）书籍 ID 集合；无法判定时返回 None（失败关闭）。"""
+        if user is None:
+            return None
+        if _user_is_admin(user):
+            return set()
+        try:
+            session = getattr(self.base_handler, "sqlite_session", None)
+            if session is None:
+                logging.error(
+                    "[MCP]sqlite_session unavailable; hiding all sole books for non-admin user"
+                )
+                return None
+            from sqlalchemy import or_ as sql_or
+            from webserver.models import Item
+
+            rows = (
+                session.query(Item.book_id)
+                .filter(
+                    Item.sole == 1,
+                    sql_or(Item.collector_id.is_(None), Item.collector_id != int(user.id)),
+                )
+                .all()
+            )
+            return {int(row[0]) for row in rows if row[0] is not None}
+        except Exception:
+            logging.exception("[MCP]failed to resolve invisible sole books")
+            return None
+
+    def _filter_visible_book_ids(self, book_ids, user):
+        """批量过滤不可见的私藏书 ID（一次查询，避免列表分页/计数 N+1）。"""
+        ids = list(book_ids or [])
+        hidden_ids = self._invisible_sole_book_ids(user)
+        if hidden_ids is None:
+            return []
+        visible = []
+        for raw_id in ids:
+            try:
+                bid = int(raw_id)
+            except (TypeError, ValueError):
+                continue
+            if bid not in hidden_ids:
+                visible.append(raw_id)
+        return visible
+
+    def _count_visible_authors(self, hidden_ids, visible_ids=None):
+        """统计对 token 用户可见书籍的作者数（优先 SQL，失败回退到书籍列表）。"""
+        try:
+            cache = getattr(self.base_handler, "calibre_db_cache", None)
+            backend = getattr(cache, "backend", None)
+            conn = getattr(backend, "conn", None)
+            if conn is not None and hasattr(conn, "get"):
+                sql = (
+                    "SELECT count(DISTINCT l.author) FROM books_authors_link l "
+                    "WHERE l.book NOT IN (SELECT value FROM json_each(?))"
+                )
+                params = (json.dumps(sorted(int(bid) for bid in hidden_ids)),)
+                rows = conn.get(sql, params)
+                return int(rows[0][0] or 0) if rows else 0
+        except Exception:
+            logging.exception("[MCP]failed to count visible authors via SQL")
+        if visible_ids is not None:
+            try:
+                books = self._call_get_books_without_visibility(visible_ids)
+                authors = set()
+                for book in books or []:
+                    for author in book.get("authors") or []:
+                        authors.add(author)
+                return len(authors)
+            except Exception:
+                logging.exception("[MCP]failed to count visible authors from books")
+        return 0
+
+    def _fetch_book_for_mcp_user(self, book_id, user, raise_exception=False):
+        """以 MCP token 用户身份取书：关闭 handler 可见性过滤后由 MCP 自行校验。"""
+        if user is None:
+            return None
+        book = self._call_get_book_without_visibility(
+            book_id, raise_exception=raise_exception
+        )
+        if not book:
+            return None
+        actual_id = book.get("id", book_id) if isinstance(book, dict) else book_id
+        if not self._user_can_view_book(actual_id, user):
+            return None
+        return book
+
     def _cleanup_expired_tokens(self):
         """清理过期的token"""
         current_time = time.time()
@@ -280,6 +432,10 @@ class MCPService:
             return [TextContent(type="text", text=json.dumps({"status": "error", "message": "Authentication required"}))]
 
         try:
+            user = self._get_mcp_user(user_info)
+            if not user:
+                return [TextContent(type="text", text=json.dumps({"status": "error", "message": "User not found"}))]
+
             page = max(0, arguments.get("page", 1) - 1)
             page_size = arguments.get("page_size", 20)
             page_size = max(min(page_size, 20), 10)
@@ -291,12 +447,15 @@ class MCPService:
             end = start + page_size
             all_ids = list(self.base_handler.calibre_db_cache.search(""))
             all_ids.sort(reverse=desc)
+            # 先按 token 用户过滤不可见私藏书，再分页：避免隐藏书占页/空页
+            visible_ids = self._filter_visible_book_ids(all_ids, user)
 
             books = []
-            page_ids = all_ids[start:end]
+            page_ids = visible_ids[start:end]
             if page_ids:
                 cdn_url = self.base_handler.cdn_url
-                books = [MCPBookFormatter(b, cdn_url).format(cmts) for b in self.base_handler.get_books(ids=page_ids)]
+                raw_books = self._call_get_books_without_visibility(page_ids)
+                books = [MCPBookFormatter(b, cdn_url).format(cmts) for b in raw_books]
 
             if not books:
                 return [TextContent(type="text", text=json.dumps({"status": "success", "message": _(u"没有找到书籍"), "books": []}))]
@@ -322,25 +481,26 @@ class MCPService:
             # 支持的字段
             supported_keys = ["title", "authors", "isbn", "comments", "tags"]
 
-            # 获取书籍
-            try:
-                book = self.base_handler.get_book(book_id)
-                bid = book["id"]
-            except Exception as e:
-                return [TextContent(type="text", text=json.dumps({"status": "error", "message": f"Book not found: {str(e)}"}))]
-
-            # 检查权限 - 需要管理员权限或者是书籍拥有者
-            from webserver.models import Reader
-            user = self.base_handler.sqlite_session.query(Reader).get(user_info["user_id"])
+            # 先解析 token 用户：未授权调用方不得看到任何书名/元数据
+            user = self._get_mcp_user(user_info)
             if not user:
                 return [TextContent(type="text", text=json.dumps({"status": "error", "message": "User not found"}))]
 
-            # 检查是否有编辑权限
             if not user.can_edit():
                 return [TextContent(type="text", text=json.dumps({"status": "error",
                                                                   "message": "Permission denied: cannot edit books"}))]
 
-            if not (user.is_admin() or self.base_handler.is_book_owner(bid, user_info["user_id"])):
+            # 获取书籍（关闭 handler 侧可见性过滤，由 MCP 按 token 用户校验）
+            try:
+                book = self._fetch_book_for_mcp_user(book_id, user, raise_exception=False)
+            except Exception:
+                book = None
+            if not book:
+                return [TextContent(type="text", text=json.dumps({"status": "error", "message": f"Book not found: {book_id}"}))]
+            bid = book["id"]
+
+            # 检查权限 - 需要管理员权限或者是书籍拥有者
+            if not (_user_is_admin(user) or self.base_handler.is_book_owner(bid, user_info["user_id"])):
                 return [TextContent(type="text", text=json.dumps({"status": "error",
                                                                   "message": "Permission denied: not book owner or admin"}))]
 
@@ -499,10 +659,22 @@ class MCPService:
             title = arguments.get("title", "").strip()
             only_tags = arguments.get("only_tags", False)
 
+            # 先检查用户与编辑权限：后续列表/结果只面向可编辑的 token 用户
+            user = self._get_mcp_user(user_info)
+            if not user:
+                return [TextContent(type="text", text=json.dumps({"status": "error", "message": "User not found"}))]
+
+            if not user.can_edit():
+                return [TextContent(type="text", text=json.dumps({
+                    "status": "error",
+                    "message": "Permission denied: cannot edit books"
+                }))]
+
             # 如果提供了title，先搜索对应的书籍
             if title and not book_ids:
-                # 搜索匹配的书籍
-                search_ids = self.base_handler.calibre_db_cache.search(title)
+                # 搜索匹配的书籍，并过滤掉 token 用户不可见的私藏书
+                raw_search_ids = self.base_handler.calibre_db_cache.search(title) or []
+                search_ids = [bid for bid in raw_search_ids if self._user_can_view_book(bid, user)]
 
                 if not search_ids:
                     return [TextContent(type="text", text=json.dumps({
@@ -512,13 +684,15 @@ class MCPService:
 
                 if len(search_ids) == 1:
                     # 只有一本书，自动更新
-                    book_ids = [list(search_ids)[0]]
+                    book_ids = [search_ids[0]]
                 else:
-                    # 有多本书，返回列表让用户选择
+                    # 有多本书，返回列表让用户选择（不包含不可见私藏书的标题）
                     book_list = []
-                    for bid in list(search_ids)[:20]:  # 最多返回20本
+                    for bid in search_ids[:20]:  # 最多返回20本
                         try:
-                            book = self.base_handler.get_book(bid)
+                            book = self._fetch_book_for_mcp_user(bid, user, raise_exception=False)
+                            if not book:
+                                continue
                             book_list.append({
                                 "id": book["id"],
                                 "title": book["title"],
@@ -547,18 +721,6 @@ class MCPService:
             if not isinstance(book_ids, list):
                 book_ids = [book_ids]
 
-            # 检查用户权限
-            from webserver.models import Reader
-            user = self.base_handler.sqlite_session.query(Reader).get(user_info["user_id"])
-            if not user:
-                return [TextContent(type="text", text=json.dumps({"status": "error", "message": "User not found"}))]
-
-            if not user.can_edit():
-                return [TextContent(type="text", text=json.dumps({
-                    "status": "error",
-                    "message": "Permission denied: cannot edit books"
-                }))]
-
             # 处理每本书的自动填充
             results = []
             success_count = 0
@@ -572,23 +734,24 @@ class MCPService:
                     # 验证书籍ID
                     book_id = int(book_id)
 
-                    # 检查书籍是否存在
+                    # 检查书籍是否存在且对 token 用户可见
                     try:
-                        book = self.base_handler.get_book(book_id)
-                    except Exception as e:
+                        book = self._fetch_book_for_mcp_user(book_id, user, raise_exception=False)
+                    except Exception:
+                        book = None
+                    if not book:
                         results.append({
                             "book_id": book_id,
                             "status": "error",
-                            "message": f"Book not found: {str(e)}"
+                            "message": f"Book not found: {book_id}"
                         })
                         failed_count += 1
                         continue
 
-                    # 检查权限（管理员或书籍拥有者）
-                    if not (user.is_admin() or self.base_handler.is_book_owner(book_id, user_info["user_id"])):
+                    # 检查权限（管理员或书籍拥有者）；未授权不返回标题
+                    if not (_user_is_admin(user) or self.base_handler.is_book_owner(book_id, user_info["user_id"])):
                         results.append({
                             "book_id": book_id,
-                            "title": book.get("title", ""),
                             "status": "error",
                             "message": "Permission denied: not book owner or admin"
                         })
@@ -705,8 +868,8 @@ class MCPService:
                     "message": "Permission denied: inactive user"
                 }))]
 
-            # 查书
-            book = self.base_handler.get_book(int(book_id), raise_exception=False)
+            # 查书（由 MCP 按 token 用户校验可见性）
+            book = self._fetch_book_for_mcp_user(int(book_id), user, raise_exception=False)
             if not book:
                 return [TextContent(type="text", text=json.dumps({
                     "status": "error",
@@ -792,7 +955,9 @@ class MCPService:
             from webserver.services.book_access_service import BookAccessService
 
             if not BookAccessService.guest_upload_allowed():
-                if user.is_guest():
+                # Reader 没有 is_guest()（游客是 handler.current_user=None），token 用户按登录用户处理
+                is_guest_check = getattr(user, "is_guest", None)
+                if callable(is_guest_check) and is_guest_check():
                     return [TextContent(type="text", text=json.dumps({
                         "status": "error",
                         "message": "Permission denied: guest users cannot upload books"
@@ -865,6 +1030,36 @@ class MCPService:
                     "message": f"Unsupported format: {fmt}. Only epub, pdf, azw3 are supported"
                 }))]
 
+            # 指定了 book_id 时，在任何文件写入之前先校验目标书籍存在且当前用户有权编辑
+            if target_book_id is not None and str(target_book_id).strip() != "":
+                try:
+                    target_book_id = int(str(target_book_id).strip())
+                except (TypeError, ValueError):
+                    return [TextContent(type="text", text=json.dumps({
+                        "status": "error",
+                        "message": "Invalid book_id"
+                    }))]
+                if target_book_id <= 0:
+                    return [TextContent(type="text", text=json.dumps({
+                        "status": "error",
+                        "message": "Invalid book_id"
+                    }))]
+                target_book = self._fetch_book_for_mcp_user(target_book_id, user, raise_exception=False)
+                if not target_book:
+                    return [TextContent(type="text", text=json.dumps({
+                        "status": "error",
+                        "message": f"Book not found: {target_book_id}"
+                    }))]
+                if not user.can_edit() or not (
+                    _user_is_admin(user) or self.base_handler.is_book_owner(target_book_id, user.id)
+                ):
+                    return [TextContent(type="text", text=json.dumps({
+                        "status": "error",
+                        "message": "Permission denied: not book owner or admin"
+                    }))]
+            else:
+                target_book_id = None
+
             # 保存文件到临时路径
             upload_path = CONF.get("upload_path", "/tmp")
             fpath = os.path.join(upload_path, filename)
@@ -876,7 +1071,7 @@ class MCPService:
                 # 检查是否为添加格式到已有书籍
                 if target_book_id:
                     return await self._add_format_to_existing_book(
-                        int(target_book_id), fpath, fmt, user_info
+                        target_book_id, fpath, fmt, user_info
                     )
 
                 # 读取电子书元数据
@@ -1001,15 +1196,25 @@ class MCPService:
     async def _add_format_to_existing_book(self, book_id: int, fpath: str,
                                            fmt: str, user_info: dict) -> Sequence[TextContent]:
         """向已存在的书籍添加新格式文件"""
-        book = self.base_handler.get_book(book_id, raise_exception=False)
+        # 先解析 token 用户，再取书（由 MCP 按 token 用户校验可见性）
+        user = self._get_mcp_user(user_info)
+        if not user:
+            return [TextContent(type="text", text=json.dumps({
+                "status": "error",
+                "message": "User not found"
+            }))]
+
+        book = self._fetch_book_for_mcp_user(book_id, user, raise_exception=False)
         if not book:
             return [TextContent(type="text", text=json.dumps({
                 "status": "error",
                 "message": f"Book not found: {book_id}"
             }))]
 
-        # 检查权限
-        if not (user_info.get("is_admin", False) or self.base_handler.is_book_owner(book_id, user_info["user_id"])):
+        # 检查权限：具备编辑权限位，且为管理员或书籍所有者
+        if not user.can_edit() or not (
+            _user_is_admin(user) or self.base_handler.is_book_owner(book_id, user.id)
+        ):
             return [TextContent(type="text", text=json.dumps({
                 "status": "error",
                 "message": "Permission denied: not book owner or admin"
@@ -1028,7 +1233,12 @@ class MCPService:
             logging.info(f"Successfully added {fmt.upper()} format to book {book_id}")
 
             try:
-                self.base_handler.save_book_meta(book_id, fmt=fmt)
+                try:
+                    self.base_handler.save_book_meta(book_id, fmt=fmt, check_visibility=False)
+                except TypeError as err:
+                    if "check_visibility" not in str(err):
+                        raise
+                    self.base_handler.save_book_meta(book_id, fmt=fmt)
                 logging.info(f"Metadata written to new format {fmt.upper()} for book {book_id}")
             except Exception as e:
                 logging.warning(f"Failed to write metadata to new format: {e}")
@@ -1059,9 +1269,41 @@ class MCPService:
                 books_count = 0
                 author_count = 0
             else:
-                db = self.base_handler.calibre_db
-                books_count = db.count()
-                author_count = len(db.all_authors())
+                user = self._get_mcp_user(user_info)
+                if not user:
+                    return [TextContent(type="text", text=json.dumps({
+                        "status": "error",
+                        "message": "User not found"
+                    }))]
+                hidden_ids = self._invisible_sole_book_ids(user)
+                if hidden_ids is None:
+                    books_count = 0
+                    author_count = 0
+                elif not hidden_ids:
+                    db = self.base_handler.calibre_db
+                    books_count = db.count()
+                    author_count = len(db.all_authors())
+                else:
+                    visible_ids = None
+                    try:
+                        all_ids = self.base_handler.calibre_db_cache.all_book_ids()
+                        if isinstance(all_ids, (list, tuple, set, frozenset)):
+                            visible_ids = [
+                                bid for bid in all_ids if int(bid) not in hidden_ids
+                            ]
+                    except Exception:
+                        logging.exception("[MCP]failed to enumerate books for count")
+                        visible_ids = None
+                    if visible_ids is not None:
+                        books_count = len(visible_ids)
+                    else:
+                        try:
+                            books_count = max(
+                                int(self.base_handler.calibre_db.count()) - len(hidden_ids), 0
+                            )
+                        except Exception:
+                            books_count = 0
+                    author_count = self._count_visible_authors(hidden_ids, visible_ids)
 
             result = {
                 "status": "success",
