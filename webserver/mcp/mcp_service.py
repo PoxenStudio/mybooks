@@ -35,6 +35,16 @@ CONF = loader.get_settings()
 MCP_TOKEN_KEY = "AI_MCP_TOKEN"
 
 
+def _user_is_admin(user):
+    is_admin = getattr(user, "is_admin", False)
+    if callable(is_admin):
+        try:
+            return bool(is_admin())
+        except Exception:
+            return False
+    return bool(is_admin)
+
+
 class MCPService:
     """MCP协议处理服务类"""
     MAX_BOOKS_COUNT_IN_RESULT = 20  # 返回结果中最大书籍数量限制
@@ -898,8 +908,21 @@ class MCPService:
 
                 logging.info(f"Upload book title = {repr(mi.title)}")
 
-                # 检查是否存在同名书籍
+                # 检查是否存在同名书籍：只合并当前用户可编辑的候选（can_edit + 管理员/所有者）
                 books = self.base_handler.calibre_db.books_with_same_title(mi)
+                if books:
+                    if not user.can_edit():
+                        books = []
+                    elif not _user_is_admin(user):
+                        from webserver.models import Item
+
+                        owned_ids = {
+                            row[0]
+                            for row in self.base_handler.sqlite_session.query(Item.book_id)
+                            .filter(Item.collector_id == user.id, Item.book_id.in_(books))
+                            .all()
+                        }
+                        books = [bid for bid in books if bid in owned_ids]
                 if books:
                     book_id = None
                     for bid in books:
@@ -907,8 +930,6 @@ class MCPService:
                         # 如果是实体书，则跳过
                         if b.get(CALIBRE_COLUMN_BOOK_TYPE, BOOK_TYPE_EBOOK) == BOOK_TYPE_PHYSICAL:
                             continue
-                        if book_id is None:
-                            book_id = b.get("id")
                         if b.get("authors", "") != mi.authors:
                             continue
                         if fmt.upper() in b.formats:
@@ -917,6 +938,8 @@ class MCPService:
                                 "message": f"Book '{mi.title}' already has {fmt.upper()} format",
                                 "book_id": b.get("id")
                             }))]
+                        if book_id is None:
+                            book_id = b.get("id")
 
                     # 添加格式或创建新书
                     if book_id is None:

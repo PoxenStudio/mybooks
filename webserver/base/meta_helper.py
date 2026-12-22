@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """书籍元数据处理工具：作者/译者解析、标题清洗等。"""
 import re
+import unicodedata
 from typing import List, Tuple
 
 
@@ -65,6 +66,25 @@ _WRAPPED_IN_BRACKETS = re.compile(r'^[\(（].*[\)）]$')
 
 # 分隔符：单个 tag 内混杂多个词，用；或;隔开的，拆成多个独立 tag
 _TAG_SPLIT = re.compile(r'[;；]')
+
+# 人名里的国籍、朝代等标记，例如「[美]」「（法）」。
+_PERSON_NOISE_PATTERN = re.compile(r'\[[^\]]*\]|【[^】]*】|\([^)]*\)|（[^）]*）')
+# 人名末尾的角色后缀，例如「刘慈欣 著」「温德著」「作者 - 编」。
+# 「译/编」等仅在带空白、连字符或括号时才算后缀，避免误伤本身以这些字结尾的姓名。
+_PERSON_ROLE_SUFFIX_PATTERN = re.compile(
+    r'(?:(?:\s*[-–]\s*|\s+)(?:编著|主编|著|编|译|author|editor|translator)|\s*(?:编著|著))\s*$',
+    re.IGNORECASE,
+)
+_AUTHOR_KEY_NON_WORD = re.compile(r'[\W_]+')
+_AUTHOR_KEY_SEP = re.compile(r'[,，/&＆、;；]')
+# 占位作者 "n/a" 自带 "/" 分隔符，需在拆分前整体剔除
+_PLACEHOLDER_NA_PATTERN = re.compile(r'(?i)(?<![a-z])n\s*/\s*a(?![a-z])')
+# 仅中文/日文/韩文姓名启用译名简写包含匹配，避免英文姓氏互相误判（Smith vs John Smith）
+_CJK_PATTERN = re.compile(r'[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]')
+# 缺少作者信息时的占位值，这类作者不参与一致性校验。
+_PLACEHOLDER_AUTHORS = frozenset({
+    '佚名', '未知', '未详', '无名氏', 'unknown', 'anonymous', 'n/a',
+})
 
 
 def normalize_author_name(value: str) -> str:
@@ -157,6 +177,109 @@ def guess_tags(tags: List[str]) -> List[str]:
             if cleaned and cleaned not in result:
                 result.append(cleaned)
     return result
+
+
+def _as_author_text(value):
+    """只把真正的字符串/数字转成文本；Mock 等其它对象视为空，避免误判。"""
+    if value is None:
+        return ""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return str(value)
+    return ""
+
+
+def normalize_person(name):
+    """人名归一化：去掉国籍等标记与角色后缀后去空白标点并折叠大小写。"""
+    text = unicodedata.normalize("NFKC", _as_author_text(name))
+    text = _PERSON_NOISE_PATTERN.sub("", text)
+    text = _PERSON_ROLE_SUFFIX_PATTERN.sub("", text)
+    return _AUTHOR_KEY_NON_WORD.sub("", text).casefold()
+
+
+_PLACEHOLDER_AUTHOR_KEYS = frozenset(normalize_person(name) for name in _PLACEHOLDER_AUTHORS)
+
+
+def _split_author_string(value):
+    text = _as_author_text(value)
+    whole = normalize_person(text)
+    if not whole or whole in _PLACEHOLDER_AUTHOR_KEYS:
+        return
+    text = _PLACEHOLDER_NA_PATTERN.sub(",", text)
+    for part in _AUTHOR_KEY_SEP.split(text):
+        key = normalize_person(part)
+        if key and key not in _PLACEHOLDER_AUTHOR_KEYS:
+            yield key
+
+
+def author_keys(authors):
+    """把作者（列表或字符串）归一化成可比较的集合；占位作者视为未提供。"""
+    if authors is None:
+        return set()
+    if isinstance(authors, str):
+        sources = [authors]
+    elif isinstance(authors, (list, tuple, set, frozenset)):
+        sources = list(authors)
+    else:
+        return set()
+    keys = set()
+    for author in sources:
+        if isinstance(author, str):
+            keys.update(_split_author_string(author))
+    return {key for key in keys if key not in _PLACEHOLDER_AUTHOR_KEYS}
+
+
+def _person_keys_match(a, b):
+    """比较两个归一化人名。
+
+    允许中文译名简写（如「马尔克斯」⊂「加西亚马尔克斯」），但拒绝短子串误判
+    （「张伟」不应匹配「张伟平」）：要求较短方至少 3 字且长短差 >= 2（4 字以上
+    可直接视为译名变体）；拉丁姓名只认归一化后完全相等，避免「Smith」误配
+    「John Smith」。"""
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+    shorter, longer = (a, b) if len(a) <= len(b) else (b, a)
+    if not _CJK_PATTERN.search(shorter):
+        return False
+    if len(shorter) < 3:
+        return False
+    if shorter not in longer:
+        return False
+    if len(shorter) >= 4:
+        return True
+    return len(longer) - len(shorter) >= 2
+
+
+def authors_overlap(left, right):
+    """两个作者集合是否至少有一个作者指向同一人（容忍译名变体）。"""
+    for a in left:
+        for b in right:
+            if _person_keys_match(a, b):
+                return True
+    return False
+
+
+def authors_compatible(left, right):
+    """作者集合是否兼容。
+
+    - 任一方为空（信息源/本地未提供作者）：不冲突；
+    - 交集为空：冲突（同名不同作者）；
+    - 单作者 vs 多作者、或一方作者集合是另一方子集：兼容（如「冯梦龙」与
+      「冯梦龙、蔡元放」）；
+    - 双方都是多作者且各自有对不上的额外作者：视为不兼容。
+    """
+    if not left or not right:
+        return True
+    if not authors_overlap(left, right):
+        return False
+    if left <= right or right <= left:
+        return True
+    if len(left) == 1 or len(right) == 1:
+        return True
+    return False
 
 
 if __name__ == "__main__":
