@@ -38,11 +38,12 @@ class _FakeCalibreDB:
         self.fail = fail
         self.field_metadata = _FakeFieldMetadata({"tags": {"name": "Tags"}})
 
-    def get_categories(self, **kwargs):
-        self.calls.append(kwargs)
+    def get_categories(self, sort="name", ids=None):
+        # legacy calibre 7.6 签名：get_categories(sort='name', ids=None)
+        self.calls.append({"sort": sort, "ids": ids})
         if self.fail:
             raise RuntimeError("categories failed")
-        if kwargs.get("book_ids") is None:
+        if ids is None:
             return self.categories_full
         return self.categories_filtered
 
@@ -79,17 +80,22 @@ class TestOpdsPrivateFiltering(unittest.TestCase):
         full = {"tags": [1]}
         handler = _handler(set(), full)
         self.assertEqual(handler._visible_categories(), full)
-        self.assertEqual(handler.calibre_db.calls, [{}])
+        self.assertEqual(handler.calibre_db.calls, [{"sort": "name", "ids": None}])
 
         filtered = {"tags": []}
         handler = _handler({2}, full, filtered)
         self.assertEqual(handler._visible_categories(), filtered)
-        self.assertEqual(handler.calibre_db.calls, [{"book_ids": {1}}])
+        self.assertEqual(handler.calibre_db.calls, [{"sort": "name", "ids": {1}}])
 
         # Stale Item row for a book absent from calibre must not trigger filtering.
         handler = _handler({99}, full, filtered)
         self.assertEqual(handler._visible_categories(), full)
-        self.assertEqual(handler.calibre_db.calls, [{}])
+        self.assertEqual(handler.calibre_db.calls, [{"sort": "name", "ids": None}])
+
+        # All existing books hidden: return empty without querying categories.
+        handler = _handler({1, 2}, full, filtered)
+        self.assertEqual(handler._visible_categories(), {})
+        self.assertEqual(handler.calibre_db.calls, [])
 
     def test_visible_categories_fail_closed(self):
         full = {"tags": [1]}

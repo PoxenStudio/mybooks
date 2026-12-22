@@ -1537,11 +1537,11 @@ class BaseHandler(web.RequestHandler):
         loop = asyncio.get_running_loop()
         return await loop.run_in_executor(utils.calibre_pool, _runner)
 
-    def get_book(self, book_id, fully=False, raise_exception=True):
+    def get_book(self, book_id, fully=False, raise_exception=True, check_visibility=True):
         if fully:
-            books = self.get_books(ids=[int(book_id)])
+            books = self.get_books(ids=[int(book_id)], check_visibility=check_visibility)
         else:
-            books = self.get_books_simple(ids=[int(book_id)])
+            books = self.get_books_simple(ids=[int(book_id)], check_visibility=check_visibility)
         if not books:
             if raise_exception:
                 self.write({"err": "not_found", "msg": _("抱歉，这本书不存在")})
@@ -1551,15 +1551,15 @@ class BaseHandler(web.RequestHandler):
                 return None
         return books[0]
 
-    async def get_book_async(self, book_id, fully=False, raise_exception=True):
+    async def get_book_async(self, book_id, fully=False, raise_exception=True, check_visibility=True):
         """get_book 的非阻塞版：calibre 查询放工作线程，sqlite/Item 合并留在 ioloop。"""
         _ts = time.time()
         book_id = int(book_id)
         books = await self.run_calibre_read_async(self.calibre_db.get_data_as_dict, ids=[book_id])
         if fully:
-            books = self._merge_books_full(books, _ts)
+            books = self._merge_books_full(books, _ts, check_visibility=check_visibility)
         else:
-            books = self._merge_books_simple(books, _ts)
+            books = self._merge_books_simple(books, _ts, check_visibility=check_visibility)
         if not books:
             if raise_exception:
                 self.write({"err": "not_found", "msg": _("抱歉，这本书不存在")})
@@ -1598,13 +1598,14 @@ class BaseHandler(web.RequestHandler):
         return self._merge_books_full(books, _ts, item_maps)
 
     def get_books(self, *args, **kwargs):
+        check_visibility = kwargs.pop("check_visibility", True)
         _ts = time.time()
         books = self.calibre_db.get_data_as_dict(*args, **kwargs)
         logging.debug(
             "[%5d ms] select books from library (count = %d)"
             % (int(1000 * (time.time() - _ts)), len(books))
         )
-        return self._merge_books_full(books, _ts)
+        return self._merge_books_full(books, _ts, check_visibility=check_visibility)
 
     def _item_maps_offloaded(self, ids):
         scoped = self.settings["ScopedSession"]
@@ -1651,7 +1652,7 @@ class BaseHandler(web.RequestHandler):
             result[book_id] = row
         return result, empty_item
 
-    def _merge_books_full(self, books, _ts=None, item_maps=None):
+    def _merge_books_full(self, books, _ts=None, item_maps=None, check_visibility=True):
         if _ts is None:
             _ts = time.time()
         self._build_custom_column_map()
@@ -1681,7 +1682,7 @@ class BaseHandler(web.RequestHandler):
                 book["has_audio"] = 1
             book_item = maps.get(book["id"], empty_item)
             # logging.info("book %d, sole = %s, collector = %s" % (book["id"], book_item["sole"], book_item["collector_id"]))
-            if book_item["sole"] and book_item["collector_id"] != self.user_id():
+            if check_visibility and book_item["sole"] and book_item["collector_id"] != self.user_id():
                 soled_books.add(book["id"])
             else:
                 book.update(maps.get(book["id"], empty_item))
@@ -1690,7 +1691,7 @@ class BaseHandler(web.RequestHandler):
             books = [b for b in books if b["id"] not in soled_books]
 
         # Apply per-user reading range filter (only when read_limit is set)
-        if CONF.get(constants.ALLOW_READ_RANGE_SETTING, False):
+        if check_visibility and CONF.get(constants.ALLOW_READ_RANGE_SETTING, False):
             books = [b for b in books if self.is_book_visible(b)]
 
         PerfMonitor.instance().record_stage("list.merge_total", (time.perf_counter() - merge_start) * 1000)
@@ -1701,11 +1702,12 @@ class BaseHandler(web.RequestHandler):
         return books
 
     def get_books_simple(self, *args, **kwargs):
+        check_visibility = kwargs.pop("check_visibility", True)
         _ts = time.time()
         books = self.calibre_db.get_data_as_dict(*args, **kwargs)
-        return self._merge_books_simple(books, _ts)
+        return self._merge_books_simple(books, _ts, check_visibility=check_visibility)
 
-    def _merge_books_simple(self, books, _ts=None):
+    def _merge_books_simple(self, books, _ts=None, check_visibility=True):
         """get_books_simple 的 sqlite 合并段（同 _merge_books_full，只碰 sqlite_session）。"""
         if _ts is None:
             _ts = time.time()
@@ -2192,8 +2194,8 @@ class BaseHandler(web.RequestHandler):
             logging.error(f"Search query '{query}' failed: {e}")
         return existing_books
 
-    def save_book_meta(self, book_id, fmt=None, cover=None):
-        book = self.get_book(book_id, raise_exception=False)
+    def save_book_meta(self, book_id, fmt=None, cover=None, check_visibility=True):
+        book = self.get_book(book_id, raise_exception=False, check_visibility=check_visibility)
         if not book:
             return {"err": "book.not_found", "msg": _("书籍不存在")}
 

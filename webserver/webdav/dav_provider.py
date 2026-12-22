@@ -498,7 +498,11 @@ class MyBooksDavProvider(DAVProvider):
                 .all()
             )
             soled_ids = {i[0] for i in items}
-            logging.info(f"Fetched {len(soled_ids)} soled book IDs by others (not {user_id}) from database, {soled_ids}")
+            logging.info(
+                "Fetched %d soled book IDs by others (not %s) from database",
+                len(soled_ids),
+                user_id,
+            )
             return soled_ids
         except Exception as e:
             logging.error(f"Error fetching soled books: {e}")

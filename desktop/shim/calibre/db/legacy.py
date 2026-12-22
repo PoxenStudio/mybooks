@@ -490,8 +490,8 @@ class LibraryDatabase:
             return set()
         return {r[0] for r in rows}
 
-    def get_categories(self, *args, **kwargs):
-        return get_categories(self.channel, self.field_metadata)
+    def get_categories(self, sort='name', ids=None):
+        return get_categories(self.channel, self.field_metadata, book_ids=ids)
 
     def sort(self, field, ascending=True):
         from ..library.caches import SortKeyGenerator

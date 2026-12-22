@@ -193,13 +193,14 @@ class TestWebDavRound2(unittest.TestCase):
     def test_category_listing_filters_hidden_books(self):
         cat = self.provider.handle_category("/分类", self.alice_env, ["分类"])
         self.assertEqual([c.title for c in cat.fixed_children], ["CatAlice", "CatPublic"])
-        self.assertTrue(all(call is not None for call in self.cache.category_calls))
+        self.assertEqual(self.cache.category_calls, [{1, 3}])
 
         admin_cat = self.provider.handle_category("/分类", self.admin_env, ["分类"])
         self.assertEqual(
             sorted(c.title for c in admin_cat.fixed_children),
             ["CatAlice", "CatPublic", "CatSecret", "CatStale"],
         )
+        self.assertEqual(self.cache.category_calls, [{1, 3}, None])
 
     def test_tags_and_authors_listing_do_not_leak_private_names(self):
         tags = self.provider.handle_tags("/标签", self.alice_env, ["标签"])

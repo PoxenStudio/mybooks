@@ -103,7 +103,7 @@ def _is_category_column(meta):
     return bool((meta.get("display") or {}).get("make_category"))
 
 
-def get_categories(channel, field_metadata):
+def get_categories(channel, field_metadata, book_ids=None):
     ch = channel
     out = {}
     # 键序 = 7.6 真值：authors, languages, series, formats, publisher, rating,
@@ -136,6 +136,18 @@ def get_categories(channel, field_metadata):
     comp_values = ch.composite_values(comp_keys) if comp_keys else {}
     for key, meta in customs:
         out[key] = _custom_category(ch, key, meta, comp_values)
+    if book_ids is not None:
+        allowed = set(book_ids)
+        for key, items in out.items():
+            filtered = []
+            for item in items:
+                keep = set(item.id_set or ()) & allowed
+                if not keep:
+                    continue
+                item.id_set = keep
+                item.count = len(keep)
+                filtered.append(item)
+            out[key] = filtered
     return out
 
 

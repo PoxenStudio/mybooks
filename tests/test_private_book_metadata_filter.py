@@ -19,6 +19,7 @@ from sqlalchemy.orm import sessionmaker
 from tornado import web
 
 from webserver import models
+from webserver.base import modules as feature_modules
 from webserver.handlers import podcast as podcast_module
 from webserver.handlers.base import BaseHandler, _AllBooksHidden
 from webserver.handlers.podcast import (
@@ -30,6 +31,7 @@ from webserver.handlers.podcast import (
     PodcastTag,
     PodcastTokenBook,
 )
+from webserver.mcp.mcp_service import MCPService
 from webserver.models import Item, Reader
 from webserver.podcast import podcast_provider as podcast_provider_module
 from webserver.podcast.podcast_provider import PodcastProvider, _aggregate_cache
@@ -257,6 +259,26 @@ class TestCategoryDirectoryCountsVisibility(unittest.TestCase):
         alice._existing_invisible_private_book_ids = lambda: _AllBooksHidden()
         self.assertEqual(alice.all_tags_with_count(), {})
         self.assertEqual(alice.get_category_with_count("tag"), [])
+
+    def test_existing_hidden_ids_include_null_collector(self):
+        def handler_for(uid, viewer, admin=False):
+            handler = _make_handler(self.session, uid, viewer, admin=admin)
+            handler.calibre_db_cache = _FakeCalibreCache({1, 2, 3, 4})
+            return handler
+
+        self.assertEqual(
+            handler_for(2, self.alice)._existing_invisible_private_book_ids(), {2, 4}
+        )
+        self.assertEqual(
+            handler_for(3, self.bob)._existing_invisible_private_book_ids(), {3, 4}
+        )
+        self.assertEqual(
+            handler_for(None, None)._existing_invisible_private_book_ids(), {2, 3, 4}
+        )
+        self.assertEqual(
+            handler_for(1, self.admin, admin=True)._existing_invisible_private_book_ids(),
+            set(),
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -501,6 +523,72 @@ class TestPodcastHandlerVisibility(_PodcastFixture):
         admin._get_user_by_token = lambda token: self.admin
         admin.get("2", "admin-tok", "0001_ch.mp3")
         self.assertTrue(admin.write.called)
+
+
+class TestBaseHandlerCheckVisibility(unittest.TestCase):
+    """真实 BaseHandler 的 check_visibility=False 逃生口（MCP 以 token 用户自校验）。"""
+
+    def _handler(self):
+        handler = BaseHandler.__new__(BaseHandler)
+        handler.current_user = None
+        handler.admin_user = None
+        handler.user_id = lambda: None
+        handler._build_custom_column_map = lambda: setattr(
+            handler, "_custom_column_map", {}
+        )
+
+        class _FakeDB:
+            field_metadata = {}
+
+            def get_data_as_dict(self, ids=None, **kwargs):
+                if kwargs:
+                    raise TypeError(
+                        "get_data_as_dict() got an unexpected keyword argument %r"
+                        % sorted(kwargs)[0]
+                    )
+                books = [{"id": 2, "title": "Owner Secret"}]
+                if ids is not None:
+                    wanted = {int(bid) for bid in ids}
+                    books = [b for b in books if b["id"] in wanted]
+                return [dict(b) for b in books]
+
+        handler.calibre_db = _FakeDB()
+
+        def item_maps(ids):
+            maps = {
+                int(bid): {
+                    "book_id": int(bid),
+                    "sole": True,
+                    "collector_id": 99,
+                    "collector": {},
+                }
+                for bid in ids
+            }
+            return maps, {
+                "book_id": None,
+                "sole": False,
+                "collector_id": None,
+                "collector": {},
+            }
+
+        handler._item_maps = item_maps
+        return handler
+
+    def test_check_visibility_false_bypasses_sole_filter_and_mcp_helper_works(self):
+        handler = self._handler()
+        with mock.patch.object(feature_modules, "module_enabled", return_value=False):
+            # 默认仍按旧逻辑把他人 sole 书过滤掉
+            self.assertEqual(handler.get_books(ids=[2]), [])
+            visible = handler.get_books(ids=[2], check_visibility=False)
+            self.assertEqual([b["id"] for b in visible], [2])
+
+            svc = MCPService.__new__(MCPService)
+            svc.base_handler = handler
+            got = svc._call_get_books_without_visibility([2])
+            self.assertEqual([b["id"] for b in got], [2])
+
+            simple = handler.get_books_simple(ids=[2], check_visibility=False)
+            self.assertEqual([b["id"] for b in simple], [2])
 
 
 if __name__ == "__main__":

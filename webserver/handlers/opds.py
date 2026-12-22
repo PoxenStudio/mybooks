@@ -501,8 +501,13 @@ class OpdsHandler(BaseHandler):
             except Exception:
                 logging.exception("Failed to load OPDS categories")
                 return {}
+        visible_ids = all_ids - existing_hidden
+        if not visible_ids:
+            return {}
         try:
-            return self.calibre_db.get_categories(book_ids=all_ids - existing_hidden)
+            # legacy LibraryDatabase.get_categories(sort='name', ids=None)
+            # 只接受 ids 参数（内部转 new_api Cache 的 book_ids）。
+            return self.calibre_db.get_categories(ids=visible_ids)
         except Exception:
             logging.exception("Failed to load filtered OPDS categories")
             return {}
