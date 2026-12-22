@@ -297,6 +297,19 @@ class TestAdminSettingsPost(unittest.TestCase):
         self.assertEqual("ok", rsp["err"])
         self.assertEqual(185, saved["EMAIL_IMPORT_MAX_SIZE_MB"])
 
+    def test_mail_max_attachment_is_clamped(self):
+        rsp, saved = self.post({"MAIL_MAX_ATTACHMENT_MB": 5})
+        self.assertEqual("ok", rsp["err"])
+        self.assertEqual(10, saved["MAIL_MAX_ATTACHMENT_MB"])
+
+        rsp, saved = self.post({"MAIL_MAX_ATTACHMENT_MB": 200})
+        self.assertEqual("ok", rsp["err"])
+        self.assertEqual(100, saved["MAIL_MAX_ATTACHMENT_MB"])
+
+        rsp, saved = self.post({"MAIL_MAX_ATTACHMENT_MB": ""})
+        self.assertEqual("ok", rsp["err"])
+        self.assertEqual(20, saved["MAIL_MAX_ATTACHMENT_MB"])
+
     def test_email_import_bool_and_move_folder_are_normalized(self):
         rsp, saved = self.post({
             "ENABLE_EMAIL_IMPORT": "false",

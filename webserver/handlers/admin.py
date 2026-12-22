@@ -593,6 +593,9 @@ class AdminSettings(BaseHandler):
         # 与保存时的夹紧保持一致：auto.py 手改成越界/脏值时，设置页回显的也是真正生效的值，
         # 否则管理员看到 99 会以为已经存进去了（实际按 12 生效）。
         settings["HOMEPAGE_BOOKLIST_COUNT"] = get_homepage_booklist_count(CONF)
+        settings["MAIL_MAX_ATTACHMENT_MB"] = clamp_int(
+            settings.get("MAIL_MAX_ATTACHMENT_MB", 20), 20, 10, 100
+        )
         return {
             "err": "ok",
             "settings": settings,
@@ -714,6 +717,10 @@ class AdminSettings(BaseHandler):
             args["smtp_server"] = _smtp_host
             args["smtp_port"] = _smtp_port
         args["smtp_port"] = clamp_int(args.get("smtp_port"), 465, 1, 65535)
+        args.setdefault("MAIL_MAX_ATTACHMENT_MB", CONF.get("MAIL_MAX_ATTACHMENT_MB", 20))
+        args["MAIL_MAX_ATTACHMENT_MB"] = clamp_int(
+            args.get("MAIL_MAX_ATTACHMENT_MB"), 20, 10, 100
+        )
         args["EMAIL_IMPORT_IMAP_PORT"] = clamp_int(
             args.get("EMAIL_IMPORT_IMAP_PORT", CONF.get("EMAIL_IMPORT_IMAP_PORT", 993)),
             993,

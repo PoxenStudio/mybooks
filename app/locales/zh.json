@@ -1291,6 +1291,7 @@
     "email_import_imap_server": "IMAP服务器（例如 imap.126.com）",
     "email_import_imap_port": "IMAP端口",
     "email_import_imap_security": "IMAP安全性",
+    "mail_max_attachment_mb": "邮件最大附件（MB，10~100）",
     "test_mail_service": "测试邮件服务",
     "test_mail_result": "SMTP: {smtp}；IMAP: {imap}",
     "test_mail_smtp_missing": "未配置 SMTP 服务器",
@@ -2894,6 +2895,16 @@
     "generateShareCard": "生成书单卡片",
     "downloadShareCard": "下载卡片",
     "shareCardGenerating": "正在生成书单卡片，请稍候...",
-    "shareCardFailed": "生成书单卡片失败，请重试"
+    "shareCardFailed": "生成书单卡片失败，请重试",
+    "shareMenu": "分享书单",
+    "sendToEmail": "发送到邮箱",
+    "sendEmailDesc": "将书单中的书籍作为附件发送到指定邮箱。",
+    "emailAddress": "邮箱地址",
+    "emailRequired": "请输入邮箱地址",
+    "emailInvalid": "邮箱地址格式不正确",
+    "separateEmail": "每本书单独发送一封邮件",
+    "separateEmailHint": "不勾选时会将多本书合并发送，超过附件上限时自动拆分",
+    "sendEmailSuccess": "已将书单书籍加入发送队列",
+    "sendEmailSkipped": "以下书籍已跳过：{names}"
   }
 }

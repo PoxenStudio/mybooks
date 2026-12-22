@@ -126,7 +126,7 @@ class MailService(AsyncService):
                 logging.error("[MAIL]Failed to send new book notification to email: %s, exception:%s" % (mail_to, e))
         logging.info(f"[MAIL]Finished sending new book notifications to {len(sent_mails)} emails")
 
-    def create_mail(self, sender, to, subject, body, attachment_data=None, attachment_name=None, body_html=None):
+    def create_mail(self, sender, to, subject, body, attachment_data=None, attachment_name=None, body_html=None, attachments=None):
         from email.header import Header
         from email.mime.application import MIMEApplication
         from email.mime.multipart import MIMEMultipart
@@ -152,15 +152,20 @@ class MailService(AsyncService):
             else:
                 mail.attach(MIMEText(body, "plain", "utf-8"))
 
+        files = []
         if attachment_data is not None:
-            name = Header(attachment_name, "utf-8").encode()
-            msg = MIMEApplication(attachment_data, "octet-stream", charset="utf-8", name=name)
-            msg.add_header("Content-Disposition", "attachment", filename=name)
+            files.append((attachment_name, attachment_data))
+        if attachments:
+            files.extend(attachments)
+        for name, data in files:
+            encoded_name = Header(name, "utf-8").encode()
+            msg = MIMEApplication(data, "octet-stream", charset="utf-8", name=encoded_name)
+            msg.add_header("Content-Disposition", "attachment", filename=encoded_name)
             mail.attach(msg)
         return mail.as_string()
 
     # 系统配置时需要以阻塞模式测试邮件功能
-    def do_send_mail(self, sender, to, subject, body, attachment_data=None, attachment_name=None, **kwargs):
+    def do_send_mail(self, sender, to, subject, body, attachment_data=None, attachment_name=None, attachments=None, **kwargs):
         from calibre.utils.smtp import sendmail
 
         smtp_port = int(kwargs.get("port") or CONF.get("smtp_port", 465) or 465)
@@ -172,7 +177,7 @@ class MailService(AsyncService):
         password = kwargs.get("password", CONF["smtp_password"])
         enc = kwargs.get("encryption", CONF["smtp_encryption"])
         body_html = kwargs.get("body_html")
-        mail = self.create_mail(sender, to, subject, body, attachment_data, attachment_name, body_html=body_html)
+        mail = self.create_mail(sender, to, subject, body, attachment_data, attachment_name, body_html=body_html, attachments=attachments)
         sendmail(
             mail,
             from_=sender,
@@ -186,8 +191,8 @@ class MailService(AsyncService):
         )
 
     @AsyncService.register_service
-    def send_mail(self, sender, to, subject, body, attachment_data=None, attachment_name=None, **kwargs):
-        return self.do_send_mail(sender, to, subject, body, attachment_data, attachment_name, **kwargs)
+    def send_mail(self, sender, to, subject, body, attachment_data=None, attachment_name=None, attachments=None, **kwargs):
+        return self.do_send_mail(sender, to, subject, body, attachment_data, attachment_name, attachments=attachments, **kwargs)
 
     @AsyncService.register_service
     def send_book(self, user_id: int, site_url: str, book: dict, mail_to: str, fmt: str, fpath: str):
@@ -225,4 +230,92 @@ class MailService(AsyncService):
             status = "danger"
             msg = "[%(title)s] 发送至邮箱 [%(mail_to)s] 失败,请检查系统设置中的邮箱设置是否正确!" % {"title": title, "mail_to": mail_to}
         self.add_msg(user_id, status, msg)
+        return
+
+    @AsyncService.register_service
+    def send_book_groups(self, user_id: int, site_url: str, mail_to: str, groups: list, context_title: str = ""):
+        from calibre.ebooks.metadata import authors_to_string
+
+        site_url = self._resolve_site_url(site_url)
+        mail_from = CONF["smtp_username"]
+        total_books = sum(len(group) for group in groups)
+        sent_mails = 0
+        failed_titles = []
+        logging.info(
+            "[MAIL_BATCH] start to=%s groups=%d books=%d",
+            mail_to, len(groups), total_books,
+        )
+        for group in groups:
+            attachments = []
+            titles = []
+            try:
+                for item in group:
+                    book = item["book"]
+                    fmt = item["fmt"]
+                    fpath = item["fpath"]
+                    author = authors_to_string(book["authors"] if book.get("authors") else [_(u"佚名")])
+                    title = book.get("title") or _(u"无名书籍")
+                    fname = u"%s - %s.%s" % (title, author, fmt)
+                    with open(fpath, "rb") as f:
+                        attachments.append((fname, f.read()))
+                    titles.append(title)
+                if len(group) == 1:
+                    mail_args = {
+                        "title": titles[0],
+                        "site_url": site_url,
+                        "site_title": CONF["site_title"],
+                    }
+                    mail_subject = _(CONF["push_title"]) % mail_args
+                    mail_body = _(CONF["push_content"]) % mail_args
+                else:
+                    mail_args = {
+                        "site_title": CONF["site_title"],
+                        "count": len(titles),
+                        "books": "、".join(titles),
+                    }
+                    mail_subject = _("%(site_title)s 书籍分享") % mail_args
+                    if context_title:
+                        mail_subject = _("%(site_title)s 书单分享：%(context)s") % {
+                            "site_title": CONF["site_title"],
+                            "context": context_title,
+                        }
+                    mail_body = _("分享 %(count)d 本书：%(books)s") % mail_args
+                    if site_url:
+                        mail_body += "\n" + _("访问网址：") + site_url
+                logging.info(
+                    "[MAIL_BATCH] sending %d book(s) to %s, attachments=%d",
+                    len(group), mail_to, len(attachments),
+                )
+                self.do_send_mail(mail_from, mail_to, mail_subject, mail_body, attachments=attachments)
+                sent_mails += 1
+            except Exception as e:
+                failed_titles.extend(
+                    (item.get("book", {}).get("title") or str(item.get("book", {}).get("id", "")))
+                    for item in group
+                )
+                logging.error("[MAIL_BATCH] send failed to %s: %s", mail_to, e)
+                logging.error(traceback.format_exc())
+        failed_count = len(failed_titles)
+        if failed_count == 0:
+            msg = _("已将 %(books)d 本书分 %(mails)d 封邮件发送至 %(mail_to)s") % {
+                "books": total_books,
+                "mails": sent_mails,
+                "mail_to": mail_to,
+            }
+            self.add_msg(user_id, "success", msg)
+        else:
+            failed_names = "、".join(failed_titles[:10])
+            if len(failed_names) > 150:
+                failed_names = failed_names[:150] + "..."
+            msg = _("发送至 %(mail_to)s 完成：成功 %(success)d 本，失败 %(failed)d 本（%(titles)s）") % {
+                "mail_to": mail_to,
+                "success": total_books - failed_count,
+                "failed": failed_count,
+                "titles": failed_names,
+            }
+            self.add_msg(user_id, "danger", msg)
+        logging.info(
+            "[MAIL_BATCH] finished to=%s books=%d mails=%d failed=%d",
+            mail_to, total_books, sent_mails, failed_count,
+        )
         return

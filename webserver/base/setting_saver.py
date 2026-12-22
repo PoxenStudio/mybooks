@@ -100,6 +100,7 @@ ADMIN_SETTING_KEYS = (
     "smtp_port",
     "smtp_username",
     "smtp_encryption",
+    "MAIL_MAX_ATTACHMENT_MB",
     "static_host",
     "xsrf_cookies",
     "settings_path",

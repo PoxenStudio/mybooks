@@ -45,6 +45,7 @@ from webserver.services import converter
 from webserver.services.converter import ConverterService
 from webserver.services.extract import ExtractService, load_txt_content_index
 from webserver.services.mail import MailService
+from webserver.services.mail_batch import pack_minimal_groups
 from webserver.handlers.base import BaseHandler, ListHandler, auth, js, throttle
 from webserver.models import BookReadingStats as BookFormatReadingStatsModel, Item, MyNexusBookAnalysis, Reading, ReadingState, Reader, ScanFile
 from webserver.services.reading_stats_service import ManualReadingService, ReadingStatsService
@@ -5013,14 +5014,17 @@ class BookSendToMail(BaseHandler):
         if not os.path.exists(file_path):
             return {"err": "file.missing", "msg": _("书籍文件不存在")}
 
-        # 检查文件大小（50MB = 52428800 bytes）
         file_size = os.path.getsize(file_path)
-        max_size = 50 * 1024 * 1024  # 50MB
+        max_attachment_mb = int(CONF.get("MAIL_MAX_ATTACHMENT_MB", 20) or 20)
+        max_size = max_attachment_mb * 1024 * 1024
         if file_size > max_size:
             size_mb = file_size / (1024 * 1024)
             return {
                 "err": "file.too_large",
-                "msg": _("附件过大（%.1fMB），邮件附件大小不能超过50MB") % size_mb
+                "msg": _("附件过大（%(size_mb).1fMB），邮件附件大小不能超过%(max_mb)dMB") % {
+                    "max_mb": max_attachment_mb,
+                    "size_mb": size_mb,
+                }
             }
 
         # 记录推送历史和增加统计
@@ -5049,6 +5053,163 @@ class BookSendToMail(BaseHandler):
                 logging.warning("[SEND_TO_MAIL] 保存 last_share_email 失败: %s", e)
 
         return {"err": "ok", "msg": _("后台正在推送，稍后可以刷新页面，在通知消息中查看结果。")}
+
+
+class BookSendMailBatch(BaseHandler):
+    SUPPORTED_FORMATS = ("epub", "azw3", "pdf", "mobi", "txt")
+    MAX_BOOKS = 500
+
+    def _pick_format_file(self, book):
+        for fmt in self.SUPPORTED_FORMATS:
+            fmt_key = "fmt_%s" % fmt
+            if fmt_key in book:
+                return fmt, book.get(fmt_key)
+        return None, None
+
+    @js
+    @auth
+    def post(self):
+        if not self.current_user.can_push():
+            return {"err": "permission", "msg": _("无权限进行推送，请联系管理员检查权限")}
+        if not self.current_user.is_active():
+            return {"err": "permission", "msg": _("无权限进行操作，请先激活账号。")}
+
+        try:
+            data = tornado.escape.json_decode(self.request.body or b"{}")
+        except Exception:
+            return {"err": "params.invalid", "msg": _("请求参数不是合法的 JSON")}
+
+        mail_to = str(data.get("email") or "").strip()
+        separate = bool(data.get("separate", True))
+        context_title = str(data.get("context_title") or "").strip()[:120]
+        raw_ids = data.get("book_ids")
+
+        if not mail_to:
+            return {"err": "params.missing", "msg": _("邮箱地址不能为空")}
+        email_pattern = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'
+        if not re.match(email_pattern, mail_to):
+            return {"err": "email.invalid", "msg": _("邮箱地址格式不正确")}
+        if not isinstance(raw_ids, list) or not raw_ids:
+            return {"err": "params.invalid", "msg": _("请指定要发送的书籍")}
+        if len(raw_ids) > self.MAX_BOOKS * 2:
+            return {"err": "params.invalid", "msg": _("一次最多发送 %(count)d 本书") % {"count": self.MAX_BOOKS}}
+
+        book_ids = []
+        seen = set()
+        try:
+            for raw in raw_ids:
+                bid = int(raw)
+                if bid not in seen:
+                    seen.add(bid)
+                    book_ids.append(bid)
+        except (TypeError, ValueError):
+            return {"err": "params.invalid", "msg": _("书籍 ID 不合法")}
+        if len(book_ids) > self.MAX_BOOKS:
+            return {"err": "params.invalid", "msg": _("一次最多发送 %(count)d 本书") % {"count": self.MAX_BOOKS}}
+
+        max_attachment_mb = int(CONF.get("MAIL_MAX_ATTACHMENT_MB", 20) or 20)
+        max_bytes = max_attachment_mb * 1024 * 1024
+        books_by_id = {b["id"]: b for b in self.calibre_db.get_data_as_dict(ids=book_ids)}
+
+        valid = []
+        skipped = []
+        oversized = []
+        for bid in book_ids:
+            book = books_by_id.get(bid)
+            if not book:
+                skipped.append({"book_id": bid, "title": "", "reason": "book.not_found", "msg": _("书籍不存在")})
+                continue
+            title = book.get("title") or ""
+            fmt, fpath = self._pick_format_file(book)
+            if not fmt or not fpath:
+                skipped.append({"book_id": bid, "title": title, "reason": "format.not_found", "msg": _("书籍没有支持的文件格式（EPUB/AZW3/PDF/MOBI/TXT）")})
+                continue
+            if not os.path.exists(fpath):
+                skipped.append({"book_id": bid, "title": title, "reason": "file.missing", "msg": _("书籍文件不存在")})
+                continue
+            file_size = os.path.getsize(fpath)
+            if file_size > max_bytes:
+                oversized.append({"book_id": bid, "title": title, "size_mb": file_size / (1024 * 1024)})
+                continue
+            valid.append({
+                "book_id": bid,
+                "title": title,
+                "book": {"id": bid, "title": title, "authors": book.get("authors") or []},
+                "fmt": fmt,
+                "fpath": fpath,
+                "size": file_size,
+            })
+
+        if oversized:
+            names = "、".join(
+                "%s（%.1fMB）" % (item["title"] or item["book_id"], item["size_mb"])
+                for item in oversized
+            )
+            return {
+                "err": "file.too_large",
+                "msg": _("以下书籍超过邮件最大附件 %(max_mb)dMB：%(books)s") % {
+                    "max_mb": max_attachment_mb,
+                    "books": names,
+                },
+                "skipped": skipped,
+            }
+        if not valid:
+            return {"err": "book.none_valid", "msg": _("没有可发送的书籍"), "skipped": skipped}
+
+        if separate:
+            groups = [[item] for item in valid]
+            optimal = True
+        else:
+            packed, optimal = pack_minimal_groups(
+                [(idx, item["size"]) for idx, item in enumerate(valid)], max_bytes
+            )
+            groups = [[valid[idx] for idx in group] for group in packed]
+            if not optimal:
+                logging.warning(
+                    "[SEND_TO_MAIL_BATCH] bin packing fallback used, books=%d groups=%d",
+                    len(valid), len(groups),
+                )
+
+        for item in valid:
+            ReadingStatsService.record_push(self.user_id(), item["book_id"], Reading.PROTOCOL_EMAIL)
+
+        try:
+            extra = self.current_user.extra or {}
+            extra["last_share_email"] = mail_to
+            self.current_user.extra = extra
+            self.sqlite_session.commit()
+        except Exception as e:
+            logging.warning("[SEND_TO_MAIL_BATCH] 保存 last_share_email 失败: %s", e)
+
+        mail_groups = [
+            [
+                {"book": item["book"], "fmt": item["fmt"], "fpath": item["fpath"]}
+                for item in group
+            ]
+            for group in groups
+        ]
+        logging.info(
+            "[SEND_TO_MAIL_BATCH] user=%s email=%s books=%d groups=%d separate=%s skipped=%d",
+            self.user_id(), mail_to, len(valid), len(groups), separate, len(skipped),
+        )
+        MailService().send_book_groups(
+            self.user_id(), self.site_url, mail_to, mail_groups, context_title=context_title
+        )
+
+        msg = _("已将 %(books)d 本书加入发送队列，将分 %(mails)d 封邮件发送至 %(email)s") % {
+            "books": len(valid),
+            "mails": len(groups),
+            "email": mail_to,
+        }
+        if skipped:
+            msg += _("，跳过 %(count)d 本") % {"count": len(skipped)}
+        return {
+            "err": "ok",
+            "msg": msg,
+            "email_count": len(groups),
+            "book_count": len(valid),
+            "skipped": skipped,
+        }
 
 
 class BookSperate(BaseHandler):
@@ -5460,6 +5621,7 @@ def routes():
         (r"/api/book/([0-9]+)/refer", BookRefer),
         (r"/api/book/([0-9]+)/send_to_device", BookSendToDevice),
         (r"/api/book/([0-9]+)/mailto", BookSendToMail),
+        (r"/api/book/sendmail/batch", BookSendMailBatch),
         (r"/read/([0-9]+)", BookRead),
         (r"/api/book/([0-9]+)/read", BookRead),
         (r"/api/book/([0-9]+)/filepath", BookFilePath),

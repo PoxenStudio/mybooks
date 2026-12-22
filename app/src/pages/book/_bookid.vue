@@ -485,7 +485,7 @@
                                         <template v-slot:activator="{ on, attrs }">
                                             <v-tooltip bottom>
                                                 <template v-slot:activator="{ on: onTooltip, attrs: attrsTooltip }">
-                                                    <v-btn icon small class="ml-1" color="grey darken-2"
+                                                    <v-btn icon small class="ml-1" color="grey"
                                                         :aria-label="$t('booklist.addToBooklist')"
                                                         v-bind="{ ...attrs, ...attrsTooltip }"
                                                         v-on="{ ...on, ...onTooltip }"

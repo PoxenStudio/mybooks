@@ -1017,6 +1017,7 @@
     "email_import_imap_server": "IMAP Server (Ex: imap.126.com)",
     "email_import_imap_port": "IMAP port",
     "email_import_imap_security": "IMAP Encryption",
+    "mail_max_attachment_mb": "Max mail attachment (MB, 10-100)",
     "test_mail_service": "Test mail service",
     "test_mail_result": "SMTP: {smtp}; IMAP: {imap}",
     "test_mail_smtp_missing": "SMTP server is not configured",
@@ -2895,6 +2896,16 @@
     "generateShareCard": "Generate Booklist Card",
     "downloadShareCard": "Download Card",
     "shareCardGenerating": "Generating booklist card, please wait...",
-    "shareCardFailed": "Failed to generate booklist card, please try again"
+    "shareCardFailed": "Failed to generate booklist card, please try again",
+    "shareMenu": "Share Booklist",
+    "sendToEmail": "Send to Email",
+    "sendEmailDesc": "Send the books in this booklist to the specified email address as attachments.",
+    "emailAddress": "Email address",
+    "emailRequired": "Please enter an email address",
+    "emailInvalid": "Invalid email address format",
+    "separateEmail": "Send each book in a separate email",
+    "separateEmailHint": "When unchecked, books are grouped into emails and split automatically when over the attachment limit",
+    "sendEmailSuccess": "Added booklist books to the send queue",
+    "sendEmailSkipped": "Skipped books: {names}"
   }
 }

@@ -1287,6 +1287,7 @@
     "email_import_imap_server": "IMAP 伺服器（例如 imap.126.com）",
     "email_import_imap_port": "IMAP 連接埠",
     "email_import_imap_security": "IMAP 安全性",
+    "mail_max_attachment_mb": "郵件最大附件（MB，10~100）",
     "test_mail_service": "測試郵件服務",
     "test_mail_result": "SMTP: {smtp}；IMAP: {imap}",
     "test_mail_smtp_missing": "未設定 SMTP 伺服器",

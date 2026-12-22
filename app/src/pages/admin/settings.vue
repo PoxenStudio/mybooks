@@ -185,7 +185,7 @@
               </p>
             </template>
 
-            <div class="pl-6" v-if="s.fields && s.fields.length" :class="{ 'settings-fields-2col': s.fields.some((x) => x.half) }">
+            <div class="pl-6" v-if="s.fields && s.fields.length" :class="{ 'settings-fields-2col': s.fields.some((x) => x.half), 'settings-fields-3col': s.threeCol }">
             <template v-for="f in s.fields">
               <div :key="'w-' + f.key" :id="'f-' + f.key" v-if="fieldVisible(f)" :class="f.half ? 'settings-field-half' : 'settings-field-full'">
               <template v-if="f.type === 'checkbox'">
@@ -414,7 +414,8 @@
                 :key="f.key + '-number'"
                 :label="$t(f.label)"
                 type="number"
-                min="0"
+                :min="f.min !== undefined ? f.min : 0"
+                :max="f.max"
               >
                 <template v-if="f.icon" v-slot:prepend>
                   <v-icon :color="f.color">{{ f.icon }}</v-icon>
@@ -2920,6 +2921,7 @@ export default {
             icon: "mdi-email-search",
             title: "settings.email_service",
             desc: "settings.email_service_description",
+            threeCol: true,
             fields: [
               {
                 icon: "mdi-email",
@@ -2969,6 +2971,15 @@ export default {
                   { text: "SSL", value: "SSL" },
                   { text: "TLS", value: "TLS" },
                 ],
+              },
+              {
+                icon: "mdi-paperclip",
+                key: "MAIL_MAX_ATTACHMENT_MB",
+                label: "settings.mail_max_attachment_mb",
+                type: "number",
+                half: true,
+                min: 10,
+                max: 100,
               },
               {
                 type: "action",
@@ -4935,8 +4946,14 @@ export default {
 .settings-fields-2col > div:not(.settings-field-half) {
   grid-column: 1 / -1;
 }
+.settings-fields-3col {
+  grid-template-columns: repeat(3, 1fr);
+}
 @media (max-width: 599.98px) {
   .settings-fields-2col {
+    grid-template-columns: 1fr;
+  }
+  .settings-fields-2col.settings-fields-3col {
     grid-template-columns: 1fr;
   }
 }

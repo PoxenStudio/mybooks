@@ -88,9 +88,23 @@
                             </v-list-item>
                         </v-list>
                     </v-menu>
-                    <v-btn icon small :disabled="!booklist.is_public" :aria-label="$t('booklist.generateShareCard')" @click="generateShareCard">
-                        <v-icon small>mdi-share-variant</v-icon>
-                    </v-btn>
+                    <v-menu offset-y>
+                        <template v-slot:activator="{ on, attrs }">
+                            <v-btn icon small v-bind="attrs" v-on="on" :aria-label="$t('booklist.shareMenu')">
+                                <v-icon small>mdi-share-variant</v-icon>
+                            </v-btn>
+                        </template>
+                        <v-list dense>
+                            <v-list-item :disabled="!booklist.is_public" @click="generateShareCard">
+                                <v-list-item-icon><v-icon small>mdi-card-bulleted-outline</v-icon></v-list-item-icon>
+                                <v-list-item-title>{{ $t('booklist.generateShareCard') }}</v-list-item-title>
+                            </v-list-item>
+                            <v-list-item @click="openSendEmailDialog">
+                                <v-list-item-icon><v-icon small>mdi-email-send</v-icon></v-list-item-icon>
+                                <v-list-item-title>{{ $t('booklist.sendToEmail') }}</v-list-item-title>
+                            </v-list-item>
+                        </v-list>
+                    </v-menu>
                 </div>
             </v-card>
 
@@ -123,6 +137,13 @@
                     </div>
                 </div>
             </AppDialog>
+
+            <BookListSendEmailDialog
+                ref="booklistEmailDialog"
+                :open.sync="dialog_send_email"
+                :sending="sending_email"
+                @confirm="sendBooklistToEmail"
+            />
 
             <AppDialog
                 v-model="deleteDialog"
@@ -227,11 +248,12 @@
 import QRCode from 'qrcode';
 import BookListAddBooksDialog from '~/components/BookListAddBooksDialog.vue';
 import BookListEditDialog from '~/components/BookListEditDialog.vue';
+import BookListSendEmailDialog from '~/components/BookListSendEmailDialog.vue';
 import { BOOKLIST_COLORS } from '~/utils/booklistColors';
 import { siteBaseUrl } from '~/utils/siteUrl';
 
 export default {
-    components: { BookListAddBooksDialog, BookListEditDialog },
+    components: { BookListAddBooksDialog, BookListEditDialog, BookListSendEmailDialog },
     data() {
         return {
             loading: false,
@@ -251,6 +273,8 @@ export default {
             dialog_share_card: false,
             share_card_generating: false,
             share_card_image_url: null,
+            dialog_send_email: false,
+            sending_email: false,
         };
     },
     head() {
@@ -794,6 +818,72 @@ export default {
             a.download = `${safeName}_分享卡片.png`;
             a.href = this.share_card_image_url;
             a.click();
+        },
+
+        openSendEmailDialog() {
+            this.dialog_send_email = true;
+        },
+
+        async collectAllBookIds() {
+            const ids = this.books.map(b => b.book_id);
+            if (ids.length >= this.booksTotal) {
+                return ids;
+            }
+            const seen = new Set(ids);
+            const pageSize = 60;
+            const pages = Math.ceil(this.booksTotal / pageSize);
+            for (let page = 1; page <= pages; page += 1) {
+                const rsp = await this.$backend(`/booklist/${this.$route.params.id}?order=${this.order}&page=${page}&page_size=${pageSize}`);
+                if (rsp.err !== 'ok') {
+                    throw new Error(rsp.msg || this.$t('booklist.notFound'));
+                }
+                for (const book of (rsp.booklist.books || [])) {
+                    if (!seen.has(book.book_id)) {
+                        seen.add(book.book_id);
+                        ids.push(book.book_id);
+                    }
+                }
+            }
+            return ids;
+        },
+
+        async sendBooklistToEmail({ email, separate }) {
+            this.sending_email = true;
+            try {
+                const bookIds = await this.collectAllBookIds();
+                if (!bookIds.length) {
+                    this.$alert('error', this.$t('booklist.noBooks'));
+                    return;
+                }
+                const rsp = await this.$backend('/book/sendmail/batch', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        email,
+                        book_ids: bookIds,
+                        separate,
+                        context_title: this.booklist.name,
+                    }),
+                });
+                if (rsp.err !== 'ok') {
+                    this.$alert('error', rsp.msg || this.$t('message.operationFailed'));
+                    return;
+                }
+                if (this.$store.state.user) {
+                    this.$store.state.user.last_share_email = email;
+                }
+                this.dialog_send_email = false;
+                const skipped = rsp.skipped || [];
+                let msg = rsp.msg || this.$t('booklist.sendEmailSuccess', { email });
+                if (skipped.length) {
+                    const names = skipped.map(item => item.title || `#${item.book_id}`).join('、');
+                    msg += '\n' + this.$t('booklist.sendEmailSkipped', { names });
+                }
+                this.$alert(skipped.length ? 'warning' : 'success', msg);
+            } catch (e) {
+                this.$alert('error', this.$t('message.networkError'));
+            } finally {
+                this.sending_email = false;
+            }
         },
     },
 };
