@@ -1375,9 +1375,11 @@ class BookRefer(BaseHandler):
         if fmt == "txt":
             org_mi.title = book.get("title", book_name[:-4])
             org_mi.authors = [_("佚名")]
+            _translators = []
         elif fmt == "pdf":
             org_mi.title = book.get("title", org_mi.title)
             org_mi.authors = [_("佚名")]
+            _translators = []
 
         if not self.is_admin() and not self.is_book_owner(book_id, self.user_id()):
             return {"err": "user.no_permission", "msg": _("无权限")}
@@ -1395,15 +1397,15 @@ class BookRefer(BaseHandler):
                     org_mi.cover_data = ("jpeg", data)
                     dynamic_cover = True
         org_mi.cover_data = ImageHelper.sanitize_cover_data(org_mi.cover_data)
+        translators = ",".join(_translators)
+        org_mi.set(CALIBRE_COLUMN_TRANSLATORS, translators)
         org_mi.set(CALIBRE_COLUMN_EXT_LINK, "")
         org_mi.timestamp = nowf()
         self.calibre_db.set_metadata(book_id, org_mi, force_changes=True)
         self.calibre_db_cache.set_field(CALIBRE_COLUMN_EXT_LINK, {book_id: ""})
         self.calibre_db_cache.set_field(CALIBRE_COLUMN_CATEGORY, {book_id: ""})
         self.calibre_db_cache.set_field(CALIBRE_COLUMN_DYNAMIC_COVER, {book_id: 1 if dynamic_cover else 0})
-        if _translators:
-            translators = ",".join(_translators)
-            self.calibre_db_cache.set_field(CALIBRE_COLUMN_TRANSLATORS, {book_id: translators})
+        self.calibre_db_cache.set_field(CALIBRE_COLUMN_TRANSLATORS, {book_id: translators})
 
         return {"err": "ok", "book_id": book_id}
 
