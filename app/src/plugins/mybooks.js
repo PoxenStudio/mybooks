@@ -68,7 +68,7 @@ export default ({ app }, inject) => {
                 }
                 var msg = "";
                 if (rsp.status === 413) {
-                    msg = "服务器响应了413异常状态码。<br/>可能是上传的文件过大，超过了服务器设置的上传大小。";
+                    msg = "服务器响应了413异常状态码。\n可能是上传的文件过大，超过了服务器设置的上传大小。";
                     app.$alert("error", msg);
                     throw msg;
                 }
@@ -95,7 +95,7 @@ export default ({ app }, inject) => {
                 }
 
                 if (rsp.status !== 200) {
-                    msg = "服务器异常，状态码: " + rsp.status + "<br/>请查阅服务器日志:<br/>mybooks.log";
+                    msg = "服务器异常，状态码: " + rsp.status + "\n请查阅服务器日志:\nmybooks.log";
                     app.$alert("error", msg);
                     throw msg;
                 }
@@ -103,7 +103,7 @@ export default ({ app }, inject) => {
                 try {
                     return rsp.json();
                 } catch (err) {
-                    msg = "服务器异常，响应非JSON<br/>请查阅服务器日志:<br/>mybooks.log";
+                    msg = "服务器异常，响应非JSON\n请查阅服务器日志:\nmybooks.log";
                     app.$alert("error", msg);
                     throw msg;
                 }

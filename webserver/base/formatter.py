@@ -13,8 +13,14 @@ from webserver.constants import CALIBRE_COLUMN_LOCATION, BOOK_TYPE_PHYSICAL
 from webserver.constants import CALIBRE_COLUMN_CATALOG, CALIBRE_COLUMN_WORD_COUNT
 from webserver.constants import CALIBRE_COLUMN_MYBOOKS_FLAG
 from webserver import mybooks_flags
+from webserver.base.html_sanitize import sanitize_book_comments
 
 CONF = get_settings()
+
+# 列表页简介截断：先对原始 HTML 截取扫描窗口（保留足够余量）再清洗，避免对超长简介
+# 整段做 HTML 解析/清洗。
+STRIP_COMMENTS_LENGTH = 120
+STRIP_COMMENTS_RAW_LIMIT = 8192
 
 
 def cover_stamp(book):
@@ -65,12 +71,18 @@ class SimpleBookFormatter:
         location = self.val(CALIBRE_COLUMN_LOCATION, '').strip() if book_type == BOOK_TYPE_PHYSICAL else ""
         dynamic_cover = self.val(CALIBRE_COLUMN_DYNAMIC_COVER, 0)
         comments = self.val("comments", _("暂无简介")) if include_comments else ""
+        if include_comments:
+            raw_comments = comments if isinstance(comments, str) else str(comments)
+            if strip_comments and len(raw_comments) > STRIP_COMMENTS_RAW_LIMIT:
+                raw_comments = raw_comments[:STRIP_COMMENTS_RAW_LIMIT]
+            comments = sanitize_book_comments(raw_comments)
+            if strip_comments and len(comments) > STRIP_COMMENTS_LENGTH:
+                # 截断可能切断标签/实体，二次清洗保证输出仍是安全 HTML
+                comments = sanitize_book_comments(comments[:STRIP_COMMENTS_LENGTH]) + "..."
         translators = self.val(CALIBRE_COLUMN_TRANSLATORS, "")
         catalog = self.val(CALIBRE_COLUMN_CATALOG, "") if include_comments else ""
         word_count = int(self.val(CALIBRE_COLUMN_WORD_COUNT, 0) or 0)
         ai_enabled = mybooks_flags.is_ai_analyzed_value(b.get(CALIBRE_COLUMN_MYBOOKS_FLAG))
-        if strip_comments and comments:
-            comments = comments[:120] + "..." if len(comments) > 120 else comments
         return {
             "id": b["id"],
             "title": b["title"],
@@ -130,6 +142,9 @@ class MCPBookFormatter:
     def format(self, include_comments=True):
         b = self.book
         b["ts"] = cover_stamp(b)
+        comments = self.val("comments", _(u"暂无简介")) if include_comments else ""
+        if include_comments:
+            comments = sanitize_book_comments(comments)
         return {
             "id": b["id"],
             "title": b["title"],
@@ -138,7 +153,7 @@ class MCPBookFormatter:
             "author": ", ".join(b["authors"]),
             "tag": " / ".join(b["tags"]),
             "publisher": self.val("publisher"),
-            "comments": self.val("comments", _(u"暂无简介")) if include_comments else "",
+            "comments": comments,
             "languages": self.val("languages", None),
             "isbn": self.val("isbn", None),
             'category': self.val('#category', ''),

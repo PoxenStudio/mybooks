@@ -15,6 +15,7 @@ import zipfile
 from webserver.constants import CALIBRE_ERROR_FLAG, SCANNED_DOCUMENT_FORMATS
 from webserver.i18n import _
 from webserver import utils
+from webserver.base.html_sanitize import sanitize_book_comments
 from webserver.base.image_helper import ImageHelper
 
 # 与 ZIP 容器类工具一致的条目预算：防御性上限，防炸卷/炸内存
@@ -150,6 +151,9 @@ def read_book_metadata(fpath, fmt, name):
             mi.smart_update(file_mi)
     # 书内封面可能是损坏/截断/calibre 无法解码的图片，入库前统一校验
     mi.cover_data = ImageHelper.sanitize_cover_data(mi.cover_data)
+    # 书内元数据的简介是富文本 HTML，入库前统一白名单清洗（防存储型 XSS）
+    if getattr(mi, "comments", None):
+        mi.comments = sanitize_book_comments(mi.comments)
     return mi
 
 

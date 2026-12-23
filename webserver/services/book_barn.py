@@ -13,6 +13,7 @@ from urllib.parse import urlparse, unquote
 
 from webserver.services import AsyncService
 from webserver.services.autofill import AutoFillService
+from webserver.base.html_sanitize import sanitize_book_comments
 from webserver.services.resource_service import AUTHOR_AVATAR_DIR
 from webserver import loader, utils
 from webserver.version import VERSION
@@ -687,6 +688,8 @@ class BookBarnService(AsyncService):
             mi = get_metadata(stream, stream_type=fmt, use_libprs_metadata=True)
             mi.title = utils.super_strip(mi.title)
             mi.authors = [utils.super_strip(mi.author_sort)]
+            if getattr(mi, "comments", None):
+                mi.comments = sanitize_book_comments(mi.comments)
 
         logging.info("[BARN]upload mi.title = " + repr(mi.title))
         books = self.db.books_with_same_title(mi)

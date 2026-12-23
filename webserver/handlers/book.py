@@ -2,7 +2,6 @@
 # -*- coding: UTF-8 -*-
 
 import datetime
-import html
 import inspect
 import json
 import logging
@@ -27,6 +26,7 @@ from sqlalchemy import func
 from webserver import loader, perf, site_time, utils
 from webserver.base import accel
 from webserver.base.formatter import BookFormatter, ReadingStateFormatter
+from webserver.base.html_sanitize import sanitize_book_comments
 from webserver.base.image_generator import ImageGenerator
 from webserver.base.image_helper import ImageHelper
 from webserver.base.epub_helper import EpubHelper
@@ -1473,6 +1473,8 @@ class BookRefer(BaseHandler):
                 d = dict((k, b.get(k, None)) for k in self.meta_keys)
                 # Remoe the key with empty values
                 d = {k: v for k, v in d.items() if v}
+                if d.get("comments"):
+                    d["comments"] = sanitize_book_comments(d["comments"])
                 pubdate = b.get("pubdate")
                 if b.rating:
                     d["rating"] = round(b.rating, 1)
@@ -1496,7 +1498,8 @@ class BookRefer(BaseHandler):
         mi.isbn13 = metadata.get("isbn13", None)
         mi.language = metadata.get("language", "zho")
         mi.identifiers = metadata.get("identifiers", None)
-        mi.comments = metadata.get("comments", None)
+        comments = metadata.get("comments", None)
+        mi.comments = sanitize_book_comments(comments) if comments else comments
         mi.website = metadata.get("website", None)
         mi.source = metadata.get("source", None)
         mi.provider_key = metadata.get("provider_key", None)
@@ -1803,6 +1806,8 @@ class BookRefer(BaseHandler):
 
         if not refer_mi:
             return {"err": "plugin.fail", "msg": _("拉取图书信息异常，请重试")}
+        if getattr(refer_mi, "comments", None):
+            refer_mi.comments = sanitize_book_comments(refer_mi.comments)
 
         _authors, _translators = [], []
         if only_cover == "yes":
@@ -1851,6 +1856,8 @@ class BookRefer(BaseHandler):
             mi.set(CALIBRE_COLUMN_EXT_LINK, refer_website)
             self.calibre_db_cache.set_field(CALIBRE_COLUMN_EXT_LINK, {book_id: refer_website})
 
+        if getattr(mi, "comments", None):
+            mi.comments = sanitize_book_comments(mi.comments)
         from calibre.utils.date import now as nowf
         mi.timestamp = nowf()
         self.calibre_db.set_metadata(book_id, mi, force_changes=True)
@@ -2794,9 +2801,16 @@ class BookEdit(BaseHandler):
         for key, val in data.items():
             if key not in self.KEYS:
                 continue
-            if key == "comments" and not self._is_html_content(val):
-                # replace the line break with <br/> to avoid losing line break when display in web
-                val = val.replace("\n", "<br/>")
+            if key == "comments":
+                if val is None:
+                    val = ""
+                elif not isinstance(val, str):
+                    val = str(val)
+                if not self._is_html_content(val):
+                    # replace the line break with <br/> to avoid losing line break when display in web
+                    val = val.replace("\n", "<br/>")
+                # 简介是富文本 HTML，写入前按白名单清洗（防存储型 XSS）
+                val = sanitize_book_comments(val)
             mi.set(key, val)
 
         if data.get("pubdate", None):
@@ -3691,6 +3705,8 @@ class BookAddByISBN(feature_modules.ModuleGateMixin, BaseHandler):
                 return {"err": "book.notfound", "msg": _("未找到该ISBN号对应的图书")}
 
             # 通过上面返回的book metadata, 添加图书到calibre中（不需要文件，仅metadata）
+            if getattr(book_data, "comments", None):
+                book_data.comments = sanitize_book_comments(book_data.comments)
             book_data.title_sort = utils.get_title_sort(book_data.title)
             book_id = self.calibre_db.create_book_entry(book_data)
             if book_id is None:
@@ -4921,10 +4937,9 @@ class TxtRead(BaseHandler):
         if not content:
             return {"err": "format error", "msg": _("空文件")}
         encode = get_content_encoding(content)
-        # 阅读器用 v-html 渲染；TXT 是纯文本，先转义再保留换行，避免正文里的
-        # HTML 事件处理器在读者浏览器执行。
-        content = html.escape(content.decode(encoding=encode, errors='ignore').replace("\r", ""), quote=False)
-        content = content.replace("\n", "<br>")
+        # 返回保留换行的纯文本，由前端文本插值 + pre-wrap 渲染；不再拼 <br> HTML，
+        # 避免 TXT 正文/章节标题被当作 HTML 执行。
+        content = content.decode(encoding=encode, errors='ignore').replace("\r", "")
         return {"err": "ok", "content": content}
 
 
@@ -5645,6 +5660,8 @@ class BookSperate(BaseHandler):
             if fmt in ["txt", "pdf"]:
                 mi.title = utils.remove_zlibrary_suffix(filename.replace("." + fmt, ""))
                 mi.authors = [_("佚名")]
+            if getattr(mi, "comments", None):
+                mi.comments = sanitize_book_comments(mi.comments)
 
             # 创建新书籍
             fpaths = [upload_path]

@@ -16,11 +16,11 @@
 	<link rel="stylesheet" href="assets/css/main.css">
 
 	<!-- Libs -->
-	<script src="js/libs/jszip.min.js"></script>
-	<script src="js/libs/md5.min.js"></script>
-	<script src="js/libs/epub.min.js"></script>
+	<script nonce="{{ csp_nonce }}" src="js/libs/jszip.min.js"></script>
+	<script nonce="{{ csp_nonce }}" src="js/libs/md5.min.js"></script>
+	<script nonce="{{ csp_nonce }}" src="js/libs/epub.min.js"></script>
 	<!-- Reader -->
-	<script type="module">
+	<script nonce="{{ csp_nonce }}" type="module">
 		import { Reader } from "./js/epubreader.min-v0.3.5.js"
         const path = "{{RES}}{{epub_dir}}/";
 		const assetsPath = "{{RES}}../static/epubreader/";
