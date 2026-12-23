@@ -825,7 +825,7 @@ def make_cover_grid(images: list) -> "bytes | None":
 
 
 def is_valid_isbn(isbn: str) -> bool:
-    """ISBN 弱校验（抄 `book_ai_client._is_valid_isbn`，仅长度+首字规则）。"""
+    """合集 ISBN 提示用的弱校验，仅检查长度、字符和前缀，不校验校验位。"""
     cleaned = (isbn or "").replace("-", "").replace(" ", "")
     if not cleaned.isdigit():
         return False

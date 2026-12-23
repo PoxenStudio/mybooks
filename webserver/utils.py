@@ -86,6 +86,30 @@ def parse_date(date_str):
     return None
 
 
+def is_valid_isbn(isbn: Optional[str]) -> bool:
+    """Return whether isbn is a checksum-valid ISBN-10 or ISBN-13."""
+    if not isinstance(isbn, str):
+        return False
+
+    cleaned = re.sub(r"[\s-]", "", isbn).upper()
+    if len(cleaned) == 10:
+        if not cleaned[:9].isdigit() or cleaned[9] not in "0123456789X":
+            return False
+        digits = [int(char) for char in cleaned[:9]] + [
+            10 if cleaned[9] == "X" else int(cleaned[9])
+        ]
+        return sum((10 - index) * digit for index, digit in enumerate(digits)) % 11 == 0
+
+    if len(cleaned) == 13 and cleaned.isdigit() and cleaned.startswith(("978", "979")):
+        checksum = sum(
+            int(digit) * (1 if index % 2 == 0 else 3)
+            for index, digit in enumerate(cleaned)
+        )
+        return checksum % 10 == 0
+
+    return False
+
+
 def meta_writable_formats():
     """可回写元数据的格式；DJVU 依赖 djvu_meta 插件，未加载时自动排除。"""
     from calibre.customize.ui import can_set_metadata

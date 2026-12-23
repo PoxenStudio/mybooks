@@ -461,7 +461,7 @@ def build_metadata_batch(items, search_url, isbn=None, copy_image=False, max_wor
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
-    items, search_url = search("东京梦华录", max_count=5)
+    items, search_url = search("另一个人", max_count=5)
     print(f"共找到 {len(items)} 条结果")
     for item in items:
         print(item)

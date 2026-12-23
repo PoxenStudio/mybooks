@@ -21,6 +21,7 @@ from webserver.plugins.meta.calibre import CalibreMetaPlugin
 from webserver.plugins.meta.xhsd import XhsdMetaPlugin
 from webserver.plugins.meta.neodb import NeodbMetaPlugin
 from webserver.plugins.meta.ujxsw import UjxswMetaPlugin
+from webserver.utils import is_valid_isbn
 
 CONF = loader.get_settings()
 _PLUGIN_CLASSES = [DoubanMetaPlugin, DoubanV2MetaPlugin, BaikeMetaPlugin, CalibreMetaPlugin, NeodbMetaPlugin, UjxswMetaPlugin]
@@ -106,6 +107,10 @@ class BookSearch:
         if not sources:
             return []
 
+        if isbn and not is_valid_isbn(isbn):
+            logging.warning("[BookSearch] Ignoring invalid ISBN %r", isbn)
+            isbn = None
+
         if not title and not isbn:
             return []
 
@@ -159,9 +164,13 @@ class BookSearch:
 
         title = re.sub("[(（].*", "", mi.title)
         search_mi = mi
-        if title != mi.title:
+        invalid_isbn = bool(mi.isbn) and not is_valid_isbn(mi.isbn)
+        if title != mi.title or invalid_isbn:
             search_mi = mi.deepcopy()
             search_mi.title = title
+            if invalid_isbn:
+                logging.warning("[BookSearch] Ignoring invalid ISBN %r", mi.isbn)
+                search_mi.isbn = None
 
         for plugin in BookSearch._enabled_plugins(sources):
             try:
@@ -208,6 +217,10 @@ class BookSearch:
         Returns:
             Metadata or None
         """
+        if not is_valid_isbn(isbn):
+            logging.warning("[BookSearch] Skipping invalid ISBN lookup: %r", isbn)
+            return None
+
         sources = CONF.get(META_SELECTED_SOURCES, [])
         book_data = None
 

@@ -9,6 +9,7 @@ from webserver import loader
 from webserver.constants import DEEPSEEK_API_BASE
 from webserver.services.book_search import BookSearch
 from webserver.i18n import _
+from webserver.utils import is_valid_isbn
 
 CONF = loader.get_settings()
 
@@ -426,21 +427,6 @@ class BookAIClient:
             return None
 
     @staticmethod
-    def _is_valid_isbn(isbn: str) -> bool:
-        """通过长度和首个数字判断 ISBN 是否合法。
-        ISBN-10: 长度为 10，首位为数字。
-        ISBN-13: 长度为 13，首位为 '9'（即以 978 或 979 开头）。
-        """
-        cleaned = isbn.replace("-", "").replace(" ", "")
-        if not cleaned.isdigit():
-            return False
-        if len(cleaned) == 10:
-            return cleaned[0].isdigit()
-        if len(cleaned) == 13:
-            return cleaned[0] == "9"
-        return False
-
-    @staticmethod
     def _format_search_results(books) -> str:
         """将 BookSearch.search_books 的结果格式化为文本参考信息。"""
         parts = []
@@ -519,7 +505,7 @@ class BookAIClient:
     ) -> Optional[AIBookInfo]:
         author_str = "、".join(authors) if authors else "未知"
         lines = [f"书名：{title}", f"作者：{author_str}"]
-        if isbn and self._is_valid_isbn(isbn):
+        if isbn and is_valid_isbn(isbn):
             lines.append(f"ISBN：{isbn}")
         language = str(language or "").strip()[:100]
         language_reminder = ""
@@ -533,7 +519,7 @@ class BookAIClient:
 
         # 从网络搜索补充参考信息
         try:
-            search_isbn = isbn if (isbn and self._is_valid_isbn(isbn)) else None
+            search_isbn = isbn if (isbn and is_valid_isbn(isbn)) else None
             search_results = BookSearch.search_books(title=title, isbn=search_isbn)
             if search_results:
                 ref_text = self._format_search_results(search_results)
