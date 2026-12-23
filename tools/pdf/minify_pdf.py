@@ -18,7 +18,8 @@ PDF 页面渲染、图像处理与压缩工具。
     --bw
         使用 Otsu 阈值将页面转为黑白二值图。与 --gray 互斥。
     --gray
-        将页面转为灰度图。与 --bw 互斥。
+        将页面转为灰度图。与 --bw 互斥。中间灰阶像素占比低于 15% 的页面会自动改用二值化，
+        并以 200 DPI 重新渲染后再二值化，避免低分辨率扫描件笔画残缺。
     --auto
         根据直方图自动校正页面对比度。
     --dry-run-pages 页数
@@ -86,12 +87,27 @@ except ImportError:
 
 # Resolution used when rendering pages and storing them in the output PDF.
 DEFAULT_RENDER_DPI = 150
+BINARY_RENDER_DPI = 200
+
+BILEVEL_MIN_AREA_RATIO = 0.1
 
 
 def _is_bilevel_page(page: fitz.Page) -> bool:
-    """True when every image on the page is already 1-bit (a bilevel scan)."""
-    images = page.get_images(full=True)
-    return bool(images) and all(image[4] == 1 for image in images)
+    """True when every image covering a significant page area is already 1-bit."""
+    page_area = page.rect.width * page.rect.height
+    if page_area <= 0:
+        return False
+
+    large_image_bits: list[int] = []
+    for image in page.get_images(full=True):
+        xref = image[0]
+        covered_area = sum(
+            max(rect.width, 0) * max(rect.height, 0) for rect in page.get_image_rects(xref)
+        )
+        if covered_area / page_area < BILEVEL_MIN_AREA_RATIO:
+            continue
+        large_image_bits.append(image[4])
+    return bool(large_image_bits) and all(bits == 1 for bits in large_image_bits)
 
 
 def _page_has_dct_image(page: fitz.Page) -> bool:
@@ -335,6 +351,21 @@ def _parse_page_selection(page_spec: str, total_pages: int, option_name: str) ->
     return parsed
 
 
+def _remap_toc(toc: list[list], kept_page_indices: list[int]) -> list[list]:
+    index_map = {old_index: new_index for new_index, old_index in enumerate(kept_page_indices)}
+    kept_indices = sorted(index_map)
+    remapped: list[list] = []
+    for level, title, page_number in toc:
+        old_index = page_number - 1
+        if old_index < 0 or not kept_indices:
+            continue
+        target = next((index for index in kept_indices if index >= old_index), None)
+        if target is None:
+            continue
+        remapped.append([level, title, index_map[target] + 1])
+    return remapped
+
+
 def _page_options(args: argparse.Namespace, page: fitz.Page, skip_filters: bool) -> ImageProcessOptions:
     """Build the image processing options for one page."""
     to_bw = (args.bw or _is_bilevel_page(page)) and not skip_filters
@@ -362,14 +393,7 @@ def _is_gray_image(img: Image.Image) -> bool:
     )
 
 
-def _render_page(page: fitz.Page, options: ImageProcessOptions, max_width: Optional[int]) -> Image.Image:
-    src_width = float(page.rect.width)
-    if max_width and src_width > 0:
-        scale = max_width / src_width
-    else:
-        scale = _page_render_dpi(page) / 72.0
-    scale = max(scale, 0.01)
-
+def _render_and_process(page: fitz.Page, options: ImageProcessOptions, scale: float) -> Image.Image:
     matrix = fitz.Matrix(scale, scale)
     pix = page.get_pixmap(matrix=matrix, alpha=False)
     mode = "RGB" if pix.n >= 3 else "L"
@@ -378,6 +402,22 @@ def _render_page(page: fitz.Page, options: ImageProcessOptions, max_width: Optio
         img = img.convert("L")
 
     return PdfImageProcessor(options).process(img, has_dct_image=_page_has_dct_image(page))
+
+
+def _render_page(page: fitz.Page, options: ImageProcessOptions, max_width: Optional[int]) -> Image.Image:
+    src_width = float(page.rect.width)
+    if max_width and src_width > 0:
+        scale = max_width / src_width
+    else:
+        scale = _page_render_dpi(page) / 72.0
+    scale = max(scale, 0.01)
+
+    img = _render_and_process(page, options, scale)
+    if max_width is None and options.to_gray and img.mode == "1":
+        binary_scale = BINARY_RENDER_DPI / 72.0
+        if scale < binary_scale:
+            img = _render_and_process(page, options, binary_scale)
+    return img
 
 
 def parse_args() -> argparse.Namespace:
@@ -403,7 +443,7 @@ def parse_args() -> argparse.Namespace:
     mode_group.add_argument(
         "--gray",
         action="store_true",
-        help="Convert pages to grayscale. Cannot be used with --bw.",
+        help="Convert pages to grayscale; pages with under 15%% mid-tone pixels are binarized. Cannot be used with --bw.",
     )
     parser.add_argument(
         "--auto",
@@ -560,6 +600,7 @@ def main() -> int:
         page_sizes.append((page.rect.width, page.rect.height))
 
     _print_distinct_image_info(doc)
+    source_toc = doc.get_toc()
     doc.close()
 
     filter_counts = _save_pdf(images, output_pdf, args.quality, use_jpeg2000, page_sizes, args.lossless)
@@ -574,6 +615,8 @@ def main() -> int:
     metadata["creator"] = "MyBooks(https://mybooks.top)"
     metadata["title"] = input_path.stem
     meta_doc.set_metadata(metadata)
+    if source_toc:
+        meta_doc.set_toc(_remap_toc(source_toc, kept_page_indices))
     if use_jpeg2000:
         # JPXDecode requires PDF 1.5; Pillow's PDF writer emits a 1.4 header.
         meta_doc.xref_set_key(meta_doc.pdf_catalog(), "Version", "/1.5")

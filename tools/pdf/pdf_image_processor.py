@@ -29,6 +29,7 @@ except ImportError:
 
 MORPHOLOGY_SUPERSAMPLE_FACTOR = 2
 ENABLE_OPENING = False
+GRAY_MIDTONE_MAX_RATIO = 0.15
 JPEG_SUFFIXES = {".jpg", ".jpeg"}
 
 
@@ -74,6 +75,16 @@ def _to_binary(img: Image.Image) -> Image.Image:
     gray = img.convert("L")
     threshold = otsu_threshold(gray)
     return gray.point(lambda x: 255 if x > threshold else 0, mode="1")
+
+
+def _is_near_bilevel_gray(img: Image.Image) -> bool:
+    """True when almost every pixel is near black or near white."""
+    total = img.width * img.height
+    if total == 0:
+        return False
+    hist = img.convert("L").histogram()
+    midtones = sum(hist[32:224])
+    return midtones / total < GRAY_MIDTONE_MAX_RATIO
 
 
 def _apply_dct_denoise(img: Image.Image, strength: int) -> Image.Image:
@@ -250,6 +261,8 @@ class PdfImageProcessor:
             img = img.convert("L")
             if options.max_brightness is not None:
                 img = _cleanup_gray_background(img, options.max_brightness)
+            if _is_near_bilevel_gray(img):
+                return _to_binary(img)
             return img
         return img if img.mode in ("RGB", "L") else img.convert("RGB")
 
