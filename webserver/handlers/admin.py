@@ -474,14 +474,33 @@ class AdminOwnerMode(BaseHandler):
     def get(self):
         user_id = self.get_argument("user_id", None)
         if user_id and self.is_admin():
-            admin = self.current_user
+            admin = getattr(self, "admin_user", None) or self.current_user
+            if not admin or not admin.is_admin():
+                self.redirect("/", 302)
+                return
             target = self.sqlite_session.get(Reader, int(user_id))
             if target and target.is_active() and target.can_login():
-                self.set_secure_cookie("admin_id", admin.id)
-                self.set_secure_cookie("admin_auth_version", str(int(admin.auth_version or 0)))
-                self.set_secure_cookie("user_id", target.id)
-                self.set_secure_cookie("auth_version", str(int(target.auth_version or 0)))
-                self.set_secure_cookie("lt", str(int(time.time())))
+                self.set_secure_cookie(
+                    "admin_id", str(admin.id), httponly=True, samesite="Lax"
+                )
+                self.set_secure_cookie(
+                    "admin_auth_version",
+                    str(int(admin.auth_version or 0)),
+                    httponly=True,
+                    samesite="Lax",
+                )
+                self.set_secure_cookie(
+                    "user_id", str(target.id), httponly=True, samesite="Lax"
+                )
+                self.set_secure_cookie(
+                    "auth_version",
+                    str(int(target.auth_version or 0)),
+                    httponly=True,
+                    samesite="Lax",
+                )
+                self.set_secure_cookie(
+                    "lt", str(int(time.time())), httponly=True, samesite="Lax"
+                )
         self.redirect("/", 302)
 
 
@@ -1738,7 +1757,7 @@ class AdminTrashBooksRestore(BaseHandler):
             if not existing_item:
                 item = Item()
                 item.book_id = book_id
-                item.collector_id = self.user_id()
+                item.collector_id = self._current_viewer_user_id()
                 self.sqlite_session.add(item)
                 self.sqlite_session.commit()
             if CONF.get(AUTO_FILL_META, False):

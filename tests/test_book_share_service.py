@@ -35,7 +35,8 @@ class FakeHandler:
     def get_secure_cookie(self, key):
         return self.cookies.get(key)
 
-    def set_secure_cookie(self, key, val):
+    def set_secure_cookie(self, key, val, **kwargs):
+        self.last_cookie_kwargs = kwargs
         self.cookies[key] = val
 
     def browser(self):

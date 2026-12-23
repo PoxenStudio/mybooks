@@ -3,6 +3,7 @@
 
 import datetime
 import html
+import inspect
 import json
 import logging
 from venv import logger
@@ -88,32 +89,6 @@ SUGGESTION_SPARE = 4
 _UNSET = object()
 
 
-def _handler_is_admin(handler):
-    is_admin = getattr(handler, "is_admin", None)
-    if callable(is_admin):
-        try:
-            return bool(is_admin())
-        except Exception:
-            return False
-    return bool(is_admin)
-
-
-def _can_edit_book(handler, book_id):
-    """单个书籍的编辑权限：can_edit + (管理员 或 所有者)。"""
-    user = getattr(handler, "current_user", None)
-    can_edit = getattr(user, "can_edit", None)
-    if not user or not callable(can_edit) or not can_edit():
-        return False
-    if _handler_is_admin(handler):
-        return True
-    user_id_fn = getattr(handler, "user_id", None)
-    user_id = user_id_fn() if callable(user_id_fn) else getattr(user, "id", None)
-    if not user_id:
-        user_id = getattr(user, "id", None)
-    owner_fn = getattr(handler, "is_book_owner", None)
-    return bool(callable(owner_fn) and owner_fn(book_id, user_id))
-
-
 def _editable_merge_book_ids(handler, candidate_ids=None):
     """上传同名合并的候选过滤：返回当前用户可编辑的 book_id 集合。
 
@@ -181,6 +156,203 @@ def _hidden_book_ids_for_handler(handler):
     except Exception:
         logging.exception("Invalid invisible private book ids result")
         return None
+
+
+def _parse_positive_int_arg(raw):
+    """解析 ASCII 正整数参数；非法/超大数字（int 转换溢出）返回 None。"""
+    if isinstance(raw, bool) or raw is None:
+        return None
+    try:
+        text = str(raw).strip()
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if not re.fullmatch(r"[0-9]+", text):
+        return None
+    try:
+        value = int(text)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return value if 0 < value <= 9223372036854775807 else None
+
+
+def _handler_is_admin(handler):
+    is_admin = getattr(handler, "is_admin", None)
+    if callable(is_admin):
+        try:
+            return bool(is_admin())
+        except Exception:
+            return False
+    return bool(is_admin)
+
+
+def _can_edit_book(handler, book_id):
+    """单个书籍的编辑权限：can_edit + (管理员 或 所有者)。"""
+    user = getattr(handler, "current_user", None)
+    can_edit = getattr(user, "can_edit", None)
+    if not user or not callable(can_edit) or not can_edit():
+        return False
+    if _handler_is_admin(handler):
+        return True
+    user_id = getattr(user, "id", None)
+    if user_id is None:
+        viewer_fn = getattr(handler, "_current_viewer_user_id", None)
+        user_id = viewer_fn() if callable(viewer_fn) else None
+    if user_id is None:
+        user_id_fn = getattr(handler, "user_id", None)
+        user_id = user_id_fn() if callable(user_id_fn) else None
+    owner_fn = getattr(handler, "is_book_owner", None)
+    return bool(callable(owner_fn) and owner_fn(book_id, user_id))
+
+
+def _call_with_supported_kwargs(func, args, kwargs):
+    """按被调方签名裁剪关键字参数，兼容只接受部分参数的裸测试替身。"""
+    try:
+        signature = inspect.signature(func)
+    except (TypeError, ValueError):
+        return func(*args, **kwargs)
+    parameters = signature.parameters
+    if any(param.kind == inspect.Parameter.VAR_KEYWORD for param in parameters.values()):
+        return func(*args, **kwargs)
+    filtered = {key: value for key, value in kwargs.items() if key in parameters}
+    return func(*args, **filtered)
+
+
+def _get_book_unchecked(handler, book_id, fully=False, raise_exception=False):
+    """已通过访问校验后按 id 取书（关闭 handler 侧可见性过滤）。
+
+    测试替身可能不接受 check_visibility/fully，遇到对应 TypeError 时逐项降级重试。
+    """
+    kwargs = {"raise_exception": raise_exception, "check_visibility": False}
+    if fully:
+        kwargs["fully"] = True
+    getter = handler.get_book
+    while True:
+        try:
+            return _call_with_supported_kwargs(getter, (book_id,), kwargs)
+        except TypeError as err:
+            message = str(err)
+            changed = False
+            if "check_visibility" in message and "check_visibility" in kwargs:
+                kwargs.pop("check_visibility")
+                changed = True
+            if "fully" in message and "fully" in kwargs:
+                kwargs.pop("fully")
+                changed = True
+            if not changed:
+                raise
+
+
+async def _get_book_async_unchecked(handler, book_id, fully=False, raise_exception=False):
+    """_get_book_unchecked 的异步版本。"""
+    kwargs = {"raise_exception": raise_exception, "check_visibility": False}
+    if fully:
+        kwargs["fully"] = True
+    getter = handler.get_book_async
+    while True:
+        try:
+            return await _call_with_supported_kwargs(getter, (book_id,), kwargs)
+        except TypeError as err:
+            message = str(err)
+            changed = False
+            if "check_visibility" in message and "check_visibility" in kwargs:
+                kwargs.pop("check_visibility")
+                changed = True
+            if "fully" in message and "fully" in kwargs:
+                kwargs.pop("fully")
+                changed = True
+            if not changed:
+                raise
+
+
+def _can_view_book(handler, book_id, permission=None):
+    """当前访问者是否可见该书（其他用户的私藏 sole 书不可见）。
+
+    permission 区分分享授权类别（read/download/any），避免只读分享被拿来下载。
+    裸构造的测试 handler 既无 sqlite_session 也未覆写 can_view_book 时沿用旧行为
+    视为可见（真实请求 handler 始终带 sqlite_session）。
+    """
+    checker = getattr(handler, "can_view_book", None)
+    if not callable(checker):
+        return True
+    instance_dict = getattr(handler, "__dict__", None) or {}
+    if getattr(handler, "sqlite_session", None) is None and "can_view_book" not in instance_dict:
+        return True
+    try:
+        try:
+            return bool(
+                _call_with_supported_kwargs(
+                    checker, (book_id,), {"permission": permission}
+                )
+            )
+        except TypeError as err:
+            if "permission" not in str(err):
+                raise
+            return bool(checker(book_id))
+    except Exception:
+        logging.exception("visibility check failed for book %s", book_id)
+        return False
+
+
+def _can_access_book(handler, book_id, permission="read"):
+    """可见性校验：私藏书仅所有者/管理员可见；分享授权按 permission 精确放行。
+
+    permission == "read" 只认阅读分享，permission == "download" 只认下载分享，
+    "any"（仅元数据/落地页）任一授权即可。
+    """
+    if _can_view_book(handler, book_id, permission):
+        return True
+    try:
+        if permission == "download":
+            return bool(BookAccessService.share_download_granted(handler, book_id))
+        if permission in (None, "any"):
+            if BookAccessService.share_read_granted(handler, book_id):
+                return True
+            return bool(BookAccessService.share_download_granted(handler, book_id))
+        return bool(BookAccessService.share_read_granted(handler, book_id))
+    except Exception:
+        return False
+
+
+def _viewer_user_id(handler):
+    """当前访问者 ID：优先 BaseHandler._current_viewer_user_id，兼容裸测试替身。"""
+    viewer_fn = getattr(handler, "_current_viewer_user_id", None)
+    if callable(viewer_fn):
+        try:
+            uid = viewer_fn()
+            if uid is not None:
+                return uid
+        except Exception:
+            pass
+    user = getattr(handler, "current_user", None)
+    uid = getattr(user, "id", None) if user is not None else None
+    if uid is not None:
+        return uid
+    user_id_fn = getattr(handler, "user_id", None)
+    return user_id_fn() if callable(user_id_fn) else None
+
+
+def _book_id_exists(handler, book_id):
+    """确认书籍 id 真实存在；无 has_id 的测试替身沿用旧行为视为存在。"""
+    cache = getattr(handler, "calibre_db_cache", None)
+    has_id = getattr(cache, "has_id", None)
+    if not callable(has_id):
+        return True
+    try:
+        return bool(has_id(int(book_id)))
+    except Exception:
+        return False
+
+
+def _is_book_readable(handler, book):
+    """阅读范围（ALLOW_READ_RANGE_SETTING）校验；测试替身无该方法时视为可读。"""
+    checker = getattr(handler, "is_book_visible", None)
+    if not callable(checker):
+        return True
+    try:
+        return bool(checker(book))
+    except Exception:
+        logging.exception("read-range visibility check failed")
+        return False
 
 
 class Index(BaseHandler):
@@ -386,9 +558,11 @@ class IndexSection(Index):
             requested = max(0, min(int(self.get_argument("recent", cnt_recent)), min(cnt_recent, 200)))
 
         home_key = None
+        viewer_uid = _viewer_user_id(self)
+        viewer_is_admin = self._viewer_is_admin()
         if perf.lite_on("LITE_HOME_CACHE") and self.get_argument("refresh", "0") != "1":
             home_key = (
-                section, self.user_id(), requested, cnt_random, cnt_recent, self.get_argument("exclude", ""),
+                section, viewer_uid, viewer_is_admin, requested, cnt_random, cnt_recent, self.get_argument("exclude", ""),
                 self.get_argument("personalized", "1"), self.get_argument("seed", ""),
             )
             cached = BaseHandler._home_cache.get(home_key, self.library_version())
@@ -405,7 +579,7 @@ class IndexSection(Index):
 
         cnt_recent = min(cnt_recent, len(ids))
         cnt_random = min(cnt_random, len(ids))
-        reader_id = self.user_id() or None
+        reader_id = _viewer_user_id(self) or None
         seed = self._home_seed(reader_id)
         home_ids = self._recommend_home_ids(cnt_random, cnt_recent, [], seed, reader_id)
         random_ids, new_ids, reasons = home_ids or (*self._legacy_home_ids(ids, cnt_random, cnt_recent, self._shown_ids()), {})
@@ -483,7 +657,7 @@ class IndexHome(IndexSection):
 
         cnt_recent = min(cnt_recent, len(ids))
         cnt_random = min(cnt_random, len(ids))
-        reader_id = self.user_id() or None
+        reader_id = _viewer_user_id(self) or None
         seed = self._home_seed(reader_id)
         social_ids = frozenset(b.get("id") for b in result["social_recommend_books"] if b.get("id"))
         home_ids = self._recommend_home_ids(cnt_random, cnt_recent, [], seed, reader_id, avoid_ids=social_ids)
@@ -522,7 +696,15 @@ class BookDetail(BaseHandler):
         book = None
         try:
             book_id = int(bid)
-            book = self.get_book(book_id, fully=True, raise_exception=False)
+        except (TypeError, ValueError):
+            return {"err": "params.book.invalid", "msg": _("书籍不存在")}
+
+        # 先校验可见性/分享授权，再以 check_visibility=False 取完整数据：
+        # 持有有效分享授权的私藏书不能被 list 用的隐藏过滤挡住。
+        if not _can_access_book(self, book_id, "any"):
+            return {"err": "params.book.invalid", "msg": _("书籍不存在")}
+        try:
+            book = _get_book_unchecked(self, book_id, fully=True, raise_exception=False)
         except Exception as e:
             logging.error("get book %s failed: %s" % (bid, e))
 
@@ -618,7 +800,9 @@ class BookTags(BaseHandler):
         if not book:
             return {"err": "params.book.invalid", "msg": _("书籍不存在")}
 
-        if not self.is_admin() and not self.is_book_owner(book_id, self.user_id()):
+        if not self.current_user.can_edit() or not (
+            self.is_admin() or self.is_book_owner(book_id, _viewer_user_id(self))
+        ):
             return {"err": "user.no_permission", "msg": _("无权限")}
 
         isbn = book.get("isbn", "")
@@ -663,7 +847,9 @@ class BookAIFill(feature_modules.ModuleGateMixin, BaseHandler):
         if not book:
             return {"err": "params.book.invalid", "msg": _("书籍不存在")}
 
-        if not self.is_admin() and not self.is_book_owner(book_id, self.user_id()):
+        if not self.current_user.can_edit() or not (
+            self.is_admin() or self.is_book_owner(book_id, _viewer_user_id(self))
+        ):
             return {"err": "user.no_permission", "msg": _("无权限")}
 
         # fill_one 内含同步 AI 请求与信息源联网搜索（可达分钟级），下放线程池避免冻住 ioloop
@@ -684,7 +870,7 @@ class BookUpdateTags(BaseHandler):
     @js
     @auth
     def post(self):
-        if not self.is_admin():
+        if not self.is_admin() or not self.current_user.can_edit():
             return {"err": "user.no_permission", "msg": _("无权限")}
 
         tag_name = self.get_argument("tag", "").strip()
@@ -731,7 +917,9 @@ class BookCategory(BaseHandler):
         if not book:
             return {"err": "params.book.invalid", "msg": _("书籍不存在")}
 
-        if not self.is_admin() and not self.is_book_owner(book_id, self.user_id()):
+        if not self.current_user.can_edit() or not (
+            self.is_admin() or self.is_book_owner(book_id, _viewer_user_id(self))
+        ):
             return {"err": "user.no_permission", "msg": _("无权限")}
 
         data = tornado.escape.json_decode(self.request.body)
@@ -759,7 +947,9 @@ class BookLocation(feature_modules.ModuleGateMixin, BaseHandler):
         if not book:
             return {"err": "params.book.invalid", "msg": _("书籍不存在")}
 
-        if not self.is_admin() and not self.is_book_owner(book_id, self.user_id()):
+        if not self.current_user.can_edit() or not (
+            self.is_admin() or self.is_book_owner(book_id, _viewer_user_id(self))
+        ):
             return {"err": "user.no_permission", "msg": _("无权限")}
 
         data = tornado.escape.json_decode(self.request.body)
@@ -786,7 +976,9 @@ class BookCatalog(BaseHandler):
         if not book:
             return {"err": "params.book.invalid", "msg": _("书籍不存在")}
 
-        if not self.is_admin() and not self.is_book_owner(book_id, self.user_id()):
+        if not self.current_user.can_edit() or not (
+            self.is_admin() or self.is_book_owner(book_id, _viewer_user_id(self))
+        ):
             return {"err": "user.no_permission", "msg": _("无权限")}
 
         result = CatalogExtractService().extract_one(book_id, force=True)
@@ -806,7 +998,9 @@ class BookWordCount(BaseHandler):
         if not book:
             return {"err": "params.book.invalid", "msg": _("书籍不存在")}
 
-        if not self.is_admin() and not self.is_book_owner(book_id, self.user_id()):
+        if not self.current_user.can_edit() or not (
+            self.is_admin() or self.is_book_owner(book_id, _viewer_user_id(self))
+        ):
             return {"err": "user.no_permission", "msg": _("无权限")}
 
         return WordCountService().count_one(book_id)
@@ -818,7 +1012,7 @@ class BookWordCountBatch(BaseHandler):
     @js
     @auth
     def post(self):
-        if not self.is_admin():
+        if not self.is_admin() or not self.current_user.can_edit():
             return {"err": "user.no_permission", "msg": _("无权限")}
 
         service = WordCountService()
@@ -851,7 +1045,7 @@ class BookCatalogBatch(BaseHandler):
     @js
     @auth
     def post(self):
-        if not self.is_admin():
+        if not self.is_admin() or not self.current_user.can_edit():
             return {"err": "user.no_permission", "msg": _("无权限")}
 
         extract_status = CatalogExtractService().status()
@@ -877,7 +1071,7 @@ class BookCategoryBatch(BaseHandler):
     @js
     @auth
     def post(self):
-        if not self.is_admin():
+        if not self.is_admin() or not self.current_user.can_edit():
             return {"err": "user.no_permission", "msg": _("无权限")}
 
         data = tornado.escape.json_decode(self.request.body)
@@ -1128,7 +1322,9 @@ class BookConverter(BaseHandler):
         if not book:
             return {"err": "params.book.invalid", "msg": _("书籍不存在")}
 
-        if not self.is_admin() and not self.is_book_owner(book_id, self.user_id()):
+        if not self.current_user.can_edit() or not (
+            self.is_admin() or self.is_book_owner(book_id, _viewer_user_id(self))
+        ):
             return {"err": "user.no_permission", "msg": _("无权限")}
 
         source = self.get_argument("source", "")
@@ -1152,7 +1348,7 @@ class BookConverter(BaseHandler):
         if service.is_book_converting(book):
             return {"err": "params.book.converting", "msg": _("本书正在转换中，请稍后再试")}
         logging.info(f"Start converting book {book_id} from {source} to {target}, title:{book.get('title', '')}")
-        service.convert_and_save(self.user_id(), book, book["fmt_%s" % source], target)
+        service.convert_and_save(_viewer_user_id(self), book, book["fmt_%s" % source], target)
         return {"err": "ok", "content": "%s" % _("开始转换，请稍后刷新页面查看")}
 
 
@@ -1165,7 +1361,9 @@ class BookToPDF(BaseHandler):
         if not book:
             return {"err": "params.book.invalid", "msg": _("书籍不存在")}
 
-        if not self.is_admin() and not self.is_book_owner(book_id, self.user_id()):
+        if not self.current_user.can_edit() or not (
+            self.is_admin() or self.is_book_owner(book_id, _viewer_user_id(self))
+        ):
             return {"err": "user.no_permission", "msg": _("无权限")}
 
         fmts = []
@@ -1190,7 +1388,7 @@ class BookToPDF(BaseHandler):
         service = ConverterService()
         if service.is_book_converting(book):
             return {"err": "params.book.converting", "msg": _("本书正在转换中，请稍后再试")}
-        service.convert_and_save(self.user_id(), book, fpath, "pdf")
+        service.convert_and_save(_viewer_user_id(self), book, fpath, "pdf")
         return {"err": "ok", "content": "%s" % _("开始转换，请稍后刷新页面查看")}
 
 
@@ -1203,7 +1401,7 @@ class BookSetSole(BaseHandler):
             return {"err": "params.book.invalid", "msg": _("书籍已不存在")}
         bid = book["id"]
         if not self.current_user.can_edit() or not (
-            self.is_admin() or self.is_book_owner(bid, self.user_id())
+            self.is_admin() or self.is_book_owner(bid, _viewer_user_id(self))
         ):
             return {"err": "permission", "msg": _("无权操作")}
 
@@ -1318,7 +1516,20 @@ class BookRefer(BaseHandler):
         return BookSearch.get_metadata_by_provider(provider_key, provider_value, mi)
 
     def reset_book_meta(self, book_id, reset_meta=True, reset_comments=True, reset_cover=True):
-        book = self.get_book(book_id)
+        try:
+            book_id = int(book_id)
+        except (TypeError, ValueError, OverflowError):
+            return {"err": "params.book.invalid", "msg": _("书籍不存在")}
+        # 先校验可见性/存在性/权限，再读取书籍元数据与解析文件；隐藏书与不存在的书返回同一错误
+        if not _can_access_book(self, book_id, "any"):
+            return {"err": "params.book.invalid", "msg": _("书籍不存在")}
+        book = _get_book_unchecked(self, book_id, raise_exception=False)
+        if not book:
+            return {"err": "params.book.invalid", "msg": _("书籍不存在")}
+        if not self.current_user.can_edit() or not (
+            self.is_admin() or self.is_book_owner(book_id, _viewer_user_id(self))
+        ):
+            return {"err": "user.no_permission", "msg": _("无权限")}
         for fmt in ["epub", "mobi", "azw", "azw3", "txt", "pdf", "djvu", "cbz"]:
             book_path = book.get("fmt_%s" % fmt, None)
             if book_path:
@@ -1446,6 +1657,11 @@ class BookRefer(BaseHandler):
     @auth
     async def get(self, id):
         book_id = int(id)
+        if not _can_access_book(self, book_id, "any"):
+            return {"err": "params.book.invalid", "msg": _("书籍已不存在")}
+        # 带 title/isbn 参数时也必须先确认真实存在，避免区分隐藏书与不存在书
+        if not _book_id_exists(self, book_id):
+            return {"err": "params.book.invalid", "msg": _("书籍已不存在")}
         # 优先使用URL参数中的书籍信息，避免查询数据库
         title = self.get_argument('title', "")
         isbn = self.get_argument('isbn', "")
@@ -1454,6 +1670,8 @@ class BookRefer(BaseHandler):
         # 如果参数不完整，则查询数据库获取（保持向后兼容）
         if not title and not isbn:
             mi = self.calibre_db.get_metadata(book_id, index_is_id=True)
+            if not mi:
+                return {"err": "params.book.invalid", "msg": _("书籍已不存在")}
             title = title or mi.title
             isbn = isbn or mi.isbn
             publisher = publisher or mi.publisher
@@ -1505,8 +1723,26 @@ class BookRefer(BaseHandler):
     @js
     @auth
     def post(self, id):
-        from calibre.utils.date import now as nowf
+        try:
+            book_id = int(id)
+        except (TypeError, ValueError, OverflowError):
+            return {"err": "params.book.invalid", "msg": _("书籍不存在")}
+        # 鉴权顺序：可见性 -> 存在性 -> 编辑权限，全部通过后才读取 calibre 元数据/文件；
+        # 隐藏书与不存在的书返回同一错误，避免存在性探测。
+        if not _can_access_book(self, book_id, "any"):
+            return {"err": "params.book.invalid", "msg": _("书籍不存在")}
+        book = _get_book_unchecked(self, book_id, raise_exception=False)
+        if not book:
+            return {"err": "params.book.invalid", "msg": _("书籍不存在")}
+        if not self.current_user.can_edit():
+            return {"err": "permission", "msg": _("无权操作")}
+        if not (self.is_admin() or self.is_book_owner(book_id, _viewer_user_id(self))):
+            return {"err": "user.no_permission", "msg": _("无权限")}
+
         should_reset = self.get_argument("reset", "no")
+        if should_reset == "yes":
+            return self.reset_book_meta(book_id)
+
         provider_key = self.get_argument("provider_key", "error")
         provider_value = self.get_argument("provider_value", "")
         only_meta = self.get_argument("only_meta", "")
@@ -1519,10 +1755,6 @@ class BookRefer(BaseHandler):
             except Exception as e:
                 logging.error(f"Error parsing metadata JSON: {e}")
                 return {"err": "params.invalid", "msg": _("无效的metadata参数")}
-        if not self.current_user.can_edit():
-            return {"err": "permission", "msg": _("无权操作")}
-
-        book_id = int(id)
         mi = self.calibre_db.get_metadata(book_id, index_is_id=True)
         if not mi:
             return {"err": "params.book.invalid", "msg": _("书籍不存在")}
@@ -1622,6 +1854,7 @@ class BookRefer(BaseHandler):
             mi.set(CALIBRE_COLUMN_EXT_LINK, refer_website)
             self.calibre_db_cache.set_field(CALIBRE_COLUMN_EXT_LINK, {book_id: refer_website})
 
+        from calibre.utils.date import now as nowf
         mi.timestamp = nowf()
         self.calibre_db.set_metadata(book_id, mi, force_changes=True)
         if _translators:
@@ -1648,8 +1881,17 @@ class BookCover(BaseHandler):
     @js
     @auth
     def post(self, id):
-        from calibre.utils.date import now as nowf
         book_id = int(id)
+        # 先校验可见性/存在性/编辑权限，再读取 calibre 元数据（隐藏书与不存在统一错误）
+        if not _can_view_book(self, book_id, "any"):
+            return {"err": "params.book.invalid", "msg": _("书籍不存在")}
+        book = _get_book_unchecked(self, book_id, raise_exception=False)
+        if not book:
+            return {"err": "params.book.invalid", "msg": _("书籍不存在")}
+        if not self.current_user.can_edit() or not (
+            self.is_admin() or self.is_book_owner(book_id, _viewer_user_id(self))
+        ):
+            return {"err": "permission", "msg": _("无权操作")}
         mi = self.calibre_db.get_metadata(book_id, index_is_id=True)
         if not mi:
             return {"err": "params.book.invalid", "msg": _("书籍不存在")}
@@ -1674,6 +1916,7 @@ class BookCover(BaseHandler):
                 logging.error(f"Failed to convert webp cover for book {book_id}: {traceback.format_exc()}")
                 return {"err": "params.cover.invalid", "msg": _("封面图片格式无效")}
             ext = 'jpeg'
+        from calibre.utils.date import now as nowf
         mi.cover_data = (ext or None, img_data)
         mi.timestamp = nowf()
 
@@ -1686,22 +1929,31 @@ class BookCropCover(BaseHandler):
     @js
     @auth
     def post(self):
-        from calibre.utils.date import now as nowf
-        data = tornado.escape.json_decode(self.request.body) if self.request.body else {}
+        if not self.current_user.can_edit():
+            return {"err": "permission", "msg": _("无权操作")}
         book_ids = []
-        if "id" in data:
-            book_ids.append(int(data["id"]))
-        elif "ids" in data:
-            book_ids.extend([int(x) for x in data["ids"]])
-        else:
-            req_id = self.get_argument("id", None)
-            if req_id:
-                book_ids.append(int(req_id))
+        try:
+            data = tornado.escape.json_decode(self.request.body) if self.request.body else {}
+            if not isinstance(data, dict):
+                raise ValueError("invalid body")
+            if "id" in data:
+                book_ids.append(_parse_positive_int_arg(data["id"]))
+            elif "ids" in data:
+                if not isinstance(data["ids"], list):
+                    raise ValueError("invalid ids")
+                book_ids.extend(_parse_positive_int_arg(x) for x in data["ids"])
             else:
-                req_ids = self.get_arguments("ids")
-                if req_ids:
-                    book_ids.extend([int(x) for x in req_ids])
-
+                req_id = self.get_argument("id", None)
+                if req_id:
+                    book_ids.append(_parse_positive_int_arg(req_id))
+                else:
+                    req_ids = self.get_arguments("ids")
+                    if req_ids:
+                        book_ids.extend(_parse_positive_int_arg(x) for x in req_ids)
+        except (TypeError, ValueError):
+            return {"err": "params.invalid", "msg": _("参数无效")}
+        if any(bid is None for bid in book_ids):
+            return {"err": "params.invalid", "msg": _("参数无效")}
         if not book_ids:
             return {"err": "params.invalid", "msg": _("请指定书籍ID")}
 
@@ -1709,7 +1961,9 @@ class BookCropCover(BaseHandler):
         failed_count = 0
 
         for book_id in book_ids:
-            if not self.is_admin() and not self.is_book_owner(book_id, self.user_id()):
+            if not self.current_user.can_edit() or not (
+                self.is_admin() or self.is_book_owner(book_id, _viewer_user_id(self))
+            ):
                 failed_count += 1
                 continue
             try:
@@ -1724,6 +1978,7 @@ class BookCropCover(BaseHandler):
                 if new_cover_bytes:
                     mi = self.calibre_db.get_metadata(book_id, index_is_id=True)
                     if mi:
+                        from calibre.utils.date import now as nowf
                         mi.cover_data = ("jpeg", new_cover_bytes)
                         mi.timestamp = nowf()
                         self.calibre_db.set_metadata(book_id, mi)
@@ -1754,7 +2009,7 @@ class BookFavorite(BaseHandler):
         if not book:
             return {"err": "params.book.invalid", "msg": _("书籍已不存在")}
 
-        user_id = self.user_id()
+        user_id = _viewer_user_id(self)
         data = tornado.escape.json_decode(self.request.body)
         favorite_status = data.get("favorite", False)
 
@@ -1781,7 +2036,7 @@ class BookFavorite(BaseHandler):
     @auth
     def get(self):
         """获取当前用户的收藏（分页）"""
-        user_id = self.user_id()
+        user_id = _viewer_user_id(self)
         logging.info("User %d is fetching favorite books." % user_id)
         query = self.sqlite_session.query(ReadingState).filter(
             ReadingState.reader_id == user_id,
@@ -1823,7 +2078,7 @@ class BookVisits(BaseHandler):
         start = self.get_argument_start()
         page_size = CONF.get("DEFAULT_PAGE_SIZE", 60)
         size = max(min(int(self.get_argument("size", page_size)), 100), 0)
-        rows, total = BookVisitService.list(self.user_id(), start, size)
+        rows, total = BookVisitService.list(_viewer_user_id(self), start, size)
         times = dict(rows)
         books_dict = {book["id"]: book for book in self.get_books_for_list(ids=list(times))} if times else {}
         books = []
@@ -1841,7 +2096,7 @@ class BookVisitsClear(BaseHandler):
     @js
     @auth
     def post(self):
-        BookVisitService.clear(self.user_id())
+        BookVisitService.clear(_viewer_user_id(self))
         return {"err": "ok", "msg": _("浏览记录已清空")}
 
 
@@ -1850,6 +2105,8 @@ class BookAssociations(BaseHandler):
     def get(self, id):
         book_id = int(id)
         if not self.get_book(book_id, raise_exception=False):
+            return {"err": "params.book.invalid", "msg": _("书籍已不存在")}
+        if not _can_access_book(self, book_id, "any"):
             return {"err": "params.book.invalid", "msg": _("书籍已不存在")}
         entries = book_association_service.entries_for_book(self.sqlite_session, book_id)
         ids = [other_id for other_id, _ in entries]
@@ -1862,7 +2119,8 @@ class BookAssociations(BaseHandler):
             data = BookFormatter(self, book).format()
             data["association_category"] = category
             result.append(data)
-        can_edit = bool(self.is_admin() or self.is_book_owner(book_id, self.user_id()))
+        user = self.current_user
+        can_edit = bool(user and user.can_edit() and (self.is_admin() or self.is_book_owner(book_id, _viewer_user_id(self))))
         return {"err": "ok", "title": _("关联书籍"), "books": result, "can_edit": can_edit}
 
 
@@ -1871,7 +2129,9 @@ class BookAssociationsSave(BaseHandler):
     @auth
     def post(self, id):
         book_id = int(id)
-        if not (self.is_admin() or self.is_book_owner(book_id, self.user_id())):
+        if not self.current_user.can_edit() or not (
+            self.is_admin() or self.is_book_owner(book_id, _viewer_user_id(self))
+        ):
             return {"err": "params.book.no_permission", "msg": _("无权操作")}
         data = tornado.escape.json_decode(self.request.body) if self.request.body else {}
         link_id = book_association_service.save(
@@ -1894,7 +2154,7 @@ class BookWantToRead(BaseHandler):
         if not book:
             return {"err": "params.book.invalid", "msg": _("书籍已不存在")}
 
-        user_id = self.user_id()
+        user_id = _viewer_user_id(self)
         data = tornado.escape.json_decode(self.request.body)
         wants_status = data.get("wants", False)
 
@@ -1921,7 +2181,7 @@ class BookWantToRead(BaseHandler):
     @auth
     def get(self):
         """获取当前用户的待读书籍（分页）"""
-        user_id = self.user_id()
+        user_id = _viewer_user_id(self)
         logging.info("User %d is fetching favorite books." % user_id)
         query = self.sqlite_session.query(ReadingState).filter(
             ReadingState.reader_id == user_id,
@@ -1961,7 +2221,7 @@ class BookReading(BaseHandler):
     @auth
     def get(self):
         """获取当前用户的在读书籍（分页）"""
-        user_id = self.user_id()
+        user_id = _viewer_user_id(self)
 
         # 首页"在读书籍"卡片会带上 home=1 请求这个接口；ENABLE_HOMEPAGE_READING_BOOKS=False
         # 时直接返回空列表，让首页不显示这个板块，但不影响 /reading 列表页本身。
@@ -2034,6 +2294,11 @@ class PrintBooks(feature_modules.ModuleGateMixin, BaseHandler):
             all_ids = list(self.calibre_db_cache.search(
                 f"{CALIBRE_COLUMN_BOOK_TYPE}:={BOOK_TYPE_PHYSICAL}"
             ))
+            hidden_ids = self._invisible_private_book_ids()
+            if getattr(hidden_ids, "HIDE_ALL", False):
+                all_ids = []
+            elif hidden_ids:
+                all_ids = [bid for bid in all_ids if bid not in hidden_ids]
             total_cnt = len(all_ids)
 
             start = self.get_argument_start()
@@ -2062,7 +2327,7 @@ class BookSoled(BaseHandler):
     @auth
     def get(self):
         """获取当前用户设为soled的所有图书信息"""
-        user_id = self.user_id()
+        user_id = _viewer_user_id(self)
         title = _("私有书籍")
 
         # 查询当前用户设为sole的所有图书，按添加时间倒序排列
@@ -2109,7 +2374,7 @@ class BookReadDone(BaseHandler):
     @auth
     def get(self):
         """获取当前用户的已读完书籍（分页）"""
-        user_id = self.user_id()
+        user_id = _viewer_user_id(self)
         logging.info("User %d is fetching read done books." % user_id)
         query = self.sqlite_session.query(ReadingState).filter(
             ReadingState.reader_id == user_id,
@@ -2160,7 +2425,7 @@ class BookReadingStats(BaseHandler):
     @auth
     def get(self):
         """获取当前用户的阅读统计信息"""
-        user_id = self.user_id()
+        user_id = _viewer_user_id(self)
         logging.info("User %d is fetching reading statistics." % user_id)
 
         # 「本月」按站点时区切（见 webserver/site_time.py）。read_date 存的是服务器本地
@@ -2252,7 +2517,7 @@ class BookReadingState(BaseHandler):
         if not book:
             return {"err": "params.book.invalid", "msg": _("书籍已不存在")}
 
-        user_id = self.user_id()
+        user_id = _viewer_user_id(self)
         data = tornado.escape.json_decode(self.request.body)
         read_state = data.get("read_state", 0)
 
@@ -2291,7 +2556,7 @@ class BookReadingState(BaseHandler):
     def get(self, id):
         """获取当前用户对某本书的阅读状态"""
         book_id = int(id)
-        user_id = self.user_id()
+        user_id = _viewer_user_id(self)
 
         reading_state = self.sqlite_session.query(ReadingState).filter(
             ReadingState.book_id == book_id,
@@ -2330,7 +2595,7 @@ class BookFormatReadingStats(BaseHandler):
     def get(self, id):
         book_id = int(id)
         fmt = (self.get_query_argument("format", None) or "").strip().lower() or None
-        return {"err": "ok", "stats": ReadingStatsService.get_book_format_stats(self.user_id(), book_id, fmt=fmt)}
+        return {"err": "ok", "stats": ReadingStatsService.get_book_format_stats(_viewer_user_id(self), book_id, fmt=fmt)}
 
     @js
     @auth
@@ -2361,7 +2626,7 @@ class BookFormatReadingStats(BaseHandler):
             return {"err": "params.invalid", "msg": _("阅读状态参数错误")}
 
         result = ReadingStatsService.update_book_format_stats(
-            self.user_id(),
+            _viewer_user_id(self),
             book_id,
             fmt,
             duration_seconds=int(data.get("duration_seconds") or 0),
@@ -2393,7 +2658,7 @@ class BookReadingTimeCorrection(BaseHandler):
         date = self._parse_date(self.get_query_argument("date", None))
         if date is None:
             return {"err": "params.invalid", "msg": _("日期格式错误")}
-        return {"err": "ok", **ManualReadingService.get_reference(self.user_id(), book_id, date)}
+        return {"err": "ok", **ManualReadingService.get_reference(_viewer_user_id(self), book_id, date)}
 
     @js
     @auth
@@ -2425,7 +2690,7 @@ class BookReadingTimeCorrection(BaseHandler):
             return {"err": "params.invalid", "msg": _("单次阅读时长需在 0~18 小时之间")}
 
         result = ManualReadingService.upsert_entry(
-            self.user_id(),
+            _viewer_user_id(self),
             book_id,
             date,
             duration_seconds,
@@ -2442,7 +2707,7 @@ class BookReadingTimeCorrection(BaseHandler):
         date = self._parse_date(self.get_query_argument("date", None))
         if date is None:
             return {"err": "params.invalid", "msg": _("日期格式错误")}
-        result = ManualReadingService.delete_entry(self.user_id(), book_id, date)
+        result = ManualReadingService.delete_entry(_viewer_user_id(self), book_id, date)
         return {"err": "ok", **result}
 
 
@@ -2467,7 +2732,7 @@ class BookStateBatch(BaseHandler):
         except (TypeError, ValueError):
             return {"err": "params.invalid", "msg": _("书籍编号参数错误")}
 
-        user_id = self.user_id()
+        user_id = _viewer_user_id(self)
         reading_states = self.sqlite_session.query(ReadingState).filter(
             ReadingState.book_id.in_(book_ids),
             ReadingState.reader_id == user_id
@@ -2560,7 +2825,7 @@ class BookEdit(BaseHandler):
             else:
                 item = Item()
                 item.book_id = bid
-                item.collector_id = self.user_id()
+                item.collector_id = _viewer_user_id(self)
                 item.book_type = data.get("book_type", BOOK_TYPE_EBOOK)
                 item.book_count = book_cnt
                 self.sqlite_session.add(item)
@@ -2626,23 +2891,45 @@ class BookEdit(BaseHandler):
         bid = book["id"]
         update_books = []
         if not self.current_user.can_edit() or not (
-            self.is_admin() or self.is_book_owner(bid, self.user_id())
+            self.is_admin() or self.is_book_owner(bid, _viewer_user_id(self))
         ):
             return {"err": "permission", "msg": _("无权操作")}
 
-        data = tornado.escape.json_decode(self.request.body)
+        try:
+            data = tornado.escape.json_decode(self.request.body)
+        except (TypeError, ValueError):
+            return {"err": "params.invalid", "msg": _("参数无效")}
+        if not isinstance(data, dict):
+            return {"err": "params.invalid", "msg": _("参数无效")}
         logging.debug(f"Book edit data: {data}")
         id_list = data.get("ids", None)
+        parsed_ids = None
+        if id_list:
+            if not isinstance(id_list, list):
+                return {"err": "params.invalid", "msg": _("参数无效")}
+            parsed_ids = []
+            for raw_id in id_list:
+                target_id = _parse_positive_int_arg(raw_id)
+                if target_id is None:
+                    return {"err": "params.invalid", "msg": _("参数无效")}
+                parsed_ids.append(target_id)
+            # 预校验全部目标后再写库：任一目标不存在或无权编辑则整体拒绝、不修改任何书籍
+            for target_id in parsed_ids:
+                target_book = self.get_book(target_id, raise_exception=False)
+                if not target_book or not self.current_user.can_edit() or not (
+                    self.is_admin() or self.is_book_owner(target_id, _viewer_user_id(self))
+                ):
+                    return {"err": "user.no_permission", "msg": _("无权限")}
 
         result = True
         failed = 0
-        if id_list and bid in id_list:
+        if parsed_ids and bid in parsed_ids:
             # 仅当有列表，且当前书籍在列表中时，才进行批量更新
-            for bid in id_list:
-                if not self.edit_book(bid, data):
+            for target_id in parsed_ids:
+                if not self.edit_book(target_id, data):
                     failed += 1
-                update_books.append(bid)
-            if failed == len(id_list):
+                update_books.append(target_id)
+            if failed == len(parsed_ids):
                 result = False
         else:
             result = self.edit_book(bid, data)
@@ -2667,7 +2954,7 @@ class BookDelete(BaseHandler):
 
         # 删除由 can_delete 单独授权：支持「可删除但不可编辑」的权限组合
         if not self.current_user.can_delete() or not (
-            self.is_admin() or self.is_book_owner(bid, self.user_id())
+            self.is_admin() or self.is_book_owner(bid, _viewer_user_id(self))
         ):
             return {"err": "permission", "msg": _("无权操作")}
 
@@ -2694,7 +2981,7 @@ class BookDeleteFormat(BaseHandler):
 
         # 删除格式同样只由 can_delete 授权，不要求编辑权限
         if not self.current_user.can_delete() or not (
-            self.is_admin() or self.is_book_owner(bid, self.user_id())
+            self.is_admin() or self.is_book_owner(bid, _viewer_user_id(self))
         ):
             return {"err": "permission", "msg": _("无权操作")}
 
@@ -2821,7 +3108,7 @@ class BookDownload(BaseHandler, web.StaticFileHandler):
             # 下载不能再用 guest_download_allowed 把人挡回去；匿名开关优先于 OPDS 认证项。
             # 私藏（sole）书籍不在 OPDS 目录里，也不允许匿名按 id 直接下载。
             if self.is_opds and feature_modules.opds_anonymous_allowed(CONF):
-                if self._is_sole_book(bid):
+                if self._is_sole_book(bid) or not _can_view_book(self, bid):
                     raise web.HTTPError(404, reason=_("书籍不存在"))
                 return
             self.login_by_download_sign()
@@ -2897,8 +3184,22 @@ class BookDownload(BaseHandler, web.StaticFileHandler):
 
     def parse_url_path(self, url_path: str) -> str:
         filename = url_path.split("/")[-1]
-        bid, fmt = filename.split(".")
+        bid, sep, fmt = filename.rpartition(".")
+        if not sep or not bid or not fmt or not re.fullmatch(r"[0-9]+", bid):
+            raise web.HTTPError(404, reason=_("书籍不存在"))
         fmt = fmt.lower()
+        # 私藏（sole）书籍对他人的 id 猜测同样不可见：须在格式存在性检查与缓存命中前校验
+        if not _can_access_book(self, bid, "download"):
+            raise web.HTTPError(404, reason=_("书籍不存在"))
+        if not _book_id_exists(self, bid):
+            raise web.HTTPError(404, reason=_("书籍不存在"))
+        if CONF.get(constants.ALLOW_READ_RANGE_SETTING, False):
+            try:
+                readable_book = self.get_book(bid, raise_exception=False)
+            except Exception:
+                readable_book = None
+            if not readable_book or not _is_book_readable(self, readable_book):
+                raise web.HTTPError(404, reason=_("书籍不存在"))
         try:
             variant = self.get_argument("variant", "")
         except (TypeError, AttributeError):
@@ -2994,7 +3295,20 @@ class BookDownload(BaseHandler, web.StaticFileHandler):
 class BookNav(ListHandler):
     @js
     async def get(self):
-        tagmap = await self.all_tags_with_count_async()
+        hidden_ids = self._invisible_private_book_ids()
+        if getattr(hidden_ids, "HIDE_ALL", False):
+            tagmap = {}
+        elif hidden_ids:
+            sql = """SELECT tags.name, count(distinct book) as count
+            FROM tags left join books_tags_link on tags.id = books_tags_link.tag
+            WHERE books_tags_link.book NOT IN (SELECT value FROM json_each(?))
+            GROUP BY tags.id ORDER BY count DESC"""
+            rows = await self.run_calibre_sql(
+                sql, (json.dumps(sorted(int(x) for x in hidden_ids)),)
+            )
+            tagmap = self.filter_tags_by_read_range(dict((r[0], r[1]) for r in rows))
+        else:
+            tagmap = await self.all_tags_with_count_async()
         navs = []
         done = set()
         for line in CONF['BOOK_NAV'].split("\n"):
@@ -3290,33 +3604,16 @@ class SearchBook(ListHandler):
             logging.error(traceback.format_exc())
         return await self._render_book_ids(ids, title, exclude_id, order_by)
 
-    @staticmethod
-    def _sole_book_ids(session, ids, user_id):
-        sole_book_ids = set()
-        for offset in range(0, len(ids), 500):
-            batch = ids[offset : offset + 500]
-            sole_book_ids.update(
-                book_id
-                for (book_id,) in session.query(Item.book_id)
-                .filter(
-                    Item.book_id.in_(batch),
-                    Item.sole == 1,
-                    Item.collector_id != user_id,
-                )
-                .all()
-            )
-        return sole_book_ids
-
     async def _render_book_ids(self, ids, title, exclude_id, order_by):
         if exclude_id > 0 and exclude_id in ids:
             ids.remove(exclude_id)
 
-        # 查询被别的用户标记为sole的图书ID，并将ids中对应的ID去除
-        sole_book_ids = await self.run_sqlite_async(
-            self._sole_book_ids, ids, self.user_id()
-        )
-
-        ids = [book_id for book_id in ids if book_id not in sole_book_ids]
+        # 按当前访问者统一可见性口径过滤隐藏私藏书（含 collector_id 为空、token 身份、管理员）
+        hidden_ids = self._invisible_private_book_ids()
+        if getattr(hidden_ids, "HIDE_ALL", False):
+            ids = []
+        elif hidden_ids:
+            ids = [book_id for book_id in ids if book_id not in hidden_ids]
         return await self.render_book_list([], ids=ids, title=title, sort_fields=order_by)
 
 
@@ -3350,7 +3647,15 @@ class BookAddByISBN(feature_modules.ModuleGateMixin, BaseHandler):
 
         # 如果已存在该ISBN的图书，更新相关计数
         if existing_books:
-            book_id = list(existing_books)[0]  # 取第一个匹配的图书ID
+            book_id = None
+            for candidate_id in existing_books:
+                # 仅对当前用户可见且有编辑权限的实体书更新计数；他人/隐藏书按不存在处理，
+                # 避免通过错误信息或计数暴露私藏书的存在与信息。
+                if _can_access_book(self, candidate_id, "any") and _can_edit_book(self, candidate_id):
+                    book_id = candidate_id
+                    break
+            if book_id is None:
+                return {"err": "book.notfound", "msg": _("未找到该ISBN号对应的图书")}
             # 检查当前用户是否已经有该图书的Item记录
             existing_item = self.sqlite_session.query(Item).filter(
                 Item.book_id == book_id
@@ -3365,7 +3670,7 @@ class BookAddByISBN(feature_modules.ModuleGateMixin, BaseHandler):
             else:
                 item = Item()
                 item.book_id = book_id
-                item.collector_id = self.user_id()
+                item.collector_id = _viewer_user_id(self)
                 item.book_type = BOOK_TYPE_PHYSICAL
                 item.book_count = book_count
                 self.sqlite_session.add(item)
@@ -3404,7 +3709,7 @@ class BookAddByISBN(feature_modules.ModuleGateMixin, BaseHandler):
             # 创建Item记录
             item = Item()
             item.book_id = book_id
-            item.collector_id = self.user_id()
+            item.collector_id = _viewer_user_id(self)
             item.book_type = BOOK_TYPE_PHYSICAL
             item.book_count = 1
             self.sqlite_session.add(item)
@@ -3464,7 +3769,7 @@ class BookAddManual(feature_modules.ModuleGateMixin, BaseHandler):
 
             item = Item()
             item.book_id = book_id
-            item.collector_id = self.user_id()
+            item.collector_id = _viewer_user_id(self)
             item.book_type = BOOK_TYPE_PHYSICAL
             item.book_count = 1
             self.sqlite_session.add(item)
@@ -3537,7 +3842,7 @@ class BookUpload(BaseHandler):
         with stage("upload.item_commit"):
             item = Item()
             item.book_id = book_id
-            item.collector_id = self.user_id()
+            item.collector_id = _viewer_user_id(self)
             self.sqlite_session.add(item)
             self.sqlite_session.commit()
         if perf.lite_on("LITE_SKIP_AFTER_UPLOAD"):
@@ -3611,7 +3916,9 @@ class BookUpload(BaseHandler):
         if not book:
             return {"err": "book.not_found", "msg": _("书籍不存在")}
 
-        if not self.is_admin() and not self.is_book_owner(book_id, self.user_id()):
+        if not self.current_user or not self.current_user.can_edit() or not (
+            self.is_admin() or self.is_book_owner(book_id, _viewer_user_id(self))
+        ):
             return {"err": "user.no_permission", "msg": _("无权限")}
 
         name, data = self.get_upload_file()
@@ -3896,7 +4203,7 @@ class BookUploadChunk(BaseHandler):
         self.increase_history_count("upload_history")
         item = Item()
         item.book_id = book_id
-        item.collector_id = self.user_id()
+        item.collector_id = _viewer_user_id(self)
         self.sqlite_session.add(item)
         self.sqlite_session.commit()
         if CONF.get(AUTO_FILL_META, False):
@@ -4209,7 +4516,7 @@ class BookUploadBatch(BaseHandler):
                 candidate = f"{top_folder}_{import_id}_{suffix}"
                 suffix += 1
         else:
-            batch_dir = os.path.realpath(os.path.join(scan_upload_path, f"_upload_{self.user_id() or 0}_{import_id}"))
+            batch_dir = os.path.realpath(os.path.join(scan_upload_path, f"_upload_{_viewer_user_id(self) or 0}_{import_id}"))
 
         if not batch_dir.startswith(scan_upload_root):
             return {"err": "server.error", "msg": _("非法的暂存路径")}
@@ -4249,12 +4556,12 @@ class BookUploadBatch(BaseHandler):
             shutil.rmtree(batch_dir, ignore_errors=True)
             return {"err": "params.format.unsupported", "msg": _("未找到支持的书籍格式文件")}
 
-        self._remember_owner(import_id, self.user_id())
+        self._remember_owner(import_id, _viewer_user_id(self))
         is_admin_user = _handler_is_admin(self)
         editable_ids = _editable_merge_book_ids(self)
         ScanService().do_import(
             batch_dir,
-            self.user_id(),
+            _viewer_user_id(self),
             ImportOptions(
                 import_id=import_id,
                 cleanup_dir=batch_dir,
@@ -4272,7 +4579,7 @@ class BookUploadBatchStatus(BaseHandler):
         import_id = int(self.get_argument("import_id", 0))
         if not import_id:
             return {"err": "params.error", "msg": _("参数错误")}
-        if not BookUploadBatch.is_owner(import_id, self.user_id(), _handler_is_admin(self)):
+        if not BookUploadBatch.is_owner(import_id, _viewer_user_id(self), _handler_is_admin(self)):
             return {"err": "permission", "msg": _("无权限查看该导入任务")}
 
         num = max(1, min(500, int(self.get_argument("num", 200))))
@@ -4317,7 +4624,7 @@ class BookUploadBatchCancel(BaseHandler):
             return {"err": "not_importing", "msg": _("当前没有正在运行的任务")}
         if import_id and ScanService.importing_id() != import_id:
             return {"err": "not_importing", "msg": _("当前没有正在运行的任务")}
-        if not ScanService.can_manage(self.user_id(), self.is_admin()):
+        if not ScanService.can_manage(_viewer_user_id(self), self.is_admin()):
             return {"err": "permission", "msg": _("无权限操作该导入任务")}
         ScanService.cancel()
         return {"err": "ok", "msg": _("正在取消任务, 请稍后查看状态")}
@@ -4337,7 +4644,9 @@ class BookRead(BaseHandler):
             else:
                 raise web.HTTPError(403, reason=_("无权在线阅读"))
 
-        book = await self.get_book_async(bid, fully=True, raise_exception=False)
+        if not _can_access_book(self, bid, "read"):
+            raise web.HTTPError(404, reason=_("书籍已不存在"))
+        book = await _get_book_async_unchecked(self, bid, fully=True, raise_exception=False)
         if not book:
             raise web.HTTPError(404, reason=_("书籍已不存在"))
         book_id = book["id"]
@@ -4402,7 +4711,7 @@ class BookRead(BaseHandler):
                 if fmt_arg != 'epub':
                     service = ConverterService()
                     if not service.is_book_converting(book):
-                        service.convert_and_save(self.user_id(), book, fpath_arg, "epub")
+                        service.convert_and_save(_viewer_user_id(self), book, fpath_arg, "epub")
 
                 epub_dir = "/get/extract/%s" % book["id"]
                 return self.html_page("book/" + book_reader, {
@@ -4426,7 +4735,7 @@ class BookRead(BaseHandler):
                 service = ConverterService()
                 if not service.is_book_converting(book):
                     logging.info(f"[READ]Convert book {bid} to epub format, {fpath}")
-                    service.convert_and_save(self.user_id(), book, fpath, "epub")
+                    service.convert_and_save(_viewer_user_id(self), book, fpath, "epub")
 
             # epub_dir is for javascript
             epub_dir = "/get/extract/%s" % book["id"]
@@ -4508,8 +4817,10 @@ class BookRead(BaseHandler):
             else:
                 return {"err": "user.no_permission", "msg": _("无权在线阅读")}
 
-        book = await self.get_book_async(bid, raise_exception=False)
-        if not book:
+        if not _can_access_book(self, bid, "read"):
+            return {"err": "params.book.invalid", "msg": _("书籍已不存在")}
+        book = await _get_book_async_unchecked(self, bid, raise_exception=False)
+        if not book or not _is_book_readable(self, book):
             return {"err": "params.book.invalid", "msg": _("书籍已不存在")}
 
         data = {}
@@ -4524,7 +4835,7 @@ class BookRead(BaseHandler):
             service = ConverterService()
             if not service.is_book_converting(book):
                 logging.info(f"[READ]Convert book {bid} to pdf format, {book['fmt_docx']}")
-                service.convert_and_save(self.user_id(), book, book["fmt_docx"], "pdf")
+                service.convert_and_save(_viewer_user_id(self), book, book["fmt_docx"], "pdf")
             else:
                 logging.info("[READ]One converting task is running.")
             return {"err": "ok", "msg": _("正在执行转换任务，请稍候..."), "data": {"status": "converting"}}
@@ -4543,7 +4854,7 @@ class BookRead(BaseHandler):
         service = ConverterService()
         if not service.is_book_converting(book):
             logging.info(f"[READ]Convert book {bid} to epub format, {fpath}")
-            service.convert_and_save(self.user_id(), book, fpath, "epub")
+            service.convert_and_save(_viewer_user_id(self), book, fpath, "epub")
         else:
             logging.info("[READ]One converting task is running.")
 
@@ -4566,8 +4877,10 @@ class BookFilePath(BaseHandler):
             else:
                 return {"err": "user.no_permission", "msg": _("无权在线阅读")}
 
-        book = await self.get_book_async(bid, raise_exception=False)
-        if not book:
+        if not _can_access_book(self, bid, "read"):
+            return {"err": "params.book.invalid", "msg": _("书籍已不存在")}
+        book = await _get_book_async_unchecked(self, bid, raise_exception=False)
+        if not book or not _is_book_readable(self, book):
             return {"err": "params.book.invalid", "msg": _("书籍已不存在")}
 
         fmt_arg = self.get_argument("format", "").lower()
@@ -4583,8 +4896,10 @@ class BookFilePath(BaseHandler):
 class TxtRead(BaseHandler):
     @js
     def get(self, bid):
-        book = self.get_book(bid, raise_exception=False)
-        if not book:
+        if not _can_access_book(self, bid, "read"):
+            return {"err": "params.book.invalid", "msg": _("书籍已不存在")}
+        book = _get_book_unchecked(self, bid, raise_exception=False)
+        if not book or not _is_book_readable(self, book):
             return {"err": "params.book.invalid", "msg": _("书籍已不存在")}
         start = int(self.get_argument("start", "0"))
         end = int(self.get_argument("end", "-1"))
@@ -4621,7 +4936,11 @@ class BookTxtParser(BaseHandler):
     def get(self):
         bid = self.get_argument("id", "")
         test_ready = self.get_argument("test", "")
-        book = self.get_book(bid, raise_exception=False)
+        if not _can_access_book(self, bid, "read"):
+            return {"err": "params.book.invalid", "msg": _("书籍已不存在")}
+        book = _get_book_unchecked(self, bid, raise_exception=False)
+        if not book or not _is_book_readable(self, book):
+            return {"err": "params.book.invalid", "msg": _("书籍已不存在")}
         fpath = book.get("fmt_txt", None)
         if not fpath:
             return {"err": "format error", "msg": _("非text书籍")}
@@ -4718,6 +5037,8 @@ class BookSuggestion(ListHandler):
         book = self.get_book(id, raise_exception=False)
         if not book:
             return {"err": "params.book.invalid", "msg": _("书籍已不存在")}
+        if not _can_access_book(self, id, "any"):
+            return {"err": "params.book.invalid", "msg": _("书籍已不存在")}
         if not feature_modules.module_enabled(feature_modules.MODULE_SHARED_READING):
             return {"err": "ok", "msg": _("推荐成功"), "books": []}
         if perf.lite_on("LITE_NO_RECOMMEND"):
@@ -4741,7 +5062,7 @@ class BookSendToDevice(BaseHandler):
         """发送书籍到指定设备"""
         book_id = int(bid)
         book = self.get_book(book_id, raise_exception=False)
-        if not book:
+        if not book or not _is_book_readable(self, book) or not _can_access_book(self, book_id, "download"):
             return {"err": "book.not_found", "msg": _("书籍已不存在")}
 
         # 检查用户权限
@@ -4806,7 +5127,7 @@ class BookSendToDevice(BaseHandler):
             if fmt_key in book:
                 fpath = book[fmt_key]
                 logging.info(f"[SEND_TO_KINDLE] 找到可直接发送的格式: {fmt}, 路径: {fpath}")
-                MailService().send_book(self.user_id(), self.site_url, book, mail_to, fmt, fpath)
+                MailService().send_book(_viewer_user_id(self), self.site_url, book, mail_to, fmt, fpath)
                 self.add_msg(
                     "success",
                     _("服务器正在推送《%(title)s》到%(email)s") % {"title": book["title"], "email": mail_to},
@@ -4817,7 +5138,7 @@ class BookSendToDevice(BaseHandler):
         if "fmt_azw3" in book or "fmt_mobi" in book:
             fmt = "azw3" if "fmt_azw3" in book else "mobi"
             logging.info(f"[SEND_TO_KINDLE] 找到{fmt}格式，需要转换为epub后发送")
-            ConverterService().convert_and_send(self.user_id(), self.site_url, book, mail_to)
+            ConverterService().convert_and_send(_viewer_user_id(self), self.site_url, book, mail_to)
             self.add_msg(
                 "success",
                 _("服务器正在推送《%(title)s》到%(email)s") % {"title": book["title"], "email": mail_to},
@@ -4997,7 +5318,7 @@ class BookSendToMail(BaseHandler):
         """发送书籍到指定邮箱"""
         book_id = int(bid)
         book = self.get_book(book_id, raise_exception=False)
-        if not book:
+        if not book or not _is_book_readable(self, book) or not _can_access_book(self, book_id, "download"):
             return {"err": "book.not_found", "msg": _("书籍已不存在")}
 
         if not BookAccessService.guest_push_allowed():
@@ -5071,7 +5392,7 @@ class BookSendToMail(BaseHandler):
         if self.current_user:
             ReadingStatsService.record_push(self.current_user.id, book_id, Reading.PROTOCOL_EMAIL)
         logging.info(f"[SEND_TO_MAIL] 发送书籍 {book_id} ({file_format}, {file_size} bytes) 到邮箱 {mail_to}")
-        MailService().send_book(self.user_id(), self.site_url, book, mail_to, file_format, file_path)
+        MailService().send_book(_viewer_user_id(self), self.site_url, book, mail_to, file_format, file_path)
 
         self.add_msg(
             "success",
@@ -5266,7 +5587,7 @@ class BookSperate(BaseHandler):
             return {"err": "params.book.invalid", "msg": _("书籍已不存在")}
 
         if not self.current_user.can_edit() or not (
-            self.is_admin() or self.is_book_owner(book_id, self.user_id())
+            self.is_admin() or self.is_book_owner(book_id, _viewer_user_id(self))
         ):
             return {"err": "permission", "msg": _("无权操作")}
 
@@ -5342,7 +5663,7 @@ class BookSperate(BaseHandler):
             # 创建Item记录
             item = Item()
             item.book_id = new_book_id
-            item.collector_id = self.user_id()
+            item.collector_id = _viewer_user_id(self)
             self.sqlite_session.add(item)
             self.sqlite_session.commit()
 
@@ -5377,7 +5698,9 @@ class BookSaveMeta(BaseHandler):
     def post(self, bid):
         """将书籍的元数据保存到文件中（支持 META_WRITABLE_FORMATS 中 calibre 可写回的格式）"""
         book_id = int(bid)
-        if not self.is_admin() and not self.is_book_owner(book_id, self.user_id()):
+        if not self.current_user.can_edit() or not (
+            self.is_admin() or self.is_book_owner(book_id, _viewer_user_id(self))
+        ):
             return {"err": "user.no_permission", "msg": _("无权限，非管理员或书籍所有者无法操作")}
 
         fmt = self.get_argument("fmt", None)
@@ -5390,7 +5713,9 @@ class BookAddStamp(BaseHandler):
     def post(self, bid):
         """为书籍封面加盖图章"""
         book_id = int(bid)
-        if not self.is_admin() and not self.is_book_owner(book_id, self.user_id()):
+        if not self.current_user.can_edit() or not (
+            self.is_admin() or self.is_book_owner(book_id, _viewer_user_id(self))
+        ):
             return {"err": "user.no_permission", "msg": _("无权限，非管理员或书籍所有者无法操作")}
 
         # 检查功能是否启用
@@ -5459,6 +5784,8 @@ class ClearRareTags(ListHandler):
         """清理稀少标签, 对少于3本书的标签所对应的书籍重新更新标签"""
         if not self.is_admin():
             return {"err": "user.not_admin", "msg": _("无权限")}
+        if not self.current_user.can_edit():
+            return {"err": "user.no_permission", "msg": _("无权限")}
 
         ids = list(self.calibre_db_cache.all_book_ids())
         if not ids or len(ids) < 100:
@@ -5527,7 +5854,7 @@ class BookExchangeType(feature_modules.ModuleGateMixin, BaseHandler):
     @auth
     def post(self):
         """批量转换书籍类型, 电子书与实体书互转"""
-        if not self.is_admin():
+        if not self.is_admin() or not self.current_user.can_edit():
             return {"err": "user.no_permission", "msg": _("无权限")}
 
         data = tornado.escape.json_decode(self.request.body)
@@ -5555,7 +5882,7 @@ class BookExchangeType(feature_modules.ModuleGateMixin, BaseHandler):
                 if not item:
                     item = Item()
                     item.book_id = book_id
-                    item.collector_id = self.user_id()
+                    item.collector_id = _viewer_user_id(self)
                     self.sqlite_session.add(item)
 
                 current_type = book.get(CALIBRE_COLUMN_BOOK_TYPE)

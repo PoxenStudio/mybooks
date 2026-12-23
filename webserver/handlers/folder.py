@@ -19,6 +19,24 @@ def _invalid_folder():
     return {"err": "params.folder.invalid", "msg": _("目录名无效：每级 1-%d 个字符，不含标点，最多 %d 级") % (fh.MAX_SEGMENT_LEN, fh.MAX_DEPTH)}
 
 
+def _visible_folder_counts(handler):
+    """folder_counts 的按访问者过滤版本：排除当前访问者不可见的私藏书籍。"""
+    hidden = handler._existing_invisible_private_book_ids()
+    if not hidden:
+        return fh.folder_counts(handler.calibre_db_cache)
+    if getattr(hidden, "HIDE_ALL", False):
+        return {}
+    table = fh.folder_table(handler.calibre_db_cache)
+    if table is None:
+        return {}
+    counts = {}
+    for field_id, value in table.id_map.items():
+        n = sum(1 for book_id in table.col_book_map.get(field_id, ()) if book_id not in hidden)
+        if n > 0:
+            counts[value] = n
+    return counts
+
+
 class BookFolder(BaseHandler):
     @js
     @auth
@@ -26,7 +44,9 @@ class BookFolder(BaseHandler):
         book_id = int(id)
         if not self.get_book(book_id, raise_exception=False):
             return {"err": "params.book.invalid", "msg": _("书籍不存在")}
-        if not self.is_admin() and not self.is_book_owner(book_id, self.user_id()):
+        if not self.current_user.can_edit():
+            return {"err": "user.no_permission", "msg": _("无权限")}
+        if not (self.is_admin() or self.is_book_owner(book_id, self._current_viewer_user_id())):
             return {"err": "user.no_permission", "msg": _("无权限")}
 
         data = tornado.escape.json_decode(self.request.body)
@@ -46,7 +66,7 @@ class BookFolderBatch(BaseHandler):
     @js
     @auth
     def post(self):
-        if not self.is_admin():
+        if not self.current_user.can_edit() or not self.is_admin():
             return {"err": "user.no_permission", "msg": _("无权限")}
 
         data = tornado.escape.json_decode(self.request.body)
@@ -74,8 +94,15 @@ class FolderList(BaseHandler):
         if not self.current_user:
             return {"err": "ok", "folders": [], "root_count": 0, "max_depth": fh.MAX_DEPTH}
         with self.db_lock:
-            counts = fh.folder_counts(self.calibre_db_cache)
-            total = len(self.calibre_db_cache.all_book_ids())
+            counts = _visible_folder_counts(self)
+            all_ids = set(self.calibre_db_cache.all_book_ids())
+            hidden = self._invisible_private_book_ids()
+            if getattr(hidden, "HIDE_ALL", False):
+                total = 0
+            elif hidden:
+                total = len(all_ids - set(hidden))
+            else:
+                total = len(all_ids)
         return {"err": "ok", "folders": fh.build_tree(counts), "root_count": max(0, total - sum(counts.values())), "max_depth": fh.MAX_DEPTH}
 
 
@@ -106,7 +133,7 @@ class FolderRename(BaseHandler):
     @js
     @auth
     def post(self):
-        if not self.is_admin():
+        if not self.current_user.can_edit() or not self.is_admin():
             return {"err": "user.no_permission", "msg": _("无权限")}
 
         data = tornado.escape.json_decode(self.request.body)
@@ -154,7 +181,7 @@ class FolderCandidates(BaseHandler):
         q = self.get_argument("q", "").strip().lower()
 
         with self.db_lock:
-            counts = fh.folder_counts(self.calibre_db_cache)
+            counts = _visible_folder_counts(self)
         items = [{"name": n, "count": c} for n, c in fh.candidate_names(fh.build_tree(counts), parent_parts)]
         if q:
             items = [i for i in items if q in i["name"].lower()]

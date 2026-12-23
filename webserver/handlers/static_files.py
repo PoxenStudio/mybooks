@@ -19,6 +19,7 @@ from tornado.httpclient import AsyncHTTPClient, HTTPRequest
 from webserver import constants, loader, perf
 from webserver.services.converter import ConverterService
 from webserver.services.book_access_service import BookAccessService
+from webserver.services.book_share_service import BookShareService
 from webserver.handlers.base import BaseHandler, js, is_admin
 from webserver.base import accel
 from webserver.base.image_generator import ImageGenerator
@@ -32,8 +33,90 @@ _executor = ThreadPoolExecutor(max_workers=20, thread_name_prefix="mybooks-stati
 LITE_THUMB_SIZES = [(120, 200), (240, 320)]
 
 
+def _can_view_with_permission(handler, book_id, permission):
+    """按权限位检查可见性；兼容只接受一个参数的测试 handler。"""
+    checker = getattr(handler, "can_view_book", None)
+    if not callable(checker):
+        return True
+    instance_dict = getattr(handler, "__dict__", None) or {}
+    if getattr(handler, "sqlite_session", None) is None and "can_view_book" not in instance_dict:
+        return True
+    try:
+        return bool(checker(book_id, permission))
+    except TypeError:
+        try:
+            return bool(checker(book_id))
+        except Exception:
+            logging.exception("visibility check failed for book %s", book_id)
+            return False
+    except Exception:
+        logging.exception("visibility check failed for book %s", book_id)
+        return False
+
+
+def _book_id_exists(handler, book_id):
+    cache = getattr(handler, "calibre_db_cache", None)
+    has_id = getattr(cache, "has_id", None)
+    if not callable(has_id):
+        return True
+    try:
+        return bool(has_id(int(book_id)))
+    except Exception:
+        return False
+
+
+def _is_book_readable(handler, book):
+    checker = getattr(handler, "is_book_visible", None)
+    if not callable(checker):
+        return True
+    try:
+        return bool(checker(book))
+    except Exception:
+        logging.exception("read-range visibility check failed")
+        return False
+
+
 def get_author_hash(author):
     return hashlib.md5(author.encode('utf-8')).hexdigest()
+
+
+_SENSITIVE_CONFIG_SEGMENTS = frozenset({
+    "password", "passwd", "pwd", "pass", "passphrase", "secret", "secrets",
+    "token", "tokens", "credential", "credentials", "cookie", "cookies",
+    "auth", "key", "keys", "apikey", "accesskey", "privatekey",
+})
+
+
+def _is_sensitive_config_key(key):
+    if not isinstance(key, str):
+        return False
+    normalized = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", key)
+    normalized = re.sub(r"[^A-Za-z0-9]+", "_", normalized).lower()
+    return any(part in _SENSITIVE_CONFIG_SEGMENTS for part in normalized.split("_") if part)
+
+
+def _collect_sensitive_config_values(value, sensitive, collected):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            _collect_sensitive_config_values(
+                item, sensitive or _is_sensitive_config_key(key), collected
+            )
+    elif isinstance(value, (list, tuple, set, frozenset)):
+        for item in value:
+            _collect_sensitive_config_values(item, sensitive, collected)
+    elif sensitive and isinstance(value, str):
+        # 敏感键下的短值（如 3 字符口令）也替换，但跳过空白/空串，避免 replace 破坏正文
+        if value and len(value) >= 3 and value.strip():
+            collected.add(value)
+
+
+def _redact_settings_values(txt):
+    """按敏感配置键递归收集密钥并脱敏；绝不按短值/普通值做全局替换。"""
+    hidden_values = set()
+    _collect_sensitive_config_values(CONF, False, hidden_values)
+    for hidden in sorted(hidden_values, key=len, reverse=True):
+        txt = txt.replace(hidden, "XXX")
+    return txt
 
 
 class ImageHandler(BaseHandler):
@@ -66,7 +149,9 @@ class ImageHandler(BaseHandler):
         known = ImageHandler._cover_paths.get(id)
         if not (known and known[1] and known[0] > time.time()):
             if not await asyncio.get_running_loop().run_in_executor(_executor, self.calibre_db.has_id, id):
-                raise web.HTTPError(404, "id:%d does not exist in database" % id)
+                raise web.HTTPError(404, "id:%d not found" % id)
+        if not _can_view_with_permission(self, id, "any") and not self._shared_cover_allowed(id, fmt):
+            raise web.HTTPError(404, "id:%d not found" % id)
         if fmt == "thumb" or fmt.startswith("thumb_"):
             try:
                 width, height = map(int, fmt.split("_")[1:])
@@ -78,6 +163,15 @@ class ImageHandler(BaseHandler):
         if fmt == "opf":
             return await self.get_metadata_as_opf_async(id)
         raise web.HTTPError(404, "bad url")
+
+    def _shared_cover_allowed(self, book_id, fmt):
+        """分享落地页在输入提取码前也需要封面/缩略图，仅放行存在有效分享的书。"""
+        if fmt != "cover" and not str(fmt).startswith("thumb"):
+            return False
+        try:
+            return BookAccessService.share_link_enabled() and int(book_id) in BookShareService.shared_book_ids()
+        except Exception:
+            return False
 
     @classmethod
     def thumb_cache(cls):
@@ -322,20 +416,49 @@ class ProxyImageHandler(BaseHandler):
 class ProgressHandler(BaseHandler):
     def get(self, id):
         book_id = int(id)
+        if not _book_id_exists(self, book_id) or not _can_view_with_permission(self, book_id, "read"):
+            raise web.HTTPError(404, log_message="nothing")
+        self._check_read_access(book_id)
+        if CONF.get(constants.ALLOW_READ_RANGE_SETTING, False):
+            try:
+                readable_book = self.get_book(book_id, raise_exception=False)
+            except Exception:
+                readable_book = None
+            if not readable_book or not self.is_book_visible(readable_book):
+                raise web.HTTPError(404, log_message="nothing")
         path = ConverterService().get_path_progress(book_id)
         if not os.path.exists(path):
             raise web.HTTPError(404, log_message="nothing")
         txt = open(path).read()
 
         # erase all settings values from txt content
-        for hidden in CONF.values():
-            if isinstance(hidden, str):
-                txt.replace(hidden, "XXX")
+        txt = _redact_settings_values(txt)
         self.write(txt)
+
+    def _check_read_access(self, book_id):
+        """与 EpubReader 一致的阅读权限：访客看 guest_read_allowed，登录用户看
+        share_read_granted / can_read / is_active；未通过时 404/403。"""
+        if not self.current_user:
+            if not BookAccessService.guest_read_allowed(self, book_id):
+                raise web.HTTPError(404, log_message="nothing")
+            return
+        if BookAccessService.share_read_granted(self, book_id):
+            return
+        if not self.current_user.can_read():
+            raise web.HTTPError(403, reason=_("无权在线阅读"))
+        if not self.current_user.is_active():
+            raise web.HTTPError(
+                403, reason=_("无权在线阅读，请先登录注册邮箱激活账号。")
+            )
 
 
 class EpubReader(BaseHandler):
     def get(self, bid, path):
+        if not _book_id_exists(self, bid):
+            raise web.HTTPError(404)
+        if not _can_view_with_permission(self, bid, "read"):
+            raise web.HTTPError(404)
+
         if not self.current_user and not BookAccessService.guest_read_allowed(self, bid):
             return self.redirect("/login")
 
@@ -346,7 +469,9 @@ class EpubReader(BaseHandler):
             else:
                 raise web.HTTPError(403, reason=_(u"无权在线阅读"))
 
-        book = self.get_book(bid)
+        book = self.get_book(bid, raise_exception=False, check_visibility=False)
+        if not book or not _is_book_readable(self, book):
+            raise web.HTTPError(404)
         fpath = book.get("fmt_epub", None)
         if not fpath:
             raise web.HTTPError(404)

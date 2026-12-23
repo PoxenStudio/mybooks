@@ -395,7 +395,7 @@ def is_admin(func):
     def do(self, *args, **kwargs):
         if not self.current_user:
             return {"err": "user.need_login", "msg": _("请先登录")}
-        if not self.admin_user:
+        if not self.is_admin():
             return {
                 "err": "permission.not_admin",
                 "msg": _("当前用户非管理员, 无权限操作"),
@@ -466,7 +466,7 @@ class BaseHandler(web.RequestHandler):
         return value
 
     def get_secure_cookie(self, key):
-        if not self.cookies_cache.get(key, ""):
+        if key not in self.cookies_cache:
             self.cookies_cache[key] = super(BaseHandler, self).get_secure_cookie(key)
         return self.cookies_cache[key]
 
@@ -502,6 +502,10 @@ class BaseHandler(web.RequestHandler):
         super(BaseHandler, self).set_secure_cookie(key, val, **kwargs)
         return None
 
+    def clear_cookie(self, name, *args, **kwargs):
+        self.cookies_cache[name] = None
+        super(BaseHandler, self).clear_cookie(name, *args, **kwargs)
+
     def head(self, *args, **kwargs):
         return self.get(*args, **kwargs)
 
@@ -522,7 +526,9 @@ class BaseHandler(web.RequestHandler):
             return "Unknown"
 
     def mark_invited(self):
-        self.set_secure_cookie("invited", str(int(time.time())))
+        self.set_secure_cookie(
+            "invited", str(int(time.time())), httponly=True, samesite="Lax"
+        )
 
     def require_login_enabled(self):
         """站点是否开启了「必须登录才能访问」（私人图书馆标准模式）。
@@ -1020,11 +1026,7 @@ class BaseHandler(web.RequestHandler):
         return user
 
     def is_admin(self):
-        if self.admin_user:
-            return True
-        if not self.current_user:
-            return False
-        return self.current_user.is_admin()
+        return self._viewer_is_admin()
 
     @staticmethod
     def _user_is_admin(user):
@@ -1076,6 +1078,19 @@ class BaseHandler(web.RequestHandler):
             return self.user_id()
         except Exception:
             return None
+
+    @staticmethod
+    def _is_private_item_hidden(sole, collector_id, user_id, viewer_is_admin):
+        """私藏（sole）书籍对当前访问者是否不可见。
+
+        管理员始终可见；自己的私藏可见；游客与其它非管理员用户看不到他人的私藏，
+        collector_id 为空的陈旧/异常私藏记录同样视为不可见。
+        """
+        if not sole or viewer_is_admin:
+            return False
+        if user_id is None:
+            return True
+        return collector_id is None or collector_id != user_id
 
     def _hide_all_existing_book_ids(self):
         """无法判定私藏归属时的 fail-closed 结果：隐藏所有现存书籍。"""
@@ -1183,6 +1198,89 @@ class BaseHandler(web.RequestHandler):
         digest = hashlib.sha1(",".join(str(i) for i in ids).encode("ascii")).hexdigest()[:16]
         return "hidden-%s-%d" % (digest, len(ids))
 
+    def _is_sole_book_hidden(self, book_id):
+        try:
+            if self._viewer_is_admin():
+                return False
+        except Exception:
+            return True
+        try:
+            bid = int(book_id)
+        except (TypeError, ValueError):
+            return True
+        try:
+            user_id = self._current_viewer_user_id()
+            session = getattr(self, "sqlite_session", None)
+            if session is None:
+                return True
+            query = session.query(Item.book_id).filter(Item.book_id == bid, Item.sole == 1)
+            if user_id is not None:
+                query = query.filter(
+                    sql_or(Item.collector_id.is_(None), Item.collector_id != user_id)
+                )
+            return query.first() is not None
+        except Exception:
+            logging.exception("Failed to check private book visibility for %s", book_id)
+            return True
+
+    def _share_granted_book_access(self, book_id, permission=None):
+        """当前请求是否持有该书的有效分享授权（按权限精确匹配）。
+
+        permission == "read" 仅认阅读分享；"download" 仅认下载分享；
+        None/"any"（元数据/落地页）任一分享授权即可。
+        """
+        try:
+            bid = int(book_id)
+        except (TypeError, ValueError):
+            return False
+        want = str(permission or "any").lower()
+        try:
+            if want == "read":
+                return bool(BookAccessService.share_read_granted(self, bid))
+            if want == "download":
+                return bool(BookAccessService.share_download_granted(self, bid))
+            if BookAccessService.share_read_granted(self, bid):
+                return True
+            return bool(BookAccessService.share_download_granted(self, bid))
+        except Exception:
+            pass
+        return False
+
+    def _viewer_can_access_hidden_book_directly(self, book_id):
+        """简单读取（get_book）对分享直达入口的例外。
+
+        - 持有该书的有效分享授权；
+        - 分享落地页（/api/share/<token>）需要在输入提取码前读取书籍元数据，
+          允许命中「存在有效分享」的书籍。
+        列表/搜索绝不走这个例外，避免把私藏书籍暴露给发现类接口。
+        """
+        if self._share_granted_book_access(book_id):
+            return True
+        try:
+            request = getattr(self, "request", None)
+            path = getattr(request, "path", "") or ""
+            if not path.startswith("/api/share/"):
+                return False
+            if not BookAccessService.share_link_enabled():
+                return False
+            return int(book_id) in BookShareService.shared_book_ids()
+        except Exception:
+            return False
+
+    def can_view_book(self, book_id, permission=None):
+        """当前访问者是否可见该书（管理员全部可见；私藏仅所有者与管理员可见）。
+
+        持有该书对应权限的有效分享授权时也视为可见：permission="read" 仅认阅读分享，
+        permission="download" 仅认下载分享，None/"any"（元数据/落地页）任一授权即可。
+        """
+        try:
+            bid = int(book_id)
+        except (TypeError, ValueError):
+            return False
+        if not self._is_sole_book_hidden(bid):
+            return True
+        return self._share_granted_book_access(bid, permission)
+
     def _refresh_token_value(self, user):
         fingerprint = hashlib.sha256(utf8(getattr(user, "password", "") or "")).hexdigest()[:16]
         return "%d:%s:%s" % (user.id, int(getattr(user, "auth_version", 0) or 0), fingerprint)
@@ -1235,9 +1333,26 @@ class BaseHandler(web.RequestHandler):
         # set_cookie=False 用于 ?token= 这类"凭据即身份"的场景：token 会出现在 RSS URL、
         # 日志、Referer 里，绝不能因为它给客户端种下 7 天有效的整站会话 cookie。
         if set_cookie:
-            self.set_secure_cookie("user_id", str(user.id))
-            self.set_secure_cookie("auth_version", str(int(getattr(user, "auth_version", 0) or 0)))
-            self.set_secure_cookie("lt", str(int(time.time())))
+            try:
+                previous_uid = self.user_id()
+            except Exception:
+                previous_uid = None
+            if previous_uid is None or str(previous_uid) != str(user.id):
+                # 切换到其他账号（或旧会话已失效）时清除管理员视角 Cookie，避免残留 admin_id 越权
+                for cookie_name in ("admin_id", "admin_auth_version"):
+                    try:
+                        self.clear_cookie(cookie_name)
+                    except Exception:
+                        self.cookies_cache[cookie_name] = None
+                self.admin_user = None
+            self.set_secure_cookie("user_id", str(user.id), httponly=True, samesite="Lax")
+            self.set_secure_cookie(
+                "auth_version",
+                str(int(getattr(user, "auth_version", 0) or 0)),
+                httponly=True,
+                samesite="Lax",
+            )
+            self.set_secure_cookie("lt", str(int(time.time())), httponly=True, samesite="Lax")
             self.set_refresh_cookie(user)
         if not persist:
             return
@@ -1573,7 +1688,13 @@ class BaseHandler(web.RequestHandler):
         formats = self.calibre_db_cache.formats(book_id)
         return formats
 
-    def is_book_owner(self, book_id, user_id):
+    def is_book_owner(self, book_id, user_id=None):
+        if user_id is None:
+            viewer_fn = getattr(self, "_current_viewer_user_id", None)
+            if callable(viewer_fn):
+                user_id = viewer_fn()
+        if user_id is None:
+            return False
         query = self.sqlite_session.query(Item)
         query = query.filter(Item.book_id == book_id)
         query = query.filter(Item.collector_id == user_id)
@@ -1670,8 +1791,16 @@ class BaseHandler(web.RequestHandler):
             except Exception as e:
                 logging.error(f"Error getting audio book ids: {e}")
 
-        maps, empty_item = item_maps or self._item_maps([book["id"] for book in books])
+        try:
+            maps, empty_item = item_maps or self._item_maps([book["id"] for book in books])
+        except Exception:
+            if check_visibility and not self._viewer_is_admin():
+                logging.exception("Failed to load item visibility for book listing")
+                return []
+            raise
 
+        viewer_is_admin = self._viewer_is_admin()
+        viewer_uid = self._current_viewer_user_id()
         soled_books = set()
         for book in books:
             for colnum, key in self._custom_column_map.items():
@@ -1682,7 +1811,12 @@ class BaseHandler(web.RequestHandler):
                 book["has_audio"] = 1
             book_item = maps.get(book["id"], empty_item)
             # logging.info("book %d, sole = %s, collector = %s" % (book["id"], book_item["sole"], book_item["collector_id"]))
-            if check_visibility and book_item["sole"] and book_item["collector_id"] != self.user_id():
+            if check_visibility and self._is_private_item_hidden(
+                book_item.get("sole"),
+                book_item.get("collector_id"),
+                viewer_uid,
+                viewer_is_admin,
+            ):
                 soled_books.add(book["id"])
             else:
                 book.update(maps.get(book["id"], empty_item))
@@ -1691,7 +1825,9 @@ class BaseHandler(web.RequestHandler):
             books = [b for b in books if b["id"] not in soled_books]
 
         # Apply per-user reading range filter (only when read_limit is set)
-        if check_visibility and CONF.get(constants.ALLOW_READ_RANGE_SETTING, False):
+        # 读范围限制独立于私藏可见性：check_visibility=False 只跳过私藏隐藏，
+        # 不能绕过 ALLOW_READ_RANGE_SETTING。
+        if CONF.get(constants.ALLOW_READ_RANGE_SETTING, False):
             books = [b for b in books if self.is_book_visible(b)]
 
         PerfMonitor.instance().record_stage("list.merge_total", (time.perf_counter() - merge_start) * 1000)
@@ -1713,20 +1849,43 @@ class BaseHandler(web.RequestHandler):
             _ts = time.time()
         self._build_custom_column_map()
 
-        maps, empty_item = self._item_maps([book["id"] for book in books])
+        try:
+            maps, empty_item = self._item_maps([book["id"] for book in books])
+        except Exception:
+            if check_visibility and not self._viewer_is_admin():
+                logging.exception("Failed to load item visibility for simple book read")
+                return []
+            raise
 
+        viewer_is_admin = self._viewer_is_admin()
+        viewer_uid = self._current_viewer_user_id()
+        visible = []
         for book in books:
             for colnum, key in self._custom_column_map.items():
                 if colnum not in book:
                     continue
                 book[key] = book.pop(colnum)
-            book.update(maps.get(book["id"], empty_item))
+            book_item = maps.get(book["id"], empty_item)
+            hidden = False
+            if check_visibility:
+                hidden = self._is_private_item_hidden(
+                    book_item.get("sole"),
+                    book_item.get("collector_id"),
+                    viewer_uid,
+                    viewer_is_admin,
+                )
+                if hidden and self._viewer_can_access_hidden_book_directly(book["id"]):
+                    hidden = False
+            if hidden:
+                continue
+            book.update(book_item)
+            visible.append(book)
 
         logging.debug(
             "[%5d ms] select books from database (count = %d)"
-            % (int(1000 * (time.time() - _ts)), len(books))
+            % (int(1000 * (time.time() - _ts)), len(visible))
         )
-        return books
+        return visible
 
     def get_all_fmts(self, book):
         fmts = []
@@ -2468,23 +2627,12 @@ class ListHandler(BaseHandler):
             ids = set(random.sample(list(ids), max_count))
         books = self.calibre_db.get_data_as_dict(ids=ids, **calibre_fast.list_kwargs())
 
-        # 提前查询被标记为sole的图书ID并过滤
-        ids = [book["id"] for book in books]
-        sole_book_ids = (
-            set(
-                item.book_id
-                for item in self.sqlite_session.query(Item)
-                .filter(
-                    Item.book_id.in_(ids),
-                    Item.sole == 1,
-                    Item.collector_id != self.user_id(),
-                )
-                .all()
-            )
-            if ids
-            else set()
-        )
-        books = [b for b in books if b["id"] not in sole_book_ids]
+        # 按当前访问者可见性过滤（包含 collector_id 为 NULL 的陈旧私藏，以及 token 身份/管理员）
+        hidden_ids = self._invisible_private_book_ids()
+        if getattr(hidden_ids, "HIDE_ALL", False):
+            return []
+        if hidden_ids:
+            books = [b for b in books if b["id"] not in hidden_ids]
 
         # 应用阅读范围过滤
         if CONF.get(constants.ALLOW_READ_RANGE_SETTING, False):
@@ -2569,6 +2717,11 @@ class ListHandler(BaseHandler):
 
         if ids:
             ids = list(ids)
+            hidden_ids = self._invisible_private_book_ids()
+            if getattr(hidden_ids, "HIDE_ALL", False):
+                ids = []
+            elif hidden_ids:
+                ids = [book_id for book_id in ids if book_id not in hidden_ids]
             count = len(ids)
             if count > 3 * size and sort_fields == "title":
                 sort_fields = "id"
