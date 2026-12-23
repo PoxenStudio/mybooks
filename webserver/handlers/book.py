@@ -1317,7 +1317,7 @@ class BookRefer(BaseHandler):
     def plugin_get_book_meta(self, provider_key, provider_value, mi):
         return BookSearch.get_metadata_by_provider(provider_key, provider_value, mi)
 
-    def reset_book_meta(self, book_id):
+    def reset_book_meta(self, book_id, reset_meta=True, reset_comments=True, reset_cover=True):
         book = self.get_book(book_id)
         for fmt in ["epub", "mobi", "azw", "azw3", "txt", "pdf", "djvu", "cbz"]:
             book_path = book.get("fmt_%s" % fmt, None)
@@ -1326,6 +1326,7 @@ class BookRefer(BaseHandler):
         if not book_path:
             return {"err": "params.book.invalid", "msg": _("书籍不存在")}
         logging.info("[RESET]reset book meta for %d, path=%s" % (book_id, book_path))
+        logging.info("[RESET]options: meta=%s comments=%s cover=%s", reset_meta, reset_comments, reset_cover)
 
         from calibre.ebooks.metadata.meta import get_metadata
         from calibre.utils.date import now as nowf
@@ -1384,28 +1385,60 @@ class BookRefer(BaseHandler):
         if not self.is_admin() and not self.is_book_owner(book_id, self.user_id()):
             return {"err": "user.no_permission", "msg": _("无权限")}
 
-        org_mi.set("comments", _(""))
-        if org_mi.get("comments", "") == "":
-            org_mi.set("comments", _("无详细介绍"))
+        cur_mi = self.calibre_db.get_metadata(book_id, index_is_id=True)
+        if not cur_mi:
+            return {"err": "params.book.invalid", "msg": _("书籍不存在")}
+
+        translators = ""
+        if reset_meta:
+            translators = ",".join(_translators)
+            org_mi.set(CALIBRE_COLUMN_TRANSLATORS, translators)
+            org_mi.set(CALIBRE_COLUMN_EXT_LINK, "")
+        else:
+            org_mi.title = cur_mi.title
+            org_mi.authors = list(cur_mi.authors or [])
+            org_mi.author_sort = cur_mi.author_sort
+            org_mi.title_sort = cur_mi.title_sort
+            org_mi.rating = cur_mi.rating
+            org_mi.tags = list(cur_mi.tags or [])
+            org_mi.publisher = cur_mi.publisher
+            org_mi.series = cur_mi.series
+            org_mi.series_index = cur_mi.series_index
+            org_mi.pubdate = cur_mi.pubdate
+            org_mi.languages = list(cur_mi.languages or [])
+            org_mi.set_identifiers(dict(cur_mi.get_identifiers() or {}))
+            org_mi.set_all_user_metadata(cur_mi.get_all_user_metadata(make_copy=True))
+
+        if reset_comments:
+            org_mi.set("comments", _(""))
+            if org_mi.get("comments", "") == "":
+                org_mi.set("comments", _("无详细介绍"))
+        else:
+            org_mi.set("comments", cur_mi.comments)
+
         dynamic_cover = False
-        if CONF.get("USE_DYNAMIC_COVER", False) and org_mi.cover_data is not None:
-            (data, mime) = org_mi.cover_data
-            if data is None and mime is None:
-                author = org_mi.authors[0] if org_mi.authors else _("佚名")
-                data = ImageGenerator.generate_cover(org_mi.title, author)
-                if data:
-                    org_mi.cover_data = ("jpeg", data)
-                    dynamic_cover = True
-        org_mi.cover_data = ImageHelper.sanitize_cover_data(org_mi.cover_data)
-        translators = ",".join(_translators)
-        org_mi.set(CALIBRE_COLUMN_TRANSLATORS, translators)
-        org_mi.set(CALIBRE_COLUMN_EXT_LINK, "")
+        if reset_cover:
+            if CONF.get("USE_DYNAMIC_COVER", False) and org_mi.cover_data is not None:
+                (data, mime) = org_mi.cover_data
+                if data is None and mime is None:
+                    author = org_mi.authors[0] if org_mi.authors else _("佚名")
+                    data = ImageGenerator.generate_cover(org_mi.title, author)
+                    if data:
+                        org_mi.cover_data = ("jpeg", data)
+                        dynamic_cover = True
+            org_mi.cover_data = ImageHelper.sanitize_cover_data(org_mi.cover_data)
+        else:
+            org_mi.cover_data = (None, None)
+            org_mi.cover = None
+
         org_mi.timestamp = nowf()
         self.calibre_db.set_metadata(book_id, org_mi, force_changes=True)
-        self.calibre_db_cache.set_field(CALIBRE_COLUMN_EXT_LINK, {book_id: ""})
-        self.calibre_db_cache.set_field(CALIBRE_COLUMN_CATEGORY, {book_id: ""})
-        self.calibre_db_cache.set_field(CALIBRE_COLUMN_DYNAMIC_COVER, {book_id: 1 if dynamic_cover else 0})
-        self.calibre_db_cache.set_field(CALIBRE_COLUMN_TRANSLATORS, {book_id: translators})
+        if reset_meta:
+            self.calibre_db_cache.set_field(CALIBRE_COLUMN_EXT_LINK, {book_id: ""})
+            self.calibre_db_cache.set_field(CALIBRE_COLUMN_CATEGORY, {book_id: ""})
+            self.calibre_db_cache.set_field(CALIBRE_COLUMN_TRANSLATORS, {book_id: translators})
+        if reset_cover:
+            self.calibre_db_cache.set_field(CALIBRE_COLUMN_DYNAMIC_COVER, {book_id: 1 if dynamic_cover else 0})
 
         return {"err": "ok", "book_id": book_id}
 
@@ -1497,7 +1530,12 @@ class BookRefer(BaseHandler):
             return {"err": "user.no_permission", "msg": _("无权限")}
 
         if should_reset == "yes":
-            return self.reset_book_meta(book_id)
+            reset_meta = self.get_argument("reset_meta", "yes") == "yes"
+            reset_comments = self.get_argument("reset_comments", "yes") == "yes"
+            reset_cover = self.get_argument("reset_cover", "yes") == "yes"
+            if not (reset_meta or reset_comments or reset_cover):
+                return {"err": "params.invalid", "msg": _("请至少选择一项进行重置")}
+            return self.reset_book_meta(book_id, reset_meta, reset_comments, reset_cover)
 
         if not provider_key:
             return {"err": "params.provider_key.invalid", "msg": _("请求参数错误")}

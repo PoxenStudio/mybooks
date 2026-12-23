@@ -322,7 +322,7 @@
                                     <v-icon>mdi-bookmark-plus</v-icon>
                                     {{ $t('book.updateTags') }}
                                 </v-list-item>
-                                <v-list-item @click="resetRefer">
+                                <v-list-item @click="openResetDialog">
                                     <v-icon>mdi-apps</v-icon>
                                     {{ $t('book.resetInfo') }}
                                 </v-list-item>
@@ -1122,6 +1122,24 @@
         <p>{{ $t('book.deleteBookConfirm') }}</p>
     </AppDialog>
 
+    <!-- 重置书籍信息对话框 -->
+    <AppDialog
+        v-model="dialog_reset_info"
+        type="action"
+        :title="$t('book.resetInfo')"
+        icon="mdi-refresh"
+        max-width="460"
+        :confirm-text="$t('common.ok')"
+        :confirm-loading="resetting_info"
+        :confirm-disabled="!hasResetSelection"
+        @confirm="resetRefer"
+    >
+        <v-checkbox v-model="reset_meta" :label="$t('book.resetMeta')" hide-details dense></v-checkbox>
+        <v-checkbox v-model="reset_comments" :label="$t('book.resetComments')" hide-details dense></v-checkbox>
+        <v-checkbox v-model="reset_cover" :label="$t('book.resetCover')" hide-details dense></v-checkbox>
+        <p v-if="!hasResetSelection" class="error--text caption mt-2 mb-0">{{ $t('book.resetSelectAtLeastOne') }}</p>
+    </AppDialog>
+
     <!-- 删除格式对话框 -->
     <AppDialog
         v-model="dialog_delete_format"
@@ -1429,6 +1447,9 @@ export default {
             const cleanIsbn = this.isbn.replace(/[-\s]/g, '');
             // 检查是否为10位或13位数字（可能包含X）
             return /^[0-9]{9}[0-9X]$/.test(cleanIsbn) || /^[0-9]{13}$/.test(cleanIsbn);
+        },
+        hasResetSelection() {
+            return this.reset_meta || this.reset_comments || this.reset_cover;
         },
 
         // 检查是否有兼容的文件格式
@@ -1843,6 +1864,11 @@ export default {
         dialog_refer: false,
         dialog_msg: false,
         dialog_set_cover: false,
+        dialog_reset_info: false,
+        reset_meta: true,
+        reset_comments: true,
+        reset_cover: true,
+        resetting_info: false,
         // 拆分格式对话框
         dialog_separate: false,
         selectedSeparateFormat: null,
@@ -2463,19 +2489,34 @@ export default {
                this.referSettingId = null;
             });
         },
+        openResetDialog() {
+            this.reset_meta = true;
+            this.reset_comments = true;
+            this.reset_cover = true;
+            this.dialog_reset_info = true;
+        },
         resetRefer() {
-            // 使用本地书籍信息覆盖
+            if (!this.hasResetSelection) return;
+            this.resetting_info = true;
             this.$backend("/book/" + this.book.id + "/refer", {
                 method: "POST",
-                body: new URLSearchParams({reset: "yes"}),
+                body: new URLSearchParams({
+                    reset: "yes",
+                    reset_meta: this.reset_meta ? "yes" : "no",
+                    reset_comments: this.reset_comments ? "yes" : "no",
+                    reset_cover: this.reset_cover ? "yes" : "no",
+                }),
             }).then((rsp) => {
                 if (rsp.err === "ok") {
+                    this.dialog_reset_info = false;
                     this.$alert("success", this.$t('book.resetSuccessful'));
                     this.$router.push("/book/" + this.book.id);
                     location.reload();
                 } else {
                     this.$alert("error", rsp.msg);
                 }
+            }).finally(() => {
+                this.resetting_info = false;
             });
         },
         generateCover() {
