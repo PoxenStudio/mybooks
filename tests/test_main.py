@@ -569,8 +569,8 @@ class TestBook(TestWithUserLogin):
                     self.assertEqual(rsp.headers["Location"], "/book/%s/readtxt" % BID_TXT)
                 convert.assert_not_called()
 
-    def test_read_txt_escapes_html(self):
-        """TXT 正文按纯文本转义后再交给 v-html 渲染。"""
+    def test_read_txt_returns_plain_text(self):
+        """TXT 正文原样返回纯文本（保留换行），由前端文本插值 + pre-wrap 渲染。"""
         payload = "<script>alert(1)</script>\n下一行"
         with tempfile.NamedTemporaryFile("wb", suffix=".txt", delete=False) as f:
             f.write(payload.encode("utf-8"))
@@ -589,10 +589,8 @@ class TestBook(TestWithUserLogin):
                 rsp = self.fetch("/api/read/txt/%s?start=0&end=-1" % BID_TXT)
             data = json.loads(rsp.body)
             self.assertEqual(data["err"], "ok")
-            self.assertNotIn("<script>", data["content"])
-            self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", data["content"])
-            self.assertIn("下一行", data["content"])
-            self.assertIn("<br>", data["content"])
+            self.assertEqual(data["content"], payload)
+            self.assertNotIn("<br>", data["content"])
         finally:
             os.remove(path)
 

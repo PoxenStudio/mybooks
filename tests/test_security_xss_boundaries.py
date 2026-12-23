@@ -7,6 +7,7 @@ import datetime
 import json
 import os
 import sys
+import tempfile
 import types
 import unittest
 from unittest import mock
@@ -21,11 +22,14 @@ if not hasattr(sys, "extensions_location") and os.path.isdir("/usr/lib/calibre")
 from lxml import etree
 
 from webserver.handlers.opds import ACQUISITION_ENTRY
+from webserver.handlers import static_files as sf
 from webserver.mcp import mcp_service as mcp_module
 from webserver.mcp.mcp_service import MCPService
 from webserver.handlers.book import BookRefer
 from webserver.services import book_search as book_search_module
+from webserver.services.autofill import AutoFillService
 from webserver.services.book_search import BookSearch
+from webserver.toolbox.core_api import CalibreAPI
 
 
 class FakeMeta:
@@ -180,6 +184,115 @@ class TestMCPQuerySanitizesComments(unittest.TestCase):
         payload = json.loads(rsp[0].text)
         self.assertEqual(payload["status"], "success")
         self.assertEqual(payload["books"][0]["comments"], "<p>ok</p>")
+
+
+class TestMCPUpdateSanitizesComments(unittest.TestCase):
+    def test_update_book_info_sanitizes_comments(self):
+        class FakeUser:
+            id = 2
+
+            @staticmethod
+            def can_edit():
+                return True
+
+        class FakeMI:
+            def __init__(self):
+                self.comments = None
+
+            def set(self, key, value):
+                setattr(self, key, value)
+
+        class FakeDB:
+            def __init__(self):
+                self.mi = FakeMI()
+                self.saved = []
+
+            def get_metadata(self, bid, index_is_id=True):
+                return self.mi
+
+            def set_metadata(self, bid, mi, force_changes=False):
+                self.saved.append((bid, mi, force_changes))
+
+        db = FakeDB()
+        handler = types.SimpleNamespace(
+            calibre_db=db,
+            is_book_owner=lambda bid, uid: True,
+        )
+        svc = MCPService.__new__(MCPService)
+        svc._require_auth = lambda args: {"user_id": 2, "username": "u"}
+        svc._get_mcp_user = lambda info: FakeUser()
+        svc._fetch_book_for_mcp_user = lambda bid, user, raise_exception=False: {"id": 1}
+        svc.base_handler = handler
+        rsp = asyncio.run(svc.update_book_info({
+            "token": "tk", "book_id": 1,
+            "comments": '<p>ok</p><script>alert(1)</script>',
+        }))
+        payload = json.loads(rsp[0].text)
+        self.assertEqual(payload["status"], "success")
+        self.assertEqual(db.mi.comments, "<p>ok</p>")
+        self.assertEqual(db.saved[0][1].comments, "<p>ok</p>")
+
+
+class TestProgressHandlerPlainText(unittest.TestCase):
+    def test_progress_log_served_as_inert_plain_text(self):
+        fd, path = tempfile.mkstemp(suffix=".log")
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write("<script>alert(1)</script>\nnext")
+        self.addCleanup(os.remove, path)
+
+        handler = sf.ProgressHandler.__new__(sf.ProgressHandler)
+        handler.current_user = types.SimpleNamespace(
+            id=2, can_read=lambda: True, is_active=lambda: True,
+        )
+        handler.admin_user = None
+        handler.sqlite_session = None
+        handler.headers = {}
+        handler.written = []
+        handler.set_header = lambda k, v: handler.headers.__setitem__(k, v)
+        handler.write = lambda chunk: handler.written.append(chunk)
+        handler.get_book = lambda *a, **k: {"id": 1}
+        handler.is_book_visible = lambda b: True
+        with mock.patch.object(sf.BookAccessService, "share_read_granted", return_value=False), \
+                mock.patch.object(sf.ConverterService, "get_path_progress", return_value=path):
+            handler.get("1")
+        self.assertEqual(handler.headers["Content-Type"], "text/plain; charset=utf-8")
+        self.assertEqual(handler.headers["Cache-Control"], "no-store")
+        self.assertEqual(handler.headers["X-Content-Type-Options"], "nosniff")
+        self.assertEqual(handler.written[0], "<script>alert(1)</script>\nnext")
+
+
+class TestAutofillAndCoreApiSanitized(unittest.TestCase):
+    def test_autofill_refer_comments_sanitized(self):
+        obj = types.SimpleNamespace(comments='<p>ok</p><script>x</script>')
+        AutoFillService._sanitize_refer_comments(obj)
+        self.assertEqual(obj.comments, "<p>ok</p>")
+        data = {"comments": '<p>ok</p><img src=x onerror=y>'}
+        AutoFillService._sanitize_refer_comments(data)
+        self.assertEqual(data["comments"], "<p>ok</p>")
+
+    def test_core_api_writes_sanitize_comments(self):
+        class FakeDB:
+            def __init__(self):
+                self.set_calls = []
+                self.import_calls = []
+
+            def set_metadata(self, book_id, mi, force_changes=False):
+                self.set_calls.append((book_id, mi))
+
+            def import_book(self, mi, formats):
+                self.import_calls.append(mi)
+                return 7
+
+        db = FakeDB()
+        api = CalibreAPI(types.SimpleNamespace(db=db))
+        mi = types.SimpleNamespace(comments='<p>ok</p><script>x</script>')
+        api.set_metadata(1, mi)
+        self.assertEqual(mi.comments, "<p>ok</p>")
+        self.assertEqual(db.set_calls[0][1].comments, "<p>ok</p>")
+
+        mi2 = types.SimpleNamespace(comments='<p>ok</p><img src=x onerror=y>')
+        self.assertEqual(api.import_book(mi2, ["/tmp/a.epub"]), 7)
+        self.assertEqual(mi2.comments, "<p>ok</p>")
 
 
 if __name__ == "__main__":

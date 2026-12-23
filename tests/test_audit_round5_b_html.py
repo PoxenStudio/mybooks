@@ -65,6 +65,20 @@ class TestLinearTimeSanitizer(unittest.TestCase):
             "<em>keep</em>",
         )
 
+    def test_full_document_wrappers_preserve_inner_content(self):
+        raw = (
+            '<html><head><title>t</title></head>'
+            '<body onload="evil()"><p onclick="x">Hello</p></body></html>'
+        )
+        out = sanitize_book_comments(raw)
+        self.assertEqual(out, "t<p>Hello</p>")
+
+    def test_standalone_frame_does_not_swallow_following_content(self):
+        self.assertEqual(
+            sanitize_book_comments('<frame src="x"><p>ok</p>'),
+            "<p>ok</p>",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

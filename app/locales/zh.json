@@ -1417,7 +1417,7 @@
     "restart_confirm_button": "确认重启",
     "restart_error": "重启失败！",
     "restart_success": "服务正在重启，请稍后刷新页面！",
-    "sns_config_message": "请前往{text}的 <a href='{link}' target='_blank'>配置页面</a> 获取密钥，并设置回调地址（callback URL）为 <code>{site_url}/auth/complete/{value}.do</code>",
+    "sns_config_message": "请前往 {text} 的配置页面 {link} 获取密钥，并设置回调地址（callback URL）为 {site_url}/auth/complete/{value}.do",
     "name": "名称",
     "link": "链接",
     "add": "添加",

@@ -160,10 +160,19 @@ class TestTemplateSecurity(unittest.TestCase):
         self.assertNotIn("Content-Security-Policy", handler.headers)
 
     def test_epubjs_template_scripts_have_nonce(self):
-        path = os.path.join(ROOT, "webserver", "resources", "book", "epubjs.html")
-        with open(path, encoding="utf-8") as fp:
-            html = fp.read()
-        self.assertGreaterEqual(html.count('nonce="{{ csp_nonce }}"'), 4)
+        handler = BaseHandler.__new__(BaseHandler)
+        resources = os.path.join(ROOT, "webserver", "resources")
+        env = handler.create_template_loader(resources)
+        html = env.get_template("book/epubjs.html").render(
+            RES="",
+            IMG="",
+            epub_dir="/1",
+            book={"id": 1, "timestamp": ""},
+            csp_nonce="test-nonce-123",
+            is_ready=True,
+        )
+        self.assertEqual(html.count('nonce="test-nonce-123"'), 4)
+        self.assertNotIn("<script src=", html.replace('nonce="test-nonce-123" src=', ""))
 
     def test_frontend_xss_sinks_removed(self):
         readtxt = os.path.join(ROOT, "app", "src", "pages", "book", "_bid", "readtxt.vue")

@@ -1646,6 +1646,8 @@ class BookRefer(BaseHandler):
             org_mi.cover = None
 
         org_mi.timestamp = nowf()
+        if getattr(org_mi, "comments", None):
+            org_mi.comments = sanitize_book_comments(org_mi.comments)
         self.calibre_db.set_metadata(book_id, org_mi, force_changes=True)
         if reset_meta:
             self.calibre_db_cache.set_field(CALIBRE_COLUMN_EXT_LINK, {book_id: ""})

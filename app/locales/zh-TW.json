@@ -1413,7 +1413,7 @@
     "restart_confirm_button": "確認重啟",
     "restart_error": "重啟失敗！",
     "restart_success": "服務正在重啟，請稍後重新整理頁面！",
-    "sns_config_message": "請前往 {text} 的  [設定頁面]({link})  取得金鑰，並設定回呼位址（callback URL）為  `{site_url}/auth/complete/{value}.do`",
+    "sns_config_message": "請前往 {text} 的設定頁面 {link} 取得金鑰，並設定回呼位址（callback URL）為 {site_url}/auth/complete/{value}.do",
     "name": "名稱",
     "link": "連結",
     "add": "新增",

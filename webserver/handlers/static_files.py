@@ -83,7 +83,9 @@ def get_author_hash(author):
 _EPUB_MEMBER_TYPES = {
     ".jpg": "image/jpeg",
     ".jpeg": "image/jpeg",
+    ".jfif": "image/jpeg",
     ".png": "image/png",
+    ".apng": "image/apng",
     ".gif": "image/gif",
     ".webp": "image/webp",
     ".bmp": "image/bmp",
@@ -99,6 +101,7 @@ _EPUB_MEMBER_TYPES = {
     ".eot": "application/vnd.ms-fontobject",
     ".mp3": "audio/mpeg",
     ".m4a": "audio/mp4",
+    ".m4b": "audio/mp4",
     ".aac": "audio/aac",
     ".ogg": "audio/ogg",
     ".oga": "audio/ogg",
@@ -113,13 +116,15 @@ _EPUB_MEMBER_TYPES = {
     ".html": "application/xhtml+xml; charset=utf-8",
     ".htm": "application/xhtml+xml; charset=utf-8",
     ".xhtml": "application/xhtml+xml; charset=utf-8",
+    ".xht": "application/xhtml+xml; charset=utf-8",
     ".svg": "image/svg+xml",
+    ".smil": "application/smil+xml",
     ".opf": "application/oebps-package+xml",
     ".ncx": "application/x-dtbncx+xml",
     ".xml": "application/xml; charset=utf-8",
 }
 _EPUB_DOCUMENT_EXTS = frozenset(
-    {".html", ".htm", ".xhtml", ".svg", ".opf", ".ncx", ".xml"}
+    {".html", ".htm", ".xhtml", ".xht", ".svg", ".opf", ".ncx", ".xml"}
 )
 _EPUB_DOCUMENT_CSP = (
     "default-src 'none'; script-src 'none'; object-src 'none'; frame-src 'none'; "
@@ -484,10 +489,14 @@ class ProgressHandler(BaseHandler):
         path = ConverterService().get_path_progress(book_id)
         if not os.path.exists(path):
             raise web.HTTPError(404, log_message="nothing")
-        txt = open(path).read()
+        with open(path, encoding="utf-8", errors="replace") as f:
+            txt = f.read()
 
         # erase all settings values from txt content
         txt = _redact_settings_values(txt)
+        self.set_header("Content-Type", "text/plain; charset=utf-8")
+        self.set_header("Cache-Control", "no-store")
+        self.set_header("X-Content-Type-Options", "nosniff")
         self.write(txt)
 
     def _check_read_access(self, book_id):

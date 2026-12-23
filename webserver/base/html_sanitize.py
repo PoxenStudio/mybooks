@@ -6,10 +6,10 @@
 都经同一白名单清洗。只保留基础排版标签，剔除脚本、样式、嵌入、表单、图片等
 危险标签及全部属性；链接只允许 http/https，并强制附加 rel 防钓鱼/防 opener。
 
-实现使用标准库流式 HTMLParser + 显式栈迭代清洗/序列化（不构建 DOM，也不做
-unroll/unwrap 操作），对输入长度、标签数量、嵌套深度均设上限，避免超深嵌套或
-超大输入造成 O(n²)/内存放大。清洗失败（解析异常/内存不足）时退化为整段 HTML
-转义的纯文本。
+实现使用标准库流式 HTMLParser + 显式栈迭代清洗/序列化（不构建 DOM），未知或
+不允许的标签按安全语义丢弃或展开；对输入长度、标签数量、嵌套深度均设上限，
+避免超深嵌套或超大输入造成 O(n²)/内存放大。清洗失败（解析异常/内存不足）时
+退化为整段 HTML 转义的纯文本。
 """
 
 import html
@@ -32,7 +32,7 @@ ALLOWED_TAGS = frozenset((
 _VOID_TAGS = frozenset(("br", "hr"))
 # 危险标签里的空元素（无闭合标签）：只删除标签本身，不进入丢弃内容状态
 _VOID_DROP_TAGS = frozenset((
-    "area", "base", "embed", "img", "input", "link", "meta", "param", "source", "track", "wbr",
+    "area", "base", "embed", "frame", "img", "input", "link", "meta", "param", "source", "track", "wbr",
 ))
 
 # 危险/非内容标签：整个节点连同内容一起删除
@@ -43,7 +43,6 @@ DROP_TAGS = frozenset((
     "template", "slot", "portal",
     "link", "meta", "base", "frame", "frameset", "noframes", "noscript",
     "audio", "video", "canvas", "map", "area", "marquee",
-    "title", "head", "html", "body",
 ))
 
 _SAFE_LINK_SCHEMES = frozenset(("http", "https"))
