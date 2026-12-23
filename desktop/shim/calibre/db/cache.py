@@ -408,8 +408,9 @@ class Cache:
                 return target
         return None
 
-    def get_categories(self, *args, **kwargs):
-        return get_categories(self._ch, self.field_metadata)
+    def get_categories(self, sort='name', book_ids=None, already_fixed=None,
+                       first_letter_sort=False):
+        return get_categories(self._ch, self.field_metadata, book_ids=book_ids)
 
     # ---- 书级 ----
 

@@ -8,8 +8,8 @@ __docformat__ = "restructuredtext en"
 
 import binascii
 import hashlib
+import logging
 import sys
-import time
 from collections import defaultdict
 from functools import partial
 from webserver.i18n import _
@@ -34,8 +34,7 @@ from webserver.constants import (
     CALIBRE_COLUMN_LOCATION,
     CALIBRE_COLUMN_TRANSLATORS,
 )
-from webserver.handlers.base import BaseHandler
-from webserver.models import Item
+from webserver.handlers.base import BaseHandler, is_hide_all_visibility
 from webserver.base import modules as feature_modules
 
 CONF = loader.get_settings()
@@ -452,9 +451,6 @@ class CategoryGroupFeed(NavFeed):
 
 
 class OpdsHandler(BaseHandler):
-    cached_sole_ids = None
-    cached_sole_ids_time = 0
-
     def send_error_of_not_invited(self):
         self.set_header("WWW-Authenticate", "Basic")
         self.set_status(401)
@@ -471,12 +467,50 @@ class OpdsHandler(BaseHandler):
             raise web.HTTPError(503, reason="OPDS service is not enabled")
 
     def all_soled_ids(self):
-        current_time = time.time()
-        if self.cached_sole_ids is None or current_time - self.cached_sole_ids_time > 30:
-            items = self.sqlite_session.query(Item).filter(Item.sole == 1).all()
-            self.cached_sole_ids = set(i.book_id for i in items)
-            self.cached_sole_ids_time = current_time
-        return self.cached_sole_ids
+        """当前访问者不可见的私藏书籍 ID（管理员为空集合）。"""
+        return self._invisible_private_book_ids()
+
+    def _visible_categories(self):
+        """只包含当前访问者可见书籍的分类及计数。
+
+        过滤逻辑失败时按失败关闭处理（返回空分类），绝不回落到未过滤的
+        全量 get_categories() 泄露他人私藏书籍的分类/计数。
+        """
+        hidden_ids = self._invisible_private_book_ids()
+        if is_hide_all_visibility(hidden_ids):
+            return {}
+        if not hidden_ids:
+            try:
+                return self.calibre_db.get_categories()
+            except Exception:
+                logging.exception("Failed to load OPDS categories")
+                return {}
+        try:
+            all_ids_raw = self.calibre_db_cache.all_book_ids()
+        except Exception:
+            logging.exception("Failed to enumerate books for OPDS category filtering")
+            return {}
+        if not isinstance(all_ids_raw, (list, tuple, set, frozenset)):
+            logging.error("Unexpected all_book_ids result type: %r", type(all_ids_raw))
+            return {}
+        all_ids = set(all_ids_raw)
+        existing_hidden = set(hidden_ids) & all_ids
+        if not existing_hidden:
+            try:
+                return self.calibre_db.get_categories()
+            except Exception:
+                logging.exception("Failed to load OPDS categories")
+                return {}
+        visible_ids = all_ids - existing_hidden
+        if not visible_ids:
+            return {}
+        try:
+            # legacy LibraryDatabase.get_categories(sort='name', ids=None)
+            # 只接受 ids 参数（内部转 new_api Cache 的 book_ids）。
+            return self.calibre_db.get_categories(ids=visible_ids)
+        except Exception:
+            logging.exception("Failed to load filtered OPDS categories")
+            return {}
 
     def get_opds_acquisition_feed(
         self,
@@ -565,7 +599,7 @@ class OpdsHandler(BaseHandler):
         if not which or not category:
             raise web.HTTPError(404, reason="Not found")
 
-        categories = self.calibre_db.get_categories()
+        categories = self._visible_categories()
         page_url = url_for("opdscategorygroup", category=category, which=which)
 
         category = unhexlify(category)
@@ -643,7 +677,7 @@ class OpdsHandler(BaseHandler):
         raise web.HTTPError(404, reason="Not found")
 
     def get_opds_navcatalog(self, which, page_url, up_url, offset=0):
-        categories = self.calibre_db.get_categories()
+        categories = self._visible_categories()
         if which not in categories:
             raise web.HTTPError(404, reason="Category %r not found" % which)
 
@@ -735,7 +769,7 @@ class OpdsHandler(BaseHandler):
         if self._physical_category_hidden(category):
             raise web.HTTPError(404, reason="Category not found")
 
-        categories = self.calibre_db.get_categories()
+        categories = self._visible_categories()
         if category not in categories:
             raise web.HTTPError(404, reason="Category %r not found" % which)
 
@@ -765,7 +799,7 @@ class OpdsHandler(BaseHandler):
         )
 
     def opds(self):
-        categories = self.calibre_db.get_categories()
+        categories = self._visible_categories()
         category_meta = self.calibre_db.field_metadata
         cats = [
             (_("Newest"), _("Date"), "Onewest"),
