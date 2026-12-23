@@ -180,14 +180,6 @@
             </div>
 
             <v-row v-if="books.length || booklist.is_owner">
-                <v-col v-if="booklist.is_owner" cols="4" xs="4" sm="3" md="2" lg="2" xl="1">
-                    <v-card class="booklist-add-tile d-flex align-center justify-center" height="100%" @click="addDialog = true">
-                        <div class="text-center grey--text">
-                            <v-icon large>mdi-plus</v-icon>
-                            <div class="text-caption mt-1">{{ $t('booklist.addBooksTitle') }}</div>
-                        </div>
-                    </v-card>
-                </v-col>
                 <v-col v-for="b in books" :key="b.book_id" cols="4" xs="4" sm="3" md="2" lg="2" xl="1">
                     <v-tooltip top>
                         <template v-slot:activator="{ on, attrs }">
@@ -208,6 +200,14 @@
                         </template>
                         <span>{{ b.title }}</span>
                     </v-tooltip>
+                </v-col>
+                <v-col v-if="booklist.is_owner" cols="4" xs="4" sm="3" md="2" lg="2" xl="1">
+                    <v-card class="booklist-add-tile d-flex align-center justify-center" height="100%" @click="addDialog = true">
+                        <div class="text-center grey--text">
+                            <v-icon large>mdi-plus</v-icon>
+                            <div class="text-caption mt-1">{{ $t('booklist.addBooksTitle') }}</div>
+                        </div>
+                    </v-card>
                 </v-col>
             </v-row>
             <p v-else class="grey--text text-center my-6">{{ $t('booklist.noBooks') }}</p>
@@ -262,7 +262,7 @@ export default {
             page: 1,
             pageSize: 24,
             booksTotal: 0,
-            order: 'asc',
+            order: 'desc',
             addDialog: false,
             showRemoveDialog: false,
             removeTarget: null,

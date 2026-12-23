@@ -1741,7 +1741,12 @@ class BookRefer(BaseHandler):
 
         should_reset = self.get_argument("reset", "no")
         if should_reset == "yes":
-            return self.reset_book_meta(book_id)
+            reset_meta = self.get_argument("reset_meta", "yes") == "yes"
+            reset_comments = self.get_argument("reset_comments", "yes") == "yes"
+            reset_cover = self.get_argument("reset_cover", "yes") == "yes"
+            if not (reset_meta or reset_comments or reset_cover):
+                return {"err": "params.invalid", "msg": _("请至少选择一项进行重置")}
+            return self.reset_book_meta(book_id, reset_meta, reset_comments, reset_cover)
 
         provider_key = self.get_argument("provider_key", "error")
         provider_value = self.get_argument("provider_value", "")
@@ -1760,14 +1765,6 @@ class BookRefer(BaseHandler):
             return {"err": "params.book.invalid", "msg": _("书籍不存在")}
         if not self.is_admin() and not self.is_book_owner(book_id, self.user_id()):
             return {"err": "user.no_permission", "msg": _("无权限")}
-
-        if should_reset == "yes":
-            reset_meta = self.get_argument("reset_meta", "yes") == "yes"
-            reset_comments = self.get_argument("reset_comments", "yes") == "yes"
-            reset_cover = self.get_argument("reset_cover", "yes") == "yes"
-            if not (reset_meta or reset_comments or reset_cover):
-                return {"err": "params.invalid", "msg": _("请至少选择一项进行重置")}
-            return self.reset_book_meta(book_id, reset_meta, reset_comments, reset_cover)
 
         if not provider_key:
             return {"err": "params.provider_key.invalid", "msg": _("请求参数错误")}
