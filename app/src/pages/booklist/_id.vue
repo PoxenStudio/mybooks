@@ -262,7 +262,7 @@ export default {
             page: 1,
             pageSize: 24,
             booksTotal: 0,
-            order: 'desc',
+            order: 'asc',
             addDialog: false,
             showRemoveDialog: false,
             removeTarget: null,
