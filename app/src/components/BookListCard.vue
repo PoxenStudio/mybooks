@@ -4,7 +4,7 @@
         :style="{ borderLeftColor: borderColor }"
         :to="clickable ? `/booklist/${booklist.id}` : undefined"
     >
-        <v-chip v-if="showRecommendBadge && booklist.is_sticky" x-small color="orange darken-4" text-color="white" class="booklist-recommend-badge">
+        <v-chip v-if="showRecommendBadge && booklist.is_sticky" size="x-small" color="orange darken-4" class="booklist-recommend-badge text-white">
             {{ $t('booklist.recommendedBadge') }}
         </v-chip>
 
@@ -13,9 +13,9 @@
                 <div class="flex-grow-1" style="min-width: 0">
                     <div class="d-flex align-center flex-wrap">
                         <span class="booklist-name text-truncate">{{ booklist.name }}</span>
-                        <v-icon v-if="!booklist.is_public" small class="ml-1" color="grey">mdi-lock-outline</v-icon>
-                        <v-chip v-if="showGuestReadBadge" x-small color="teal" text-color="white" class="ml-2">
-                            <v-icon x-small left>mdi-lock-open-variant-outline</v-icon>{{ $t('booklist.guestReadBadge') }}
+                        <v-icon v-if="!booklist.is_public" size="small" class="ml-1" color="grey">mdi-lock-outline</v-icon>
+                        <v-chip v-if="showGuestReadBadge" size="x-small" color="teal" class="ml-2 text-white">
+                            <v-icon size="x-small" start>mdi-lock-open-variant-outline</v-icon>{{ $t('booklist.guestReadBadge') }}
                         </v-chip>
                     </div>
                     <div class="booklist-description text-truncate">{{ booklist.description || $t('booklist.noDescription') }}</div>
@@ -31,8 +31,8 @@
             </div>
 
             <div class="d-flex align-center mt-2 booklist-stats">
-                <span class="mr-4"><v-icon x-small class="mr-1">mdi-bookmark-outline</v-icon>{{ booklist.book_count }}</span>
-                <span class="mr-4"><v-icon x-small class="mr-1">mdi-eye-outline</v-icon>{{ booklist.view_count }}</span>
+                <span class="mr-4"><v-icon size="x-small" class="mr-1">mdi-bookmark-outline</v-icon>{{ booklist.book_count }}</span>
+                <span class="mr-4"><v-icon size="x-small" class="mr-1">mdi-eye-outline</v-icon>{{ booklist.view_count }}</span>
                 <span
                     class="mr-4 booklist-like"
                     :class="{ 'booklist-like--active': booklist.liked_by_me }"
@@ -44,54 +44,54 @@
                     @keydown.enter.prevent.stop="$emit('toggle-like', booklist)"
                     @keydown.space.prevent.stop="$emit('toggle-like', booklist)"
                 >
-                    <v-icon x-small class="mr-1" :color="booklist.liked_by_me ? 'red' : undefined">{{ booklist.liked_by_me ? 'mdi-heart' : 'mdi-heart-outline' }}</v-icon>{{ booklist.like_count }}
+                    <v-icon size="x-small" class="mr-1" :color="booklist.liked_by_me ? 'red' : undefined">{{ booklist.liked_by_me ? 'mdi-heart' : 'mdi-heart-outline' }}</v-icon>{{ booklist.like_count }}
                 </span>
 
                 <v-spacer></v-spacer>
 
-                <v-btn v-if="isAdmin" x-small text :color="booklist.is_sticky ? 'orange darken-4' : undefined" @click.stop.prevent="$emit('toggle-sticky', booklist)">
-                    <v-icon x-small left>mdi-pin</v-icon>{{ booklist.is_sticky ? $t('booklist.unpin') : $t('booklist.pin') }}
+                <v-btn v-if="isAdmin" size="x-small" variant="text" :color="booklist.is_sticky ? 'orange darken-4' : undefined" @click.stop.prevent="$emit('toggle-sticky', booklist)">
+                    <v-icon size="x-small" start>mdi-pin</v-icon>{{ booklist.is_sticky ? $t('booklist.unpin') : $t('booklist.pin') }}
                 </v-btn>
 
-                <v-menu v-if="showManage" offset-y @click.stop.prevent>
-                    <template v-slot:activator="{ on, attrs }">
-                        <v-btn icon x-small v-bind="attrs" v-on="on" :aria-label="$t('common.more')" @click.stop.prevent>
-                            <v-icon small>mdi-dots-vertical</v-icon>
+                <v-menu v-if="showManage" location="bottom" @click.stop.prevent>
+                    <template #activator="{ props }">
+                        <v-btn icon size="x-small" v-bind="props" :aria-label="$t('common.more')" @click.stop.prevent>
+                            <v-icon size="small">mdi-dots-vertical</v-icon>
                         </v-btn>
                     </template>
-                    <v-list dense>
+                    <v-list density="compact">
                         <v-list-item @click="$emit('edit', booklist)">
-                            <v-list-item-icon><v-icon small>mdi-pencil</v-icon></v-list-item-icon>
+                            <template #prepend><v-icon size="small">mdi-pencil</v-icon></template>
                             <v-list-item-title>{{ $t('common.edit') }}</v-list-item-title>
                         </v-list-item>
                         <v-list-item @click="$emit('toggle-visibility', booklist)">
-                            <v-list-item-icon><v-icon small>{{ booklist.is_public ? 'mdi-lock-outline' : 'mdi-earth' }}</v-icon></v-list-item-icon>
+                            <template #prepend><v-icon size="small">{{ booklist.is_public ? 'mdi-lock-outline' : 'mdi-earth' }}</v-icon></template>
                             <v-list-item-title>{{ booklist.is_public ? $t('booklist.makePrivate') : $t('booklist.makePublic') }}</v-list-item-title>
                         </v-list-item>
-                        <v-menu offset-x open-on-hover>
-                            <template v-slot:activator="{ on, attrs }">
-                                <v-list-item v-bind="attrs" v-on="on">
-                                    <v-list-item-icon><v-icon small>mdi-palette-outline</v-icon></v-list-item-icon>
+                        <v-menu location="end" open-on-hover>
+                            <template #activator="{ props }">
+                                <v-list-item v-bind="props">
+                                    <template #prepend><v-icon size="small">mdi-palette-outline</v-icon></template>
                                     <v-list-item-title>{{ $t('booklist.changeColor') }}</v-list-item-title>
                                 </v-list-item>
                             </template>
-                            <v-list dense class="d-flex flex-wrap booklist-color-menu">
+                            <v-list density="compact" class="d-flex flex-wrap booklist-color-menu">
                                 <v-btn
                                     v-for="c in colors"
                                     :key="c.key"
                                     icon
-                                    small
+                                    size="small"
                                     class="ma-1"
                                     :style="{ backgroundColor: dark ? c.dark : c.light }"
                                     @click="$emit('change-color', { booklist, color: c.key })"
                                 >
-                                    <v-icon v-if="booklist.color === c.key" small color="white">mdi-check</v-icon>
+                                    <v-icon v-if="booklist.color === c.key" size="small" color="white">mdi-check</v-icon>
                                 </v-btn>
                             </v-list>
                         </v-menu>
                         <v-divider></v-divider>
                         <v-list-item @click="$emit('delete', booklist)">
-                            <v-list-item-icon><v-icon small color="red">mdi-delete-outline</v-icon></v-list-item-icon>
+                            <template #prepend><v-icon size="small" color="red">mdi-delete-outline</v-icon></template>
                             <v-list-item-title class="red--text">{{ $t('common.delete') }}</v-list-item-title>
                         </v-list-item>
                     </v-list>
@@ -163,7 +163,7 @@ export default {
     },
     computed: {
         dark() {
-            return this.$vuetify.theme.dark;
+            return this.$vuetify.theme.global.current.dark;
         },
         borderColor() {
             const c = this.colors.find(item => item.key === this.booklist.color) || this.colors[0];

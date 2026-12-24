@@ -1,6 +1,6 @@
 <template>
     <AppDialog
-        :value="true"
+        :model-value="true"
         type="progress"
         title="  "
         :max-width="640"
@@ -39,9 +39,6 @@ export default {
         spinTimer: null,
         pollTimer: null,
     }),
-    asyncData({ store }) {
-        store.commit("navbar", false);
-    },
     head() {
         return { title: this.titleText };
     },

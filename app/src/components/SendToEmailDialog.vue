@@ -1,7 +1,7 @@
 <template>
     <AppDialog
-        :value="open"
-        @input="$emit('update:open', $event)"
+        :model-value="open"
+        @update:model-value="$emit('update:open', $event)"
         type="action"
         :title="$t('book.shareToEmail')"
         icon="mdi-email-send"
@@ -53,7 +53,7 @@
             :rules="emailRules"
             :error-messages="email_error"
             placeholder="example@email.com"
-            @input="email_error = ''"
+            @update:model-value="email_error = ''"
         >
             <template v-slot:prepend-inner>
                 <v-icon>mdi-email</v-icon>

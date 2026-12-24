@@ -282,18 +282,6 @@ export default {
     }
     return { title: this.$t('listMeta.allAuthors') };
   },
-  async asyncData({ app, route, res }) {
-    if (res !== undefined) {
-        res.setHeader('Cache-Control', 'no-cache');
-    }
-    // Pre-load author list if no specific author selected
-    let name = route.query.name;
-    if (!name) {
-        let rsp = await app.$backend("/author");
-        return { items: rsp.items || [], pins: rsp.pins || [], total: rsp.total };
-    }
-    return {};
-  },
   created() {
     console.log('[author.vue] created, route.query.name:', this.$route.query.name);
     this.init();

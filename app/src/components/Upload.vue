@@ -20,13 +20,11 @@
                     <v-icon>mdi-upload</v-icon>
                 </v-btn>
             </template>
-            <v-list dense>
-                <v-list-item @click="pickFiles">
-                    <v-list-item-icon><v-icon>mdi-file-upload-outline</v-icon></v-list-item-icon>
+            <v-list density="compact">
+                <v-list-item prepend-icon="mdi-file-upload-outline" @click="pickFiles">
                     <v-list-item-title>{{ $t('upload.selectFile') }}</v-list-item-title>
                 </v-list-item>
-                <v-list-item @click="openServerBrowser">
-                    <v-list-item-icon><v-icon>mdi-server</v-icon></v-list-item-icon>
+                <v-list-item prepend-icon="mdi-server" @click="openServerBrowser">
                     <v-list-item-title>{{ $t('upload.serverBrowse') }}</v-list-item-title>
                 </v-list-item>
             </v-list>

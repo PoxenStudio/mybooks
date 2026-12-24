@@ -135,12 +135,6 @@ export default {
     clearDialog: false,
     clearing: false,
   }),
-  async asyncData({route, app, res}) {
-    if (res !== undefined) {
-      res.setHeader('Cache-Control', 'no-cache');
-    }
-    return app.$backend(route.fullPath);
-  },
   head() {
     return {
       title: this.getPageTitle(),
@@ -153,6 +147,7 @@ export default {
     this.page_cnt = Math.max(1, Math.ceil(this.total / this.page_size))
 
     this.checkIfAudioPage();
+    this.init(this.$route);
   },
 
   beforeRouteUpdate(to, from, next) {

@@ -1,28 +1,19 @@
+<template>
+    <Pie :chart-data="chartData" :chart-options="chartOptions" :styles="styles" />
+</template>
+
 <script>
-import { Pie } from 'vue-chartjs';
+import { Pie } from "vue-chartjs";
+import { registerChartComponents } from "./registerChartComponents";
+
+registerChartComponents();
 
 export default {
-    extends: Pie,
+    components: { Pie },
     props: {
         chartData: { type: Object, required: true },
         chartOptions: { type: Object, default: () => ({}) },
-    },
-    watch: {
-        chartData: {
-            deep: true,
-            handler() {
-                this.renderChart(this.chartData, this.chartOptions);
-            },
-        },
-        chartOptions: {
-            deep: true,
-            handler() {
-                this.renderChart(this.chartData, this.chartOptions);
-            },
-        },
-    },
-    mounted() {
-        this.renderChart(this.chartData, this.chartOptions);
+        styles: { type: Object, default: () => ({}) },
     },
 };
 </script>

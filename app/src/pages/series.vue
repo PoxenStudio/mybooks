@@ -155,21 +155,6 @@ export default {
     }
     return { title: this.$t('listMeta.allSeries') };
   },
-  async asyncData({ app, route, res }) {
-    if (res !== undefined) {
-        res.setHeader('Cache-Control', 'no-cache');
-    }
-    // Pre-load series list if no specific series selected
-    let name = route.query.name || route.params.name;
-    if (name) {
-        name = decodeURIComponent(name);
-    }
-    if (!name) {
-        let rsp = await app.$backend("/series");
-        return { items: rsp.items || [], total: rsp.total };
-    }
-    return {};
-  },
   created() {
     this.init();
     // Watch will handle the initial name param, no need to call selectSeries here

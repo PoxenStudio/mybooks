@@ -310,37 +310,45 @@
 </template>
 
 <script>
+import { useNuxtApp, useRoute } from "#app";
+import usePageAsyncData from "~/composables/usePageAsyncData";
+
 export default {
-  async asyncData({ params, app }) {
-    const bookId = params.id;
+  async setup() {
+    const route = useRoute();
+    const nuxtApp = useNuxtApp();
+    return usePageAsyncData(
+      () => `audio-book:${route.params.id}`,
+      async () => {
+        const bookId = route.params.id;
 
-    try {
-      // 获取书籍信息
-      const bookResponse = await app.$backend(`/book/${bookId}`);
-      if (bookResponse.err !== 'ok') {
-        throw new Error(bookResponse.msg || '书籍不存在');
+        try {
+          const bookResponse = await nuxtApp.$backend(`/book/${bookId}`);
+          if (bookResponse.err !== 'ok') {
+            throw new Error(bookResponse.msg || '书籍不存在');
+          }
+
+          const audioResponse = await nuxtApp.$backend(`/audio/${bookId}`);
+
+          return {
+            book: bookResponse.book,
+            audioFiles: audioResponse.audios || [],
+            audioStatus: audioResponse.status || 'unavailable',
+            bookId,
+            isPaid: audioResponse.is_paid || false
+          };
+        } catch (error) {
+          console.error('Error loading audio data:', error);
+          return {
+            book: {},
+            audioFiles: [],
+            audioStatus: 'unavailable',
+            bookId,
+            isPaid: false
+          };
+        }
       }
-
-      // 获取音频文件列表
-      const audioResponse = await app.$backend(`/audio/${bookId}`);
-
-      return {
-        book: bookResponse.book,
-        audioFiles: audioResponse.audios || [],
-        audioStatus: audioResponse.status || 'unavailable',
-        bookId: bookId,
-        isPaid: audioResponse.is_paid || false
-      };
-    } catch (error) {
-      console.error('Error loading audio data:', error);
-      return {
-        book: {},
-        audioFiles: [],
-        audioStatus: 'unavailable',
-        bookId: params.id,
-        isPaid: false
-      };
-    }
+    );
   },
 
   head() {

@@ -1,7 +1,7 @@
 <template>
     <AppDialog
-        :value="open"
-        @input="$emit('update:open', $event)"
+        :model-value="open"
+        @update:model-value="$emit('update:open', $event)"
         type="action"
         :title="$t('book.sendToDevice')"
         icon="mdi-devices"

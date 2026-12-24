@@ -20,16 +20,16 @@
                 <client-only>
                     <draggable
                         v-model="visibleCards"
+                        :item-key="cardKey"
                         class="dash-cards-grid"
                         v-bind="dragOptions"
                         @change="saveCardConfig"
                     >
-                        <div
-                            v-for="cardId in visibleCards"
-                            :key="cardId"
-                            class="dash-card"
-                            :class="[{ wide: isWideCard(cardId) }, 'dash-card-' + cardId]"
-                        >
+                        <template #item="{ element: cardId }">
+                            <div
+                                class="dash-card"
+                                :class="[{ wide: isWideCard(cardId) }, 'dash-card-' + cardId]"
+                            >
                             <v-btn
                                 v-if="editMode"
                                 icon
@@ -160,7 +160,8 @@
                                 </div>
                                 <div class="card-sub" v-else>—</div>
                             </template>
-                        </div>
+                            </div>
+                        </template>
                     </draggable>
                 </client-only>
 
@@ -647,6 +648,9 @@ export default {
         this.init(to, next);
     },
     methods: {
+        cardKey(cardId) {
+            return cardId;
+        },
         init(route, next) {
             this.$store.commit('navbar', true);
 

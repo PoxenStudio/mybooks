@@ -295,7 +295,17 @@ import BookListCard from "~/components/BookListCard.vue";
 import HomeSectionCard from "~/components/HomeSectionCard.vue";
 import HomeCustomCard from "~/components/HomeCustomCard.vue";
 import { cardSectionKey, defaultHomepageConfig, normalizeHomepageConfig } from "~/utils/homepage";
+import { useNuxtApp } from "#app";
+import usePageAsyncData from "~/composables/usePageAsyncData";
+
 export default {
+    async setup() {
+        const nuxtApp = useNuxtApp();
+        return usePageAsyncData("homepage-layout", async () => {
+            const response = (await nuxtApp.$backend("/index")) || {};
+            return { homepageConfig: response.homepage || null };
+        });
+    },
     name: 'IndexPage',
     components: {
         BookCards,
@@ -844,7 +854,7 @@ export default {
     },
     mounted() {
         setTimeout(() => this.checkReleaseNotes(), 1500);
-        // 书籍区块不参与 SSR/asyncData：首屏 HTML 先出来，挂载后再按配置并行拉取。
+        // Load book sections in parallel after the layout configuration is available.
         this.loadHomeBooks();
         if (this.isSectionEnabled('index.myReading')) {
             this.loadReadingBooks();
@@ -884,20 +894,7 @@ export default {
     created() {
         this.$store.commit('navbar', true);
         this.readingLoading = this.isLoggedIn;
-        // 初始就把加载态打开：SSR 首屏只渲染骨架，避免书籍区块加载完成前闪出"首页为空"。
         this.homeBooksLoading = ['social', 'random', 'new'].some((s) => this.homeSectionEnabled(s));
-    },
-    async asyncData({ app, res }) {
-        if ( res !== undefined ) {
-            res.setHeader('Cache-Control', 'no-cache');
-        }
-        // /api/index 现在只返回首页布局配置（书籍列表已拆到 /api/index/<section> 按需加载），
-        // 配置读取是内存操作，不会阻塞首屏 HTML 的生成。旧后端没有 homepage 字段时
-        // homepageConfig 为 null，computed 里回退到老站点默认可见性。
-        const rsp = (await app.$backend("/index")) || {};
-        return {
-            homepageConfig: rsp.homepage || null,
-        };
     },
     data: () => ({
         random_books: [],

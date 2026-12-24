@@ -81,9 +81,6 @@ export default {
         },
 
     }),
-    asyncData({ store }) {
-        store.commit("navbar", false);
-    },
     created() {
         this.rules.user = (v) => (20 >= v.length && v.length >= 3) || this.$t('install.usernameRule');
         this.rules.pass = (v) => (20 >= v.length && v.length >= 6) || this.$t('install.passwordRule');

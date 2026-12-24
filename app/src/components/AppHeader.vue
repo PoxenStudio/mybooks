@@ -8,24 +8,24 @@
             :width="240"
             :mini-variant-width="64"
             :mini-variant="miniVariant"
-            :clipped="$vuetify.breakpoint.lgAndUp"
+            :clipped="$vuetify.display.lgAndUp"
             class="app-navigation-drawer"
         >
             <div class="drawer-click-area">
-                <v-list dense @click.stop>
+                <v-list density="compact" @click.stop>
                     <template v-for="(item, idx) in items">
-                        <v-subheader v-if="item.heading" :key="'heading-' + idx" v-show="!miniVariant">{{ $t(item.heading) }}</v-subheader>
+                        <v-list-subheader v-if="item.heading" :key="'heading-' + idx" v-show="!miniVariant">{{ $t(item.heading) }}</v-list-subheader>
 
                         <v-list-item
-                            dense
+                            density="compact"
                             v-else-if="item.groups && item.groups.length > 0 && miniVariant"
                             :key="'item-' + idx"
                             :class="{ 'v-list-item--icon-only': miniVariant }"
                             @click="handleMiniVariantGroupClick(idx, item)"
                         >
                             <v-tooltip bottom>
-                                <template v-slot:activator="{ on, attrs }">
-                                    <v-icon v-bind="attrs" v-on="on" :class="iconClass(item)" :color="iconColor(item)" size="24">{{ item.icon }}</v-icon>
+                                <template #activator="{ props }">
+                                    <v-icon v-bind="props" :class="iconClass(item)" :color="iconColor(item)" size="24">{{ item.icon }}</v-icon>
                                 </template>
                                 {{ $t(item.text) }}
                             </v-tooltip>
@@ -40,13 +40,11 @@
                             :key="'group-' + idx"
                         >
                             <template v-slot:activator>
-                                <v-list-item dense>
-                                    <v-list-item-action class="mt-1 mb-1 mr-2" dense>
+                                <v-list-item density="compact">
+                                    <v-list-item-action class="mt-1 mb-1 mr-2">
                                         <v-icon class="pa-0 ma-0" :class="iconClass(item)" :color="iconColor(item)">{{ item.icon }}</v-icon>
                                     </v-list-item-action>
-                                    <v-list-item-content>
-                                        <v-list-item-title>{{ $t(item.text) }}</v-list-item-title>
-                                    </v-list-item-content>
+                                    <v-list-item-title>{{ $t(item.text) }}</v-list-item-title>
                                 </v-list-item>
                             </template>
 
@@ -59,27 +57,25 @@
                                 class="v-list-item--group-child"
                                 @click="link.action ? handleLinkAction(link.action) : undefined"
                             >
-                                <v-list-item-action class="mt-1 mb-1 mr-2" dense>
+                                <v-list-item-action class="mt-1 mb-1 mr-2">
                                     <img v-if="link.favicon" :src="link.favicon" alt="" class="friend-favicon" @error="$event.target.style.display='none'" />
                                     <v-icon v-else class="pa-0 ma-0" :class="iconClass(link)" :color="iconColor(link)">{{ link.icon }}</v-icon>
                                 </v-list-item-action>
-                                <v-list-item-content>
-                                    <v-list-item-title>
-                                        {{ $t(link.text) }}
-                                    </v-list-item-title>
-                                </v-list-item-content>
+                                <v-list-item-title>
+                                    {{ $t(link.text) }}
+                                </v-list-item-title>
                             </v-list-item>
                         </v-list-group>
 
                         <template v-else-if="item.links && !miniVariant">
-                            <v-list-item dense v-for="(links, cidx) in chunk(item.links, 2)" :key="'chunk-' + idx + '-' + cidx">
+                            <v-list-item density="compact" v-for="(links, cidx) in chunk(item.links, 2)" :key="'chunk-' + idx + '-' + cidx">
                                 <v-row>
                                     <v-col class="pa-0" cols="6" v-for="link in links" :key="'btn-' + link.href">
                                         <v-btn v-if="item.target != ''" text target="_blank" :href="link.href">
-                                            <v-icon v-if="link.icon" :class="iconClass(link)" :color="iconColor(link)" left>{{ link.icon }}</v-icon> {{ $t(link.text) }}
+                                            <v-icon v-if="link.icon" :class="iconClass(link)" :color="iconColor(link)" start>{{ link.icon }}</v-icon> {{ $t(link.text) }}
                                         </v-btn>
                                         <v-btn v-else text :to="link.href">
-                                            <v-icon v-if="link.icon" left :class="iconClass(link)" :color="iconColor(link)">{{ link.icon }}</v-icon> {{ $t(link.text) }}
+                                            <v-icon v-if="link.icon" start :class="iconClass(link)" :color="iconColor(link)">{{ link.icon }}</v-icon> {{ $t(link.text) }}
                                         </v-btn>
                                     </v-col>
                                 </v-row>
@@ -87,7 +83,7 @@
                         </template>
 
                         <v-list-item
-                            dense
+                            density="compact"
                             v-else
                             :key="'item-' + idx + '-' + (item.href || item.text)"
                             :to="item.href"
@@ -95,24 +91,22 @@
                             :class="{ 'v-list-item--icon-only': miniVariant, 'login-button': item.text === 'appHeader.please_login' }"
                             @click="item.action ? handleLinkAction(item.action) : undefined"
                         >
-                            <v-list-item-action class="mt-1 mb-1 mr-2" dense v-if="!miniVariant">
+                            <v-list-item-action class="mt-1 mb-1 mr-2" v-if="!miniVariant">
                                 <v-icon class="pa-0 ma-0" :class="iconClass(item)" :color="iconColor(item, 'white')">{{ item.icon }}</v-icon>
                             </v-list-item-action>
                             <template v-else>
                                 <v-tooltip bottom>
-                                    <template v-slot:activator="{ on, attrs }">
-                                        <v-icon v-bind="attrs" v-on="on" :class="iconClass(item)" :color="iconColor(item)" size="24">{{ item.icon }}</v-icon>
+                                    <template #activator="{ props }">
+                                        <v-icon v-bind="props" :class="iconClass(item)" :color="iconColor(item)" size="24">{{ item.icon }}</v-icon>
                                     </template>
                                     {{ $t(item.text) }}
                                 </v-tooltip>
                             </template>
-                            <v-list-item-content v-if="!miniVariant">
-                                <v-list-item-title>
-                                    {{ $t(item.text) }}
-                                </v-list-item-title>
-                            </v-list-item-content>
+                            <v-list-item-title v-if="!miniVariant">
+                                {{ $t(item.text) }}
+                            </v-list-item-title>
                             <v-list-item-action class="mt-1 mb-1 mr-2" v-if="item.count && !miniVariant">
-                                <v-chip small outlined>{{ item.count }}</v-chip>
+                                <v-chip size="small" variant="outlined">{{ item.count }}</v-chip>
                             </v-list-item-action>
                         </v-list-item>
                     </template>
@@ -121,19 +115,17 @@
             <template v-slot:append v-if="user.is_login">
                 <div @click.stop>
                     <v-divider></v-divider>
-                    <v-list-item dense to="/logout" :class="{ 'v-list-item--icon-only': miniVariant }" :aria-label="$t('appHeader.logout')">
-                        <v-list-item-action v-if="!miniVariant" class="mt-1 mb-1 mr-2" dense>
+                    <v-list-item density="compact" to="/logout" :class="{ 'v-list-item--icon-only': miniVariant }" :aria-label="$t('appHeader.logout')">
+                        <v-list-item-action v-if="!miniVariant" class="mt-1 mb-1 mr-2">
                             <v-icon>mdi-logout</v-icon>
                         </v-list-item-action>
                         <v-tooltip v-else bottom>
-                            <template v-slot:activator="{ on, attrs }">
-                                <v-icon v-bind="attrs" v-on="on" size="24">mdi-logout</v-icon>
+                            <template #activator="{ props }">
+                                <v-icon v-bind="props" size="24">mdi-logout</v-icon>
                             </template>
                             {{ $t('appHeader.logout') }}
                         </v-tooltip>
-                        <v-list-item-content v-if="!miniVariant">
-                            <v-list-item-title>{{ $t('appHeader.logout') }}</v-list-item-title>
-                        </v-list-item-content>
+                        <v-list-item-title v-if="!miniVariant">{{ $t('appHeader.logout') }}</v-list-item-title>
                     </v-list-item>
                 </div>
             </template>
@@ -144,12 +136,12 @@
              navIsDark 为 false 而在深色主题下时，dark 既不是 true 也没有 light 兜底，会回落到根主题的
              theme--dark，白字落在浅色品牌色上。所以浅色品牌色必须显式 light=true（见 utils/appearance.js
              的 isLightBackground 与 navForeground）。 -->
-        <v-app-bar v-if="$store.state.nav" class="px-0" :class="navIsDark ? 'app-bar--on-dark' : 'app-bar--on-light'" :color="navBgColor" :dark="navIsDark" :light="!navIsDark" dense app fixed clipped-left extension-height="64">
-            <template v-if="btn_search && $vuetify.breakpoint.xs" #extension>
+        <v-app-bar v-if="$store.state.nav" class="px-0" :class="navIsDark ? 'app-bar--on-dark' : 'app-bar--on-light'" :color="navBgColor" :dark="navIsDark" :light="!navIsDark" density="compact" app fixed clipped-left extension-height="64">
+            <template v-if="btn_search && $vuetify.display.xs" #extension>
                 <v-container fluid class="py-2">
                     <v-form @submit.prevent="doSearch">
                         <v-text-field
-                            solo-inverted
+                            variant="solo-inverted"
                             hide-details
                             @keyup.enter="doSearch"
                             @focus="isMobileFocused = true"
@@ -168,10 +160,9 @@
                                     :nudge-width="120"
                                     offset-y
                                 >
-                                    <template #activator="{ on, attrs }">
+                                    <template #activator="{ props }">
                                         <v-btn
-                                            v-bind="attrs"
-                                            v-on="on"
+                                            v-bind="props"
                                             :disabled="$store.state.searchLoading"
                                             class="category-selector"
                                             :class="isMobileFocused ? 'black--text' : 'white--text'"
@@ -200,16 +191,16 @@
                                     color="primary"
                                     width="3"
                                 ></v-progress-circular>
-                                <v-btn v-else dark rounded @click="doSearch" color="primary" :disabled="ai_thinking" small>{{ $t('appHeader.search') }}</v-btn>
+                                <v-btn v-else dark rounded @click="doSearch" color="primary" :disabled="ai_thinking" size="small">{{ $t('appHeader.search') }}</v-btn>
                             </template>
                         </v-text-field>
                     </v-form>
                 </v-container>
             </template>
 
-            <v-tooltip bottom v-if="$store.state.nav">
-                <template v-slot:activator="{ on, attrs }">
-                    <v-btn icon @click="toggleMiniVariant" :aria-label="user.is_login ? user.username : $t('appHeader.not_login')" v-bind="attrs" v-on="on">
+            <v-tooltip location="bottom" v-if="$store.state.nav">
+                <template #activator="{ props }">
+                    <v-btn icon @click="toggleMiniVariant" :aria-label="user.is_login ? user.username : $t('appHeader.not_login')" v-bind="props">
                         <v-avatar color="primary" class="avatar-round" size="36">
                             <img :src="user.is_login ? user.avatar : getGuestAvatar()" :alt="user.is_login ? user.username : $t('appHeader.not_login')" @error="handleAvatarError" class="avatar-img" />
                         </v-avatar>
@@ -224,9 +215,9 @@
             </v-toolbar-title>
 
             <v-spacer></v-spacer>
-            <template v-if="$vuetify.breakpoint.smAndUp">
+            <template v-if="$vuetify.display.smAndUp">
                 <v-text-field
-                    solo-inverted
+                    variant="solo-inverted"
                     hide-details
                     prepend-inner-icon="mdi-magnify"
                     @keyup.enter="doSearch"
@@ -247,10 +238,9 @@
                             :nudge-width="120"
                             offset-y
                         >
-                            <template #activator="{ on, attrs }">
+                            <template #activator="{ props }">
                                 <v-btn
-                                    v-bind="attrs"
-                                    v-on="on"
+                                    v-bind="props"
                                     :disabled="$store.state.searchLoading"
                                     rounded
                                     color="transparent"
@@ -290,13 +280,13 @@
             <v-btn v-else icon class="d-flex d-sm-none" :aria-label="$t('appHeader.search')" @click="btn_search = !btn_search"> <v-icon>mdi-magnify</v-icon> </v-btn>
 
             <v-menu v-model="languageMenu" offset-y bottom left :nudge-bottom="6">
-                <template v-slot:activator="{ on, attrs }">
-                    <v-btn icon class="mx-1" v-bind="attrs" v-on="on" :title="$t('language.menuTitle')">
+                <template #activator="{ props }">
+                    <v-btn icon class="mx-1" v-bind="props" :title="$t('language.menuTitle')">
                         <v-icon>mdi-translate</v-icon>
                     </v-btn>
                 </template>
                 <v-sheet class="language-menu">
-                    <v-list dense class="language-menu__list">
+                    <v-list density="compact" class="language-menu__list">
                         <v-list-item
                             v-for="opt in languageOptions"
                             :key="opt.value"
@@ -314,8 +304,8 @@
 
             <template v-if="err == 'ok' && user.is_login">
                 <v-menu offset-y right :close-on-content-click="false" v-if="runningTasks.length > 0">
-                    <template v-slot:activator="{ on }">
-                        <v-btn v-on="on" icon class="mx-2" width="48px" height="48px" :aria-label="$t('appHeader.backgroundTasks')">
+                    <template #activator="{ props }">
+                        <v-btn v-bind="props" icon class="mx-2" width="48px" height="48px" :aria-label="$t('appHeader.backgroundTasks')">
                             <v-img src="/icons/running.svg" style="margin:8px 8px;" width="32px" height="32px"></v-img>
                         </v-btn>
                     </template>
@@ -323,65 +313,63 @@
                         <v-card-title class="py-2">
                             <span>{{ $t('appHeader.backgroundTasks') }}</span>
                         </v-card-title>
-                        <v-list three-line dense width="380">
+                        <v-list lines="three" density="compact" width="380">
                             <v-list-item v-for="task in runningTasks" :key="task.id">
-                                <v-list-item-content>
-                                    <v-list-item-title class="body-2 font-weight-bold">
-                                        {{ getTaskTypeLabel(task.service_type) }}
-                                    </v-list-item-title>
-                                    <v-list-item-subtitle class="caption mt-1">
-                                        {{ task.service_item }}
-                                    </v-list-item-subtitle>
-                                    <v-list-item-subtitle class="mt-2">
-                                        <v-progress-linear
-                                            :value="getTaskProgress(task)"
-                                            :color="isTaskPaused(task) ? 'orange' : 'primary'"
-                                            height="6"
-                                            rounded
-                                        ></v-progress-linear>
-                                        <span class="caption mt-1">{{ getTaskProgress(task) }}%</span>
-                                    </v-list-item-subtitle>
-                                    <v-list-item-subtitle v-if="isTaskPaused(task)" class="caption mt-1 orange--text">
-                                        <v-icon x-small color="orange">mdi-pause-circle</v-icon>
-                                        {{ $t('appHeader.taskPausedThrottle', { time: pausedResumeTime(task) }) }}
-                                    </v-list-item-subtitle>
-                                </v-list-item-content>
+                                <v-list-item-title class="body-2 font-weight-bold">
+                                    {{ getTaskTypeLabel(task.service_type) }}
+                                </v-list-item-title>
+                                <v-list-item-subtitle class="caption mt-1">
+                                    {{ task.service_item }}
+                                </v-list-item-subtitle>
+                                <v-list-item-subtitle class="mt-2">
+                                    <v-progress-linear
+                                        :model-value="getTaskProgress(task)"
+                                        :color="isTaskPaused(task) ? 'orange' : 'primary'"
+                                        height="6"
+                                        rounded
+                                    ></v-progress-linear>
+                                    <span class="caption mt-1">{{ getTaskProgress(task) }}%</span>
+                                </v-list-item-subtitle>
+                                <v-list-item-subtitle v-if="isTaskPaused(task)" class="caption mt-1 orange--text">
+                                    <v-icon size="x-small" color="orange">mdi-pause-circle</v-icon>
+                                    {{ $t('appHeader.taskPausedThrottle', { time: pausedResumeTime(task) }) }}
+                                </v-list-item-subtitle>
                             </v-list-item>
                         </v-list>
                     </v-card>
                 </v-menu>
 
                 <v-menu offset-y right :close-on-content-click="false" v-if="messages.length > 0">
-                    <template v-slot:activator="{ on }">
-                        <v-btn v-on="on" icon color="yellow" class="mx-1" :aria-label="$t('appHeader.message_notification')">
+                    <template #activator="{ props }">
+                        <v-btn v-bind="props" icon color="yellow" class="mx-1" :aria-label="$t('appHeader.message_notification')">
                             <v-badge color="red" class="blink" :content="unreadCount > 99 ? '...' : String(unreadCount)" overlap>
                                 <v-icon>mdi-bell</v-icon>
                             </v-badge>
                         </v-btn>
                     </template>
-                    <v-card :width="$vuetify.breakpoint.smAndUp ? 400 : 300">
+                    <v-card :width="$vuetify.display.smAndUp ? 400 : 300">
                         <v-card-title class="py-2">
                             <span>{{ $t('appHeader.message_notification') }}</span>
                             <v-spacer></v-spacer>
                             <v-btn rounded color='error' @click="clearAllMessages" style="color: white;" v-if="messages.length > 3">
-                                <v-icon left>mdi-delete-sweep</v-icon>
+                                <v-icon start>mdi-delete-sweep</v-icon>
                                 {{ $t('appHeader.clear_messages') }}
                             </v-btn>
                         </v-card-title>
-                        <v-list three-line dense max-width="400" min-width="300">
+                        <v-list lines="three" density="compact" max-width="400" min-width="300">
                             <v-list-item v-for="(msg, idx) in messages" :key="msg.id">
-                                <v-list-item-avatar>
-                                    <v-icon large color="green" v-if="msg.status == 'success'">mdi-information</v-icon>
-                                    <v-icon large color="red" v-else>mdi-alert</v-icon>
-                                </v-list-item-avatar>
+                                <template #prepend>
+                                    <v-avatar>
+                                        <v-icon size="large" color="green" v-if="msg.status == 'success'">mdi-information</v-icon>
+                                        <v-icon size="large" color="red" v-else>mdi-alert</v-icon>
+                                    </v-avatar>
+                                </template>
 
-                                <v-list-item-content>
-                                    <p class="body-2">
-                                        {{ msg.data.message }}
-                                        <br />
-                                        <span>{{ msg.create_time }}</span>
-                                    </p>
-                                </v-list-item-content>
+                                <p class="body-2">
+                                    {{ msg.data.message }}
+                                    <br />
+                                    <span>{{ msg.create_time }}</span>
+                                </p>
 
                                 <v-list-item-action>
                                     <v-btn rounded color='primary' @click.prevent="hideMsg(idx, msg.id)">{{ $t('appHeader.ok') }}</v-btn>
@@ -435,13 +423,13 @@
             <template v-slot:actions>
                 <v-spacer></v-spacer>
                 <v-btn
-                    outlined
+                    variant="text"
                     color="primary"
                     href="https://github.com/PoxenStudio/mybooks/issues"
                     target="_blank"
                     rel="noopener noreferrer"
                 >
-                    <v-icon left small>mdi-github</v-icon>
+                    <v-icon start size="small">mdi-github</v-icon>
                     {{ $t('appHeader.feedbackGithubIssues') }}
                 </v-btn>
                 <v-spacer></v-spacer>
@@ -472,14 +460,14 @@
                     { text: $t('appHeader.memoTypeHelp'), value: 2 }
                 ]"
                 :label="$t('appHeader.memoTypeLabel')"
-                outlined
-                dense
+                variant="outlined"
+                density="compact"
             ></v-select>
             <v-textarea
                 v-model="memoContent"
                 :label="$t('appHeader.memoContentLabel')"
                 :placeholder="$t('appHeader.memoContentPlaceholder')"
-                outlined
+                variant="outlined"
                 rows="5"
                 auto-grow
                 hide-details
@@ -632,7 +620,7 @@ export default {
         },
         appBarColor() {
             // 对话框/工具条沿用顶栏品牌色；深色主题下保持原来的 'dark'
-            return this.$vuetify.theme.dark ? 'dark' : this.navBgColor;
+            return this.$vuetify.theme.global.current.dark ? 'dark' : this.navBgColor;
         },
         /**
          * AppDialog 外壳 toolbar 是否需要「浅色底 / 深色字」。
@@ -641,7 +629,7 @@ export default {
          * 否则白字落在浅底上（与顶栏 :light="!navIsDark" 是同一件事）。
          */
         dialogHeaderLight() {
-            return !this.$vuetify.theme.dark && !this.navIsDark;
+            return !this.$vuetify.theme.global.current.dark && !this.navIsDark;
         },
         isAiFeatureEnabled() {
             if (process.client) {
@@ -831,7 +819,7 @@ export default {
                 this.$store.commit('appearance/setSiteTheme', rsp.sys.theme);
                 const userAppearanceSettings = localStorage.getItem('appearance_settings');
                 if (!userAppearanceSettings) {
-                    // 站点默认深浅色必须写进 store，不能只改 $vuetify.theme.dark：
+                    // 站点默认深浅色必须写进 store，不能只改 Vuetify theme：
                     // store 才是深浅色的运行时真值，只改 Vuetify 会让两者一直不一致 ——
                     // 面板选中态错位，且用户之后动任何一项外观都会用 store 里的旧值把整站主题盖回去。
                     // adoptSiteTheme 不写 localStorage 缓存，站点默认每次跟随管理员设置。
@@ -854,11 +842,11 @@ export default {
             this.$store.commit("set_hide_project_links", rsp.sys.hide_project_links);
             if (rsp.user.is_login) {
                 if (process.client && localStorage.getItem('drawerSidebar') === null) {
-                    this.sidebar = this.$vuetify.breakpoint.lgAndUp;
+                    this.sidebar = this.$vuetify.display.lgAndUp;
                     localStorage.setItem('drawerSidebar', this.sidebar);
                 }
                 if (process.client && localStorage.getItem('drawerMiniVariant') === null) {
-                    this.miniVariant = this.$vuetify.breakpoint.lgAndUp;
+                    this.miniVariant = this.$vuetify.display.lgAndUp;
                     localStorage.setItem('drawerMiniVariant', this.miniVariant);
                 }
             }
@@ -1279,7 +1267,7 @@ export default {
 }
 
 /* 抽屉背景由 <html data-appearance-dark> 驱动（app.html 首帧同步写入，applyAppearance 后续维护），
-   不依赖组件挂载时 $vuetify.theme.dark 的取值时机，刷新后不会停在浅色 */
+   不依赖组件挂载时 Vuetify theme 的取值时机，刷新后不会停在浅色 */
 html[data-appearance-dark="0"] .v-application .v-navigation-drawer.app-navigation-drawer {
     background-color: var(--ds-surface, #f6f5f4) !important;
 }
@@ -1354,15 +1342,15 @@ html[data-appearance-dark="1"] .v-application .v-navigation-drawer.app-navigatio
     color: var(--ds-on-primary, #ffffff) !important;
 }
 
-.app-navigation-drawer .v-subheader {
+.app-navigation-drawer .v-list-subheader {
     font-weight: 600 !important;
     letter-spacing: 0.5px !important;
     font-size: 0.75rem !important;
     opacity: 0.8 !important;
 }
 
-.app-navigation-drawer .v-list--dense .v-list-item .v-list-item__title,
-.app-navigation-drawer .v-list-item--dense .v-list-item__title {
+.app-navigation-drawer .v-list--density-compact .v-list-item .v-list-item-title,
+.app-navigation-drawer .v-list-item--density-compact .v-list-item-title {
     font-size: 0.9rem !important; /* 1rem = 16px (默认字体大小) */
     font-weight: 500 !important;
     line-height: 1.25rem !important;
@@ -1529,7 +1517,7 @@ html[data-appearance-dark="1"] .v-application .v-navigation-drawer.app-navigatio
     margin: 0 !important;
 }
 
-.v-list-item.justify-center .v-list-item-avatar {
+.v-list-item.justify-center .v-avatar {
     margin: 0 !important;
     transition: none !important;
     transform: none !important;

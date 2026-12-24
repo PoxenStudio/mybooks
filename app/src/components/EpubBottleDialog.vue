@@ -140,7 +140,7 @@ export default {
             if (!this.canSubmit) return;
             const user = this.$store.state.user || {};
             const avatar = this.avatarFile(user.avatar);
-            const body = { add: this.pending.map(({ key, ...rest }) => rest) };
+            const body = { add: this.pending.map(({ key: _key, ...rest }) => rest) };
             if (avatar && this.pending.some((item) => item.useAvatar !== false)) body.avatar = avatar;
             this.submitting = true;
             this.$backend(`/admin/book/${this.bookId}/epub-bottles`, {

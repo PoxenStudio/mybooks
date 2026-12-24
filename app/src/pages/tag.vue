@@ -114,8 +114,8 @@
 
       <!-- Tag Groups -->
       <v-row>
-        <template v-for="nav in visibleNavs">
-          <v-col cols="12" :key="nav.legend">
+        <template v-for="nav in visibleNavs" :key="nav.legend">
+          <v-col cols="12">
             <h2>{{ nav.legend }}</h2>
             <v-chip
               class="ma-1"
@@ -228,24 +228,6 @@ export default {
         return { title: this.$t('listBook.tagBooks', { name: this.currentTag }) };
     }
     return { title: this.$t('listMeta.allTags') };
-  },
-  async asyncData({ app, route, res }) {
-    if (res !== undefined) {
-        res.setHeader('Cache-Control', 'no-cache');
-    }
-    // Pre-load tag list if no specific tag selected
-    let name = route.query.name || route.params.name;
-    if (name) {
-        name = decodeURIComponent(name);
-    }
-    if (!name) {
-        let [rsp, navRsp] = await Promise.all([
-            app.$backend("/tag"),
-            app.$backend("/book/nav"),
-        ]);
-        return { items: rsp.items || [], pins: rsp.pins || [], total: rsp.total, navs: navRsp.navs || [] };
-    }
-    return {};
   },
   created() {
     this.init();

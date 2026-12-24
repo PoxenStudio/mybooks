@@ -98,6 +98,7 @@ ENV/
 node_modules
 .npm
 .nuxt
+.output
 .config
 package-lock.json
 # npm ci in Dockerfile needs these lockfiles committed for reproducible/offline builds
@@ -111,3 +112,5 @@ plan/
 document/design/
 document/todo/
 artifacts/
+app/test-results/
+app/playwright-report/

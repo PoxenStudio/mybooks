@@ -2,7 +2,7 @@
   <div>
     <v-row align="start">
         <v-col cols="12">
-            <MyNexusChatDialog v-if="aiModuleOn" :open.sync="mynexusChatOpen" :book="book" @unavailable="onMyNexusUnavailable" />
+            <MyNexusChatDialog v-if="aiModuleOn" :open="mynexusChatOpen" @update:open="mynexusChatOpen = $event" :book="book" @unavailable="onMyNexusUnavailable" />
             <v-dialog v-model="dialog_converting" persistent width="460">
                 <v-card class="dialog-border">
                     <div style="height: 16px;"></div>
@@ -37,34 +37,37 @@
                     dense
                     v-model="voice_name"
                     :label="$t('book.chooseVoice')"
-                    item-text="display_name"
+                    item-title="display_name"
                     item-value="voice_name"
                     required
                 >
-                    <template v-slot:selection="{ item }">
-                        {{ item.display_name }}
+                    <template #selection="{ item }">
+                        {{ item.raw.display_name }}
                     </template>
-                    <template v-slot:item="{ item }">
-                        <v-list-item-content>
-                            <v-list-item-title style="font-size: 15px;">{{ item.display_name }}</v-list-item-title>
-                        </v-list-item-content>
-                        <v-list-item-action>
-                            <v-btn
-                                icon
-                                small
-                                @click.stop="playSampleVoice(item)"
-                                :loading="playing_sample === item.voice_name"
-                            >
-                                <v-icon>mdi-play</v-icon>
-                            </v-btn>
-                        </v-list-item-action>
+                    <template #item="{ props, item }">
+                        <v-list-item v-bind="props">
+                            <template #title>
+                                <span style="font-size: 15px;">{{ item.raw.display_name }}</span>
+                            </template>
+                            <template #append>
+                                <v-btn
+                                    icon
+                                    size="small"
+                                    @click.stop="playSampleVoice(item.raw)"
+                                    :loading="playing_sample === item.raw.voice_name"
+                                >
+                                    <v-icon>mdi-play</v-icon>
+                                </v-btn>
+                            </template>
+                        </v-list-item>
                     </template>
                 </v-select>
             </AppDialog>
 
             <AudioListDialog
                 v-if="audioModuleOn"
-                :open.sync="dialog_audiolist"
+                :open="dialog_audiolist"
+                @update:open="dialog_audiolist = $event"
                 :audios="audios"
                 :audio-status="AUDIO_STATUS"
                 @stop-sample-audio="stopCurrentAudio"
@@ -84,10 +87,11 @@
                 <v-list v-if="book.files.length > 0">
                     <v-list-item :key="'file-'+file.format" v-for="file in book.files"
                                  @click="openDownloadLink(file.href)">
-                        <v-list-item-avatar color='primary'>
-                            <v-icon dark>mdi-download</v-icon>
-                        </v-list-item-avatar>
-                        <v-list-item-content>
+                        <template #prepend>
+                            <v-avatar color="primary">
+                                <v-icon color="white">mdi-download</v-icon>
+                            </v-avatar>
+                        </template>
                             <v-list-item-title>{{ file.format }}</v-list-item-title>
                             <v-list-item-subtitle v-if="file.size>=1048576">{{
                                     parseInt(file.size / 1048576)
@@ -97,7 +101,6 @@
                                     parseInt(file.size / 1024)
                                 }}KB
                             </v-list-item-subtitle>
-                        </v-list-item-content>
                     </v-list-item>
                     <p v-if="noReadableFormat" class="caption grey--text mb-0 mt-2 px-4">{{ $t('book.noReadableFormat') }}</p>
                 </v-list>
@@ -482,13 +485,12 @@
                                         <span>{{ $t('readingState.wantsHint') }}</span>
                                     </v-tooltip>
                                     <BookListQuickAddMenu v-if="$store.state.user?.is_login && sharedReadingModuleOn" :book-id="book.id">
-                                        <template v-slot:activator="{ on, attrs }">
-                                            <v-tooltip bottom>
-                                                <template v-slot:activator="{ on: onTooltip, attrs: attrsTooltip }">
-                                                    <v-btn icon small class="ml-1" color="grey"
+                                        <template #activator="{ props }">
+                                            <v-tooltip location="bottom">
+                                                <template #activator="{ props: tooltipProps }">
+                                                    <v-btn icon size="small" class="ml-1" color="grey"
                                                         :aria-label="$t('booklist.addToBooklist')"
-                                                        v-bind="{ ...attrs, ...attrsTooltip }"
-                                                        v-on="{ ...on, ...onTooltip }"
+                                                        v-bind="mergeActivatorProps(props, tooltipProps)"
                                                     >
                                                         <v-icon>mdi-playlist-plus</v-icon>
                                                     </v-btn>
@@ -509,8 +511,8 @@
                                     </v-tooltip>
                                 </div>
                                 <div class="authors-container">
-                                    <template v-for="(author, index) in book.authors.slice(0, 5)">
-                                        <div class="author-item" :key="'author-' + index">
+                                    <template v-for="(author, index) in book.authors.slice(0, 5)" :key="'author-' + index">
+                                        <div class="author-item">
                                             <nuxt-link v-if="showUserInfo" :to="{ path: '/author', query: { name: author } }" style="text-decoration: none;">
                                                 <v-img :src="authorAvatarUrl(author)" alt="author-avatar"
                                                         class="author-avatar"></v-img>
@@ -526,8 +528,8 @@
                                             </v-tooltip>
                                         </div>
                                     </template>
-                                    <template v-for="(translator, index) in book.translators.slice(0, 2)">
-                                        <div class="author-item" :key="'translator-' + index">
+                                    <template v-for="(translator, index) in book.translators.slice(0, 2)" :key="'translator-' + index">
+                                        <div class="author-item">
                                             <nuxt-link v-if="showUserInfo" :to="{ path: '/author', query: { name: translator } }" style="text-decoration: none;">
                                                 <v-img :src="authorAvatarUrl(translator)" alt="author-avatar"
                                                         class="author-avatar"></v-img>
@@ -569,9 +571,8 @@
                                         @blur="cancelEditLocation"
                                     ></v-text-field>
                                 </span>
-                                <template v-for="(file, index) in book.files.slice(0, 3)">
+                                <template v-for="(file, index) in book.files.slice(0, 3)" :key="'file-size-' + index">
                                     <span
-                                        :key="'file-size-' + index"
                                         color="grey--text"
                                         style="font-weight: bold"
                                     >{{ '&nbsp;&nbsp;' }}[{{ file.format }} - {{ file.size >= 1048576 ? parseInt(file.size / 1048576) + 'MB' : parseInt(file.size / 1024) + 'KB' }}]</span>
@@ -724,9 +725,8 @@
                                     <word-count-icon />
                                     {{ $t('book.wordCount') }}：{{ formatWordCount(book.word_count) }}
                                 </v-chip>
-                                <template v-for="tag in book.tags">
+                                <template v-for="tag in book.tags" :key="'tag-' + tag">
                                     <v-chip
-                                        :key="'tag-' + tag"
                                         rounded
                                         small
                                         dark
@@ -1197,7 +1197,8 @@
     </AppDialog>
 
     <SendToDeviceDialog
-        :open.sync="dialog_send_to_device"
+        :open="dialog_send_to_device"
+        @update:open="dialog_send_to_device = $event"
         :devices="devices"
         :selected-format="selectedFormat"
         :sending="sending_to_device"
@@ -1255,7 +1256,8 @@
 
     <SendToEmailDialog
         ref="sendToEmailDialog"
-        :open.sync="dialog_send_to_email"
+        :open="dialog_send_to_email"
+        @update:open="dialog_send_to_email = $event"
         :compatible-files="compatibleEmailFormatFiles"
         :sending="sending_to_email"
         :last-share-email="$store.state.user?.last_share_email || ''"
@@ -1283,6 +1285,7 @@ import { downloadImage, renderBookShareCard, shareCardFileName } from "~/utils/b
 import { languageOptions } from "~/utils/languageCodes";
 import { toStars } from "~/utils/rating";
 import { siteBaseUrl } from "~/utils/siteUrl";
+import { mergeProps } from "vue";
 
 // 转换关系与 webserver/services/converter.py 的 CONVERT_RULES 保持一致
 const CONVERT_RULES = {
@@ -1297,7 +1300,18 @@ const CONVERT_RULES = {
 const CONVERT_SOURCE_PRIORITY = ['epub', 'azw3', 'mobi', 'docx', 'txt', 'pdf', 'fb2'];
 const CONVERT_OUTPUT_FORMATS = ['azw3', 'epub', 'pdf'];
 
+import { useNuxtApp, useRoute } from "#app";
+import usePageAsyncData from "~/composables/usePageAsyncData";
+
 export default {
+    async setup() {
+        const route = useRoute();
+        const nuxtApp = useNuxtApp();
+        return usePageAsyncData(
+            `book-detail:${route.params.bookid}`,
+            () => nuxtApp.$backend(`/book/${route.params.bookid}`)
+        );
+    },
     components: {
         BookCards,
         MyNexusMarkdown,
@@ -1333,7 +1347,7 @@ export default {
             return this.book.pubdate.split("-")[0];
         },
         tiny: function () {
-            return this.$vuetify.breakpoint.xsOnly;
+            return this.$vuetify.display.xs;
         },
         associationDefaultCategory() {
             const languages = String(this.book.languages || '').toLowerCase();
@@ -1944,12 +1958,6 @@ export default {
             return (email !== this.kindle_sender && re.test(email)) || "Invalid email format";
         },
     }),
-    async asyncData({params, app, res}) {
-        if (res !== undefined) {
-            res.setHeader("Cache-Control", "no-cache");
-        }
-        return app.$backend(`/book/${params.bookid}`);
-    },
     head() {
         return {
             title: this.book.title,
@@ -2018,9 +2026,16 @@ export default {
     beforeRouteUpdate(to, from, next) {
     clearInterval(this.mynexusPollTimer);
     this.mynexusDescriptionTab = "description";
-    this.init(to, next);
-    this.$nextTick(() => {
-        if (this.isAdmin) this.loadMyNexusAnalysis();
+    this.$backend(`/book/${to.params.bookid}`).then((response) => {
+        Object.assign(this, response);
+        this.init(to, next);
+        this.$nextTick(() => {
+            if (this.isAdmin) this.loadMyNexusAnalysis();
+        });
+    }).catch((error) => {
+        console.error("Failed to load book details", error);
+        this.$alert("error", this.$t("message.networkError"));
+        next(error);
     });
     },
     beforeDestroy() {
@@ -2031,6 +2046,9 @@ export default {
         clearInterval(this.mynexusPollTimer);
     },
     methods: {
+        mergeActivatorProps(props, tooltipProps) {
+            return mergeProps(props, tooltipProps);
+        },
         toStars,
         async loadMyNexusAnalysis() {
             if (!this.isAdmin || !this.mynexusEnabled || !this.book.id || !this.book.mynexus_configured) return;

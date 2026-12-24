@@ -12,77 +12,72 @@
     :dismiss-disabled="starting"
     @confirm="onConfirm"
   >
-    <v-btn-toggle v-model="mode" mandatory dense class="mb-3" @change="onModeChange">
+    <v-btn-toggle v-model="mode" mandatory density="compact" class="mb-3" @update:model-value="onModeChange">
       <v-btn value="netdisk">
-        <v-icon left small>mdi-folder</v-icon>{{ $t('imports.baidu_pan_mode_netdisk') }}
+        <v-icon start size="small">mdi-folder</v-icon>{{ $t('imports.baidu_pan_mode_netdisk') }}
       </v-btn>
       <v-btn value="share" :disabled="!shareReady">
-        <v-icon left small>mdi-link-variant</v-icon>{{ $t('imports.baidu_pan_mode_share') }}
+        <v-icon start size="small">mdi-link-variant</v-icon>{{ $t('imports.baidu_pan_mode_share') }}
       </v-btn>
     </v-btn-toggle>
-    <v-alert v-if="!status.authorized" type="info" dense text class="mb-2">
+    <v-alert v-if="!status.authorized" type="info" density="compact" variant="tonal" class="mb-2">
       {{ $t('imports.baidu_pan_need_auth') }}
     </v-alert>
 
     <template v-if="mode === 'netdisk'">
       <div class="d-flex align-center flex-wrap mb-2">
-        <v-chip small :color="dir ? 'blue darken-4' : 'amber darken-3'" :text-color="dir ? 'white' : 'black'" class="mr-1" @click="openDir('')">
-          <v-icon small>mdi-home</v-icon>
+        <v-chip size="small" :color="dir ? 'blue darken-4' : 'amber darken-3'" :class="dir ? 'text-white' : 'text-black'" class="mr-1" @click="openDir('')">
+          <v-icon size="small">mdi-home</v-icon>
         </v-chip>
-        <template v-for="(b, i) in browse.breadcrumb">
-          <v-icon :key="'sep-' + b.path" small>mdi-chevron-right</v-icon>
+        <template v-for="(b, i) in browse.breadcrumb" :key="b.path">
+          <v-icon size="small">mdi-chevron-right</v-icon>
           <v-chip
-            :key="b.path"
-            small
-            :text-color="i === browse.breadcrumb.length - 1 ? 'black' : 'white'"
+            size="small"
             :color="i === browse.breadcrumb.length - 1 ? 'amber darken-3' : 'blue darken-4'"
+            :class="i === browse.breadcrumb.length - 1 ? 'text-black' : 'text-white'"
             class="mx-1"
             @click="openDir(b.path)"
           >{{ b.name }}</v-chip>
         </template>
       </div>
-      <v-list dense class="py-0 baidu-pan-file-list">
+      <v-list density="compact" class="py-0 baidu-pan-file-list">
         <v-list-item class="baidu-pan-file-head">
           <v-list-item-action class="mr-2">
             <v-checkbox
-              :input-value="allChecked"
+              :model-value="allChecked"
               :indeterminate="someChecked && !allChecked"
               :disabled="!ebooks.length"
               hide-details
               class="mt-0 pt-0"
-              @change="toggleAll"
+              @update:model-value="toggleAll"
             ></v-checkbox>
           </v-list-item-action>
-          <v-list-item-content>
-            <div class="d-flex align-center">
-              <span class="text-caption font-weight-medium">{{ $t('imports.baidu_pan_name') }}</span>
-              <v-spacer></v-spacer>
-              <span class="text-caption font-weight-medium">{{ $t('imports.baidu_pan_size') }}</span>
-            </div>
-          </v-list-item-content>
+          <div class="d-flex align-center">
+            <span class="text-caption font-weight-medium">{{ $t('imports.baidu_pan_name') }}</span>
+            <v-spacer></v-spacer>
+            <span class="text-caption font-weight-medium">{{ $t('imports.baidu_pan_size') }}</span>
+          </div>
         </v-list-item>
         <v-divider></v-divider>
         <div class="baidu-pan-file-body">
           <v-progress-linear v-if="loading" indeterminate height="2"></v-progress-linear>
           <v-list-item v-if="dir && dir !== rootDir" @click="openDir(parentDir)">
             <v-list-item-action class="mr-2"><v-icon color="amber darken-3">mdi-folder-arrow-up</v-icon></v-list-item-action>
-            <v-list-item-content><v-list-item-title>..</v-list-item-title></v-list-item-content>
+            <v-list-item-title>..</v-list-item-title>
           </v-list-item>
           <v-list-item v-for="d in browse.dirs" :key="d.path" @click="openDir(d.path)">
             <v-list-item-action class="mr-2"><v-icon color="amber darken-3">mdi-folder</v-icon></v-list-item-action>
-            <v-list-item-content><v-list-item-title class="text-body-2">{{ d.name }}</v-list-item-title></v-list-item-content>
+            <v-list-item-title class="text-body-2">{{ d.name }}</v-list-item-title>
           </v-list-item>
           <v-list-item v-for="f in ebooks" :key="f.path" @click="toggleOne(f)">
             <v-list-item-action class="mr-2">
-              <v-checkbox :input-value="isSelected(f)" hide-details class="mt-0 pt-0" @click.stop @change="toggleOne(f)"></v-checkbox>
+              <v-checkbox :model-value="isSelected(f)" hide-details class="mt-0 pt-0" @click.stop @update:model-value="toggleOne(f)"></v-checkbox>
             </v-list-item-action>
-            <v-list-item-content>
-              <div class="d-flex align-center">
-                <span class="text-body-2 text-truncate">{{ f.name }}</span>
-                <v-spacer></v-spacer>
-                <span class="text--secondary text-caption ml-2 flex-shrink-0">{{ bytesText(f.size) }}</span>
-              </div>
-            </v-list-item-content>
+            <div class="d-flex align-center">
+              <span class="text-body-2 text-truncate">{{ f.name }}</span>
+              <v-spacer></v-spacer>
+              <span class="text--secondary text-caption ml-2 flex-shrink-0">{{ bytesText(f.size) }}</span>
+            </div>
           </v-list-item>
           <div v-if="!loading && !browse.dirs.length && !ebooks.length" class="text-center text--secondary py-6">
             {{ $t('imports.baidu_pan_empty') }}
@@ -98,7 +93,7 @@
         :disabled="selected.length > 0"
         hide-details
         class="mt-2"
-        @change="resetCheck"
+        @update:model-value="resetCheck"
       ></v-checkbox>
     </template>
 
@@ -106,14 +101,14 @@
       <v-text-field
         v-model="form.url"
         :label="$t('imports.baidu_pan_link')"
-        outlined
-        dense
+        variant="outlined"
+        density="compact"
         hide-details
         name="baidu-pan-share-url"
         autocomplete="off"
         data-lpignore="true"
         data-1p-ignore
-        @input="onShareInput"
+        @update:model-value="onShareInput"
         @blur="maybeBrowseShare"
         @keydown.enter="maybeBrowseShare"
       ></v-text-field>
@@ -121,15 +116,15 @@
         v-model="form.pwd"
         :label="$t('imports.baidu_pan_password')"
         type="password"
-        outlined
-        dense
+        variant="outlined"
+        density="compact"
         hide-details
         class="mt-3"
         name="baidu-pan-share-password"
         autocomplete="new-password"
         data-lpignore="true"
         data-1p-ignore
-        @input="onShareInput"
+        @update:model-value="onShareInput"
         @blur="maybeBrowseShare"
         @keydown.enter="maybeBrowseShare"
       ></v-text-field>
@@ -142,88 +137,83 @@
 
       <template v-if="share.browsed">
         <div class="d-flex align-center flex-wrap mb-2 mt-1">
-          <v-chip small :color="share.dir === '/' ? 'amber darken-3' : 'blue darken-4'" :text-color="share.dir === '/' ? 'black' : 'white'" class="mr-1" @click="openShareDir('/')">
-            <v-icon small>mdi-home</v-icon>
+          <v-chip size="small" :color="share.dir === '/' ? 'amber darken-3' : 'blue darken-4'" :class="share.dir === '/' ? 'text-black' : 'text-white'" class="mr-1" @click="openShareDir('/')">
+            <v-icon size="small">mdi-home</v-icon>
           </v-chip>
-          <template v-for="(b, i) in share.breadcrumb.slice(1)">
-            <v-icon :key="'share-sep-' + b.path" small>mdi-chevron-right</v-icon>
+          <template v-for="(b, i) in share.breadcrumb.slice(1)" :key="b.path">
+            <v-icon size="small">mdi-chevron-right</v-icon>
             <v-chip
-              :key="b.path"
-              small
-              :text-color="i === share.breadcrumb.length - 2 ? 'black' : 'white'"
+              size="small"
               :color="i === share.breadcrumb.length - 2 ? 'amber darken-3' : 'blue darken-4'"
+              :class="i === share.breadcrumb.length - 2 ? 'text-black' : 'text-white'"
               class="mx-1"
               @click="openShareDir(b.path)"
             >{{ b.name }}</v-chip>
           </template>
         </div>
-        <v-list dense class="py-0 baidu-pan-file-list">
+        <v-list density="compact" class="py-0 baidu-pan-file-list">
           <v-list-item class="baidu-pan-file-head">
             <v-list-item-action class="mr-2">
               <v-checkbox
-                :input-value="shareAllChecked"
+                :model-value="shareAllChecked"
                 :indeterminate="shareSomeChecked && !shareAllChecked"
                 :disabled="!share.ebooks.length"
                 hide-details
                 class="mt-0 pt-0"
-                @change="toggleShareAll"
+                @update:model-value="toggleShareAll"
               ></v-checkbox>
             </v-list-item-action>
-            <v-list-item-content>
-              <div class="d-flex align-center">
-                <span class="text-caption font-weight-medium">{{ $t('imports.baidu_pan_name') }}</span>
-                <v-spacer></v-spacer>
-                <span class="text-caption font-weight-medium">{{ $t('imports.baidu_pan_size') }}</span>
-              </div>
-            </v-list-item-content>
+            <div class="d-flex align-center">
+              <span class="text-caption font-weight-medium">{{ $t('imports.baidu_pan_name') }}</span>
+              <v-spacer></v-spacer>
+              <span class="text-caption font-weight-medium">{{ $t('imports.baidu_pan_size') }}</span>
+            </div>
           </v-list-item>
           <v-divider></v-divider>
           <div class="baidu-pan-file-body">
             <v-progress-linear v-if="share.loading" indeterminate height="2"></v-progress-linear>
             <v-list-item v-if="share.breadcrumb.length > 1" @click="openShareDir(shareParentDir)">
               <v-list-item-action class="mr-2"><v-icon color="amber darken-3">mdi-folder-arrow-up</v-icon></v-list-item-action>
-              <v-list-item-content><v-list-item-title>..</v-list-item-title></v-list-item-content>
+              <v-list-item-title>..</v-list-item-title>
             </v-list-item>
             <v-list-item v-for="d in share.dirs" :key="d.path">
               <v-list-item-action class="mr-2">
                 <v-checkbox
-                  :input-value="isShareSelected(d)"
+                  :model-value="isShareSelected(d)"
                   hide-details
                   class="mt-0 pt-0"
                   @click.stop
-                  @change="toggleShareDir(d)"
+                  @update:model-value="toggleShareDir(d)"
                 ></v-checkbox>
               </v-list-item-action>
-              <v-list-item-content class="baidu-pan-dir-row" @click="openShareDir(d.path)">
+              <div class="baidu-pan-dir-row" @click="openShareDir(d.path)">
                 <div class="d-flex align-center">
-                  <v-icon color="amber darken-3" small class="mr-1">mdi-folder</v-icon>
+                  <v-icon color="amber darken-3" size="small" class="mr-1">mdi-folder</v-icon>
                   <span class="text-body-2 text-truncate">{{ d.name }}</span>
                 </div>
-              </v-list-item-content>
+              </div>
             </v-list-item>
             <v-list-item v-for="f in shareEbooks" :key="f.path" @click="toggleShareFile(f)">
               <v-list-item-action class="mr-2">
                 <v-checkbox
-                  :input-value="isShareSelected(f)"
+                  :model-value="isShareSelected(f)"
                   hide-details
                   class="mt-0 pt-0"
                   @click.stop
-                  @change="toggleShareFile(f)"
+                  @update:model-value="toggleShareFile(f)"
                 ></v-checkbox>
               </v-list-item-action>
-              <v-list-item-content>
-                <div class="d-flex align-center">
-                  <span class="text-body-2 text-truncate">{{ f.name }}</span>
-                  <v-spacer></v-spacer>
-                  <span class="text--secondary text-caption ml-2 flex-shrink-0">{{ bytesText(f.size) }}</span>
-                </div>
-              </v-list-item-content>
+              <div class="d-flex align-center">
+                <span class="text-body-2 text-truncate">{{ f.name }}</span>
+                <v-spacer></v-spacer>
+                <span class="text--secondary text-caption ml-2 flex-shrink-0">{{ bytesText(f.size) }}</span>
+              </div>
             </v-list-item>
             <div v-if="!share.loading && !share.dirs.length && !shareEbooks.length" class="text-center text--secondary py-6">
               {{ $t('imports.baidu_pan_empty') }}
             </div>
             <div v-if="share.has_more" class="text-center py-2">
-              <v-btn text color="blue darken-4" :loading="share.loading" @click="loadMoreShare">
+              <v-btn variant="text" color="blue darken-4" :loading="share.loading" @click="loadMoreShare">
                 {{ $t('imports.baidu_pan_load_more') }}
               </v-btn>
             </div>
@@ -242,16 +232,16 @@
         :label="$t('imports.baidu_pan_recursive')"
         hide-details
         class="mt-2"
-        @change="resetCheck"
+        @update:model-value="resetCheck"
       ></v-checkbox>
 
-      <v-alert type="warning" dense text class="mt-3 mb-0">
+      <v-alert type="warning" density="compact" variant="tonal" class="mt-3 mb-0">
         {{ $t('imports.baidu_pan_warning') }}
       </v-alert>
     </template>
 
-    <v-alert v-if="error" type="error" dense text class="mt-2 mb-0">{{ error }}</v-alert>
-    <v-alert v-if="sharePlan" type="info" dense text class="mt-2 mb-0">
+    <v-alert v-if="error" type="error" density="compact" variant="tonal" class="mt-2 mb-0">{{ error }}</v-alert>
+    <v-alert v-if="sharePlan" type="info" density="compact" variant="tonal" class="mt-2 mb-0">
       {{ $t('imports.baidu_pan_check_result', { files: sharePlan.supported_files, size: bytesText(sharePlan.total_bytes), skipped: sharePlan.already_imported }) }}
       <span v-if="sharePlan.oversized_files > 0">
         {{ $t('imports.baidu_pan_oversized', { count: sharePlan.oversized_files }) }}

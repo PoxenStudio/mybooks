@@ -1,7 +1,7 @@
 <template>
   <div class="homepage-cards-editor pl-6">
     <div class="d-flex align-center mb-2">
-      <v-icon small class="mr-2">mdi-view-grid-outline</v-icon>
+      <v-icon size="small" class="mr-2">mdi-view-grid-outline</v-icon>
       <span class="text-body-1">{{ $t("settings.homepage_order_title") }}</span>
     </div>
     <v-list class="homepage-section-list">
@@ -10,52 +10,50 @@
         :key="section"
         class="px-0"
         :class="{ 'homepage-section-drag-over': dragOverSection === section }"
-        @dragover.prevent.native="onSectionDragOver(section)"
-        @dragleave.native="onSectionDragLeave(section)"
-        @drop.prevent.native="onSectionDrop(section)"
+        @dragover.prevent="onSectionDragOver(section)"
+        @dragleave="onSectionDragLeave(section)"
+        @drop.prevent="onSectionDrop(section)"
       >
         <v-list-item-action class="mr-1">
           <v-icon
-            small
+            size="small"
             class="homepage-section-handle"
             draggable="true"
             @click.stop
-            @dragstart.native="onSectionDragStart(section, $event)"
-            @dragend.native="onSectionDragEnd"
+            @dragstart="onSectionDragStart(section, $event)"
+            @dragend="onSectionDragEnd"
           >mdi-drag</v-icon>
         </v-list-item-action>
         <v-list-item-action class="mr-2">
           <v-checkbox
-            :input-value="isEnabled(section)"
+            :model-value="isEnabled(section)"
             hide-details
-            dense
+            density="compact"
             class="mt-0"
-            @change="toggleSection(section)"
+            @update:model-value="toggleSection(section)"
           ></v-checkbox>
         </v-list-item-action>
-        <v-list-item-icon class="mr-2">
-          <v-icon small>{{ sectionIcon(section) }}</v-icon>
-        </v-list-item-icon>
-        <v-list-item-content>
-          <v-list-item-title class="text--secondary">{{ sectionTitle(section) }}</v-list-item-title>
-        </v-list-item-content>
+        <template #prepend>
+          <v-icon size="small" class="mr-2">{{ sectionIcon(section) }}</v-icon>
+        </template>
+        <v-list-item-title class="text--secondary">{{ sectionTitle(section) }}</v-list-item-title>
         <div class="homepage-section-actions">
           <v-btn
             v-if="!isBuiltin(section)"
             icon
-            x-small
+            size="x-small"
             color="error"
             class="homepage-section-delete"
             :title="$t('settings.homepage_card_delete')"
             @click.stop="removeCardBySection(section)"
           >
-            <v-icon small>mdi-delete-outline</v-icon>
+            <v-icon size="small">mdi-delete-outline</v-icon>
           </v-btn>
-          <v-btn icon x-small :disabled="idx === 0" :title="$t('settings.homepage_move_up')" @click="moveSection(section, -1)">
-            <v-icon small>mdi-chevron-up</v-icon>
+          <v-btn icon size="x-small" :disabled="idx === 0" :title="$t('settings.homepage_move_up')" @click="moveSection(section, -1)">
+            <v-icon size="small">mdi-chevron-up</v-icon>
           </v-btn>
-          <v-btn icon x-small :disabled="idx === visibleOrder.length - 1" :title="$t('settings.homepage_move_down')" @click="moveSection(section, 1)">
-            <v-icon small>mdi-chevron-down</v-icon>
+          <v-btn icon size="x-small" :disabled="idx === visibleOrder.length - 1" :title="$t('settings.homepage_move_down')" @click="moveSection(section, 1)">
+            <v-icon size="small">mdi-chevron-down</v-icon>
           </v-btn>
         </div>
       </v-list-item>
@@ -65,14 +63,14 @@
       {{ $t("settings.homepage_order_hint") }}
     </p>
 
-    <v-card outlined class="homepage-custom-add mt-6">
+    <v-card variant="outlined" class="homepage-custom-add mt-6">
       <v-card-text class="pb-3">
         <div class="d-flex align-center mb-3">
-          <v-icon small class="mr-2">mdi-plus-circle-outline</v-icon>
+          <v-icon size="small" class="mr-2">mdi-plus-circle-outline</v-icon>
           <span class="text-body-2">{{ $t("settings.homepage_add_card") }}</span>
           <v-spacer></v-spacer>
-          <v-btn small color="primary" :disabled="!canAdd" @click="addCard">
-            <v-icon left small>mdi-plus</v-icon>{{ $t("settings.homepage_add_confirm") }}
+          <v-btn size="small" color="primary" :disabled="!canAdd" @click="addCard">
+            <v-icon start size="small">mdi-plus</v-icon>{{ $t("settings.homepage_add_confirm") }}
           </v-btn>
         </div>
         <v-row dense>
@@ -81,10 +79,10 @@
               v-model="draft.type"
               :items="typeOptions"
               :label="$t('settings.homepage_card_type')"
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
               hide-details
-              @change="onTypeChange"
+              @update:model-value="onTypeChange"
             ></v-select>
           </v-col>
           <v-col cols="12" :sm="draft.type === 'keyword' ? 4 : 6">
@@ -93,20 +91,20 @@
               v-model="draft.value"
               :items="valueItems"
               :label="$t('settings.homepage_card_value')"
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
               hide-details
               clearable
               @focus="onValueFocus"
-              @update:search-input="onDraftSearch"
+              @update:search="onDraftSearch"
             ></v-combobox>
             <v-text-field
               v-else-if="draft.type === 'keyword'"
               v-model="draft.value"
               :label="$t('settings.homepage_card_value')"
               :placeholder="$t('settings.homepage_card_keyword_placeholder')"
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
               hide-details
               clearable
             ></v-text-field>
@@ -115,8 +113,8 @@
               v-model="draft.value"
               :items="languageItems"
               :label="$t('settings.homepage_card_value')"
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
               hide-details
             ></v-select>
             <v-select
@@ -124,8 +122,8 @@
               v-model="draft.value"
               :items="ratingItems"
               :label="$t('settings.homepage_card_value')"
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
               hide-details
             ></v-select>
           </v-col>
@@ -134,8 +132,8 @@
               v-model="draft.match"
               :items="matchOptions"
               :label="$t('settings.homepage_card_match')"
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
               hide-details
             ></v-select>
           </v-col>
@@ -144,8 +142,8 @@
               v-model="draft.sort"
               :items="sortOptions"
               :label="$t('settings.homepage_card_sort')"
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
               hide-details
             ></v-select>
           </v-col>
@@ -154,8 +152,8 @@
               v-model="draft.limit"
               :items="limitOptions"
               :label="$t('settings.homepage_card_limit')"
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
               hide-details
             ></v-select>
           </v-col>

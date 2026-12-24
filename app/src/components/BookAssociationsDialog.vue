@@ -27,8 +27,8 @@
                         v-model="row.category"
                         :items="categoryItems"
                         class="assoc-category"
-                        dense
-                        outlined
+                        density="compact"
+                        variant="outlined"
                         hide-details
                         :disabled="!canEdit || row.removed"
                     ></v-select>
@@ -43,7 +43,7 @@
                     <v-btn
                         v-if="canEdit"
                         icon
-                        small
+                        size="small"
                         :title="row.removed ? $t('book.association.undo') : $t('book.association.remove')"
                         @click="row.removed = !row.removed"
                     >
@@ -60,43 +60,43 @@
                         v-model="row.category"
                         :items="categoryItems"
                         class="assoc-category"
-                        dense
-                        outlined
+                        density="compact"
+                        variant="outlined"
                         hide-details
                     ></v-select>
                     <v-autocomplete
                         v-model="row.book_id"
                         :items="row.options"
                         :loading="row.searching"
-                        item-text="title"
+                        item-title="title"
                         item-value="id"
                         :label="$t('book.association.searchPlaceholder')"
                         :no-data-text="$t('book.association.searchHint')"
                         class="assoc-search"
-                        dense
-                        outlined
+                        density="compact"
+                        variant="outlined"
                         hide-details
                         no-filter
-                        @update:search-input="onQuery(row, $event)"
-                        @change="onPick(row)"
+                        @update:search="onQuery(row, $event)"
+                        @update:model-value="onPick(row)"
                     >
-                        <template v-slot:item="{ item }">
-                            <v-list-item-content>
-                                <v-list-item-title>{{ item.title }}</v-list-item-title>
+                        <template #item="{ props, item }">
+                            <v-list-item v-bind="props">
+                                <v-list-item-title>{{ item.raw.title }}</v-list-item-title>
                                 <v-list-item-subtitle>
-                                    {{ [item.author, item.publisher, item.pubdate].filter(Boolean).join(' · ') }}
+                                    {{ [item.raw.author, item.raw.publisher, item.raw.pubdate].filter(Boolean).join(' · ') }}
                                 </v-list-item-subtitle>
-                            </v-list-item-content>
+                            </v-list-item>
                         </template>
                     </v-autocomplete>
-                    <v-btn icon small @click="removePending(idx)">
+                    <v-btn icon size="small" @click="removePending(idx)">
                         <v-icon>mdi-close</v-icon>
                     </v-btn>
                 </div>
 
                 <div v-if="canEdit" class="mt-2">
-                    <v-btn text color="primary" small @click="addPending">
-                        <v-icon left small>mdi-plus</v-icon>{{ $t('book.association.addRow') }}
+                    <v-btn variant="text" color="primary" size="small" @click="addPending">
+                        <v-icon start size="small">mdi-plus</v-icon>{{ $t('book.association.addRow') }}
                     </v-btn>
                 </div>
             </template>

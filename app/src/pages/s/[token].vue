@@ -37,6 +37,7 @@
                             <v-text-field
                                 v-model="password"
                                 :label="$t('share.passwordLabel')"
+                                type="password"
                                 prepend-icon="mdi-lock"
                                 :error-messages="msg"
                                 :loading="verifying"
@@ -68,7 +69,18 @@
 </template>
 
 <script>
+import { useNuxtApp, useRoute } from "#app";
+import usePageAsyncData from "~/composables/usePageAsyncData";
+
 export default {
+    async setup() {
+        const route = useRoute();
+        const nuxtApp = useNuxtApp();
+        return usePageAsyncData(
+            `share:${route.params.token}`,
+            () => nuxtApp.$backend(`/share/${route.params.token}`)
+        );
+    },
     data: () => ({
         err: 'ok',
         site_title: '',
@@ -88,13 +100,6 @@ export default {
         verifying: false,
         msg: '',
     }),
-    async asyncData({ params, app, res }) {
-        app.store.commit('navbar', false);
-        if (res !== undefined) {
-            res.setHeader('Cache-Control', 'no-cache');
-        }
-        return app.$backend(`/share/${params.token}`);
-    },
     head() {
         return { title: this.toolbarTitle };
     },

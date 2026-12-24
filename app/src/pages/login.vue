@@ -27,8 +27,8 @@
                         <br />
                         <small>{{ $t('login.social_login') }}</small>
                         <br />
-                        <template v-for="s in socials">
-                            <v-btn small outlined :key="s.text" :href="'/auth/login/' + s.value">{{ s.text }}</v-btn>
+                        <template v-for="s in socials" :key="s.text">
+                            <v-btn small outlined :href="'/auth/login/' + s.value">{{ s.text }}</v-btn>
                             &nbsp;
                         </template>
                     </div>
@@ -83,9 +83,6 @@ export default {
             msg: "",
         },
     }),
-    asyncData({ store }) {
-        store.commit("navbar", false);
-    },
     head() {
         return { title: this.$t('login.login') };
     },
@@ -142,7 +139,7 @@ export default {
             }
             // 更新页面标题模板
             if (rsp.sys && rsp.sys.title) {
-                this.$store.state.site_title_template = "%s | " + rsp.sys.title;
+                this.$store.commit("sync_sys", rsp.sys);
             }
         });
     },

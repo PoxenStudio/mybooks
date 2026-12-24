@@ -40,12 +40,6 @@ export default {
         show_all: false,
         page_size: 20,
     }),
-    async asyncData({ app, route, res }) {
-        if (res !== undefined) {
-            res.setHeader('Cache-Control', 'no-cache');
-        }
-        return app.$backend(route.fullPath);
-    },
     head() {
         var path = this.$route.path;
         var titles = {
@@ -66,7 +60,7 @@ export default {
         return {};
     },
     created() {
-        //this.init(this.$route);
+        this.init(this.$route);
     },
     beforeRouteEnter(to, from, next) {
         next();

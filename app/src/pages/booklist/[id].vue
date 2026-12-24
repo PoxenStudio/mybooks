@@ -140,7 +140,8 @@
 
             <BookListSendEmailDialog
                 ref="booklistEmailDialog"
-                :open.sync="dialog_send_email"
+                :open="dialog_send_email"
+                @update:open="dialog_send_email = $event"
                 :sending="sending_email"
                 @confirm="sendBooklistToEmail"
             />

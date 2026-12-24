@@ -267,15 +267,22 @@ export function applyAppearance(settings, vuetify) {
     root.style.backgroundColor = dark ? '#191919' : '';
 
     if (vuetify && vuetify.theme && vuetify.theme.themes) {
-        vuetify.theme.dark = dark;
-        if (vuetify.theme.themes.light) {
-            vuetify.theme.themes.light.primary = s.accent;
-            vuetify.theme.themes.light.anchor = s.accent;
+        const theme = vuetify.theme;
+        if (theme.name && typeof theme.name === 'object' && 'value' in theme.name) {
+            theme.name.value = dark ? 'dark' : 'light';
+        } else {
+            theme.dark = dark;
         }
-        if (vuetify.theme.themes.dark) {
-            vuetify.theme.themes.dark.primary = s.accent;
+
+        const themes = theme.themes.value || theme.themes;
+        if (themes.light && themes.light.colors) {
+            themes.light.colors.primary = s.accent;
+            themes.light.colors.anchor = s.accent;
+        }
+        if (themes.dark && themes.dark.colors) {
+            themes.dark.colors.primary = s.accent;
             // Vuetify 用 anchor 生成 `.v-application a` 的默认链接色
-            vuetify.theme.themes.dark.anchor = primaryTextColor(s.accent);
+            themes.dark.colors.anchor = primaryTextColor(s.accent);
         }
     }
 }

@@ -1,9 +1,9 @@
 <template>
     <div class="d-inline-block">
-        <v-menu v-model="menu" :close-on-content-click="false" offset-y @input="onMenuToggle">
-            <template v-slot:activator="{ on, attrs }">
-                <slot name="activator" :on="on" :attrs="attrs">
-                    <v-btn icon v-bind="attrs" v-on="on" :aria-label="$t('booklist.addToBooklist')">
+        <v-menu v-model="menu" :close-on-content-click="false" location="bottom" @update:model-value="onMenuToggle">
+            <template #activator="{ props }">
+                <slot name="activator" :props="props">
+                    <v-btn icon v-bind="props" :aria-label="$t('booklist.addToBooklist')">
                         <v-icon>mdi-playlist-plus</v-icon>
                     </v-btn>
                 </slot>
@@ -15,29 +15,31 @@
                         v-model="filter"
                         :placeholder="$t('booklist.filterMyBooklists')"
                         hide-details
-                        dense
+                        density="compact"
                         clearable
                     ></v-text-field>
                 </v-card-text>
                 <v-progress-circular v-if="loading" indeterminate color="primary" size="24" class="d-block mx-auto my-4"></v-progress-circular>
-                <v-list v-else dense max-height="260" style="overflow-y: auto">
+                <v-list v-else density="compact" max-height="260" style="overflow-y: auto">
                     <v-list-item v-if="filteredBooklists.length === 0">
                         <v-list-item-title class="grey--text">{{ $t('booklist.noMatchingBooklists') }}</v-list-item-title>
                     </v-list-item>
                     <v-list-item v-for="b in filteredBooklists" :key="b.id" @click="toggle(b)">
-                        <v-list-item-icon>
-                            <v-icon small :color="b.contains_book ? 'primary' : undefined">
+                        <template #prepend>
+                            <v-icon size="small" :color="b.contains_book ? 'primary' : undefined">
                                 {{ b.contains_book ? 'mdi-checkbox-marked' : 'mdi-checkbox-blank-outline' }}
                             </v-icon>
-                        </v-list-item-icon>
+                        </template>
                         <v-list-item-title class="text-truncate">{{ b.name }}</v-list-item-title>
-                        <v-icon v-if="!b.is_public" x-small color="grey">mdi-lock-outline</v-icon>
+                        <template #append>
+                            <v-icon v-if="!b.is_public" size="x-small" color="grey">mdi-lock-outline</v-icon>
+                        </template>
                     </v-list-item>
                 </v-list>
                 <v-divider></v-divider>
-                <v-list dense>
+                <v-list density="compact">
                     <v-list-item @click="createDialog = true">
-                        <v-list-item-icon><v-icon small color="primary">mdi-plus</v-icon></v-list-item-icon>
+                        <template #prepend><v-icon size="small" color="primary">mdi-plus</v-icon></template>
                         <v-list-item-title class="primary--text">{{ $t('booklist.createAndAdd') }}</v-list-item-title>
                     </v-list-item>
                 </v-list>

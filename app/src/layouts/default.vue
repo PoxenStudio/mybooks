@@ -7,7 +7,7 @@
         <v-main>
             <v-container fluid>
                 <app-press v-if="$store.state.nav"></app-press>
-                <Nuxt/>
+                <slot />
                 <app-footer v-if="$store.state.nav"></app-footer>
             </v-container>
 
@@ -33,14 +33,14 @@
             <!-- 桌面壳注入脚本通过 window 事件请求确认框；AppDialog 由 Vue 应用
                  自己渲染，主题/i18n/overlay 生命周期都走正常组件树。 -->
             <AppDialog
-                :value="desktopDialog.open"
+                :model-value="desktopDialog.open"
                 type="confirm"
                 :title="desktopDialog.title"
                 :confirm-text="desktopDialog.confirmText || $t('common.ok')"
                 :dismiss-label="desktopDialog.cancelText || $t('common.cancel')"
                 :persistent="true"
                 :max-width="480"
-                @input="onDesktopDialogInput"
+                @update:model-value="onDesktopDialogInput"
                 @confirm="onDesktopDialogConfirm"
                 @dismiss="onDesktopDialogDismiss"
             >

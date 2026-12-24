@@ -1,5 +1,5 @@
 <template>
-    <v-dialog :value="open" @input="$emit('update:open', $event)" persistent width="480">
+    <v-dialog :model-value="open" @update:model-value="$emit('update:open', $event)" persistent width="480">
         <v-card class="dialog-border">
             <v-toolbar flat dense height="42" dark color="#003153" class="dialog-toolbar">
                 {{ $t('book.audioList') }}
@@ -15,7 +15,7 @@
                 <p style="color: orange darken-4; font-weight: bold;">{{ $t('book.conversionInProgress') }}</p>
                 <v-progress-linear
                     v-if="audios.progress && audios.progress.total_chapters > 0"
-                    :value="(audios.progress.converted_chapters / audios.progress.total_chapters) * 100"
+                    :model-value="(audios.progress.converted_chapters / audios.progress.total_chapters) * 100"
                     color="primary"
                     height="6"
                 ></v-progress-linear>

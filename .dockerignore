@@ -2,6 +2,7 @@
 app/.env
 app/dist
 app/.nuxt
+app/.output
 app/node_modules
 **/__pycache__
 **/*.pyc

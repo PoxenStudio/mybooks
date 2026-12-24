@@ -1,4 +1,7 @@
-import Vue from 'vue'
+import { defineNuxtPlugin } from "#app";
+import VueCookies from "vue-cookies";
 
-import VueCookies from 'vue-cookies'
-Vue.use(VueCookies)
+export default defineNuxtPlugin((nuxtApp) => {
+    nuxtApp.vueApp.use(VueCookies);
+    nuxtApp.provide("cookies", VueCookies);
+});

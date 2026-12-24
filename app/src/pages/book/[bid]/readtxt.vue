@@ -3,19 +3,17 @@
     <v-navigation-drawer v-model="sidebar" app fixed width="240"
                          class="d-flex flex-column" style="height: 100%"
                          :clipped="$vuetify.breakpoint.lgAndUp">
-      <v-subheader style="height: 48px">{{ name }}</v-subheader>
+      <v-list-subheader style="height: 48px">{{ name }}</v-list-subheader>
       <v-virtual-scroll
         style="height: calc(100% - 48px)"
         :items="content" bench="20"
         item-height="40">
         <template v-slot:default="{item,index}">
-          <v-list-item dense :key="item.title" @click="getNovelContent(index)"
+          <v-list-item density="compact" :key="item.title" @click="getNovelContent(index)"
                        :color="selected===index?'primary':''">
-            <v-list-item-content>
-              <v-list-item-title>
-                {{ item.title }}
-              </v-list-item-title>
-            </v-list-item-content>
+            <v-list-item-title>
+              {{ item.title }}
+            </v-list-item-title>
           </v-list-item>
         </template>
       </v-virtual-scroll>

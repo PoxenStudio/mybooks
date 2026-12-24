@@ -32,7 +32,7 @@
                     {{ cancelled ? $t('upload.batchCancelled') : $t('upload.batchCompleted') }}
                 </div>
 
-                <v-simple-table dense fixed-header height="320px">
+                <v-table density="compact" fixed-header height="320px">
                     <template v-slot:default>
                         <thead>
                             <tr>
@@ -59,7 +59,7 @@
                             </tr>
                         </tbody>
                     </template>
-                </v-simple-table>
+                </v-table>
     </AppDialog>
 </template>
 

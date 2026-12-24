@@ -1,7 +1,7 @@
 <template>
     <AppDialog
-        :value="value"
-        @input="$emit('input', $event)"
+        :model-value="modelValue"
+        @update:model-value="$emit('update:modelValue', $event)"
         type="action"
         :title="$t('appHeader.aiAssistant')"
         icon="mdi-robot"
@@ -27,9 +27,8 @@
                 <p class="mt-4 mb-0">{{ $t('appHeader.aiChatWelcome') }}</p>
             </div>
 
-            <template v-for="(message, index) in messages">
+            <template v-for="(message, index) in messages" :key="index">
                 <div
-                    :key="index"
                     class="ai-chat-message"
                     :class="message.role === 'user' ? 'is-user' : 'is-assistant'"
                 >
@@ -112,7 +111,7 @@ export default {
     components: { MyNexusMarkdown },
     props: {
         /** 对话框是否打开（v-model） */
-        value: { type: Boolean, default: false },
+        modelValue: { type: Boolean, default: false },
         /** 标题栏是否按深色底渲染，用于决定关闭按钮图标颜色 */
         titleDark: { type: Boolean, default: true },
     },

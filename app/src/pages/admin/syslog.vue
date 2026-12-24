@@ -65,19 +65,9 @@ export default {
   head() {
     return { title: this.$t('syslog.pageTitle') };
   },
-  async asyncData({ app, res }) {
-    if (res !== undefined) {
-      res.setHeader("Cache-Control", "no-cache");
-    }
-    try {
-      const data = await app.$backend("/admin/syslog");
-      return { lines: data.lines || [], error: data.err !== "ok" ? data.msg : null, logLink: data.href || null };
-    } catch (e) {
-      return { lines: [], error: String(e) };
-    }
-  },
   created() {
     this.$store.commit("navbar", true);
+    this.fetchLog();
   },
   methods: {
     async fetchLog() {

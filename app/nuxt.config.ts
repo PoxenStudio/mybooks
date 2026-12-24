@@ -1,0 +1,112 @@
+import buildMdiSubset from "./scripts/build-mdi-subset.js";
+
+const googleAnalyticsId = process.env.GOOGLE_ANALYTICS_ID || "";
+
+export default defineNuxtConfig({
+    srcDir: "src/",
+    ssr: false,
+    devtools: { enabled: false },
+    app: {
+        head: {
+            title: "PoxenStudio",
+            titleTemplate: "%s | MyBooks",
+            htmlAttrs: { lang: "en" },
+            meta: [
+                { charset: "utf-8" },
+                { name: "format-detection", content: "telephone=no" },
+                { name: "apple-mobile-web-app-capable", content: "yes" },
+                { name: "apple-mobile-web-app-status-bar-style", content: "black" },
+                { name: "viewport", content: "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, minimal-ui" },
+                { name: "keywords", content: "在线阅读 电子书 推送 kindle epub mobi pdf azw3 poxenstudio mybooks talebook ebook" },
+                {
+                    key: "description",
+                    name: "description",
+                    content: "这是一个基于poxenstudio/mybooks搭建的个人电子书库，管理和在线阅读Epub/Mobi/Pdf/Azw3等格式的电子书，也支持下载或推送到阅读设备里。",
+                },
+            ],
+            link: [{ rel: "shortcut icon", type: "image/x-icon", href: "/logo/favicon.ico" }],
+        },
+    },
+    css: [
+        "~/assets/css/mdi-subset.css",
+        "~/assets/css/fonts.css",
+        "~/assets/css/background.css",
+        "~/assets/css/scrollbar.css",
+        "~/assets/css/appearance.css",
+        "~/assets/css/design-system.css",
+    ],
+    hooks: {
+        "build:before": () => buildMdiSubset(),
+    },
+    plugins: [
+        "~/plugins/store.js",
+        "~/plugins/mybooks.js",
+        "~/plugins/session.js",
+        "~/plugins/load-plugins.js",
+        "~/plugins/i18n.js",
+        { src: "~/plugins/appearance.js", mode: "client" },
+    ],
+    modules: [
+        "vuetify-nuxt-module",
+        ...(googleAnalyticsId ? ["@nuxtjs/google-analytics"] : []),
+    ],
+    vuetify: {
+        moduleOptions: {
+            styles: { configFile: "./src/assets/css/vuetify-variables.scss" },
+        },
+        vuetifyOptions: {
+            icons: false,
+            theme: {
+                defaultTheme: "dark",
+                themes: {
+                    light: {
+                        colors: {
+                            primary: "#1976D2",
+                            anchor: "#1976D2",
+                            secondary: "#5d5b54",
+                            accent: "#5645d4",
+                            error: "#e03131",
+                            info: "#0075de",
+                            success: "#1aae39",
+                            warning: "#dd5b00",
+                        },
+                    },
+                    dark: {
+                        dark: true,
+                        colors: {
+                            primary: "#1976D2",
+                            anchor: "#82b4e8",
+                            secondary: "#a4a097",
+                            accent: "#d6b6f6",
+                            error: "#ff6b6b",
+                            info: "#5aa9f0",
+                            success: "#46c25f",
+                            warning: "#e8833a",
+                        },
+                    },
+                },
+            },
+        },
+    },
+    googleAnalytics: {
+        id: googleAnalyticsId || "G-NONE",
+        disabled: !googleAnalyticsId,
+    },
+    runtimeConfig: {
+        public: {
+            head: {
+                title: process.env.TITLE || "MyBooks",
+                titleTemplate: process.env.TITLE_TEMPLATE || " %s | PoxenStudio/MyBooks",
+            },
+            api_url: process.env.API_URL || "http://127.0.0.1:8000",
+            googleAnalytics: {
+                id: googleAnalyticsId || "G-NONE",
+                disabled: !googleAnalyticsId,
+            },
+        },
+    },
+    devServer: {
+        port: 9000,
+        host: "0.0.0.0",
+    },
+});

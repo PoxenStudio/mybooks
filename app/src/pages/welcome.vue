@@ -25,9 +25,15 @@
 </template>
 
 <script>
+import { useNuxtApp } from "#app";
+import usePageAsyncData from "~/composables/usePageAsyncData";
 import safeNext from "~/utils/safeNext";
 
 export default {
+    async setup() {
+        const nuxtApp = useNuxtApp();
+        return usePageAsyncData("welcome-access", () => nuxtApp.$backend("/access"));
+    },
     data: () => ({
         valid: true,
         form: null,
@@ -37,13 +43,6 @@ export default {
         loading: false,
         invite_code: "",
     }),
-    async asyncData({ app, res }) {
-        app.store.commit('navbar', false);
-        if ( res !== undefined ) {
-            res.setHeader('Cache-Control', 'no-cache');
-        }
-        return app.$backend("/access");
-    },
     head() {
         return {
             title: this.$t('welcome.pageTitle')

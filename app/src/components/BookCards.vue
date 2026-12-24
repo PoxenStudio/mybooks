@@ -37,9 +37,8 @@
                                 <span v-if="book.ai_enabled" class="ai-available-badge" :title="$t('bookCards.aiAvailable')">
                                     <v-icon small>mdi-hexagram</v-icon>
                                 </span>
-                                <template v-for="(file, index) in book.files?.slice(0, 3)">
+                                <template v-for="(file, index) in book.files?.slice(0, 3)" :key="'format-' + index">
                                     <v-chip rounded x-small class="ma-1"
-                                        :key="'format-' + index"
                                         color="cyan"
                                         text-color="white"
                                         style="padding: 0px 2px; font-weight: bold; margin: 1px !important;"

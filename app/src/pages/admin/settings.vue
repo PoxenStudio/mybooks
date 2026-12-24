@@ -186,8 +186,8 @@
             </template>
 
             <div class="pl-6" v-if="s.fields && s.fields.length" :class="{ 'settings-fields-2col': s.fields.some((x) => x.half), 'settings-fields-3col': s.threeCol }">
-            <template v-for="f in s.fields">
-              <div :key="'w-' + f.key" :id="'f-' + f.key" v-if="fieldVisible(f)" :class="f.half ? 'settings-field-half' : 'settings-field-full'">
+            <template v-for="f in s.fields" :key="'w-' + f.key">
+              <div :id="'f-' + f.key" v-if="fieldVisible(f)" :class="f.half ? 'settings-field-half' : 'settings-field-full'">
               <template v-if="f.type === 'checkbox'">
                 <v-checkbox
                   small
@@ -452,9 +452,8 @@
             </template>
             </div>
 
-            <template v-for="b in (s.actions || [])">
+            <template v-for="b in (s.actions || [])" :key="b.label">
               <v-btn
-                :key="b.label"
                 color="primary"
                 rounded
                 :loading="b.action === 'testMailService' && mailTestLoading"
@@ -466,9 +465,9 @@
             </template>
 
             <div class="pl-6" v-if="s.groups && s.groups.length">
-            <template v-for="grp in s.groups">
+            <template v-for="grp in s.groups" :key="grp.key">
               <!-- 父开关本身也能改脏，必须给出 f-<key> 锚点，否则逐项跳转会退回整张卡片 -->
-              <div :key="'w-' + grp.key" :id="'f-' + grp.key">
+              <div :id="'f-' + grp.key">
               <v-checkbox
                 small
                 hide-details
@@ -482,8 +481,8 @@
               </div>
               <template v-if="(isCheckboxInputValue(grp) || forceOpen[grp.key]) && !isFieldLockedBy(grp)">
                 <div class="pl-6" :key="grp.key + '-fields'">
-                <template v-for="f in grp.fields">
-                  <div :key="'w-' + f.key" :id="'f-' + f.key" v-if="fieldVisible(f)">
+                <template v-for="f in grp.fields" :key="'w-' + f.key">
+                  <div :id="'f-' + f.key" v-if="fieldVisible(f)">
                   <baidu-pan-auth v-if="f.type === 'baidu_auth'" :key="f.key + '-auth'" :settings="settings"></baidu-pan-auth>
                   <v-checkbox
                     small
@@ -634,8 +633,8 @@
 
             <template v-if="s.special === 'devices'">
               <div id="f-DEVICES" class="pl-6">
-              <template v-for="(device, idx) in settings.DEVICES">
-                <div :key="'device-' + idx" class="device-item mb-3">
+              <template v-for="(device, idx) in settings.DEVICES" :key="'device-' + idx">
+                <div class="device-item mb-3">
                   <v-row>
                     <v-col class="py-1" cols="3">
                       <v-text-field

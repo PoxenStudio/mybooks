@@ -262,6 +262,7 @@ export default {
     },
     async mounted() {
         this.cameFromBookDetail = sessionStorage.getItem('edit_cameFromDetail') === '1';
+        this.init();
         this.publishers_loading = true;
         this.series_loading = true;
         this.tags_loading = true;
@@ -288,12 +289,6 @@ export default {
             this.series_loading = false;
             this.tags_loading = false;
         }
-    },
-    async asyncData({params, app, res}) {
-        if (res !== undefined) {
-            res.setHeader('Cache-Control', 'no-cache');
-        }
-        return app.$backend("/book/" + params.bid);
     },
     head() {
         return {
