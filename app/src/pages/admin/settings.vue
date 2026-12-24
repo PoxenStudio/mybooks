@@ -304,16 +304,18 @@
                 :items="f.items"
                 :key="f.key + '-select_image'"
                 :label="$t(f.label)"
-              item-title="text" >
+              item-title="image_file" >
                 <template v-if="f.icon" v-slot:prepend>
                   <v-icon :color="f.color">{{ f.icon }}</v-icon>
                 </template>
-                <template #item="{ item }">
-                  <v-img
-                    :src="siteIconSrc(item)"
-                    max-width="32"
-                    max-height="32"
-                   cover/>
+                <template #item="{ item, props }">
+                  <v-list-item v-bind="props" :title="null" class="px-2">
+                    <v-img
+                      :src="siteIconSrc(item)"
+                      max-width="32"
+                      max-height="32"
+                     cover/>
+                  </v-list-item>
                 </template>
                 <template #selection="{ item }">
                   <v-img
@@ -326,7 +328,7 @@
               <template v-else-if="f.type === 'meta_sources'">
                 <v-select
                   :key="f.key + '-meta_sources'" density="compact"
-                  ref="metaSourceSelect"
+                  v-model:menu="metaSourceMenuOpen"
                   v-model="settings['META_SELECTED_SOURCES']"
                   :items="metaSourceItems"
                   item-title="text"
@@ -335,16 +337,12 @@
                   chips
                  
                 >
-                  <template v-slot:selection="{ item }">
-                    <v-chip size="small"
-                      @click.stop="
-                        $refs.metaSourceSelect[0]
-                          ? $refs.metaSourceSelect[0].activateMenu()
-                          : $refs.metaSourceSelect.activateMenu()
-                      "
-                    >
-                      {{ item.text }}
-                    </v-chip>
+                  <template #chip="{ item }">
+                    <span @click.stop="metaSourceMenuOpen = true">
+                      <v-chip size="small">
+                        {{ item.text }}
+                      </v-chip>
+                    </span>
                   </template>
                   <template v-slot:item="{ item, props }">
                     <v-list-item v-bind="props">
@@ -3205,6 +3203,7 @@ export default {
   },
   data: () => ({
     combo_input: "",
+    metaSourceMenuOpen: false,
     sns: {},
     sns_items: [],
     settings: {},

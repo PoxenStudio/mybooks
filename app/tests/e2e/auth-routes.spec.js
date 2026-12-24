@@ -6,6 +6,7 @@ function makeSession({
     isAdmin = false,
     requireLogin = true,
     modules = {},
+    language = "en",
 } = {}) {
     return {
         err: "ok",
@@ -19,7 +20,7 @@ function makeSession({
         },
         sys: {
             title: "Test",
-            language: "zh",
+            language,
             allow: { require_login: requireLogin },
             modules,
             friends: [],
@@ -342,4 +343,183 @@ test("markdown reading guide sanitizes unsafe html and keeps safe formatting", a
     const hrefs = await guide.locator("a").evaluateAll((links) => links.map((a) => a.getAttribute("href") || ""));
     expect(hrefs.some((href) => href.toLowerCase().startsWith("javascript:"))).toBe(false);
     expect(await page.evaluate(() => window.__xss)).toBeUndefined();
+});
+
+test("language switch updates messages and Vuetify locale", async ({ page }) => {
+    await mockApi(page, makeSession({ isLogin: true, isAdmin: true, language: "zh" }), {
+        "/api/admin/import/list": {
+            err: "ok",
+            scan_dir: "/tmp/imports",
+            summary: { done: 0, todo: 1, counts: {} },
+            importing: false,
+            ignored_errors: [],
+            items: [{
+                hash: "hash-1",
+                path: "/tmp/imports/book.epub",
+                title: "Import Book",
+                author: "Author",
+                format: "epub",
+                status: "todo",
+                size: 1024,
+            }],
+            total: 1,
+        },
+        "/api/admin/import/status": { err: "ok", importing: false, summary: { done: 0, todo: 1 } },
+        "/api/admin/settings": { err: "ok", settings: {}, sns: [] },
+        "/api/user/language": { err: "ok" },
+    });
+
+    await page.goto("/admin/imports");
+    const footer = page.locator(".v-data-table-footer").first();
+    await expect(footer).toContainText("每页数目");
+
+    await page.locator(".v-app-bar button:has(.mdi-translate)").click();
+    await page.locator(".language-menu__item:visible").filter({ hasText: "English" }).click();
+    await expect(footer).toContainText("Items per page");
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("ui_language"))).toBe("en");
+    await expect(page.locator(".language-menu__item:visible")).toHaveCount(0);
+
+    await page.locator(".v-app-bar button:has(.mdi-translate)").click();
+    await page.locator(".language-menu__item:visible").filter({ hasText: "繁體中文" }).click();
+    await expect(footer).toContainText("每頁項目");
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("ui_language"))).toBe("zh-TW");
+    await expect(page.locator(".language-menu__item:visible")).toHaveCount(0);
+
+    await page.locator(".v-app-bar button:has(.mdi-translate)").click();
+    await page.locator(".language-menu__item:visible").filter({ hasText: "简体中文" }).click();
+    await expect(footer).toContainText("每页数目");
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("ui_language"))).toBe("zh");
+});
+
+test("empty signup submission is blocked by form validation", async ({ page }) => {
+    const signupRequests = [];
+    page.on("request", (request) => {
+        if (request.method() === "POST" && new URL(request.url()).pathname === "/api/user/sign_up") {
+            signupRequests.push(request.url());
+        }
+    });
+    await mockApi(page, makeSession({ requireLogin: true }), {
+        "/api/access": { err: "ok" },
+        "/api/user/sign_up": { err: "ok" },
+    });
+
+    await page.goto("/signup");
+    await page.getByRole("button", { name: /注册|Register/i }).first().click();
+
+    await expect(page.locator(".v-messages__message").first()).toBeVisible();
+    expect(signupRequests).toHaveLength(0);
+});
+
+test("settings icon selector and metadata source chips remain interactive", async ({ page }) => {
+    const pageErrors = [];
+    page.on("pageerror", (error) => pageErrors.push(error.message));
+    await mockApi(page, makeSession({ isLogin: true, isAdmin: true, language: "zh" }), {
+        "/api/admin/settings": {
+            err: "ok",
+            site_url: "http://127.0.0.1:9000",
+            settings: {
+                site_icon: "favicon_1",
+                site_theme: "dark",
+                META_SELECTED_SOURCES: ["douban"],
+                META_ALL_SOURCES: ["douban", "google", "amazon"],
+            },
+            sns: [],
+            module_switches: { off: {}, on: {} },
+        },
+        "/api/admin/thanks/notes": { err: "ok", content: "" },
+        "/api/categories": { err: "ok", categories: [] },
+    });
+
+    await page.goto("/admin/settings");
+    const iconSelect = page.locator(".v-select").first();
+    await iconSelect.click();
+    const menuItems = page.locator(".v-overlay--active .v-list-item");
+    await expect(menuItems.first()).toBeVisible();
+    await menuItems.nth(2).click();
+    await expect(page.locator(".v-overlay--active")).toHaveCount(0);
+
+    await page.locator('[role="tab"]').filter({ hasText: /刮削与AI/ }).click();
+    const sourceSelect = page.locator(".v-select").first();
+    await sourceSelect.locator(".v-chip").first().click();
+    await expect(sourceSelect).toHaveClass(/v-select--active-menu/);
+    await expect(page.locator(".v-list-item:visible").filter({ hasText: "Google" }).first()).toBeVisible();
+    expect(pageErrors).toEqual([]);
+});
+
+test("book category autocomplete updates category", async ({ page }) => {
+    const categoryPosts = [];
+    page.on("request", (request) => {
+        if (request.method() === "POST" && new URL(request.url()).pathname === "/api/book/12/category") {
+            categoryPosts.push(JSON.parse(request.postData() || "{}"));
+        }
+    });
+    const book = {
+        id: 12,
+        title: "Category Book",
+        authors: ["Test Author"],
+        translators: [],
+        category: "Cat1",
+        tags: [],
+        series: "",
+        languages: "zh",
+        publisher: "",
+        pubdate: "2024-01-01",
+        rating: 0,
+        comments: "",
+        files: [],
+        book_type: 0,
+        cover: "",
+        state: { favorite: 0, wants: 0, read_state: 0 },
+        mynexus_configured: false,
+    };
+    await mockApi(page, makeSession({ isLogin: true }), {
+        "/api/book/12": { err: "ok", book },
+        "/api/categories": { err: "ok", categories: [{ name: "Cat1" }, { name: "Cat2" }] },
+        "/api/book/12/category": { err: "ok" },
+        "/api/admin/settings": { err: "ok", settings: { BOOK_NAV: "", STAMP_POSITION: "bottom-right", DEVICES: [] }, sns: [] },
+        "/api/user/devices": { err: "ok", devices: [] },
+    });
+
+    await page.goto("/book/12");
+    await page.locator(".v-chip").filter({ hasText: /类别|Category/ }).first().click();
+    const input = page.locator(".v-autocomplete input").first();
+    await input.click();
+    await page.locator(".v-list-item:visible").filter({ hasText: "Cat2" }).first().click();
+
+    await expect.poll(() => categoryPosts).toEqual([{ category: "Cat2" }]);
+});
+
+test("homepage library charts render canvases when expanded", async ({ page }) => {
+    await mockApi(page, makeSession({ isLogin: true }), {
+        "/api/index": { err: "ok", homepage: null },
+        "/api/library/stats": { err: "ok", stats: { total_books: 20, ebook_count: 18, physical_count: 2, month_new: 5 } },
+        "/api/library/stats/size": { err: "ok", data: 123456789 },
+        "/api/library/stats/monthly": {
+            err: "ok",
+            data: [
+                { month: "2024-01", ebook: 10, physical: 2 },
+                { month: "2024-02", ebook: 15, physical: 3 },
+            ],
+        },
+        "/api/library/stats/tags": { err: "ok", data: [{ name: "TagA", count: 5 }] },
+        "/api/library/stats/categories": {
+            err: "ok",
+            data: { items: [{ name: "Cat1", count: 10 }], uncategorized: 1 },
+        },
+    });
+
+    await page.goto("/");
+    await page.locator(".stats-toggle").click();
+
+    await expect(page.locator(".lib-overview")).toBeVisible();
+    await expect(page.locator(".lib-overview canvas")).toHaveCount(3);
+});
+
+test("homepage title keeps the site title template", async ({ page }) => {
+    await mockApi(page, makeSession({ isLogin: true, language: "zh" }), {
+        "/api/index": { err: "ok", homepage: null },
+    });
+
+    await page.goto("/");
+    await expect(page).toHaveTitle(/首页 \| Test/);
 });

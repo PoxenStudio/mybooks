@@ -65,6 +65,59 @@ jobs:
         working-directory: app
         run: npm run build-spa
 
+  docker-build:
+    needs: frontend
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out MyBooks
+        uses: actions/checkout@v4
+
+      - name: Check out Docker build submodules
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          auth_header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git -c "http.https://github.com/.extraheader=$auth_header" \
+            submodule update --init --depth 1 \
+            third-party/edge-tts third-party/foliate-js webserver/epub_to_audio
+
+      - name: Prepare MyReader placeholder for image validation
+        run: |
+          mkdir -p myreader-dist
+          printf '<!doctype html><title>myreader</title>\n' > myreader-dist/index.html
+
+      - name: Set up QEMU
+        run: docker run --privileged --rm tonistiigi/binfmt:latest --install arm64
+
+      - name: Set up Docker Buildx
+        run: |
+          docker buildx create --name mybooks-validate --driver docker-container --use
+          docker buildx inspect --bootstrap
+
+      - name: Log in to GitHub Container Registry
+        shell: bash
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$TOKEN" | docker login "$REGISTRY" --username "$GITHUB_ACTOR" --password-stdin
+
+      - name: Build production image for amd64 and arm64
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker_registry="${DOCKER_REGISTRY:-docker.io}"
+          docker buildx build \
+            --file Dockerfile \
+            --target production \
+            --platform linux/amd64,linux/arm64 \
+            --output type=oci,dest=/tmp/mybooks-production.tar \
+            --build-arg "DOCKER_REGISTRY=$docker_registry" \
+            --build-arg BASE_IMAGE=ghcr.io/poxenstudio/mybooks_base:latest \
+            --build-arg BUILD_COUNTRY=CN \
+            --build-arg "GIT_VERSION=$GITHUB_REF_NAME" \
+            .
+
   build:
     needs: frontend
     if: github.event_name == 'workflow_dispatch'

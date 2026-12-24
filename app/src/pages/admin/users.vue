@@ -579,9 +579,12 @@ export default {
                 if (form) form.resetValidation();
             });
         },
-        saveDownloadQuota(item) {
+        async saveDownloadQuota(item) {
             const form = this.$refs['downloadQuotaForm-' + item.id];
-            if (form && !form.validate()) return;
+            if (form) {
+                const { valid } = await form.validate();
+                if (!valid) return;
+            }
             this.savingDownloadQuota = true;
             this.$backend("/admin/users", {
                 body: JSON.stringify({ id: item.id, download_daily_quota: item._quotaEditValue }),
@@ -623,8 +626,9 @@ export default {
             if (v.length < 6) return '最少6个字符';
             return v === this.changePassword.password || this.$t('admin.users.password_mismatch');
         },
-        submitChangePassword() {
-            if (!this.$refs.changePasswordForm.validate()) return;
+        async submitChangePassword() {
+            const { valid } = await this.$refs.changePasswordForm.validate();
+            if (!valid) return;
             this.changingPassword = true;
             this.changePasswordError = "";
             this.$backend("/admin/users", {
@@ -655,8 +659,9 @@ export default {
                 this.$refs.addUserForm.resetValidation();
             }
         },
-        addUser() {
-            if (!this.$refs.addUserForm.validate()) {
+        async addUser() {
+            const { valid } = await this.$refs.addUserForm.validate();
+            if (!valid) {
                 return false;
             }
 

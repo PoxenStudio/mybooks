@@ -655,8 +655,10 @@
                                             style="min-width: 220px;font-size: 14px;"
                                             @update:model-value="onCategorySelected"
                                          variant="filled" item-title="text" >
-                                            <template v-slot:item="{ item }">
-                                                <v-list-item-title :class="item === $t('book.clearCategory') ? 'text-red' : ''">{{ item }}</v-list-item-title>
+                                            <template v-slot:item="{ item, props }">
+                                                <v-list-item v-bind="props" :title="null">
+                                                    <v-list-item-title :class="item === $t('book.clearCategory') ? 'text-red' : ''">{{ item }}</v-list-item-title>
+                                                </v-list-item>
                                             </template>
                                         </v-autocomplete>
                                     </v-card>

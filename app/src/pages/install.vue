@@ -151,8 +151,9 @@ export default {
 
             });
         },
-        do_install: function () {
-            if (!this.$refs.form.validate()) {
+        do_install: async function () {
+            const { valid } = await this.$refs.form.validate();
+            if (!valid) {
                 return false;
             }
             // 设置按钮为禁用状态

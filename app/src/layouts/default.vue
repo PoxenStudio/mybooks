@@ -52,6 +52,7 @@
 </template>
 
 <script>
+import { defineAsyncComponent } from "vue";
 import { useHead } from '#app';
 import AppDialog from "~/components/AppDialog.vue"
 import AppHeader from "~/components/AppHeader.vue"
@@ -64,9 +65,9 @@ export default {
         AppHeader,
         Loading,
         // 首屏不需要，按需加载，避免上传/公告逻辑进入初始 chunk
-        AppFooter: () => import("~/components/AppFooter.vue"),
-        AppPress: () => import("~/components/AppPress.vue"),
-        Upload: () => import("~/components/Upload.vue"),
+        AppFooter: defineAsyncComponent(() => import("~/components/AppFooter.vue")),
+        AppPress: defineAsyncComponent(() => import("~/components/AppPress.vue")),
+        Upload: defineAsyncComponent(() => import("~/components/Upload.vue")),
     },
     data: () => ({
         desktopDialog: {

@@ -63,6 +63,8 @@
 </template>
 
 <script>
+import { defineAsyncComponent } from "vue";
+
 const PALETTE = [
     '#1976D2', '#42A5F5', '#26C6DA', '#26A69A', '#66BB6A', '#FFB74D',
     '#FF8A65', '#F06292', '#BA68C8', '#7986CB', '#A1887F', '#90A4AE',
@@ -72,9 +74,9 @@ const UNCATEGORIZED_COLOR = '#BDBDBD';
 export default {
     name: 'LibraryOverview',
     components: {
-        BarChart: () => import('~/components/charts/BarChart.vue'),
-        LineChart: () => import('~/components/charts/LineChart.vue'),
-        PieChart: () => import('~/components/charts/PieChart.vue'),
+        BarChart: defineAsyncComponent(() => import('~/components/charts/BarChart.vue')),
+        LineChart: defineAsyncComponent(() => import('~/components/charts/LineChart.vue')),
+        PieChart: defineAsyncComponent(() => import('~/components/charts/PieChart.vue')),
     },
     props: {
         allowPhysicalBooks: { type: Boolean, default: false },

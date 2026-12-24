@@ -4,8 +4,8 @@
  * 为什么单独做一个插件而不是写在组件里：外观是全局的，登录页 / 错误页 / 欢迎页
  * 并没有挂载 AppHeader 与外观面板，但仍然需要正确的品牌色与深浅色。
  *
- * 首帧不闪烁由 app/src/app.html 的同步内联脚本负责（读 localStorage 缓存，
- * 在 CSSOM 构建前就把 CSS 变量与 data-* 属性落好）；本插件只做补齐与后续变更。
+ * 首帧不闪烁由 app/scripts/first-frame-appearance.js 注入的同步脚本负责；
+ * 本插件只做补齐与后续变更。
  */
 
 import { applyAppearance, writeCache } from '~/utils/appearance';
@@ -98,7 +98,7 @@ export default defineNuxtPlugin((nuxtApp) => {
     store.subscribe((mutation) => {
         const type = mutation.type;
         if (CACHE_MUTATIONS.indexOf(type) >= 0) {
-            // 状态 → localStorage 缓存（app/src/app.html 的首帧脚本下次读它）
+            // 状态 → localStorage 缓存（app/scripts/first-frame-appearance.js 的首帧脚本下次读它）
             writeCache(store.state.appearance);
         }
         if (APPLY_MUTATIONS.indexOf(type) >= 0) {

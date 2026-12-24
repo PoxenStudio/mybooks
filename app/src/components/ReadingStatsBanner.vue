@@ -70,6 +70,7 @@
 </template>
 
 <script>
+import { defineAsyncComponent } from "vue";
 import ReadingHeatmap from '~/components/ReadingHeatmap.vue';
 
 // 图表依赖 chart.js，体积较大且只在有统计数据后才需要。
@@ -77,9 +78,9 @@ import ReadingHeatmap from '~/components/ReadingHeatmap.vue';
 export default {
     name: 'ReadingStatsBanner',
     components: {
-        BarChart: () => import('~/components/charts/BarChart.vue'),
-        LineChart: () => import('~/components/charts/LineChart.vue'),
-        DoughnutChart: () => import('~/components/charts/DoughnutChart.vue'),
+        BarChart: defineAsyncComponent(() => import('~/components/charts/BarChart.vue')),
+        LineChart: defineAsyncComponent(() => import('~/components/charts/LineChart.vue')),
+        DoughnutChart: defineAsyncComponent(() => import('~/components/charts/DoughnutChart.vue')),
         ReadingHeatmap,
     },
     props: {

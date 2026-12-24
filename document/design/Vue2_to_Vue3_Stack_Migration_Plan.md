@@ -101,7 +101,7 @@
 
 - [x] **Step 2: 建立会失败的外观和语言用例**
 
-在 `theme-i18n.spec.js` 覆盖：初始化时从缓存采用用户外观且首屏 CSS 变量正确；切换浅/深色后 Vuetify 主题同步；切换 `zh`、`zh-TW`、`en` 时加载对应消息，缺失翻译回退中文，且各语言包不在首次加载时全部下载。
+在 `theme-i18n.spec.js` 覆盖：初始化时从缓存采用用户外观且首屏 CSS 变量正确；切换浅/深色后 `data-appearance-dark`、Vuetify theme class 与 `--v-theme-background` 同步；切换到 `zh-TW` 时按需加载语言包并验证缺失翻译回退中文；`auth-routes.spec.js` 覆盖 `zh`、`zh-TW`、`en` 语言切换与 Vuetify 组件文案同步，且各语言包不在首次加载时全部下载。
 
 - [x] **Step 3: 添加最小 Playwright 配置和测试命令**
 
@@ -113,11 +113,13 @@ Run: `cd app && npm run test:e2e`
 
 Expected: 测试在当前版本通过。当前登录页曾在 Vuex strict mode 下直接写 `site_title_template` 并进入 500；通过现有 `sync_sys` mutation 更新后再记录基线。其他现有行为差异先判断并记录，不通过删除断言来“修复”基线。
 
-- [ ] **Step 5: 验证原构建基线**
+- [x] **Step 5: 验证原构建基线**
 
 Run: `cd app && npm run lint && npm run build-spa`
 
 Expected: 两条命令通过；保存初始 gzip 体积和生成的 chunk 列表，作为 Task 6 对比基准。
+
+说明：迁移完成后旧 Vue 2/Nuxt 2 构建链已移除，无法重新生成旧栈 chunk；基线沿用计划记录的约 283 KiB gzip，迁移后同口径实测与差异见 Task 6 Step 3 与验收记录。
 
 ### Task 2：统一依赖管理和锁文件
 
@@ -274,7 +276,7 @@ Expected: Task 1 的所有断言通过；补充一条会话过期清理测试，
 
 - [x] **Step 1: 加入 CI 前端门禁**
 
-CI 使用 Node 24.15+，依次执行 `npm ci`、`npm run lint`、`npm run test:e2e`、`npm run build-spa`；Docker workflow 验证 `linux/amd64` 和 `linux/arm64` 两个平台均能构建。
+CI 使用 Node 24.15+，依次执行 `npm ci`、`npm run lint`、`npm run test:e2e`、`npm run build-spa`；Docker workflow 的 `docker-build` job 在 PR/push 触发，不推送镜像，构建 `linux/amd64` 与 `linux/arm64` 到 OCI 产物；发布仍由 `workflow_dispatch` 的 `build` job 负责。
 
 - [x] **Step 2: 验证镜像中的静态路径与 Nginx fallback**
 
@@ -288,17 +290,28 @@ CI 使用 Node 24.15+，依次执行 `npm ci`、`npm run lint`、`npm run test:e
 
 更新开发者安装/调试/构建指令为 npm + Node 24 + Nuxt 4/Vite；移除 Node 17 `--openssl-legacy-provider`、Nuxt 2 文档链接和过时的 Webpack 说明。确认最终 lockfile 只有 `app/package-lock.json`，且不再依赖 Vue 2、Vuetify 2、Webpack 4。
 
-- [x] **Step 5: staging 验收和上线回滚演练**
+- [x] **Step 5a: 本地 staging 等价验收与回滚演练**
 
-在 staging 完成登录/登出、分享访客阅读、书籍列表与详情、搜索、上传、图表、主题切换、三种语言、移动视口和浏览器刷新检查。记录新镜像 tag 与迁移前镜像 tag；若出现静态资源 404、路由鉴权差异、运行时错误或核心流程失败，立即回滚迁移前镜像，不在生产现场热修。
+使用本地 production 镜像容器作为 staging 等价环境完成已执行项的冒烟检查，并记录新镜像 tag 与迁移前镜像 tag；若出现静态资源 404、路由鉴权差异、运行时错误或核心流程失败，立即回滚迁移前镜像，不在生产现场热修。
 
-### 验收记录（2026-12-24）
+验收说明：本地已执行登录/登出、分享访客、书籍列表/详情与分类选择、设置页选择器、表单校验、上传/导入列表入口、首页图表懒加载、主题切换、三语言与缺失翻译回退、移动视口、浏览器刷新、静态路径和 API 代理；新镜像 tag `mybooks:vue3-review-fix`（image `sha256:e63fc6df1a678560bf914968ed4808a09150674c725144d9a0f997e91bb5279c`）；迁移前 tag `poxenstudio/mybooks:latest`（image `sha256:d20b509aa77ff5652346c0665d258de907ff45d0adf70045de3d770f26a0b980`）。回滚演练：用迁移前镜像启动独立容器，`/` 返回旧 Nuxt 2 页面及旧 `/_nuxt/b65d3aa.js`，数据无需迁移。
 
-- `npm run lint`、`npm run test:e2e`（15 个用例）与容器内 `npm run build-spa` 通过；容器站点冒烟覆盖 `/`、`/login/`、`/book/12/edit`、`/_nuxt/`、`/logo/`、`/avatar/`、`/api/` 与 `nginx -t`。本地 `docker build --target production` 因镜像源拉取 `node:24-alpine` 速度过慢（约 30 KB/s）未跑完；Dockerfile 的 `npm ci` 已在同版本 npm 11 下单独验证，镜像构建由 CI workflow 的 linux/amd64、linux/arm64 任务覆盖。
+- [ ] **Step 5b: 真实 CI 双平台构建与远端 staging 验收**
+
+待实际触发 GitHub Actions `docker-build` job 完成 `linux/amd64`、`linux/arm64` 构建，并在独立远端 staging 完成登录/登出、分享访客阅读、书籍列表与详情、搜索、上传、图表、主题切换、三种语言、移动视口和浏览器刷新检查并记录结果；上线前完成。
+
+### 验收记录（2026-12-24，第 2 轮 review 修复更新）
+
+- `npm run lint`、`npm run test:e2e`（23 个用例）与容器内 `npm run build-spa` 通过；本轮补齐 R-7：`theme-i18n.spec.js` 新增浅/深色切换后 `data-appearance-dark`、Vuetify theme class 与 `--v-theme-background` 同步断言，以及切换 `zh-TW` 时语言包按需加载和缺失键回退中文断言；S-5：`layouts/default.vue` 的页脚、公告、上传组件统一改为 `defineAsyncComponent`。
+- 第 1 轮修复项保持：Vuetify 4 表单 `validate()` 改 async 适配、vue-i18n legacy locale 赋值与 Vuetify 语言包注册、站点图标/分类自动补全 `#item` 插槽使用 `v-list-item v-bind="props"`、元数据来源 chip 通过 `v-model:menu` 打开菜单、首页标题模板移除覆盖、注释路径更新；补充表单校验、三语言切换与 Vuetify 文案、图标/来源选择器、分类选择、首页图表与标题 E2E。图表组件裸 `() => import()` 导致 `[object Promise]` 的问题已统一改为 `defineAsyncComponent`，首页统计图表渲染 3 个 canvas。
+- 容器 dd2e 与本地 production 镜像 `mybooks:vue3-review-fix` 冒烟通过：`/`、`/login/`、`/book/12/edit`、`/_nuxt/`、`/logo/`、`/avatar/`、`/api/` 与 `nginx -t`；生产镜像上登录回跳 `/all`、刷新保持会话、登出后受保护路由回 `/login/?next=/all`、访客分享密码页、书籍详情分类 POST、语言切换（zh/en/zh-TW）、站点图标选择器 7 项可点击、元数据来源 chip 菜单、首页标题与 3 个图表 canvas、页脚/公告/上传入口渲染、移动视口无横向溢出且无 pageerror。
+- 本地 `docker build --target production` 已通过（Node 24 builder + `docker.m.daocloud.io` 镜像源，最终镜像 `mybooks:vue3-review-fix`，image `sha256:e63fc6df...`）；workflow 新增 PR/push 触发的 `docker-build` job，不推送镜像，构建 `linux/amd64` 与 `linux/arm64` 到 OCI，发布仍由 `workflow_dispatch` 的 `build` job 执行。本地 Docker Hub 直连超时，因此本地验证改用可达镜像源；CI 使用官方源与 ghcr base。真实 GitHub Actions 双平台执行与远端 staging 见 Task 6 Step 5b，尚未完成。
+- 回滚演练：迁移前镜像 `poxenstudio/mybooks:latest`（image `sha256:d20b...`）启动独立容器后 `/` 返回旧 Nuxt 2 页面和旧 `/_nuxt/b65d3aa.js`；本次迁移不改 API 契约和数据结构，无需数据回滚。
 - 生产依赖审计（`npm audit --omit=dev`）：0 Critical、1 High（`tar`，Nuxt/Nitro 构建链传递依赖，仅构建期使用，不进入静态产物）、9 Moderate（均来自 Nuxt 构建链）；`dompurify` 已从 2.5.9 升级到 3.5.2，`cross-spawn`、`brace-expansion` 已通过锁文件更新修复。
-- 初始 gzip 体积（与基线同口径统计入口 HTML 的 modulepreload/script/stylesheet）：首页 JS 277.3 KiB + CSS 37.8 KiB = 315.2 KiB；登录页 JS 258.0 KiB + CSS 37.8 KiB = 295.8 KiB；全部 `_nuxt` JS 914.8 KiB、CSS 106.3 KiB。JS 单项低于 283 KiB 基线；JS+CSS 超出约 32 KiB（首页）/13 KiB（登录），主要增量是 Vuetify 4 组件样式与框架运行时；已通过 `LibraryOverview` 图表异步加载移除首页初始预载的 Chart.js（约 64 KiB gzip），语言包保持按需加载。
+- 初始 gzip 体积（与基线同口径统计入口 HTML 的 modulepreload/script/stylesheet）：首页 JS 277.3 KiB + CSS 37.8 KiB = 315.2 KiB；登录页 JS 258.0 KiB + CSS 37.8 KiB = 295.8 KiB；全部 `_nuxt` JS 914.8 KiB、CSS 106.3 KiB。JS 单项低于 283 KiB 基线；JS+CSS 超出约 32 KiB（首页）/13 KiB（登录），主要增量是 Vuetify 4 组件样式与框架运行时；已通过 `LibraryOverview` 图表异步加载移除首页初始预载的 Chart.js（约 64 KiB gzip），语言包保持按需加载；本轮修复未新增首屏依赖，第 2 轮架构复核已接受该偏离。
 - 首帧外观脚本改由 `app/scripts/first-frame-appearance.js` 经 `app.head.script` 注入；Nuxt 4 不再支持 `app/src/app.html`，已删除旧文件。
-- 回滚方案：保留迁移前镜像 tag，异常时直接回滚镜像；本次迁移不改 API 契约和数据结构，无需数据回滚。
+- 回滚方案：保留迁移前镜像 tag `poxenstudio/mybooks:latest`，异常时直接回滚镜像；本次迁移不改 API 契约和数据结构，无需数据回滚。
+- 尚未执行（上线前补齐）：真实 GitHub Actions `docker-build` 的 `linux/amd64`/`linux/arm64` 构建结果；独立远端 staging 验收；实际文件上传动作、搜索页与 toolbox 深度路径。
 
 ## 4. 风险与应对
 

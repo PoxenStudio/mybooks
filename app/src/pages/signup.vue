@@ -61,8 +61,9 @@ export default {
             }
             return v == this.password || "密码不匹配";
         },
-        signup: function() {
-            if ( ! this.$refs.form.validate() ) {
+        signup: async function() {
+            const { valid } = await this.$refs.form.validate();
+            if ( ! valid ) {
                 return false;
             }
 

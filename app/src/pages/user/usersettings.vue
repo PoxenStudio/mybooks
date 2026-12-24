@@ -670,8 +670,9 @@ export default {
         this.cropper = null;
       }
     },
-    save() {
-      if (!this.$refs.form.validate()) {
+    async save() {
+      const { valid } = await this.$refs.form.validate();
+      if (!valid) {
         return false;
       }
 

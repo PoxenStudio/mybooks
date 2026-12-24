@@ -135,8 +135,9 @@ export default {
         this.$refs.addForm.resetValidation();
       }
     },
-    submitAdd() {
-      if (!this.$refs.addForm.validate()) return;
+    async submitAdd() {
+      const { valid } = await this.$refs.addForm.validate();
+      if (!valid) return;
       this.adding = true;
       this.addError = '';
       this.$backend('/user/expected', {

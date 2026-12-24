@@ -290,20 +290,18 @@
 </template>
 
 <script>
+import { defineAsyncComponent } from "vue";
 import BookCards from "~/components/BookCards.vue";
 import BookListCard from "~/components/BookListCard.vue";
 import HomeSectionCard from "~/components/HomeSectionCard.vue";
 import HomeCustomCard from "~/components/HomeCustomCard.vue";
 import { cardSectionKey, defaultHomepageConfig, normalizeHomepageConfig } from "~/utils/homepage";
-import { useNuxtApp, useHead } from "#app";
+import { useNuxtApp } from "#app";
 import usePageAsyncData from "~/composables/usePageAsyncData";
 
 export default {
     async setup() {
         const nuxtApp = useNuxtApp();
-        useHead(() => ({
-            titleTemplate: "%s",
-        }));
         return usePageAsyncData("homepage-layout", async () => {
             const response = (await nuxtApp.$backend("/index")) || {};
             return { homepageConfig: response.homepage || null };
@@ -312,8 +310,8 @@ export default {
     name: 'IndexPage',
     components: {
         BookCards,
-        ReadingStatsBanner: () => import("~/components/ReadingStatsBanner.vue"),
-        LibraryOverview: () => import("~/components/LibraryOverview.vue"),
+        ReadingStatsBanner: defineAsyncComponent(() => import("~/components/ReadingStatsBanner.vue")),
+        LibraryOverview: defineAsyncComponent(() => import("~/components/LibraryOverview.vue")),
         BookListCard,
         HomeSectionCard,
         HomeCustomCard,

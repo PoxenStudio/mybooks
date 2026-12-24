@@ -37,13 +37,14 @@ export default defineNuxtPlugin(async (nuxtApp) => {
     const applyLocale = async (locale) => {
         const target = normalizeLocale(locale) || detectBrowserLanguage();
         await loadLocaleMessages(i18n, target);
-        i18n.global.locale.value = target;
+        i18n.global.locale = target;
         setVuetifyLocale(target);
         return target;
     };
     nuxtApp.provide("applyLocale", applyLocale);
 
     await loadLocaleMessages(i18n, defaultLanguage);
+    setVuetifyLocale(defaultLanguage);
 
     if (defaultLanguage !== "zh") {
         loadLocaleMessages(i18n, "zh");

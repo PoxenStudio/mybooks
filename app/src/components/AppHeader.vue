@@ -475,6 +475,7 @@
 </template>
 
 <script>
+import { defineAsyncComponent } from "vue";
 import AppearanceMenu from "~/components/AppearanceMenu.vue";
 import { isLightBackground, resolveBrandColor, unifiedIconColor } from "~/utils/appearance";
 import {
@@ -490,7 +491,7 @@ export default {
     components: {
         AppearanceMenu,
         // AI 弹窗会带上 markdown 解析器，首次打开时再加载
-        AiChatDialog: () => import("~/components/AiChatDialog.vue"),
+        AiChatDialog: defineAsyncComponent(() => import("~/components/AiChatDialog.vue")),
     },
     data() {
         let sidebar = false;

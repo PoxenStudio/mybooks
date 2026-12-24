@@ -75,6 +75,7 @@ export default defineNuxtConfig({
         },
         vuetifyOptions: {
             icons: false,
+            localeMessages: ["en", "zhHans", "zhHant"],
             theme: {
                 defaultTheme: "dark",
                 themes: {
