@@ -68,7 +68,7 @@
                         item-value="name"
                         :label="$t('listBook.selectCategory')"
                         outlined
-                        dense
+                        density="compact"
                         hide-details
                       ></v-select>
                     </v-col>

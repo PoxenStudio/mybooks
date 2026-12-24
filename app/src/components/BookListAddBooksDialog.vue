@@ -14,7 +14,7 @@
                         v-model="query"
                         :placeholder="$t('booklist.searchPlaceholder')"
                         hide-details
-                        dense
+                        density="compact"
                         outlined
                         clearable
                         @keyup.enter="search"

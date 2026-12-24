@@ -76,7 +76,7 @@
             <v-alert
               v-if="resultMsg"
               :type="resultType"
-              dense
+              density="compact"
               text
               rounded="lg"
               class="mt-6 mb-0"

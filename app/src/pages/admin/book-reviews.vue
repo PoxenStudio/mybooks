@@ -6,7 +6,7 @@
       <v-select
         v-model="status"
         :items="statusOptions"
-        dense
+        density="compact"
         hide-details
         style="max-width: 200px"
         @update:model-value="onStatusChange"
@@ -29,7 +29,7 @@
       </template>
 
       <template v-slot:item.rating="{ item }">
-        <v-rating :value="toStars(item.rating)" length="5" readonly dense small color="yellow accent-4"></v-rating>
+        <v-rating :value="toStars(item.rating)" length="5" readonly density="compact" small color="yellow accent-4"></v-rating>
       </template>
 
       <template v-slot:item.comment="{ item }">

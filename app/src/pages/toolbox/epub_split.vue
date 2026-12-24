@@ -16,7 +16,7 @@
     <v-row justify="center">
       <v-col cols="12" md="9" lg="7">
         <v-card rounded="xl" outlined class="es-card pa-6">
-          <v-alert type="warning" dense text rounded="lg" class="mb-5">
+          <v-alert type="warning" density="compact" text rounded="lg" class="mb-5">
             {{ $t('epubSplit.hint') }}
           </v-alert>
 
@@ -26,7 +26,7 @@
             :label="$t('epubSplit.searchPlaceholder')"
             :loading="searching"
             outlined
-            dense
+            density="compact"
             clearable
             hide-details
             class="mb-3"
@@ -43,7 +43,7 @@
             <div v-else-if="books.length === 0 && searched" class="text-center py-4 grey--text">
               {{ $t('epubSplit.noResults') }}
             </div>
-            <v-list v-else-if="books.length > 0" dense class="es-list pa-0">
+            <v-list v-else-if="books.length > 0" density="compact" class="es-list pa-0">
               <v-list-item
                 v-for="book in books"
                 :key="book.id"
@@ -103,7 +103,7 @@
                   :model-value="selectedChapters.includes(chapter.num)"
                   :label="chapter.title"
                   :title="chapter.preview"
-                  dense
+                  density="compact"
                   hide-details
                   class="es-chapter-item"
                   @click.capture="onChapterClick($event, chapter, index)"
@@ -111,7 +111,7 @@
               </div>
             </template>
             <div v-else-if="chaptersErrorMsg" class="text-center py-4">
-              <v-alert type="error" dense text rounded="lg">{{ chaptersErrorMsg }}</v-alert>
+              <v-alert type="error" density="compact" text rounded="lg">{{ chaptersErrorMsg }}</v-alert>
             </div>
           </template>
 
@@ -127,7 +127,7 @@
 
           <!-- Result message -->
           <transition name="es-fade">
-            <v-alert v-if="errorMsg" type="error" dense text rounded="lg" class="mb-4">{{ errorMsg }}</v-alert>
+            <v-alert v-if="errorMsg" type="error" density="compact" text rounded="lg" class="mb-4">{{ errorMsg }}</v-alert>
           </transition>
 
           <!-- Generate button -->
@@ -147,7 +147,7 @@
           <!-- Result -->
           <transition name="es-fade">
             <div v-if="resultBook" class="text-center mt-4">
-              <v-alert type="success" dense text rounded="lg">
+              <v-alert type="success" density="compact" text rounded="lg">
                 {{ $t('epubSplit.generateSuccess') }}
                 <a :href="'/book/' + resultBook.book_id" target="_blank" class="font-weight-bold">{{ resultBook.title }}</a>
               </v-alert>

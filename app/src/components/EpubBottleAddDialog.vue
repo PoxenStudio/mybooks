@@ -20,13 +20,13 @@
                 rows="3"
                 auto-grow
                 outlined
-                dense
+                density="compact"
             ></v-textarea>
             <div class="bottle-consent">
                 <v-checkbox
                     v-model="consent"
                     class="bottle-consent__checkbox"
-                    dense
+                    density="compact"
                     hide-details
                     :label="$t('book.epubBottleConsent')"
                 ></v-checkbox>
@@ -38,7 +38,7 @@
                     :counter="40"
                     :maxlength="40"
                     outlined
-                    dense
+                    density="compact"
                 ></v-text-field>
             </div>
             <div class="bottle-identity">
@@ -48,7 +48,7 @@
                 </v-avatar>
                 <v-switch
                     v-model="useAvatar"
-                    dense
+                    density="compact"
                     hide-details
                     class="bottle-identity__switch"
                     :disabled="!avatarUrl"
@@ -62,7 +62,7 @@
                 :counter="40"
                 :maxlength="40"
                 outlined
-                dense
+                density="compact"
             ></v-text-field>
         </div>
     </AppDialog>

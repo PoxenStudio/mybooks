@@ -10,7 +10,7 @@
         item-title="text"
         item-value="value"
         :label="$t('expected.filterByUser')"
-        dense
+        density="compact"
         outlined
         hide-details
         style="max-width: 200px;"

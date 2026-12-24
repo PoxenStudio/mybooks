@@ -34,7 +34,7 @@
                 <v-select style="margin-top: 3px;"
                     :items="voice_options"
                     outlined
-                    dense
+                    density="compact"
                     v-model="voice_name"
                     :label="$t('book.chooseVoice')"
                     item-title="display_name"
@@ -108,7 +108,7 @@
             </AppDialog>
 
             <v-card v-if="dialog_refer">
-                <v-toolbar flat dense height="42" dark color="primary" class="app-dialog-toolbar"
+                <v-toolbar flat density="compact" height="42" dark color="primary" class="app-dialog-toolbar"
                            style="border-radius: var(--app-radius, 4px) var(--app-radius, 4px) 0 0 !important">
                     <v-toolbar-title>{{ $t('book.syncBookInfo') }}</v-toolbar-title>
                     <v-spacer></v-spacer>
@@ -155,7 +155,7 @@
                                                 {{ $t('common.set') }}
                                             </v-btn>
                                         </template>
-                                        <v-list dense>
+                                        <v-list density="compact">
                                             <v-list-item @click="setRefer(book)">
                                                 <v-list-item-title>{{ $t('book.setBookInfoAndImage') }}</v-list-item-title>
                                             </v-list-item>
@@ -181,7 +181,7 @@
             </v-card>
 
             <v-card v-if="!dialog_refer">
-                <v-toolbar flat dense>
+                <v-toolbar flat density="compact">
                     <!-- back -->
                     <v-btn v-if="!tiny && canGoBack" icon small fab :aria-label="$t('common.back')" @click="$router.back()">
                         <v-icon>mdi-arrow-left-circle</v-icon>
@@ -235,7 +235,7 @@
                                     <v-icon small>mdi-dots-vertical</v-icon>
                                 </v-btn>
                             </template>
-                            <v-list dense>
+                            <v-list density="compact">
                                 <v-list-item v-for="fmt in extraReadFormats" :key="fmt.key" :href="fmt.href" target="_blank" @click="onReadClick($event, fmt)">
                                     <v-list-item-title>{{ fmt.label }}</v-list-item-title>
                                 </v-list-item>
@@ -542,7 +542,7 @@
                                         </div>
                                     </template>
                                 </div>
-                                <v-rating v-if="book.rating"  :value="toStars(book.rating)" color="yellow accent-4" length="5" readonly dense small></v-rating>
+                                <v-rating v-if="book.rating"  :value="toStars(book.rating)" color="yellow accent-4" length="5" readonly density="compact" small></v-rating>
                                 <span v-if="physicalModuleOn && book.book_type==this.BOOK_TYPE.PHYSICAL">
                                     <v-chip rounded small dark color="indigo">
                                         <v-icon>mdi-bookshelf</v-icon>{{ $t('book.bookPhysical') }}
@@ -559,7 +559,7 @@
                                         v-else
                                         v-model="location_input"
                                         autofocus
-                                        dense
+                                        density="compact"
                                         hide-details
                                         single-line
                                         maxlength="20"
@@ -651,7 +651,7 @@
                                         <v-autocomplete
                                             v-model="categorySelect"
                                             :items="categories"
-                                            dense
+                                            density="compact"
                                             filled
                                             autofocus
                                             hide-details
@@ -674,7 +674,7 @@
                                         </v-chip>
                                     </template>
                                     <v-card class="pa-3" style="min-width: 300px; max-width: 420px;">
-                                        <FolderEditor v-if="folderMenu" v-model="folderDraft" dense autofocus @valid-change="folderValid = $event" />
+                                        <FolderEditor v-if="folderMenu" v-model="folderDraft" density="compact" autofocus @valid-change="folderValid = $event" />
                                         <div class="d-flex justify-center mt-3">
                                             <v-btn color="primary" small :disabled="!folderValid" :loading="folderSaving" @click="saveFolder">{{ $t('folder.save') }}</v-btn>
                                         </div>
@@ -687,7 +687,7 @@
                                             <v-icon color="white" class="ml-1">mdi-pencil</v-icon>
                                         </v-chip>
                                     </template>
-                                    <v-list dense>
+                                    <v-list density="compact">
                                         <v-list-item v-for="(lang, index) in languageOptions" :key="index" @click="setLanguage(lang.code)">
                                             <v-list-item-title>{{ lang.name }}</v-list-item-title>
                                         </v-list-item>
@@ -935,7 +935,7 @@
         v-model="cover_file"
         :label="$t('book.selectCover')"
         outlined
-        dense
+        density="compact"
         show-size
         accept="image/png,image/jpeg,image/webp"
         prepend-icon="mdi-file-image"
@@ -1040,7 +1040,7 @@
                 :label="`${file.format} - ${formatFileSize(file.size)}`"
             ></v-radio>
         </v-radio-group>
-        <v-alert type="info" text dense class="mt-4">
+        <v-alert type="info" text density="compact" class="mt-4">
             {{ $t('book.separateHint') }}
         </v-alert>
     </AppDialog>
@@ -1130,9 +1130,9 @@
         :confirm-disabled="!hasResetSelection"
         @confirm="resetRefer"
     >
-        <v-checkbox v-model="reset_meta" :label="$t('book.resetMeta')" hide-details dense></v-checkbox>
-        <v-checkbox v-model="reset_comments" :label="$t('book.resetComments')" hide-details dense></v-checkbox>
-        <v-checkbox v-model="reset_cover" :label="$t('book.resetCover')" hide-details dense></v-checkbox>
+        <v-checkbox v-model="reset_meta" :label="$t('book.resetMeta')" hide-details density="compact"></v-checkbox>
+        <v-checkbox v-model="reset_comments" :label="$t('book.resetComments')" hide-details density="compact"></v-checkbox>
+        <v-checkbox v-model="reset_cover" :label="$t('book.resetCover')" hide-details density="compact"></v-checkbox>
         <p v-if="!hasResetSelection" class="error--text caption mt-2 mb-0">{{ $t('book.resetSelectAtLeastOne') }}</p>
     </AppDialog>
 
@@ -1159,7 +1159,7 @@
                 :label="`${file.format} - ${formatFileSize(file.size)}`"
             ></v-radio>
         </v-radio-group>
-        <v-alert type="info" text dense class="mt-4">
+        <v-alert type="info" text density="compact" class="mt-4">
             {{ $t('book.deleteFormatHint') }}
         </v-alert>
     </AppDialog>
@@ -1181,13 +1181,13 @@
             v-model="upload_format_file"
             :label="$t('book.selectFile')"
             outlined
-            dense
+            density="compact"
             show-size
             accept=".epub,.mobi,.azw,.azw3,.pdf,.txt,.fb2,.djvu,.uvz,.cbz"
             prepend-icon="mdi-file-document"
         ></v-file-input>
-        <v-checkbox v-model="upload_format_force" :label="$t('book.forceReplaceFormat')" dense hide-details class="mt-0"></v-checkbox>
-        <v-alert type="info" text dense class="mt-4">
+        <v-checkbox v-model="upload_format_force" :label="$t('book.forceReplaceFormat')" density="compact" hide-details class="mt-0"></v-checkbox>
+        <v-alert type="info" text density="compact" class="mt-4">
             {{ $t('book.supportedFormatsUpload') }}
         </v-alert>
     </AppDialog>

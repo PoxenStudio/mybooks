@@ -17,7 +17,7 @@
       <v-col cols="12" md="8" lg="6">
         <v-card rounded="xl" outlined class="tr-card pa-6">
           <!-- Hint -->
-          <v-alert type="info" dense text rounded="lg" class="mb-5">
+          <v-alert type="info" density="compact" text rounded="lg" class="mb-5">
             {{ $t('textReplace.hint') }}
           </v-alert>
 
@@ -27,7 +27,7 @@
             :label="$t('textReplace.selectBook')"
             :loading="searching"
             outlined
-            dense
+            density="compact"
             clearable
             hide-details
             class="mb-3"
@@ -44,7 +44,7 @@
             <div v-else-if="books.length === 0 && searched" class="text-center py-4 grey--text">
               {{ $t('textReplace.noResults') }}
             </div>
-            <v-list v-else-if="books.length > 0" dense class="tr-list pa-0">
+            <v-list v-else-if="books.length > 0" density="compact" class="tr-list pa-0">
               <v-list-item
                 v-for="book in books"
                 :key="book.id"
@@ -85,7 +85,7 @@
             <!-- Format selection (only when both TXT and EPUB exist) -->
             <div v-if="bookFormats.length > 1" class="mb-3">
               <div class="caption font-weight-medium mb-1">{{ $t('textReplace.formatLabel') }}</div>
-              <v-radio-group v-model="selectedFormat" dense row class="mt-0">
+              <v-radio-group v-model="selectedFormat" density="compact" row class="mt-0">
                 <v-radio
                   v-for="f in bookFormats"
                   :key="f"
@@ -100,7 +100,7 @@
             </div>
 
             <!-- Mode switch -->
-            <v-radio-group v-model="useRegex" dense row class="mt-1 mb-3">
+            <v-radio-group v-model="useRegex" density="compact" row class="mt-1 mb-3">
               <v-radio :label="$t('textReplace.modePlain')" :value="false" />
               <v-radio :label="$t('textReplace.modeRegex')" :value="true" />
             </v-radio-group>
@@ -109,7 +109,7 @@
             <v-alert
               v-if="useRegex"
               color="secondary"
-              dense
+              density="compact"
               text
               rounded="lg"
               class="mb-3 tr-cheat"
@@ -124,7 +124,7 @@
               :label="$t('textReplace.pattern')"
               :placeholder="$t('textReplace.patternPlaceholder')"
               outlined
-              dense
+              density="compact"
               rows="2"
               auto-grow
               hide-details
@@ -137,7 +137,7 @@
               :label="$t('textReplace.replacement')"
               :placeholder="$t('textReplace.replacementPlaceholder')"
               outlined
-              dense
+              density="compact"
               rows="2"
               auto-grow
               hide-details
@@ -149,7 +149,7 @@
               v-model="suffix"
               :label="$t('textReplace.suffix')"
               outlined
-              dense
+              density="compact"
               hide-details
               class="mb-4"
               prepend-inner-icon="mdi-format-title"
@@ -173,7 +173,7 @@
               <v-alert
                 v-if="previewError"
                 type="error"
-                dense
+                density="compact"
                 text
                 rounded="lg"
                 class="mt-3"
@@ -187,7 +187,7 @@
                   <v-alert
                     v-if="previewResult.truncated"
                     type="warning"
-                    dense
+                    density="compact"
                     text
                     rounded="lg"
                     class="mb-3"
@@ -242,7 +242,7 @@
             <v-alert
               v-if="resultMsg"
               :type="resultType === 'success' ? 'success' : 'error'"
-              dense
+              density="compact"
               text
               rounded="lg"
               class="mt-4"

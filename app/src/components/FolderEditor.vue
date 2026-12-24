@@ -9,7 +9,7 @@
                     :label="$t('folder.level', { n: idx + 1 })"
                     :disabled="disabled"
                     :autofocus="autofocus && idx === parts.length - 1"
-                    :dense="dense"
+                    :density="density"
                     :counter="maxLen"
                     hide-details="auto"
                     outlined
@@ -49,7 +49,7 @@ export default {
     name: 'FolderEditor',
     props: {
         modelValue: { type: String, default: '' },
-        dense: { type: Boolean, default: false },
+        density: { type: String, default: 'default' },
         disabled: { type: Boolean, default: false },
         autofocus: { type: Boolean, default: false },
     },

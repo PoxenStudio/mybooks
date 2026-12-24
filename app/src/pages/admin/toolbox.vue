@@ -15,7 +15,7 @@
       </v-col>
     </v-row>
 
-    <v-alert v-if="error" type="error" dense class="mb-4">{{ error }}</v-alert>
+    <v-alert v-if="error" type="error" density="compact" class="mb-4">{{ error }}</v-alert>
 
     <v-row v-if="loading" justify="center" class="py-10">
       <v-progress-circular indeterminate color="primary" size="48" />
@@ -99,7 +99,7 @@
               <v-switch
                 v-if="tool.type === 'tool' && tool.status !== 'error'"
                 :model-value="tool.status === 'enabled'"
-                dense
+                density="compact"
                 hide-details
                 :loading="busyToolId === tool.id"
                 :disabled="busyToolId === tool.id"

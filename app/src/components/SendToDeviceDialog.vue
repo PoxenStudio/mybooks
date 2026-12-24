@@ -48,7 +48,7 @@
                 :items="deviceTypes"
                 :label="$t('book.deviceType') + ' *'"
                 outlined
-                dense
+                density="compact"
                 :rules="[v => !!v || $t('book.deviceTypeRequired')]"
             ></v-select>
 
@@ -57,7 +57,7 @@
                     v-model="tempDevice.mailbox"
                     :label="$t('book.kindleMailbox') + ' *'"
                     outlined
-                    dense
+                    density="compact"
                     type="email"
                     :rules="[v => !!v || $t('book.kindleMailboxRequired')]"
                     placeholder="user@kindle.com"
@@ -69,7 +69,7 @@
                     v-model="tempDevice.ip"
                     :label="$t('book.deviceIP') + ' *'"
                     outlined
-                    dense
+                    density="compact"
                     :rules="[v => !!v || $t('book.deviceIPRequired')]"
                     placeholder="192.168.1.100"
                 ></v-text-field>
@@ -77,7 +77,7 @@
                     v-model="tempDevice.port"
                     :label="$t('book.devicePort') + ' *'"
                     outlined
-                    dense
+                    density="compact"
                     type="number"
                     :rules="[v => !!v || $t('book.devicePortRequired')]"
                     placeholder="21"
@@ -89,21 +89,21 @@
                     v-model="tempDevice.ftp_username"
                     :label="$t('book.ftpUsername')"
                     outlined
-                    dense
+                    density="compact"
                     :placeholder="$t('book.ftpAnonymousHint')"
                 ></v-text-field>
                 <v-text-field
                     v-model="tempDevice.ftp_password"
                     :label="$t('book.ftpPassword')"
                     outlined
-                    dense
+                    density="compact"
                     type="password"
                 ></v-text-field>
                 <v-text-field
                     v-model="tempDevice.ftp_path"
                     :label="$t('book.ftpPath') + ' *'"
                     outlined
-                    dense
+                    density="compact"
                     :rules="[v => !!v || $t('book.ftpPathRequired')]"
                     placeholder="/books"
                 ></v-text-field>

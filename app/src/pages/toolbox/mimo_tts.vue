@@ -14,7 +14,7 @@
     <v-row justify="center">
       <v-col cols="12" md="8" lg="6">
         <v-card rounded="xl" outlined class="mt-card pa-6">
-          <v-alert type="warning" dense text rounded="lg" class="mb-5">
+          <v-alert type="warning" density="compact" text rounded="lg" class="mb-5">
             {{ $t('mimoTts.hint') }}
           </v-alert>
 
@@ -23,7 +23,7 @@
             :label="$t('mimoTts.selectBook')"
             :loading="searching"
             outlined
-            dense
+            density="compact"
             clearable
             hide-details
             class="mb-3"
@@ -39,7 +39,7 @@
             <div v-else-if="books.length === 0 && searched" class="text-center py-4 grey--text">
               {{ $t('mimoTts.noResults') }}
             </div>
-            <v-list v-else-if="books.length > 0" dense class="mt-list pa-0">
+            <v-list v-else-if="books.length > 0" density="compact" class="mt-list pa-0">
               <v-list-item
                 v-for="book in books"
                 :key="book.id"
@@ -84,7 +84,7 @@
               item-title="label"
               item-value="value"
               outlined
-              dense
+              density="compact"
               hide-details
               class="mb-3"
               prepend-inner-icon="mdi-api"
@@ -96,7 +96,7 @@
               :label="$t('mimoTts.apiUrl')"
               :placeholder="$t('mimoTts.apiUrlPlaceholder')"
               outlined
-              dense
+              density="compact"
               hide-details
               class="mb-3"
               prepend-inner-icon="mdi-link-variant"
@@ -110,7 +110,7 @@
               :hint="apiType === 'chat_completions' ? $t('mimoTts.modelFixed') : ''"
               persistent-hint
               outlined
-              dense
+              density="compact"
               hide-details
               class="mb-3"
               prepend-inner-icon="mdi-chip"
@@ -123,7 +123,7 @@
               item-title="label"
               item-value="value"
               outlined
-              dense
+              density="compact"
               hide-details
               class="mb-3"
               prepend-inner-icon="mdi-shield-key"
@@ -134,7 +134,7 @@
               :label="$t('mimoTts.apiKey')"
               :placeholder="$t('mimoTts.apiKeyPlaceholder')"
               outlined
-              dense
+              density="compact"
               hide-details
               class="mb-4"
               prepend-inner-icon="mdi-key-variant"
@@ -142,7 +142,7 @@
             />
 
             <template v-if="apiType === 'chat_completions'">
-              <v-radio-group v-model="voiceType" dense row class="mb-2 mt-1">
+              <v-radio-group v-model="voiceType" density="compact" row class="mb-2 mt-1">
                 <v-radio :label="$t('mimoTts.voicePreset')" value="preset" />
                 <v-radio :label="$t('mimoTts.voiceCustom')" value="custom" />
                 <v-radio :label="$t('mimoTts.voiceClone')" value="clone" />
@@ -156,7 +156,7 @@
                   item-title="name"
                   item-value="id"
                   outlined
-                  dense
+                  density="compact"
                   hide-details
                   class="mb-2"
                   prepend-inner-icon="mdi-account-voice"
@@ -182,7 +182,7 @@
                 :label="$t('mimoTts.voiceCustom')"
                 :placeholder="$t('mimoTts.voiceCustomPlaceholder')"
                 outlined
-                dense
+                density="compact"
                 hide-details
                 auto-grow
                 rows="2"
@@ -196,7 +196,7 @@
                     :label="$t('mimoTts.promptName')"
                     :placeholder="$t('mimoTts.promptNamePlaceholder')"
                     outlined
-                    dense
+                    density="compact"
                     hide-details
                     class="mr-2"
                   />
@@ -215,7 +215,7 @@
                 <div v-if="prompts.length === 0" class="text-caption grey--text mb-1">
                   {{ $t('mimoTts.promptEmpty') }}
                 </div>
-                <v-list v-else dense class="pa-0">
+                <v-list v-else density="compact" class="pa-0">
                   <v-list-item
                     v-for="p in prompts"
                     :key="p.name"
@@ -241,7 +241,7 @@
                     :label="$t('mimoTts.cloneName')"
                     :placeholder="$t('mimoTts.cloneNamePlaceholder')"
                     outlined
-                    dense
+                    density="compact"
                     hide-details
                     class="mr-2"
                   />
@@ -276,7 +276,7 @@
                 <div v-if="clones.length === 0" class="text-caption grey--text mb-2">
                   {{ $t('mimoTts.cloneEmpty') }}
                 </div>
-                <v-list v-else dense class="pa-0">
+                <v-list v-else density="compact" class="pa-0">
                   <v-list-item
                     v-for="c in clones"
                     :key="c.name"
@@ -323,7 +323,7 @@
                 item-title="label"
                 item-value="value"
                 outlined
-                dense
+                density="compact"
                 hide-details
                 class="mb-4"
                 prepend-inner-icon="mdi-account-voice"
@@ -338,7 +338,7 @@
                 item-title="label"
                 item-value="value"
                 outlined
-                dense
+                density="compact"
                 hide-details
                 class="mb-3"
                 prepend-inner-icon="mdi-account-voice"
@@ -349,7 +349,7 @@
                 :label="$t('mimoTts.voiceCustom')"
                 :placeholder="$t('mimoTts.voiceCustomPlaceholder')"
                 outlined
-                dense
+                density="compact"
                 hide-details
                 auto-grow
                 rows="2"
@@ -361,7 +361,7 @@
               <v-alert
                 v-if="resultMsg"
                 :type="resultType"
-                dense
+                density="compact"
                 text
                 rounded="lg"
                 class="mb-4"

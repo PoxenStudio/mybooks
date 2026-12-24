@@ -11,14 +11,14 @@
       <v-checkbox
         :model-value="mybooksEnabled"
         :label="$t('settings.reader_dict_mybooks')"
-        dense
+        density="compact"
         hide-details
         @update:model-value="$emit('update:mybooksEnabled', !!$event)"
       ></v-checkbox>
       <v-checkbox
         :model-value="baikeEnabled"
         :label="$t('settings.reader_dict_baike')"
-        dense
+        density="compact"
         hide-details
         @update:model-value="$emit('update:baikeEnabled', !!$event)"
       ></v-checkbox>
@@ -32,7 +32,7 @@
           <v-checkbox
             v-model="dict.enabled"
             :title="$t('settings.reader_dict_default_enabled')"
-            dense
+            density="compact"
             hide-details
             class="mt-0"
           ></v-checkbox>
@@ -43,7 +43,7 @@
             :name="'reader-dict-name-' + dict.id"
             autocomplete="off"
             :label="$t('settings.name')"
-            dense
+            density="compact"
             hide-details
           ></v-text-field>
         </v-col>
@@ -55,7 +55,7 @@
             autocomplete="off"
             :label="$t('settings.reader_dict_url')"
             placeholder="https://dict.example.com"
-            dense
+            density="compact"
             hide-details
           >
             <template v-if="tests[dict.id]" v-slot:prepend-inner>
@@ -84,7 +84,7 @@
             autocomplete="new-password"
             data-lpignore="true"
             data-1p-ignore
-            dense
+            density="compact"
             hide-details
             @click:append="dict.showToken = !dict.showToken"
             @click:append-outer="removeDict(idx)"

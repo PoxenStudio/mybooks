@@ -25,7 +25,7 @@
 
         <template v-else-if="needsConfirm">
             <div class="body-2 mb-3">{{ $t("book.epubMergeNeedsConfirmHint") }}</div>
-            <v-alert dense text type="warning" class="mb-3">
+            <v-alert density="compact" text type="warning" class="mb-3">
                 {{ $t("book.epubMergeNeedsConfirm", { unlocated: pendingReport.unlocated || 0, total: pendingReport.annotations || 0 }) }}
             </v-alert>
             <div class="d-flex">
@@ -54,7 +54,7 @@
 
             <template v-else>
                 <div class="caption text--secondary mb-2">{{ $t("book.epubMergeSource") }}</div>
-                <v-radio-group v-model="scope" dense hide-details class="mt-0">
+                <v-radio-group v-model="scope" density="compact" hide-details class="mt-0">
                     <v-radio value="self">
                         <template v-slot:label>
                             <span>{{ $t("book.epubMergeScopeSelf") }}</span>
@@ -77,7 +77,7 @@
 
                 <v-card v-if="scope === 'users'" outlined class="mb-3 user-picker">
                     <div v-for="user in users" :key="user.readerId" class="d-flex align-center px-3 py-2">
-                        <v-checkbox v-model="selected" :value="user.readerId" hide-details dense class="mt-0"></v-checkbox>
+                        <v-checkbox v-model="selected" :value="user.readerId" hide-details density="compact" class="mt-0"></v-checkbox>
                         <v-avatar size="28" class="mr-2">
                             <img v-if="user.avatar" :src="user.avatar" alt="" />
                             <span v-else class="caption">{{ initial(user.nickname) }}</span>
@@ -89,13 +89,13 @@
                 </v-card>
 
                 <div class="caption text--secondary mb-2">{{ $t("book.epubMergeMode") }}</div>
-                <v-radio-group v-model="mode" dense hide-details class="mt-0">
+                <v-radio-group v-model="mode" density="compact" hide-details class="mt-0">
                     <v-radio value="overwrite" :label="$t('book.epubMergeOverwrite')"></v-radio>
                     <v-radio value="append" :label="$t('book.epubMergeAppend')"></v-radio>
                 </v-radio-group>
 
                 <div class="mt-3">
-                    <v-checkbox v-model="writeProfiles" dense hide-details class="mt-0" :label="$t('book.epubMergeWriteProfiles')"></v-checkbox>
+                    <v-checkbox v-model="writeProfiles" density="compact" hide-details class="mt-0" :label="$t('book.epubMergeWriteProfiles')"></v-checkbox>
                 </div>
                 <div class="caption text--secondary">{{ $t("book.epubMergeProfilesHint") }}</div>
                 <div class="caption text--secondary mt-3">{{ $t("book.epubMergeHint") }}</div>

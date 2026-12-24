@@ -25,7 +25,7 @@
               :key="opt.key"
               :label="$t(opt.labelKey)"
               :value="opt.key"
-              dense
+              density="compact"
               class="mt-1"
             ></v-radio>
           </v-radio-group>
@@ -70,7 +70,7 @@
             <v-alert
               v-if="resultMsg"
               :type="resultType"
-              dense
+              density="compact"
               text
               rounded="lg"
               class="mt-6 mb-0"

@@ -194,7 +194,7 @@
             <!-- 周 / 月 / 年 / 总 -->
             <div class="dash-range" :class="{ 'is-dark': isDark }">
                 <div class="range-head">
-                    <v-btn-toggle v-model="rangeView" mandatory dense rounded class="range-toggle">
+                    <v-btn-toggle v-model="rangeView" mandatory density="compact" rounded class="range-toggle">
                         <v-btn small value="week">{{ $t('history.dashboard.viewWeek') }}</v-btn>
                         <v-btn small value="month">{{ $t('history.dashboard.viewMonth') }}</v-btn>
                         <v-btn small value="year">{{ $t('history.dashboard.viewYear') }}</v-btn>

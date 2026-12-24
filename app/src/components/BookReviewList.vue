@@ -57,7 +57,7 @@
                                         color="yellow accent-4"
                                         length="5"
                                         readonly
-                                        dense
+                                        density="compact"
                                         small
                                     ></v-rating>
                                     <p v-if="r.comment" class="mb-0 mt-1 text-left" style="white-space: pre-wrap; word-break: break-word">{{ r.comment }}</p>

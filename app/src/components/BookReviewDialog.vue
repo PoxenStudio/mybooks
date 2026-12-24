@@ -16,13 +16,13 @@
                         v-model="ratingStars"
                         color="yellow accent-4"
                         length="5"
-                        dense
+                        density="compact"
                     ></v-rating>
                 </div>
                 <v-textarea
                     v-model="comment"
                     outlined
-                    dense
+                    density="compact"
                     rows="3"
                     auto-grow
                     counter="5000"

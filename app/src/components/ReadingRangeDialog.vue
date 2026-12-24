@@ -50,13 +50,13 @@
                         :label="$t('admin.users.reading_range_tags_hint')"
                         :loading="loadingTags"
                         clearable
-                        dense
+                        density="compact"
                         outlined
                         @update:model-value="onTagSearchInput"
                         @click:clear="tagSuggestions = []"
                     ></v-text-field>
                     <!-- Tag suggestions list -->
-                    <v-list dense class="mb-2" v-if="tagSuggestions.length > 0" style="max-height:160px;overflow-y:auto;border:1px solid #ddd;border-radius:4px;">
+                    <v-list density="compact" class="mb-2" v-if="tagSuggestions.length > 0" style="max-height:160px;overflow-y:auto;border:1px solid #ddd;border-radius:4px;">
                         <v-list-item
                             v-for="tag in tagSuggestions"
                             :key="tag.name"

@@ -1,6 +1,6 @@
 <template>
   <div>
-    <v-alert v-if="duplicateNames.length" type="error" dense text>
+    <v-alert v-if="duplicateNames.length" type="error" density="compact" text>
       {{
         $t("settings.book_nav_duplicate_error", {
           names: duplicateNames.join("、"),
@@ -30,7 +30,7 @@
           v-model="cat.name"
           solo
           flat
-          dense
+          density="compact"
           hide-details
           class="book-nav-name-field"
           :error="isDuplicate(cat.name)"
@@ -73,7 +73,7 @@
           <v-text-field
             v-else
             v-model="cat.newTag"
-            dense
+            density="compact"
             hide-details
             autofocus
             class="book-nav-tag-input ma-1"

@@ -17,7 +17,7 @@
             v-model="email_address"
             :label="$t('booklist.emailAddress') + ' *'"
             outlined
-            dense
+            density="compact"
             type="email"
             :rules="emailRules"
             :error-messages="email_error"

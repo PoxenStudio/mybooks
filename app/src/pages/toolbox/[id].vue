@@ -11,7 +11,7 @@
       </v-col>
     </v-row>
 
-    <v-alert v-if="!tool" type="warning" dense class="mt-2">
+    <v-alert v-if="!tool" type="warning" density="compact" class="mt-2">
       {{ $t('toolboxTool.notFound') }}
     </v-alert>
 

@@ -26,7 +26,7 @@
             :placeholder="$t('authorClean.authorPlaceholder')"
             :loading="loadingAuthors"
             outlined
-            dense
+            density="compact"
             clearable
             hide-details
             class="mb-5"
@@ -35,8 +35,8 @@
           <!-- Action -->
           <p class="ac-options-title mb-2">{{ $t('authorClean.actionLabel') }}</p>
           <v-radio-group v-model="action" hide-details class="mt-0 mb-4">
-            <v-radio :label="$t('authorClean.actionClean')" value="clean" dense></v-radio>
-            <v-radio :label="$t('authorClean.actionReplace')" value="replace" dense></v-radio>
+            <v-radio :label="$t('authorClean.actionClean')" value="clean" density="compact"></v-radio>
+            <v-radio :label="$t('authorClean.actionReplace')" value="replace" density="compact"></v-radio>
           </v-radio-group>
 
           <p v-if="action === 'clean'" class="ac-hint mb-4">{{ $t('authorClean.cleanHint') }}</p>
@@ -49,7 +49,7 @@
               :placeholder="$t('authorClean.newAuthorPlaceholder')"
               :error-messages="newAuthorNameError"
               outlined
-              dense
+              density="compact"
               class="mb-2"
             ></v-text-field>
             <p class="ac-hint mb-4">{{ $t('authorClean.replaceHint') }}</p>
@@ -73,7 +73,7 @@
             <v-alert
               v-if="resultMsg"
               :type="resultType"
-              dense
+              density="compact"
               text
               rounded="lg"
               class="mt-6 mb-0"

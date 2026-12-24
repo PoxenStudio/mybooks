@@ -34,7 +34,7 @@
             v-if="lastShareEmail"
             v-model="emailSource"
             class="mt-0"
-            dense
+            density="compact"
             hide-details
             @update:model-value="fillEmailFromLast"
         >
@@ -48,7 +48,7 @@
             v-model="email_address"
             :label="$t('book.emailAddress') + ' *'"
             outlined
-            dense
+            density="compact"
             type="email"
             :rules="emailRules"
             :error-messages="email_error"
@@ -59,7 +59,7 @@
                 <v-icon>mdi-email</v-icon>
             </template>
         </v-text-field>
-        <v-alert v-if="email_size_warning" type="warning" dense outlined class="mt-2">
+        <v-alert v-if="email_size_warning" type="warning" density="compact" outlined class="mt-2">
             {{ email_size_warning }}
         </v-alert>
     </AppDialog>

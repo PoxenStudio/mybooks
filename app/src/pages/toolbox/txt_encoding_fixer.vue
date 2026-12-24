@@ -17,7 +17,7 @@
       <v-col cols="12" md="8" lg="6">
         <v-card rounded="xl" outlined class="tef-card pa-6">
           <!-- Hint -->
-          <v-alert type="info" dense text rounded="lg" class="mb-5">
+          <v-alert type="info" density="compact" text rounded="lg" class="mb-5">
             {{ $t('txtEncodingFixer.hint') }}
           </v-alert>
 
@@ -27,7 +27,7 @@
             :label="$t('txtEncodingFixer.selectBook')"
             :loading="searching"
             outlined
-            dense
+            density="compact"
             clearable
             hide-details
             class="mb-3"
@@ -44,7 +44,7 @@
             <div v-else-if="books.length === 0 && searched" class="text-center py-4 grey--text">
               {{ $t('txtEncodingFixer.noResults') }}
             </div>
-            <v-list v-else-if="books.length > 0" dense class="tef-list pa-0">
+            <v-list v-else-if="books.length > 0" density="compact" class="tef-list pa-0">
               <v-list-item
                 v-for="book in books"
                 :key="book.id"
@@ -124,7 +124,7 @@
                   <v-alert
                     v-if="report.garbage"
                     type="error"
-                    dense
+                    density="compact"
                     text
                     rounded="lg"
                     class="mb-3"
@@ -187,7 +187,7 @@
             <v-alert
               v-if="resultMsg"
               :type="resultType"
-              dense
+              density="compact"
               text
               rounded="lg"
               class="mt-4"

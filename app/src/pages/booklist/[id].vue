@@ -49,7 +49,7 @@
                                 <v-icon small>mdi-dots-vertical</v-icon>
                             </v-btn>
                         </template>
-                        <v-list dense>
+                        <v-list density="compact">
                             <v-list-item @click="openEdit">
                                 <template #prepend><v-icon small>mdi-pencil</v-icon></template>
                                 <v-list-item-title>{{ $t('common.edit') }}</v-list-item-title>
@@ -65,7 +65,7 @@
                                         <v-list-item-title>{{ $t('booklist.changeColor') }}</v-list-item-title>
                                     </v-list-item>
                                 </template>
-                                <v-list dense class="d-flex flex-wrap booklist-color-menu">
+                                <v-list density="compact" class="d-flex flex-wrap booklist-color-menu">
                                     <v-btn
                                         v-for="c in colors"
                                         :key="c.key"
@@ -94,7 +94,7 @@
                                 <v-icon small>mdi-share-variant</v-icon>
                             </v-btn>
                         </template>
-                        <v-list dense>
+                        <v-list density="compact">
                             <v-list-item :disabled="!booklist.is_public" @click="generateShareCard">
                                 <template #prepend><v-icon small>mdi-card-bulleted-outline</v-icon></template>
                                 <v-list-item-title>{{ $t('booklist.generateShareCard') }}</v-list-item-title>
@@ -167,7 +167,7 @@
                     :items="orderOptions"
                     item-title="text"
                     item-value="value"
-                    dense
+                    density="compact"
                     outlined
                     hide-details
                     style="max-width: 200px"

@@ -16,7 +16,7 @@
       <v-col cols="12" md="10" lg="9" xl="7">
         <v-card rounded="xl" outlined class="ef-card pa-6">
           <!-- Hint -->
-          <v-alert type="info" dense text rounded="lg" class="mb-5">
+          <v-alert type="info" density="compact" text rounded="lg" class="mb-5">
             {{ $t('epubFixer.hint') }}
           </v-alert>
 
@@ -26,7 +26,7 @@
             :label="$t('epubFixer.searchPlaceholder')"
             :loading="searching"
             outlined
-            dense
+            density="compact"
             clearable
             hide-details
             class="mb-3"
@@ -43,7 +43,7 @@
             <div v-else-if="books.length === 0 && searched" class="text-center py-4 grey--text">
               {{ $t('epubFixer.noResults') }}
             </div>
-            <v-list v-else-if="books.length > 0" dense class="ef-list pa-0">
+            <v-list v-else-if="books.length > 0" density="compact" class="ef-list pa-0">
               <v-list-item
                 v-for="book in books"
                 :key="book.id"
@@ -137,11 +137,11 @@
                 {{ $t('epubFixer.opsSelectNone') }}
               </v-btn>
             </div>
-            <v-row dense>
+            <v-row density="compact">
               <v-col v-for="key in opKeys" :key="key" cols="12" sm="6" md="4">
                 <v-checkbox
                   v-model="opChecked[key]"
-                  dense
+                  density="compact"
                   hide-details
                   class="mt-0"
                   :disabled="running"
@@ -161,7 +161,7 @@
           <div class="ef-options mb-4">
             <v-checkbox
               v-model="reconvert"
-              dense
+              density="compact"
               hide-details
               class="mt-0"
               :disabled="running"
@@ -175,7 +175,7 @@
             <v-radio-group
               v-model="writeMode"
               row
-              dense
+              density="compact"
               hide-details
               class="mt-2"
               :disabled="running"
@@ -188,7 +188,7 @@
               v-model="suffix"
               :label="$t('epubFixer.suffixLabel')"
               outlined
-              dense
+              density="compact"
               counter="30"
               class="mb-2"
               hide-details
@@ -197,7 +197,7 @@
               v-if="writeMode === 'overwrite'"
               v-model="backup"
               :label="$t('epubFixer.backupLabel')"
-              dense
+              density="compact"
               hide-details
               class="mt-1"
               :disabled="running"
@@ -229,7 +229,7 @@
             <v-alert
               v-if="resultMsg"
               :type="resultType"
-              dense
+              density="compact"
               text
               rounded="lg"
               class="mb-4"

@@ -17,7 +17,7 @@
                                 </v-col>
                                 <v-col class='py-4' cols=12 sm=6>
                                     <v-rating :label="$t('book.edit.fields.rating')" v-model="ratingStars" color="yellow accent-4" length="5"
-                                              dense @click.capture="onRatingClick"></v-rating>
+                                              density="compact" @click.capture="onRatingClick"></v-rating>
                                 </v-col>
                                 <v-col class='py-0' cols=12 sm=6>
                                     <!-- AUTHORS -->

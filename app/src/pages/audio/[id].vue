@@ -97,7 +97,7 @@
           <v-alert
             type="info"
             outlined
-            dense
+            density="compact"
             class="ma-2"
           >
             {{ $t('audio.purchaseHint') }}

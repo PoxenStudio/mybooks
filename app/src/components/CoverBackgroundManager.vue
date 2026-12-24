@@ -17,9 +17,9 @@
       <span class="ml-3 text-caption grey--text">{{ count }} / {{ max }}</span>
     </div>
 
-    <v-alert v-if="error" type="error" dense text class="mb-3">{{ error }}</v-alert>
+    <v-alert v-if="error" type="error" density="compact" text class="mb-3">{{ error }}</v-alert>
 
-    <v-row dense>
+    <v-row density="compact">
       <v-col cols="6" sm="4" md="3" lg="2">
         <v-card outlined>
           <v-img :src="defaultPreviewSrc" aspect-ratio="0.75" @click="openDefaultPreview">
@@ -34,7 +34,7 @@
           </div>
           <div class="d-flex align-center justify-space-between">
             <v-checkbox
-              dense
+              density="compact"
               hide-details
               class="mt-0"
               :model-value="defaultSelected"
@@ -56,7 +56,7 @@
           </v-img>
           <div class="d-flex align-center justify-space-between">
             <v-checkbox
-              dense
+              density="compact"
               hide-details
               class="mt-0"
               :model-value="item.selected"
@@ -86,7 +86,7 @@
     <div class="d-flex align-center flex-wrap">
       <v-text-field
         v-model="previewTitle"
-        dense
+        density="compact"
         outlined
         hide-details
         class="mr-3"

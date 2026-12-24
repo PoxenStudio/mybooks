@@ -47,7 +47,7 @@
             item-value="value"
             :label="$t('appHeader.memoTypeLabel')"
             outlined
-            dense
+            density="compact"
         ></v-select>
         <v-textarea
             v-model="memoContent"

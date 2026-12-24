@@ -33,7 +33,7 @@
           <v-col>
             <v-text-field
               :model-value="name"
-              dense
+              density="compact"
               outlined
               hide-details="auto"
               :placeholder="$t('settings.scan_ignore_dirs_placeholder')"

@@ -45,7 +45,7 @@
         <v-select
           v-model="statusFilter"
           :items="statusOptions"
-          dense
+          density="compact"
           hide-details
           style="max-width: 220px"
           class="mr-2 mb-2"
@@ -56,7 +56,7 @@
           v-model="approvePrivate"
           :label="$t('emailImport.approvePrivate')"
           :disabled="actionLoading"
-          dense
+          density="compact"
           hide-details
           class="flex-grow-0 mr-2 mb-2"
         ></v-checkbox>

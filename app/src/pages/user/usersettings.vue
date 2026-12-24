@@ -263,7 +263,7 @@
                 <v-col class="py-1" cols="3">
                   <v-text-field
                     outlined
-                    dense
+                    density="compact"
                     hide-details="auto"
                     v-model="device.name"
                     :label="$t('settings.device_name')"
@@ -274,7 +274,7 @@
                 <v-col class="py-1" cols="2">
                   <v-select
                     outlined
-                    dense
+                    density="compact"
                     hide-details="auto"
                     v-model="device.type"
                     :items="deviceTypes"
@@ -285,7 +285,7 @@
                   <v-col class="py-1" cols="6">
                     <v-text-field
                       outlined
-                      dense
+                      density="compact"
                       hide-details="auto"
                       v-model="device.mailbox"
                       :label="$t('settings.device_mailbox')"
@@ -298,7 +298,7 @@
                   <v-col class="py-1" cols="3">
                     <v-text-field
                       outlined
-                      dense
+                      density="compact"
                       hide-details="auto"
                       v-model="device.ip"
                       :label="$t('settings.device_ip')"
@@ -309,7 +309,7 @@
                   <v-col class="py-1" cols="2">
                     <v-text-field
                       outlined
-                      dense
+                      density="compact"
                       hide-details="auto"
                       v-model.number="device.port"
                       :label="$t('settings.device_port')"
@@ -322,7 +322,7 @@
                   <v-col class="py-1" cols="2">
                     <v-text-field
                       outlined
-                      dense
+                      density="compact"
                       hide-details="auto"
                       v-model="device.ip"
                       :label="$t('settings.device_ip')"
@@ -333,7 +333,7 @@
                   <v-col class="py-1" cols="2">
                     <v-text-field
                       outlined
-                      dense
+                      density="compact"
                       hide-details="auto"
                       v-model.number="device.port"
                       :label="$t('settings.device_port')"
@@ -344,7 +344,7 @@
                   <v-col class="py-1" cols="2">
                     <v-select
                       outlined
-                      dense
+                      density="compact"
                       hide-details="auto"
                       v-model="device.schema"
                       :items="deviceSchemas"
@@ -363,7 +363,7 @@
                 <v-col class="py-1" cols="2">
                   <v-text-field
                     outlined
-                    dense
+                    density="compact"
                     hide-details="auto"
                     v-model="device.ftp_username"
                     :label="$t('settings.device_ftp_username')"
@@ -375,7 +375,7 @@
                 <v-col class="py-1" cols="2">
                   <v-text-field
                     outlined
-                    dense
+                    density="compact"
                     hide-details="auto"
                     v-model="device.ftp_password"
                     :label="$t('settings.device_ftp_password')"
@@ -386,7 +386,7 @@
                 <v-col class="py-1" cols="3">
                   <v-text-field
                     outlined
-                    dense
+                    density="compact"
                     hide-details="auto"
                     v-model="device.ftp_path"
                     :label="$t('settings.device_ftp_path')"

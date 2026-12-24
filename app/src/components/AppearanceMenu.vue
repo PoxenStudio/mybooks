@@ -11,7 +11,7 @@
                 <!-- Theme Mode -->
                 <div class="mb-4">
                     <div class="caption text--secondary mb-2">{{ $t('appearance.theme') }}</div>
-                    <v-btn-toggle v-model="darkMode" mandatory dense class="w-100 d-flex">
+                    <v-btn-toggle v-model="darkMode" mandatory density="compact" class="w-100 d-flex">
                         <v-btn :value="false" class="flex-grow-1" small>
                             <v-icon left small>mdi-white-balance-sunny</v-icon> {{ $t('appearance.light') }}
                         </v-btn>
@@ -86,7 +86,7 @@
                 <!-- Sidebar icon color -->
                 <div class="mb-4">
                     <div class="caption text--secondary mb-2">{{ $t('appearance.sidebarIcon') }}</div>
-                    <v-btn-toggle v-model="iconMode" mandatory dense class="w-100 d-flex">
+                    <v-btn-toggle v-model="iconMode" mandatory density="compact" class="w-100 d-flex">
                         <v-btn v-for="mode in iconModes" :key="mode.value" :value="mode.value" class="flex-grow-1" small>
                             {{ $t(mode.label) }}
                         </v-btn>
@@ -102,7 +102,7 @@
                 <!-- Radius -->
                 <div class="mb-4">
                     <div class="caption text--secondary mb-2">{{ $t('appearance.radius') }}</div>
-                    <v-btn-toggle v-model="radius" mandatory dense class="w-100 d-flex">
+                    <v-btn-toggle v-model="radius" mandatory density="compact" class="w-100 d-flex">
                         <v-btn v-for="r in radiusOptions" :key="r.value" :value="r.value" class="flex-grow-1" small>
                             {{ r.label }}
                         </v-btn>

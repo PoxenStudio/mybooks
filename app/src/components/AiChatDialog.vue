@@ -83,7 +83,7 @@
                     rows="1"
                     auto-grow
                     outlined
-                    dense
+                    density="compact"
                     hide-details
                     :placeholder="$t('appHeader.aiInputPlaceholder')"
                     @keydown.enter.exact="onEnter"

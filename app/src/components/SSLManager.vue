@@ -1,6 +1,6 @@
 <template>
     <div>
-        <v-btn dense @click="dialog = !dialog" >
+        <v-btn density="compact" @click="dialog = !dialog" >
             <v-icon>mdi-upload</v-icon> {{ $t('sslManager.updateCertificate') }}
         </v-btn>
         <AppDialog

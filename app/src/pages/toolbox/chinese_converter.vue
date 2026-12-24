@@ -17,7 +17,7 @@
       <v-col cols="12" md="8" lg="6">
         <v-card rounded="xl" outlined class="cc-card pa-6">
           <!-- Hint -->
-          <v-alert type="info" dense text rounded="lg" class="mb-5">
+          <v-alert type="info" density="compact" text rounded="lg" class="mb-5">
             {{ $t('chineseConverter.hint') }}
           </v-alert>
 
@@ -27,7 +27,7 @@
             :label="$t('chineseConverter.selectBook')"
             :loading="searching"
             outlined
-            dense
+            density="compact"
             clearable
             hide-details
             class="mb-3"
@@ -44,7 +44,7 @@
             <div v-else-if="books.length === 0 && searched" class="text-center py-4 grey--text">
               {{ $t('chineseConverter.noResults') }}
             </div>
-            <v-list v-else-if="books.length > 0" dense class="cc-list pa-0">
+            <v-list v-else-if="books.length > 0" density="compact" class="cc-list pa-0">
               <v-list-item
                 v-for="book in books"
                 :key="book.id"
@@ -90,7 +90,7 @@
               item-title="label"
               item-value="value"
               outlined
-              dense
+              density="compact"
               hide-details
               class="mb-4"
               prepend-inner-icon="mdi-swap-horizontal"
@@ -118,7 +118,7 @@
             />
 
             <!-- Output mode -->
-            <v-radio-group v-model="mode" dense row class="mt-1 mb-1">
+            <v-radio-group v-model="mode" density="compact" row class="mt-1 mb-1">
               <v-radio :label="$t('chineseConverter.modeBook')" value="book" />
               <v-radio :label="$t('chineseConverter.modeReplace')" value="replace" />
             </v-radio-group>
@@ -164,7 +164,7 @@
             <v-alert
               v-if="resultMsg"
               :type="resultType === 'success' ? 'success' : 'error'"
-              dense
+              density="compact"
               text
               rounded="lg"
               class="mt-4"

@@ -25,7 +25,7 @@
             :label="$t('mergeFormats.searchPlaceholder')"
             :loading="leftLoading"
             outlined
-            dense
+            density="compact"
             clearable
             hide-details
             class="mb-3"
@@ -42,7 +42,7 @@
             <div v-else-if="leftBooks.length === 0 && leftSearched" class="text-center py-6 grey--text">
               {{ $t('mergeFormats.noResults') }}
             </div>
-            <v-list v-else dense class="mft-list pa-0">
+            <v-list v-else density="compact" class="mft-list pa-0">
               <v-list-item
                 v-for="book in leftBooks"
                 :key="book.id"
@@ -90,7 +90,7 @@
             :label="$t('mergeFormats.searchPlaceholder')"
             :loading="rightLoading"
             outlined
-            dense
+            density="compact"
             clearable
             hide-details
             class="mb-3"
@@ -107,7 +107,7 @@
             <div v-else-if="rightBooks.length === 0 && rightSearched" class="text-center py-6 grey--text">
               {{ $t('mergeFormats.noResults') }}
             </div>
-            <v-list v-else dense class="mft-list pa-0">
+            <v-list v-else density="compact" class="mft-list pa-0">
               <v-list-item
                 v-for="book in rightBooks"
                 :key="book.id"
@@ -170,7 +170,7 @@
           <v-alert
             v-if="resultMsg"
             :type="resultType"
-            dense
+            density="compact"
             text
             rounded="lg"
             class="mb-3"

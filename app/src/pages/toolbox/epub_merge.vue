@@ -18,7 +18,7 @@
     <v-row justify="center">
       <v-col cols="12" md="10" lg="8">
         <v-card rounded="xl" outlined class="pa-6" style="border: 2px solid #90CAF9;">
-          <v-alert type="info" dense text rounded="lg" class="mb-5">
+          <v-alert type="info" density="compact" text rounded="lg" class="mb-5">
             {{ $t('epubMerge.hint', { max: maxBooks, maxExpanded: maxBooks }) }}
           </v-alert>
 
@@ -28,7 +28,7 @@
             :label="$t('epubMerge.searchPlaceholder')"
             :loading="searching"
             outlined
-            dense
+            density="compact"
             clearable
             hide-details
             class="mb-3"
@@ -44,7 +44,7 @@
             <div v-else-if="books.length === 0 && searched" class="text-center py-4 grey--text">
               {{ $t('epubMerge.noResults') }}
             </div>
-            <v-list v-else-if="books.length > 0" dense class="pa-0" style="background: transparent;">
+            <v-list v-else-if="books.length > 0" density="compact" class="pa-0" style="background: transparent;">
               <v-list-item
                 v-for="book in books"
                 :key="book.id"
@@ -209,7 +209,7 @@
               <v-alert
                 v-if="preview.expanded_overflow"
                 type="error"
-                dense
+                density="compact"
                 text
                 rounded="lg"
                 class="mb-4"
@@ -223,7 +223,7 @@
                 v-model="form.title"
                 :label="$t('epubMerge.titleLabel')"
                 outlined
-                dense
+                density="compact"
                 maxlength="100"
                 counter="100"
                 class="mb-1"
@@ -243,7 +243,7 @@
                 multiple
                 small-chips
                 outlined
-                dense
+                density="compact"
                 class="mb-1"
                 @update:model-value="dirty.isbns = true"
               >
@@ -265,7 +265,7 @@
                 multiple
                 small-chips
                 outlined
-                dense
+                density="compact"
                 class="mb-1"
                 @update:model-value="dirty.tags = true"
               >
@@ -282,7 +282,7 @@
                 </template>
               </v-combobox>
 
-              <v-row dense>
+              <v-row density="compact">
                 <v-col cols="12" sm="6">
                   <v-combobox
                     v-model="form.publisher"
@@ -294,7 +294,7 @@
                     clearable
                     hide-no-data
                     outlined
-                    dense
+                    density="compact"
                     @update:model-value="dirty.publisher = true"
                   />
                 </v-col>
@@ -308,14 +308,14 @@
                     :menu-props="{ maxHeight: '300px' }"
                     clearable
                     outlined
-                    dense
+                    density="compact"
                     @update:model-value="dirty.language = true"
                   />
                 </v-col>
               </v-row>
 
               <div class="text-caption grey--text mb-1">{{ $t('epubMerge.coverLabel') }}</div>
-              <v-radio-group v-model="coverType" dense class="mt-0 mb-1">
+              <v-radio-group v-model="coverType" density="compact" class="mt-0 mb-1">
                 <v-radio value="first" :label="$t('epubMerge.coverFirst')" />
                 <v-radio value="grid" :label="$t('epubMerge.coverGrid')" />
                 <v-radio
@@ -337,14 +337,14 @@
                   :disabled="!coverToken"
                 />
               </v-radio-group>
-              <v-row dense align="center" class="mb-3">
+              <v-row density="compact" align="center" class="mb-3">
                 <v-col cols="12" sm="8">
                   <v-file-input
                     v-model="coverFile"
                     accept="image/jpeg,image/png,image/webp"
                     :label="$t('epubMerge.coverUpload')"
                     outlined
-                    dense
+                    density="compact"
                     hide-details
                     prepend-icon=""
                     prepend-inner-icon="mdi-image"
@@ -361,12 +361,12 @@
                 <div class="text-caption grey--text">{{ $t('epubMerge.coverUploaded') }}</div>
               </div>
 
-              <v-row dense class="mb-1">
+              <v-row density="compact" class="mb-1">
                 <v-col cols="12" sm="6">
                   <v-checkbox
                     v-model="form.divider"
                     :label="$t('epubMerge.dividerLabel')"
-                    dense
+                    density="compact"
                     hide-details
                   />
                 </v-col>
@@ -387,7 +387,7 @@
                 v-model="form.description"
                 :label="$t('epubMerge.descriptionLabel')"
                 outlined
-                dense
+                density="compact"
                 rows="8"
                 counter="50000"
                 class="mt-2 mb-1"
@@ -396,7 +396,7 @@
               <v-alert
                 v-if="preview && preview.truncated"
                 type="warning"
-                dense
+                density="compact"
                 text
                 rounded="lg"
                 class="mb-2"
@@ -410,7 +410,7 @@
               </div>
 
               <transition name="em-fade">
-                <v-alert v-if="errorMsg" type="error" dense text rounded="lg" class="mb-4">{{ errorMsg }}</v-alert>
+                <v-alert v-if="errorMsg" type="error" density="compact" text rounded="lg" class="mb-4">{{ errorMsg }}</v-alert>
               </transition>
 
               <div v-if="merging" class="mb-4">
@@ -444,7 +444,7 @@
 
               <transition name="em-fade">
                 <div v-if="resultBook" class="text-center mt-4">
-                  <v-alert type="success" dense text rounded="lg">
+                  <v-alert type="success" density="compact" text rounded="lg">
                     {{ $t('epubMerge.mergeSuccess') }}
                     <a v-if="resultBook.book_id" :href="'/book/' + resultBook.book_id" target="_blank" class="font-weight-bold">{{ resultBook.title }}</a>
                     <span v-else class="font-weight-bold">{{ resultBook.title }}</span>
@@ -455,7 +455,7 @@
             <v-alert
               v-else-if="previewError"
               type="error"
-              dense
+              density="compact"
               text
               rounded="lg"
               class="mb-4"

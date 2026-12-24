@@ -131,7 +131,7 @@
                         :label="$t('imports.scan_scope')"
                         item-title="text"
                         item-value="value"
-                        dense
+                        density="compact"
                         outlined
                         hide-details
                     ></v-select>
@@ -142,7 +142,7 @@
                         :items="bulkStatusOptionsLocalized"
                         :label="$t('imports.bulk_select_label')"
                         :clearable="true"
-                        dense
+                        density="compact"
                         outlined
                         hide-details
                     ></v-select>
@@ -182,7 +182,7 @@
             <v-tab href="#done">{{ $t('imports.done', { count: count_done }) }}</v-tab>
         </v-tabs>
         <v-data-table-server
-            dense
+            density="compact"
             class="elevation-1 text-body-2"
             show-select
             v-model="selected"
@@ -229,7 +229,7 @@
 
         <!-- Ignored Errors from scan -->
         <v-card-text v-if="ignored_errors.length > 0">
-            <v-alert type="warning" dense outlined icon="mdi-alert">
+            <v-alert type="warning" density="compact" outlined icon="mdi-alert">
                 <div class="mb-1">{{ $t('imports.ignored_errors_title') }}</div>
                 <ul class="mt-1 mb-0">
                     <li v-for="(dir, i) in ignored_errors" :key="i" class="text-body-2">{{ dir }}</li>
@@ -289,7 +289,7 @@
                 multiple
                 small-chips
                 deletable-chips
-                dense
+                density="compact"
                 outlined
                 hide-details
             ></v-autocomplete>
@@ -362,7 +362,7 @@
                     {{ $t('imports.baidu_pan_progress_bytes', { done: baiduPanBytesText(baiduPanTask.downloaded_bytes), total: baiduPanBytesText(baiduPanTask.total_bytes) }) }}
                 </div>
             </div>
-            <v-alert v-if="baiduPanTask.stage === 'failed' && baiduPanTask.message" type="error" dense text class="mt-3 mb-0">
+            <v-alert v-if="baiduPanTask.stage === 'failed' && baiduPanTask.message" type="error" density="compact" text class="mt-3 mb-0">
                 {{ baiduPanTask.message }}
             </v-alert>
             <template #actions>

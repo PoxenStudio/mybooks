@@ -48,7 +48,7 @@
     </v-card-actions>
 
     <v-data-table
-      dense
+      density="compact"
       class="elevation-1 text-body-2"
       show-select
       v-model="selected"

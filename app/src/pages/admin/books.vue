@@ -147,7 +147,7 @@
                     </v-btn>
                     <v-select
                         v-if="allowPhysicalBooks"
-                        dense
+                        density="compact"
                         v-model="book_type_filter"
                         :items="[
                             { text: $t('admin.books.allBooks'), value: -1 },
@@ -194,7 +194,7 @@
             <strong class="white--text">{{ $t('admin.books.aiUpdate') }} {{ ai_progress.count_processed }} / {{ ai_progress.count_total }} ({{ $t('admin.books.failed') }}: {{ ai_progress.count_failed }}, {{ $t('admin.books.skipped') }}: {{ ai_progress.count_skipped }}) ({{ aiProgressPercent }}%)</strong>
         </v-progress-linear>
         <v-data-table-server
-            dense
+            density="compact"
             class="elevation-1 text-body-2 admin-books-table"
             show-select
             v-model="books_selected"
@@ -224,7 +224,7 @@
                                 type="number"
                                 :min="1"
                                 :max="totalPages"
-                                dense
+                                density="compact"
                                 hide-details
                                 outlined
                                 class="page-jump-input"
@@ -489,7 +489,7 @@
                         type="number"
                         :min="1"
                         :max="totalPages"
-                        dense
+                        density="compact"
                         hide-details
                         outlined
                         class="page-jump-input"

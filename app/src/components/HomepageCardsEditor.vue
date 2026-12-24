@@ -71,7 +71,7 @@
             <v-icon start size="small">mdi-plus</v-icon>{{ $t("settings.homepage_add_confirm") }}
           </v-btn>
         </div>
-        <v-row dense>
+        <v-row density="compact">
           <v-col cols="12" sm="2">
             <v-select
               v-model="draft.type"

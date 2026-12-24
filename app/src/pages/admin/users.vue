@@ -24,7 +24,7 @@
                 v-model="searchKeyword"
                 :label="$t('admin.users.search_placeholder')"
                 :maxlength="20"
-                dense
+                density="compact"
                 outlined
                 hide-details
                 single-line
@@ -90,7 +90,7 @@
                     <template v-slot:activator="{ props }">
                         <v-btn color="#1B813E" class="white--text rounded-btn" small v-bind="props">{{ $t('admin.users.modify_permissions') }} <v-icon small>mdi-dots-vertical</v-icon></v-btn>
                     </template>
-                    <v-list dense>
+                    <v-list density="compact">
                         <template v-for="perm in permissions">
                             <v-list-item :key="'disable-' + perm.name" v-if="item[perm.name]">
                                 <v-list-item-title>
@@ -167,7 +167,7 @@
                     <template v-slot:activator="{ props }">
                         <v-btn color="primary" class="rounded-btn" small v-bind="props">{{ $t('admin.users.account_management') }} <v-icon small>mdi-dots-vertical</v-icon></v-btn>
                     </template>
-                    <v-list dense>
+                    <v-list density="compact">
                         <v-list-item
                             v-if="!item.is_active"
                             @click="
@@ -354,7 +354,7 @@
                 v-model="perm.allow"
                 :indeterminate="perm.mixed"
                 :label="perm.text"
-                dense
+                density="compact"
                 hide-details
                 class="batch-permission-checkbox"
                 @update:model-value="perm.mixed = false"

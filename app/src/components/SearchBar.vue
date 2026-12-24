@@ -1,6 +1,6 @@
 <template>
     <v-text-field
-        dense
+        density="compact"
         outlined
         hide-details
         single-line
@@ -30,7 +30,7 @@
                         <v-icon small right>mdi-chevron-down</v-icon>
                     </v-btn>
                 </template>
-                <v-list dense>
+                <v-list density="compact">
                     <v-list-item
                         v-for="cat in categories"
                         :key="cat.value"

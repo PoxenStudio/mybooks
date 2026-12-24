@@ -393,7 +393,7 @@
             dismiss-icon
         >
             <div class="text-center pt-2 pb-2">
-                <v-row dense>
+                <v-row density="compact">
                     <v-col cols="6">
                         <v-img
                             src="/logo/link_qq_group.jpg"

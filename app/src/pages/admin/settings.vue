@@ -90,7 +90,7 @@
               ref="searchField"
               v-model="searchQ"
               class="settings-search settings-search-expanded"
-              dense
+              density="compact"
               outlined
               rounded
               hide-details
@@ -221,7 +221,7 @@
                 </div>
                 <div v-if="f.tips" class="text-caption grey--text ml-8">{{ $t(f.tips) }}</div>
                 <div class="pl-8">
-                  <v-row dense>
+                  <v-row density="compact">
                     <v-col
                       v-for="opt in visibleCheckboxItems(f)"
                       :key="f.key + '-' + opt.value"
@@ -234,7 +234,7 @@
                         :value="opt.value"
                         :disabled="isCheckboxOptionLocked(f, opt)"
                         :label="$t(opt.text)"
-                        dense
+                        density="compact"
                         hide-details
                         class="mt-0"
                         @update:model-value="onCheckboxListChange(f, $event)"
@@ -638,7 +638,7 @@
                     <v-col class="py-1" cols="3">
                       <v-text-field
                         outlined
-                        dense
+                        density="compact"
                         hide-details="auto"
                         v-model="device.name"
                         :label="$t('settings.device_name')"
@@ -649,7 +649,7 @@
                     <v-col class="py-1" cols="2">
                       <v-select
                         outlined
-                        dense
+                        density="compact"
                         hide-details="auto"
                         v-model="device.type"
                         :items="deviceTypes"
@@ -660,7 +660,7 @@
                       <v-col class="py-1" cols="6">
                         <v-text-field
                           outlined
-                          dense
+                          density="compact"
                           hide-details="auto"
                           v-model="device.mailbox"
                           :label="$t('settings.device_mailbox')"
@@ -673,7 +673,7 @@
                       <v-col class="py-1" cols="3">
                         <v-text-field
                           outlined
-                          dense
+                          density="compact"
                           hide-details="auto"
                           v-model="device.ip"
                           :label="$t('settings.device_ip')"
@@ -684,7 +684,7 @@
                       <v-col class="py-1" cols="2">
                         <v-text-field
                           outlined
-                          dense
+                          density="compact"
                           hide-details="auto"
                           v-model.number="device.port"
                           :label="$t('settings.device_port')"
@@ -697,7 +697,7 @@
                       <v-col class="py-1" cols="2">
                         <v-text-field
                           outlined
-                          dense
+                          density="compact"
                           hide-details="auto"
                           v-model="device.ip"
                           :label="$t('settings.device_ip')"
@@ -708,7 +708,7 @@
                       <v-col class="py-1" cols="2">
                         <v-text-field
                           outlined
-                          dense
+                          density="compact"
                           hide-details="auto"
                           v-model.number="device.port"
                           :label="$t('settings.device_port')"
@@ -719,7 +719,7 @@
                       <v-col class="py-1" cols="2">
                         <v-select
                           outlined
-                          dense
+                          density="compact"
                           hide-details="auto"
                           v-model="device.schema"
                           :items="deviceSchemas"
@@ -738,7 +738,7 @@
                     <v-col class="py-1" cols="2">
                       <v-text-field
                         outlined
-                        dense
+                        density="compact"
                         hide-details="auto"
                         v-model="device.ftp_username"
                         :label="$t('settings.device_ftp_username')"
@@ -750,7 +750,7 @@
                     <v-col class="py-1" cols="2">
                       <v-text-field
                         outlined
-                        dense
+                        density="compact"
                         hide-details="auto"
                         v-model="device.ftp_password"
                         :label="$t('settings.device_ftp_password')"
@@ -761,7 +761,7 @@
                     <v-col class="py-1" cols="3">
                       <v-text-field
                         outlined
-                        dense
+                        density="compact"
                         hide-details="auto"
                         v-model="device.ftp_path"
                         :label="$t('settings.device_ftp_path')"
@@ -1111,7 +1111,7 @@
                   <div v-for="key in liteGroups" :key="key" :id="'f-' + key">
                     <v-checkbox
                       small
-                      dense
+                      density="compact"
                       v-model="settings[key]"
                       :label="$t('settings.' + key.toLowerCase())"
                       :hint="$t('settings.' + key.toLowerCase() + '_hint')"
@@ -1136,7 +1136,7 @@
                     v-model="cacheMaxMb"
                     :items="cacheSizeItems"
                     :label="$t('settings.thumb_cache_size')"
-                    dense
+                    density="compact"
                     style="max-width: 240px"
                   ></v-select>
                   </div>
