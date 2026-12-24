@@ -22,12 +22,12 @@
             </span>
             <v-text-field
                 v-model="searchKeyword"
-                :label="$t('admin.users.search_placeholder')"
+                :placeholder="$t('admin.users.search_placeholder')"
+                :aria-label="$t('admin.users.search_placeholder')"
                 :maxlength="20"
                 density="compact"
                 variant="outlined"
                 hide-details
-                single-line
                 append-inner-icon="mdi-magnify"
                 class="user-search-field ml-3"
                 @keydown.enter.prevent="onSearchEnter"

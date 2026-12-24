@@ -3,9 +3,9 @@
         density="compact"
         variant="outlined"
         hide-details
-        single-line
         v-model="searchText"
-        :label="label || $t('appHeader.search')"
+        :placeholder="label || $t('appHeader.search')"
+        :aria-label="label || $t('appHeader.search')"
         @keyup.enter="doSearch"
         @click:append-inner="doSearch"
         append-inner-icon="mdi-magnify"

@@ -6,6 +6,7 @@
             :width="240"
             :rail-width="64"
             :rail="miniVariant"
+            :order="1"
             class="app-navigation-drawer"
         >
             <div class="drawer-click-area">
@@ -143,7 +144,8 @@
                             @blur="isMobileFocused = false"
                             ref="mobile_search"
                             v-model="search"
-                            :label="$t('appHeader.search')"
+                            :placeholder="$t('appHeader.search')"
+                            :aria-label="$t('appHeader.search')"
                             :loading="ai_thinking"
                             :disabled="ai_thinking || $store.state.searchLoading"
                             class="mobile-search-field"
@@ -159,9 +161,9 @@
                                         <v-btn
                                             v-bind="props"
                                             :disabled="$store.state.searchLoading"
+                                            variant="text"
                                             class="category-selector"
                                             :class="isMobileFocused ? 'text-black' : 'text-white'"
-                                            color="transparent"
                                             style="border-radius: 14px !important; padding: 3px 8px; margin-right: 8px;"
                                         >
                                             {{ $t(searchCategories.find(c => c.value === searchCategory)?.label || 'appHeader.searchAll') }}
@@ -222,7 +224,8 @@
                     ref="search"
                     v-model="search"
                     name="name"
-                    :label="$t('appHeader.search')"
+                    :placeholder="$t('appHeader.search')"
+                    :aria-label="$t('appHeader.search')"
                     :loading="ai_thinking"
                     :disabled="ai_thinking || $store.state.searchLoading"
                     class="ml-8 desktop-search-field"
@@ -239,7 +242,7 @@
                                     v-bind="props"
                                     :disabled="$store.state.searchLoading"
                                     rounded
-                                    color="transparent"
+                                    variant="text"
                                     class="category-selector"
                                     :class="isFocused ? 'text-black' : 'text-white'"
                                     style="border-radius: 14px !important; padding: 3px 8px; margin-right: 8px;"
@@ -267,7 +270,7 @@
                             width="3"
                             class="mr-2"
                         ></v-progress-circular>
-                        <v-btn v-if="isAiFeatureEnabled && moduleOn('ai')" :color="isFocused ? (ai_enabled ? 'orange-darken-4' : 'grey') : 'transparent'" class="text-black" rounded @click="toggleAi">AI</v-btn>
+                        <v-btn v-if="isAiFeatureEnabled && moduleOn('ai')" variant="text" :style="{ color: aiButtonColor }" rounded @click="toggleAi">AI</v-btn>
                     </template>
                 </v-text-field>
                 <v-spacer></v-spacer>
@@ -650,6 +653,10 @@ export default {
                 return localStorage.getItem('aiEnabled') === 'true';
             }
             return false;
+        },
+        aiButtonColor() {
+            if (!this.isFocused) return "#000000";
+            return this.ai_enabled ? "#E65100" : "#9E9E9E";
         },
         items: function () {
             const loginLink = { icon: "mdi-account-circle", href: "/login", text: "appHeader.please_login", color:"white" };

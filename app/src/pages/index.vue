@@ -955,7 +955,7 @@ export default {
     box-shadow: 0 8px 12px rgba(0,0,0,0.15);
 }
 
-.library-stats-bar > .col-12 {
+.library-stats-bar > .v-col--cols-12 {
     padding-top: 6px !important;
     padding-bottom: 6px !important;
 }
@@ -1439,8 +1439,10 @@ export default {
 }
 
 /* 在读/新评书籍/随机推荐/新书推荐：收窄网格间距，相邻卡片间距 32px → 8px */
-.home-cover-grid.row {
-    margin: -4px;
+.home-cover-grid.v-row {
+    --v-col-gap-x: 0px;
+    --v-col-gap-y: 0px;
+    margin: -8px;
 }
 
 .home-cover-grid > .book-card,

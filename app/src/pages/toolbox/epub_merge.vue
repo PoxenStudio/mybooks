@@ -184,7 +184,7 @@
               <v-alert
                 v-if="previewErrors.length > 0"
                 type="error"
-                dense
+                density="compact"
                
                 rounded="lg"
                 class="mb-4"
@@ -194,7 +194,7 @@
               <v-alert
                 v-if="allWarnings.length > 0"
                 type="warning"
-                dense
+                density="compact"
                
                 rounded="lg"
                 class="mb-4"

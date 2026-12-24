@@ -576,9 +576,9 @@
                   <v-text-field
                     flat density="compact"
                     hide-details
-                    single-line
                     v-model="friend.text"
-                    :label="$t('settings.name')"
+                    :placeholder="$t('settings.name')"
+                    :aria-label="$t('settings.name')"
                     type="text"
                   ></v-text-field>
                 </v-col>
@@ -586,9 +586,9 @@
                   <v-text-field
                     flat density="compact"
                     hide-details
-                    single-line
                     v-model="friend.href"
-                    :label="$t('settings.link')"
+                    :placeholder="$t('settings.link')"
+                    :aria-label="$t('settings.link')"
                     type="text"
                     append-inner-icon="mdi-delete"
                     @click:append-inner="settings.FRIENDS.splice(idx, 1)"
@@ -1009,12 +1009,11 @@
                   <div :id="'f-SOCIAL_AUTH_' + s2.value.toUpperCase() + '_KEY'">
                   <v-text-field density="compact"
                     hide-details
-                    single-line
                     v-model="
                       settings['SOCIAL_AUTH_' + s2.value.toUpperCase() + '_KEY']
                     "
-                    :label="Key"
                     placeholder="Key/AppID"
+                    aria-label="Key"
                     type="text"
                   ></v-text-field>
                   </div>
@@ -1023,14 +1022,13 @@
                   <div :id="'f-SOCIAL_AUTH_' + s2.value.toUpperCase() + '_SECRET'">
                   <v-text-field density="compact"
                     hide-details
-                    single-line
                     v-model="
                       settings[
                         'SOCIAL_AUTH_' + s2.value.toUpperCase() + '_SECRET'
                       ]
                     "
-                    :label="Secert"
                     placeholder="Secret"
+                    aria-label="Secret"
                     type="text"
                   ></v-text-field>
                   </div>

@@ -46,7 +46,7 @@
                                 </template>
                             </div>
                             <slot name="introduce" :book="book"></slot>
-                            <div class="book-comments flex-grow-1">
+                            <div class="book-comments">
                                 <p v-if="book.comments && shouldShowCommentTooltip(book.comments)"
                                     v-html="book.comments"
                                     class="comment-tooltip-activator"
@@ -308,12 +308,13 @@ export default {
         transition: none;
     }
 }
-.book-list-card .v-card > .row {
+.book-list-card .v-card > .v-row {
     flex: 1;
     margin: 0;
 }
 .book-list-card .v-card-text {
-    height: 100%;
+    height: auto;
+    min-height: 0;
 }
 .book-comments {
     display: -webkit-box;
@@ -325,9 +326,14 @@ export default {
     margin-bottom: 3px;
     text-align: left;
     overflow: hidden;
-}.book-comments p {
+    flex: 0 0 auto;
+    line-height: 1.375rem;
+    max-height: 2.75rem;
+}
+.book-comments p {
     font-size: small;
-    margin-bottom: 0px;
+    line-height: inherit;
+    margin: 0;
 }
 
 .comment-tooltip-activator {
@@ -351,7 +357,7 @@ export default {
     font-size: 14px !important;
 }
 
-.book-list-card .row {
+.book-list-card .v-row {
     margin-bottom: 0px;
 }
 .page-title {

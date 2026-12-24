@@ -466,7 +466,7 @@ test("book category autocomplete updates category", async ({ page }) => {
         pubdate: "2024-01-01",
         rating: 0,
         comments: "",
-        files: [],
+        files: [{ format: "EPUB", size: 2048 }],
         book_type: 0,
         cover: "",
         state: { favorite: 0, wants: 0, read_state: 0 },
@@ -487,6 +487,7 @@ test("book category autocomplete updates category", async ({ page }) => {
     await page.locator(".v-list-item:visible").filter({ hasText: "Cat2" }).first().click();
 
     await expect.poll(() => categoryPosts).toEqual([{ category: "Cat2" }]);
+    await expect(page.locator("span.text-grey").filter({ hasText: /EPUB - 2KB/ })).toBeVisible();
 });
 
 test("homepage library charts render canvases when expanded", async ({ page }) => {

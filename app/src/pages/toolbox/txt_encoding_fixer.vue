@@ -131,7 +131,7 @@
                   <v-alert
                     v-if="report.replacement_chars > 0"
                     type="warning"
-                    dense
+                    density="compact"
                    
                     rounded="lg"
                     class="mb-3"

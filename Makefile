@@ -1,4 +1,4 @@
-.PHONY: all build build-local push test plugin codeql build-base
+.PHONY: all build build-local push test plugin codeql build-base update-local-dist
 
 VER := $(shell git branch --show-current)
 VER_TAG := $(subst /,-,$(VER))
@@ -8,6 +8,8 @@ TAG1 := poxenstudio/mybooks:server-side-render
 TAG2 := poxenstudio/mybooks:server-side-render-$(VER)
 BASE_IMAGE := poxenstudio/mybooks_base:$(VER_TAG)
 BASE_REPO1 := poxenstudio/mybooks_base:latest
+LOCAL_CONTAINER ?= mybooks-mybooks-1
+LOCAL_APP_DIR ?= /var/www/mybooks/app
 # Override with DOCKER_REGISTRY=docker.io to bypass the local pull-through mirror.
 DOCKER_REGISTRY ?= docker.1ms.run
 BUILDER := shukubuilder
@@ -36,6 +38,9 @@ build-local:
 push:
 	docker push $(IMAGE)
 	docker push $(REPO1)
+
+update-local-dist:
+	docker exec $(LOCAL_CONTAINER) sh -c 'cd $(LOCAL_APP_DIR) && test -f .output/public/index.html && rm -rf dist && ln -s .output/public dist'
 
 # 初始化多架构构建环境（Linux必须要运行一次），不要使用snap安装的docker
 setup-multiarch:
