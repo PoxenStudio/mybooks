@@ -25,10 +25,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out MyBooks
-        uses: actions/checkout@v4
-
-      - name: Initialize Docker build submodules
-        run: git submodule update --init --depth 1 third-party/edge-tts third-party/foliate-js webserver/epub_to_audio
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth_header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git -c "http.https://github.com/.extraheader=$auth_header" fetch --depth 1 origin "$GITHUB_REF"
+          git checkout -q --detach FETCH_HEAD
+          git -c "http.https://github.com/.extraheader=$auth_header" \
+            submodule update --init --depth 1 \
+            third-party/edge-tts third-party/foliate-js webserver/epub_to_audio
 
       - name: Resolve MyReader ref
         id: myreader
@@ -62,75 +71,102 @@ jobs:
         env:
           TOKEN: ${{ github.token }}
           REF: ${{ steps.myreader.outputs.ref }}
+        working-directory: ${{ runner.temp }}
         run: |
-          mkdir -p .upstream/myreader
-          cd .upstream/myreader
+          set -euo pipefail
+          mkdir -p myreader
+          cd myreader
           git init -q .
-          git remote add origin "https://x-access-token:${TOKEN}@github.com/PoxenStudio/myreader.git"
-          git fetch --depth 1 origin "$REF"
+          git remote add origin https://github.com/PoxenStudio/myreader.git
+          auth_header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git -c "http.https://github.com/.extraheader=$auth_header" fetch --depth 1 origin "$REF"
           git checkout -q --detach FETCH_HEAD
-          git submodule update --init --recursive
+          git -c "http.https://github.com/.extraheader=$auth_header" \
+            submodule update --init --recursive
 
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 11
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: .upstream/myreader/pnpm-lock.yaml
+      - name: Install Node.js 24 and pnpm 11
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://nodejs.org/dist/latest-v24.x
+          sums="$RUNNER_TEMP/SHASUMS256.txt"
+          curl -fsSL "$base/SHASUMS256.txt" -o "$sums"
+          archive=$(awk '$2 ~ /^node-v24\..*-linux-x64\.tar\.xz$/ { print $2; exit }' "$sums")
+          if [ -z "$archive" ]; then
+            echo "No Node.js 24 linux-x64 archive found." >&2
+            exit 1
+          fi
+          expected=$(awk -v name="$archive" '$2 == name { print $1; exit }' "$sums")
+          if [ -z "$expected" ]; then
+            echo "No checksum found for $archive." >&2
+            exit 1
+          fi
+          curl -fsSL "$base/$archive" -o "$RUNNER_TEMP/$archive"
+          printf '%s  %s\n' "$expected" "$RUNNER_TEMP/$archive" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/node24"
+          tar -xJf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/node24" --strip-components=1
+          echo "$RUNNER_TEMP/node24/bin" >> "$GITHUB_PATH"
+          export PATH="$RUNNER_TEMP/node24/bin:$PATH"
+          npm install --global pnpm@11
+          node --version
+          pnpm --version
 
       - name: Install MyReader dependencies
-        working-directory: .upstream/myreader
+        working-directory: ${{ runner.temp }}/myreader
         run: pnpm install --frozen-lockfile
 
       - name: Build MyReader Docker distribution
-        working-directory: .upstream/myreader/app
+        working-directory: ${{ runner.temp }}/myreader/app
         run: pnpm build-docker-dist
 
       - name: Copy MyReader distribution
-        run: rsync -a --delete .upstream/myreader/app/myreader-dist/ myreader-dist/
+        run: rsync -a --delete "$RUNNER_TEMP/myreader/app/myreader-dist/" myreader-dist/
 
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
+        run: docker run --privileged --rm tonistiigi/binfmt:latest --install arm64
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        run: |
+          docker buildx create --name mybooks-builder --driver docker-container --use
+          docker buildx inspect --bootstrap
 
       - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v3
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Extract Docker metadata
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.IMAGE_NAME }}
-          tags: |
-            type=raw,value=latest
-            type=sha,prefix=sha-
-            type=ref,event=branch
-            type=ref,event=tag
+        shell: bash
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$TOKEN" | docker login "$REGISTRY" --username "$GITHUB_ACTOR" --password-stdin
 
       - name: Build and push
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: Dockerfile
-          target: production
-          platforms: linux/amd64,linux/arm64
-          push: true
-          build-args: |
-            BASE_IMAGE=poxenstudio/mybooks_base:latest
-            BUILD_COUNTRY=CN
-            GIT_VERSION=${{ github.ref_name }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+        shell: bash
+        run: |
+          set -euo pipefail
+          ref_tag="${GITHUB_REF_NAME,,}"
+          ref_tag="${ref_tag//\//-}"
+          ref_tag=$(printf '%s' "$ref_tag" | sed -E 's/[^a-z0-9_.-]/-/g')
+          ref_tag="${ref_tag:0:128}"
+          if [[ ! "$ref_tag" =~ ^[a-z0-9_] ]]; then
+            ref_tag="ref-$ref_tag"
+          fi
+          tags=(--tag "$IMAGE_NAME:latest" --tag "$IMAGE_NAME:sha-${GITHUB_SHA:0:7}")
+          if [ "$ref_tag" != "latest" ] && [ "$ref_tag" != "sha-${GITHUB_SHA:0:7}" ]; then
+            tags+=(--tag "$IMAGE_NAME:$ref_tag")
+          fi
+          printf 'Publishing tags:\n'
+          for ((i = 1; i < ${#tags[@]}; i += 2)); do
+            printf '  %s\n' "${tags[$i]}"
+          done
+          docker buildx build \
+            --file Dockerfile \
+            --target production \
+            --platform linux/amd64,linux/arm64 \
+            --push \
+            --build-arg BASE_IMAGE=poxenstudio/mybooks_base:latest \
+            --build-arg BUILD_COUNTRY=CN \
+            --build-arg "GIT_VERSION=$GITHUB_REF_NAME" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=$GITHUB_REF_NAME" \
+            "${tags[@]}" \
+            --cache-from "type=registry,ref=$IMAGE_NAME:buildcache" \
+            --cache-to "type=registry,ref=$IMAGE_NAME:buildcache,mode=max" \
+            .
