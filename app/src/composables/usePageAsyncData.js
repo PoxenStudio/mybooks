@@ -1,9 +1,10 @@
 import { useAsyncData } from "#app";
 import { reactive, toValue, watch } from "vue";
 
-export default async function usePageAsyncData(key, handler) {
+export default async function usePageAsyncData(key, handler, options = {}) {
     const { data, error } = await useAsyncData(key, handler, {
-        default: () => ({}),
+        default: options.default || (() => ({})),
+        lazy: !!options.lazy,
     });
 
     if (error.value) {

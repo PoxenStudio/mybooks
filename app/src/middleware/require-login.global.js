@@ -4,18 +4,10 @@
 // SpaStaticHandler（继承 web.StaticFileHandler，不经过 BaseHandler）直出的，
 // 后端拦不到"打开首页"这一下，所以页面级跳转只能在前端做。
 // 这里只管 UX，真正的安全边界仍在后端门禁。
-import { isLoginPublicPath } from "~/utils/loginPublicPaths";
+import { isLoginPublicPath, SHARE_READER_PATH } from "~/utils/loginPublicPaths";
 import { defineNuxtRouteMiddleware, navigateTo, useNuxtApp } from "#app";
 
-// TXT 专用阅读器是目前唯一走 SPA 路由的阅读页（EPUB/PDF 由后端直出页面，
-// MyReader 由 nginx 反代）。页面本身不含书籍内容，正文接口仍由后端按逐本分享
-// 授权校验（/api/read/txt/<id>、/api/book/txt/parser）。分享访客点"在线阅读"
-// 后，后端 /read/<bid> 会 302 到这里；若守卫按普通页面弹回登录，就会出现
-// "分享页能打开、TXT 阅读器进不去"的割裂。is_guest 在 REQUIRE_LOGIN 下即
-// "持有有效分享授权"（见 UserInfo.get_user_info）。
-const SHARE_READER_PATH = /^\/book\/\d+\/readtxt\/?$/;
-
-export default defineNuxtRouteMiddleware(async (route) => {
+export default defineNuxtRouteMiddleware((route) => {
     if (import.meta.server) {
         return;
     }
@@ -23,13 +15,21 @@ export default defineNuxtRouteMiddleware(async (route) => {
         return;
     }
     const nuxtApp = useNuxtApp();
-    if (nuxtApp.$store.state.user && nuxtApp.$store.state.user.is_login) {
+    const snapshot =
+        typeof nuxtApp.$getCachedSession === "function" ? nuxtApp.$getCachedSession() : null;
+    if (typeof nuxtApp.$ensureSession === "function") {
+        // 有缓存立即返回并在后台校正；无缓存也不阻塞首屏，结果由会话插件统一处理跳转。
+        void nuxtApp.$ensureSession();
+    }
+    if (!snapshot) {
         return;
     }
 
-    const info = await nuxtApp.$ensureSession();
-    const user = (info && info.user) || nuxtApp.$store.state.user || {};
-    const allow = (info && info.sys && info.sys.allow) || (nuxtApp.$store.state.sys && nuxtApp.$store.state.sys.allow) || {};
+    const user = snapshot.user || nuxtApp.$store.state.user || {};
+    const allow =
+        (snapshot.sys && snapshot.sys.allow) ||
+        (nuxtApp.$store.state.sys && nuxtApp.$store.state.sys.allow) ||
+        {};
     if (user.is_login || allow.require_login !== true) {
         return;
     }

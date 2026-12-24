@@ -791,12 +791,49 @@ export default {
             }
         }
 
+        if (typeof this.$onSessionUpdate === "function") {
+            this._unsubscribeSession = this.$onSessionUpdate((rsp) => {
+                this.applySessionResponse(rsp);
+            });
+        }
         // 复用路由守卫的会话请求，避免首屏再打一次 /user/info
         this.$ensureSession().then((rsp) => {
+            this.applySessionResponse(rsp);
+        });
+        this.pollMessages();
+        this.loadRunningTasks();
+        document.addEventListener("visibilitychange", this.onVisibilityChange);
+    },
+    beforeUnmount() {
+        this.stopPolling();
+        if (typeof this._unsubscribeSession === "function") {
+            this._unsubscribeSession();
+            this._unsubscribeSession = null;
+        }
+        document.removeEventListener("visibilitychange", this.onVisibilityChange);
+    },
+    watch: {
+        // 设置保存后重新拉取系统信息：侧边栏显示项、页脚开关等无需整页刷新即可生效
+        "$store.state.sysRefresh"() {
+            this.refreshUserInfo();
+        },
+    },
+    methods: {
+        /**
+         * 功能模块是否开启（模块级开关，见 webserver/base/modules.py）。
+         * 服务端还没下发 sys.modules 时按开启处理：宁可多显示一秒，
+         * 也不要在首屏把入口闪没。
+         */
+        moduleOn(id) {
+            const mods = (this.sys && this.sys.modules) || {};
+            return mods[id] !== false;
+        },
+        applySessionResponse(rsp) {
             this.err = rsp && rsp.err;
-            if (!rsp || !rsp.sys || !rsp.user) {
+            if (!rsp || !rsp.sys || !rsp.user || rsp === this._lastSessionResponse) {
                 return;
             }
+            this._lastSessionResponse = rsp;
             this.sys = rsp.sys;
             // 迟到的"匿名快照"不能覆盖已建立的登录会话（登录成功后 header 的响应才回来）
             const storeUser = this.$store.state.user;
@@ -860,32 +897,12 @@ export default {
                     localStorage.setItem('drawerMiniVariant', this.miniVariant);
                 }
             }
-        });
-        this.pollMessages();
-        this.loadRunningTasks();
-        document.addEventListener("visibilitychange", this.onVisibilityChange);
-    },
-    beforeUnmount() {
-        this.stopPolling();
-        document.removeEventListener("visibilitychange", this.onVisibilityChange);
-    },
-    watch: {
-        // 设置保存后重新拉取系统信息：侧边栏显示项、页脚开关等无需整页刷新即可生效
-        "$store.state.sysRefresh"() {
-            this.refreshUserInfo();
-        },
-    },
-    methods: {
-        /**
-         * 功能模块是否开启（模块级开关，见 webserver/base/modules.py）。
-         * 服务端还没下发 sys.modules 时按开启处理：宁可多显示一秒，
-         * 也不要在首屏把入口闪没。
-         */
-        moduleOn(id) {
-            const mods = (this.sys && this.sys.modules) || {};
-            return mods[id] !== false;
         },
         refreshUserInfo() {
+            if (typeof this.$refreshSession === "function") {
+                void this.$refreshSession();
+                return;
+            }
             this.$backend("/user/info").then((rsp) => {
                 if (!rsp || !rsp.sys) return;
                 this.sys = rsp.sys;

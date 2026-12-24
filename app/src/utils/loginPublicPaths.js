@@ -10,6 +10,8 @@ export const LOGIN_PUBLIC_PATHS = [
     "/install",
     "/starting",
 ];
+export const SHARE_READER_PATH = /^\/book\/\d+\/readtxt\/?$/;
+
 export const LOGIN_PUBLIC_PREFIXES = [
     // 邮箱激活成功页（后端 /api/active/<user>/<code> 校验完 302 到这里，此时还没登录）
     "/active/",

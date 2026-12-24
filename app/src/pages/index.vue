@@ -1,6 +1,17 @@
 <template>
     <div>
-    <div class="home-sections-container" :class="{ 'home-motion-reduced': !homeMotionEnabled }">
+    <div v-if="homepageConfigPending" class="home-config-skeleton" aria-hidden="true">
+        <div class="home-config-skeleton__panel home-config-skeleton__panel--stats">
+            <div class="home-config-skeleton__bar"></div>
+        </div>
+        <div v-for="panel in 3" :key="'home-config-skeleton-panel-' + panel" class="home-config-skeleton__panel">
+            <div class="home-config-skeleton__title"></div>
+            <div class="home-config-skeleton__grid">
+                <div v-for="n in 6" :key="'home-config-skeleton-cover-' + panel + '-' + n" class="home-config-skeleton__cover"></div>
+            </div>
+        </div>
+    </div>
+    <div v-else class="home-sections-container" :class="{ 'home-motion-reduced': !homeMotionEnabled }">
         <div v-if="isSectionEnabled('libraryStats')" class="home-section-slot" :style="{ order: sectionOrder.indexOf('libraryStats') }">
             <v-row class="library-stats-bar" @click="showDetail = !showDetail">
                 <v-col cols="12">
@@ -303,8 +314,16 @@ export default {
     async setup() {
         const nuxtApp = useNuxtApp();
         return usePageAsyncData("homepage-layout", async () => {
-            const response = (await nuxtApp.$backend("/index")) || {};
-            return { homepageConfig: response.homepage || null };
+            try {
+                const response = (await nuxtApp.$backend("/index")) || {};
+                return { homepageConfig: response.homepage || null, homepageConfigLoaded: true };
+            } catch (error) {
+                console.warn("Failed to load homepage layout:", error);
+                return { homepageConfig: null, homepageConfigLoaded: true };
+            }
+        }, {
+            lazy: true,
+            default: () => ({ homepageConfig: null, homepageConfigLoaded: false }),
         });
     },
     name: 'IndexPage',
@@ -341,6 +360,9 @@ export default {
                 b['href'] = "/book/" + b.id;
                 return b;
             });
+        },
+        homepageConfigPending() {
+            return !this.homepageConfigLoaded;
         },
         homepageConfigNormalized() {
             if (!this.homepageConfig) {
@@ -395,7 +417,7 @@ export default {
             return this.customCardsLoading || this.customCardsPending;
         },
         showEmptyState() {
-            if (this.homeLoading) return false;
+            if (this.homepageConfigPending || this.homeLoading) return false;
             return !this.builtinHasContent && !this.customCardsHaveContent;
         },
         indexPage() {
@@ -495,6 +517,7 @@ export default {
                         delete this.customCardLoading[key];
                     }
                 });
+                this.maybeLoadBooklists();
             },
         },
     },
@@ -823,11 +846,27 @@ export default {
                 this.statsExpanded = true;
             }
         },
+        maybeLoadBooklists() {
+            if (this.homepageConfigPending || this.lazyHome) {
+                return;
+            }
+            if (!this.isSectionEnabled('index.booklistRecommendation')) {
+                return;
+            }
+            if (this.booklistsLoaded || this.booklistsLoading) {
+                return;
+            }
+            this.loadBooklists();
+        },
         async loadBooklists() {
             if (!this.isSectionEnabled('index.booklistRecommendation')) {
                 this.booklistsLoaded = true;
                 return;
             }
+            if (this.booklistsLoading) {
+                return;
+            }
+            this.booklistsLoading = true;
             try {
                 const rsp = await this.$backend('/booklists/homepage');
                 if (rsp.err === 'ok') {
@@ -836,6 +875,7 @@ export default {
             } catch (error) {
                 console.warn('Failed to load homepage booklists:', error);
             } finally {
+                this.booklistsLoading = false;
                 this.booklistsLoaded = true;
             }
         },
@@ -868,7 +908,7 @@ export default {
             }
         }
         if (this.isSectionEnabled('index.booklistRecommendation') && !(this.sysReady && this.lazyHome)) {
-            this.loadBooklists();
+            this.maybeLoadBooklists();
         }
         // 不再 dispatch resize 强制重排：封面尺寸已由 aspect-ratio 预先确定
     },
@@ -917,6 +957,7 @@ export default {
         readingLoading: false,
         statsExpanded: false,
         booklistsLoaded: false,
+        booklistsLoading: false,
         deferTimers: [],
         libraryStats: null,
         // 统计接口失败标记：骨架只在「真的还在加载」时出现，失败改显「—」
@@ -926,7 +967,6 @@ export default {
         releaseNotesContent: '',
         countdown: 10,
         countdownTimer: null,
-        homepageConfig: null,
         statsLoading: true,
         customCardBooks: {},
         customCardLoading: {},
@@ -1091,6 +1131,67 @@ export default {
 .home-sections-container {
     display: flex;
     flex-direction: column;
+}
+
+.home-config-skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+.home-config-skeleton__panel {
+    background: color-mix(in srgb, var(--at-bg-surface) 80%, transparent);
+    border-radius: var(--at-radius-card, 12px);
+    padding: 12px 16px 16px;
+    box-shadow: var(--at-shadow-subtle);
+}
+
+.home-config-skeleton__panel--stats {
+    padding: 10px 16px;
+}
+
+.home-config-skeleton__bar,
+.home-config-skeleton__title,
+.home-config-skeleton__cover {
+    background: linear-gradient(
+        90deg,
+        var(--at-bg-subtle) 25%,
+        var(--at-bg-subtle-strong) 37%,
+        var(--at-bg-subtle) 63%
+    );
+    background-size: 400% 100%;
+    animation: stat-skeleton-shimmer 1.4s ease infinite;
+}
+
+.home-config-skeleton__bar {
+    height: 20px;
+    border-radius: var(--at-radius-sm);
+}
+
+.home-config-skeleton__title {
+    width: 160px;
+    height: 18px;
+    border-radius: var(--at-radius-sm);
+}
+
+.home-config-skeleton__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.home-config-skeleton__cover {
+    aspect-ratio: 3 / 4;
+    border-radius: var(--at-radius-control, 8px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .home-config-skeleton__bar,
+    .home-config-skeleton__title,
+    .home-config-skeleton__cover {
+        animation: none;
+    }
 }
 
 .home-empty-state {
