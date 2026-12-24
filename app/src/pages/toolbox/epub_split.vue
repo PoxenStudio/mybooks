@@ -100,7 +100,7 @@
                 <v-checkbox
                   v-for="(chapter, index) in chapters"
                   :key="chapter.num"
-                  :input-value="selectedChapters.includes(chapter.num)"
+                  :model-value="selectedChapters.includes(chapter.num)"
                   :label="chapter.title"
                   :title="chapter.preview"
                   dense

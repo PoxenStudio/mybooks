@@ -36,7 +36,7 @@
             <v-list-item class="server-file-head">
                 <template #prepend>
                     <v-checkbox
-                        :input-value="allChecked"
+                        :model-value="allChecked"
                         :indeterminate="someChecked && !allChecked"
                         :disabled="!files.length"
                         hide-details
@@ -69,7 +69,7 @@
                         <v-icon v-if="item.is_dir" color="amber darken-3">mdi-folder</v-icon>
                         <v-checkbox
                             v-else
-                            :input-value="isSelected(item)"
+                            :model-value="isSelected(item)"
                             hide-details
                             class="mt-0 pt-0"
                             @click.stop

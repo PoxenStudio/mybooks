@@ -98,7 +98,7 @@
             <div class="d-flex align-center" style="gap: 4px;" @click.stop>
               <v-switch
                 v-if="tool.type === 'tool' && tool.status !== 'error'"
-                :input-value="tool.status === 'enabled'"
+                :model-value="tool.status === 'enabled'"
                 dense
                 hide-details
                 :loading="busyToolId === tool.id"

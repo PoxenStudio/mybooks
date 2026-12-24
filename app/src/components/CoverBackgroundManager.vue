@@ -37,7 +37,7 @@
               dense
               hide-details
               class="mt-0"
-              :input-value="defaultSelected"
+              :model-value="defaultSelected"
               :disabled="selecting"
               :label="$t('settings.cover_background_select')"
               @update:model-value="toggleDefault"
@@ -59,7 +59,7 @@
               dense
               hide-details
               class="mt-0"
-              :input-value="item.selected"
+              :model-value="item.selected"
               :disabled="selecting"
               :label="$t('settings.cover_background_select')"
               @update:model-value="toggleItem(item, $event)"

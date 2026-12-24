@@ -7,8 +7,8 @@
     </v-tabs>
 
     <!-- Tab 1: Basic Info -->
-    <v-tabs-items v-model="activeTab">
-      <v-tab-item>
+    <v-window v-model="activeTab">
+      <v-window-item>
         <v-form ref="form" @submit.prevent="save" style="padding: 15px">
           <v-row align="start">
             <!-- Avatar -->
@@ -248,10 +248,10 @@
             </v-col>
           </v-row>
         </v-form>
-      </v-tab-item>
+      </v-window-item>
 
       <!-- Tab 2: Reading Devices -->
-      <v-tab-item>
+      <v-window-item>
         <v-card flat class="pa-2">
           <v-card-subtitle class="px-0 text-center">{{
             $t("user.device_mgt_description")
@@ -433,8 +433,8 @@
             </v-col>
           </v-row>
         </v-card>
-      </v-tab-item>
-    </v-tabs-items>
+      </v-window-item>
+    </v-window>
   </div>
 </template>
 

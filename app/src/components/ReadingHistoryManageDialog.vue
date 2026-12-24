@@ -66,7 +66,7 @@
                                 <div v-else-if="!(detailRows[book.book_id] || []).length" class="detail-empty">
                                     {{ $t('history.manage.detailEmpty') }}
                                 </div>
-                                <v-simple-table v-else dense>
+                                <v-table v-else density="compact">
                                     <thead>
                                         <tr>
                                             <th>{{ $t('history.manage.date') }}</th>
@@ -85,7 +85,7 @@
                                             </td>
                                         </tr>
                                     </tbody>
-                                </v-simple-table>
+                                </v-table>
                             </div>
                         </div>
                     </div>

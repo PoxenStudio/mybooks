@@ -372,7 +372,7 @@
                 </v-col>
                 <v-col cols="12" sm="6">
                   <v-checkbox
-                    :input-value="form.deleteSource"
+                    :model-value="form.deleteSource"
                     :label="$t('epubMerge.deleteSourceLabel')"
                     :disabled="partialSources.length > 0"
                     :hint="partialSources.length > 0 ? $t('epubMerge.partialDeleteBlocked') : $t('epubMerge.deleteSourceHint')"

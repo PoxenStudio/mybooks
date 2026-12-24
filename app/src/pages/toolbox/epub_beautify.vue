@@ -54,7 +54,7 @@
                 <template #prepend>
                   <div class="d-flex align-center">
                     <v-checkbox
-                      :input-value="batchIds.includes(book.id)"
+                      :model-value="batchIds.includes(book.id)"
                       dense hide-details class="mt-0 pt-0 mr-2"
                       @click.stop
                       @update:model-value="togBatch(book.id)"
@@ -186,14 +186,14 @@
         <!-- ─── ③ 微调选项（默认收起） ─── -->
         <v-expansion-panels flat class="eb-panels" style="border:1px solid var(--ds-hairline, #e0e0e0)">
           <v-expansion-panel>
-            <v-expansion-panel-header class="eb-tune-head">
+            <v-expansion-panel-title class="eb-tune-head">
               <div class="d-flex align-center min-width-0">
                 <span class="eb-stepnum eb-stepnum-alt mr-2">3</span>
                 <span class="text-subtitle-1 font-weight-bold">{{ $t('epubBeautify.tuneTitle') }}</span>
                 <v-chip x-small class="ml-3 eb-dsum grey--text text--darken-1">{{ tuneSummary }}</v-chip>
               </div>
-            </v-expansion-panel-header>
-            <v-expansion-panel-content class="pt-2">
+            </v-expansion-panel-title>
+            <v-expansion-panel-text class="pt-2">
 
               <!-- 字体排版：三态分段，仅第三档展开分档开关 -->
               <div class="eb-grp">
@@ -418,7 +418,7 @@
                 />
               </div>
 
-            </v-expansion-panel-content>
+            </v-expansion-panel-text>
           </v-expansion-panel>
         </v-expansion-panels>
       </v-col>

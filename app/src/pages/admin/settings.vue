@@ -192,7 +192,7 @@
                 <v-checkbox
                   small
                   hide-details
-                  :input-value="isCheckboxInputValue(f)"
+                  :model-value="isCheckboxInputValue(f)"
                   :disabled="isFieldDisabled(f)"
                   :key="f.key + '-checkbox'"
                   :label="$t(f.label)"
@@ -230,7 +230,7 @@
                       md="4"
                     >
                       <v-checkbox
-                        :input-value="checkboxListInputValue(f)"
+                        :model-value="checkboxListInputValue(f)"
                         :value="opt.value"
                         :disabled="isCheckboxOptionLocked(f, opt)"
                         :label="$t(opt.text)"
