@@ -3,7 +3,7 @@
         <v-card-title>
             {{ $t('admin.users.title') }}
             <v-btn color="primary" @click="showAddUserDialog = true" class="ml-4">
-                <v-icon left>mdi-account-plus</v-icon>
+                <v-icon start>mdi-account-plus</v-icon>
                 {{ $t('admin.users.add_user') }}
             </v-btn>
         </v-card-title>
@@ -14,7 +14,7 @@
                 :disabled="selected.length === 0"
                 @click="openBatchPermissionDialog"
             >
-                <v-icon left small>mdi-shield-account</v-icon>
+                <v-icon start size="small">mdi-shield-account</v-icon>
                 {{ $t('admin.users.batch_set_permissions') }}
             </v-btn>
             <span v-if="selected.length" class="batch-selected-count mx-2">
@@ -22,31 +22,31 @@
             </span>
             <v-text-field
                 v-model="searchKeyword"
-                :label="$t('admin.users.search_placeholder')"
+                :placeholder="$t('admin.users.search_placeholder')"
+                :aria-label="$t('admin.users.search_placeholder')"
                 :maxlength="20"
-                dense
-                outlined
+                density="compact"
+                variant="outlined"
                 hide-details
-                single-line
-                append-icon="mdi-magnify"
+                append-inner-icon="mdi-magnify"
                 class="user-search-field ml-3"
                 @keydown.enter.prevent="onSearchEnter"
-                @click:append="applySearch"
+                @click:append-inner="applySearch"
             ></v-text-field>
         </v-card-actions>
-        <v-data-table
+        <v-data-table-server
             v-model="selected"
             :headers="headers"
             :items="items"
-            :options.sync="options"
-            :server-items-length="total"
+            v-model:options="options"
+            :items-length="total"
             :loading="loading"
             :items-per-page="10"
-            :footer-props="{ 'items-per-page-options': [10, 50, 100, 500, 1000] }"
-            item-key="id"
+            :items-per-page-options="[10, 50, 100, 500, 1000]"
+            item-value="id"
             show-select
             :expanded="expandedItems"
-            class="elevation-1"
+
         >
             <template v-slot:item.total_reading_seconds="{ item }">
                 {{ (item.total_reading_seconds / 3600).toFixed(1) }}
@@ -58,7 +58,7 @@
                 <div>
                     <span v-if="item.extra.upload_history_count"> {{ $t('admin.users.upload_cnt', { count: item.extra.upload_history_count }) }} </span>
                 </div>
-                <v-btn small color="primary" class="rounded-btn" @click="toggleStatsDetail(item)">
+                <v-btn size="small" color="primary" class="rounded-btn" @click="toggleStatsDetail(item)">
                     {{ expandedUserId === item.id ? $t('admin.users.collapse_detail') : $t('admin.users.expand_detail') }}
                 </v-btn>
             </template>
@@ -86,20 +86,19 @@
                 </td>
             </template>
             <template v-slot:item.actions="{ item }">
-                <v-menu offset-y right>
-                    <template v-slot:activator="{ on }">
-                        <v-btn color="#1B813E" class="white--text rounded-btn" small v-on="on">{{ $t('admin.users.modify_permissions') }} <v-icon small>mdi-dots-vertical</v-icon></v-btn>
+                <v-menu location="bottom end">
+                    <template v-slot:activator="{ props }">
+                        <v-btn color="primary" class="text-white rounded-btn" size="small" v-bind="props">{{ $t('admin.users.modify_permissions') }} <v-icon size="small">mdi-dots-vertical</v-icon></v-btn>
                     </template>
-                    <v-list dense>
+                    <v-list density="compact">
                         <template v-for="perm in permissions">
                             <v-list-item :key="'disable-' + perm.name" v-if="item[perm.name]">
                                 <v-list-item-title>
                                     <v-icon color="success">mdi-account-check</v-icon> {{ $t('admin.users.allowed', { permission: perm.text }) }}
                                 </v-list-item-title>
-                                <v-list-item-action>
+                                <template #append>
                                     <v-btn
-                                        text
-                                        small
+                                        variant="text" size="small"
                                         color="error"
                                         @click="
                                             setuser(item.id, { permission: perm.code.toUpperCase() });
@@ -108,16 +107,15 @@
                                     >
                                         {{ $t('admin.users.disable') }}
                                     </v-btn>
-                                </v-list-item-action>
+                                </template>
                             </v-list-item>
                             <v-list-item :key="'enable-' + perm.name" v-else>
                                 <v-list-item-title
                                     ><v-icon color="danger">mdi-account-remove</v-icon> {{ $t('admin.users.prohibited', { permission: perm.text }) }}
                                 </v-list-item-title>
-                                <v-list-item-action>
+                                <template #append>
                                     <v-btn
-                                        text
-                                        small
+                                        variant="text" size="small"
                                         color="primary"
                                         @click="
                                             setuser(item.id, { permission: perm.code.toLowerCase() });
@@ -126,19 +124,18 @@
                                     >
                                         {{ $t('admin.users.enable') }}
                                     </v-btn>
-                                </v-list-item-action>
+                                </template>
                             </v-list-item>
                         </template>
                     </v-list>
                 </v-menu>
-                <v-btn small color="primary" class="white--text rounded-btn" @click="openReadingRangeDialog(item)" v-if="allowReadRangeSetting">{{ $t('admin.users.set_reading_range') }}</v-btn>
-                <v-btn small color="#1B813E" class="white--text rounded-btn" v-if="enableDownloadQuota" @click="openDownloadQuotaMenu(item, $event)">{{ $t('admin.users.set_download_quota') }}</v-btn>
+                <v-btn size="small" color="primary" class="text-white rounded-btn" @click="openReadingRangeDialog(item)" v-if="allowReadRangeSetting">{{ $t('admin.users.set_reading_range') }}</v-btn>
+                <v-btn size="small" color="primary" class="text-white rounded-btn" v-if="enableDownloadQuota" @click="openDownloadQuotaMenu(item, $event)">{{ $t('admin.users.set_download_quota') }}</v-btn>
                 <v-menu
                     v-if="enableDownloadQuota"
                     v-model="item._quotaMenuOpen"
-                    absolute
-                    :position-x="quotaMenuX"
-                    :position-y="quotaMenuY"
+                    :target="quotaMenuTarget"
+                    location="bottom end"
                     :close-on-content-click="false"
                 >
                     <v-card min-width="300">
@@ -158,16 +155,16 @@
                         </v-card-text>
                         <v-card-actions>
                             <v-spacer></v-spacer>
-                            <v-btn text @click="item._quotaMenuOpen = false">{{ $t('admin.users.cancel') }}</v-btn>
+                            <v-btn variant="text" @click="item._quotaMenuOpen = false">{{ $t('admin.users.cancel') }}</v-btn>
                             <v-btn color="primary" @click="saveDownloadQuota(item)" :loading="savingDownloadQuota">{{ $t('admin.users.save') }}</v-btn>
                         </v-card-actions>
                     </v-card>
                 </v-menu>
-                <v-menu offset-y right>
-                    <template v-slot:activator="{ on }">
-                        <v-btn color="primary" class="rounded-btn" small v-on="on">{{ $t('admin.users.account_management') }} <v-icon small>mdi-dots-vertical</v-icon></v-btn>
+                <v-menu location="bottom end">
+                    <template v-slot:activator="{ props }">
+                        <v-btn color="primary" class="rounded-btn" size="small" v-bind="props">{{ $t('admin.users.account_management') }} <v-icon size="small">mdi-dots-vertical</v-icon></v-btn>
                     </template>
-                    <v-list dense>
+                    <v-list density="compact">
                         <v-list-item
                             v-if="!item.is_active"
                             @click="
@@ -229,7 +226,7 @@
                     </v-list>
                 </v-menu>
             </template>
-        </v-data-table>
+        </v-data-table-server>
 
         <!-- Reading Range Dialog -->
         <reading-range-dialog
@@ -255,7 +252,7 @@
                     v-model="changePassword.password"
                     :label="$t('admin.users.new_password')"
                     type="password"
-                    prepend-icon="mdi-lock"
+                    prepend-inner-icon="mdi-lock"
                     autocomplete="new-password"
                     :rules="[rules.pass]"
                     required
@@ -264,7 +261,7 @@
                     v-model="changePassword.password2"
                     :label="$t('admin.users.confirm_new_password')"
                     type="password"
-                    prepend-icon="mdi-lock-outline"
+                    prepend-inner-icon="mdi-lock-outline"
                     autocomplete="new-password2"
                     :rules="[validateChangePassword]"
                     required
@@ -288,7 +285,7 @@
             <v-form ref="addUserForm" @submit.prevent="addUser">
                 <v-text-field
                     required
-                    prepend-icon="mdi-account"
+                    prepend-inner-icon="mdi-account"
                     v-model="newUser.username"
                     :label="$t('admin.users.username')"
                     type="text"
@@ -297,7 +294,7 @@
                 ></v-text-field>
                 <v-text-field
                     required
-                    prepend-icon="mdi-lock"
+                    prepend-inner-icon="mdi-lock"
                     v-model="newUser.password"
                     :label="$t('admin.users.password')"
                     type="password"
@@ -306,7 +303,7 @@
                 ></v-text-field>
                 <v-text-field
                     required
-                    prepend-icon="mdi-lock"
+                    prepend-inner-icon="mdi-lock"
                     v-model="newUser.password2"
                     :label="$t('admin.users.confirm_password')"
                     type="password"
@@ -315,7 +312,7 @@
                 ></v-text-field>
                 <v-text-field
                     required
-                    prepend-icon="mdi-account-outline"
+                    prepend-inner-icon="mdi-account-outline"
                     v-model="newUser.nickname"
                     :label="$t('admin.users.nickname')"
                     type="text"
@@ -324,7 +321,7 @@
                 ></v-text-field>
                 <v-text-field
                     required
-                    prepend-icon="mdi-email"
+                    prepend-inner-icon="mdi-email"
                     v-model="newUser.email"
                     :label="$t('admin.users.email')"
                     type="text"
@@ -354,10 +351,10 @@
                 v-model="perm.allow"
                 :indeterminate="perm.mixed"
                 :label="perm.text"
-                dense
+                density="compact"
                 hide-details
                 class="batch-permission-checkbox"
-                @change="perm.mixed = false"
+                @update:model-value="perm.mixed = false"
             ></v-checkbox>
         </AppDialog>
     </v-card>
@@ -393,8 +390,7 @@ export default {
         allowReadRangeSetting: false,
         // Download quota menu (open state & edit value live per-row on each item, see getDataFromApi)
         savingDownloadQuota: false,
-        quotaMenuX: 0,
-        quotaMenuY: 0,
+        quotaMenuTarget: null,
         // Change password dialog
         showChangePasswordDialog: false,
         changingPassword: false,
@@ -421,16 +417,16 @@ export default {
     }),
     created() {
         this.baseHeaders = [
-            { text: this.$t('admin.users.id'), sortable: true, value: "id", width: 80 },
-            { text: this.$t('admin.users.username'), sortable: true, value: "username" },
-            { text: this.$t('admin.users.nickname'), sortable: false, value: "name" },
-            { text: this.$t('admin.users.email'), sortable: true, value: "email" },
-            { text: this.$t('admin.users.total_reading_hours'), sortable: true, value: "total_reading_seconds" },
-            { text: this.$t('admin.users.download_count'), sortable: true, value: "download_count" },
-            { text: this.$t('admin.users.download_quota'), sortable: false, value: "download_quota" },
-            { text: this.$t('admin.users.push_count'), sortable: true, value: "push_count" },
-            { text: this.$t('admin.users.detail'), sortable: false, value: "detail" },
-            { text: this.$t('admin.users.actions'), sortable: false, value: "actions" },
+            { title: this.$t('admin.users.id'), sortable: true, key: "id", width: 80 },
+            { title: this.$t('admin.users.username'), sortable: true, key: "username" },
+            { title: this.$t('admin.users.nickname'), sortable: false, key: "name" },
+            { title: this.$t('admin.users.email'), sortable: true, key: "email" },
+            { title: this.$t('admin.users.total_reading_hours'), sortable: true, key: "total_reading_seconds" },
+            { title: this.$t('admin.users.download_count'), sortable: true, key: "download_count" },
+            { title: this.$t('admin.users.download_quota'), sortable: false, key: "download_quota" },
+            { title: this.$t('admin.users.push_count'), sortable: true, key: "push_count" },
+            { title: this.$t('admin.users.detail'), sortable: false, key: "detail" },
+            { title: this.$t('admin.users.actions'), sortable: false, key: "actions" },
         ];
 
         this.permissions = [
@@ -462,10 +458,10 @@ export default {
             return this.items.filter((i) => i.id === this.expandedUserId);
         },
         headers() {
-            return this.baseHeaders.filter((h) => h.value !== "download_quota" || this.enableDownloadQuota);
+            return this.baseHeaders.filter((h) => h.key !== "download_quota" || this.enableDownloadQuota);
         },
         selectedIds() {
-            return this.selected.map((u) => u.id);
+            return this.selected;
         },
     },
     methods: {
@@ -484,7 +480,8 @@ export default {
         },
         openBatchPermissionDialog() {
             if (!this.selected.length) return;
-            const users = this.selected;
+            const selectedSet = new Set(this.selected);
+            const users = this.items.filter((u) => selectedSet.has(u.id));
             this.batchPermissions = this.permissions.map((p) => {
                 const allowedCount = users.filter((u) => u[p.name]).length;
                 return {
@@ -573,10 +570,7 @@ export default {
             .finally(() => { this.savingReadingRange = false; });
         },
         openDownloadQuotaMenu(item, event) {
-            // 对话框右侧与按钮右侧对齐，顶部在按钮下方（对话框宽度对应 v-card 的 min-width="300"）
-            const rect = event.currentTarget.getBoundingClientRect();
-            this.quotaMenuX = rect.right - 300;
-            this.quotaMenuY = rect.bottom;
+            this.quotaMenuTarget = event.currentTarget;
             // 每次打开都重置为服务端当前值，避免上次未保存的修改残留
             item._quotaEditValue = item.download_daily_quota ?? -1;
             item._quotaMenuOpen = true;
@@ -585,9 +579,12 @@ export default {
                 if (form) form.resetValidation();
             });
         },
-        saveDownloadQuota(item) {
+        async saveDownloadQuota(item) {
             const form = this.$refs['downloadQuotaForm-' + item.id];
-            if (form && !form.validate()) return;
+            if (form) {
+                const { valid } = await form.validate();
+                if (!valid) return;
+            }
             this.savingDownloadQuota = true;
             this.$backend("/admin/users", {
                 body: JSON.stringify({ id: item.id, download_daily_quota: item._quotaEditValue }),
@@ -629,8 +626,9 @@ export default {
             if (v.length < 6) return '最少6个字符';
             return v === this.changePassword.password || this.$t('admin.users.password_mismatch');
         },
-        submitChangePassword() {
-            if (!this.$refs.changePasswordForm.validate()) return;
+        async submitChangePassword() {
+            const { valid } = await this.$refs.changePasswordForm.validate();
+            if (!valid) return;
             this.changingPassword = true;
             this.changePasswordError = "";
             this.$backend("/admin/users", {
@@ -661,8 +659,9 @@ export default {
                 this.$refs.addUserForm.resetValidation();
             }
         },
-        addUser() {
-            if (!this.$refs.addUserForm.validate()) {
+        async addUser() {
+            const { valid } = await this.$refs.addUserForm.validate();
+            if (!valid) {
                 return false;
             }
 
@@ -695,18 +694,19 @@ export default {
         getDataFromApi() {
             this.loading = true;
             this.expandedUserId = null;
-            const { sortBy, sortDesc, page, itemsPerPage } = this.options;
+            const { sortBy, page, itemsPerPage } = this.options;
+            const sortItem = Array.isArray(sortBy) ? sortBy[0] : sortBy;
+            const sort = typeof sortItem === "string" ? sortItem : sortItem?.key;
+            const desc = sortItem && typeof sortItem === "object"
+                ? sortItem.order === "desc"
+                : this.options.sortDesc;
 
             var data = new URLSearchParams();
             if (page != undefined) {
                 data.append("page", page);
             }
-            if (sortBy != undefined) {
-                data.append("sort", sortBy);
-            }
-            if (sortDesc != undefined) {
-                data.append("desc", sortDesc);
-            }
+            if (sort != undefined) data.append("sort", sort);
+            if (desc != undefined) data.append("desc", desc);
             if (itemsPerPage != undefined) {
                 data.append("num", itemsPerPage);
             }
@@ -768,10 +768,10 @@ export default {
     font-size: 14px;
     font-weight: 500;
 }
-.quota-input >>> .v-label {
+.quota-input :deep(.v-label) {
     line-height: 1.2;
 }
-.quota-input >>> .v-input__control {
+.quota-input :deep(.v-input__control) {
     margin-top: 12px;
 }
 .user-search-field {
@@ -791,7 +791,7 @@ export default {
 .batch-permission-checkbox {
     margin-top: 0;
 }
-.batch-permission-checkbox >>> .v-label {
+.batch-permission-checkbox :deep(.v-label) {
     font-size: 14px;
 }
 </style>

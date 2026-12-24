@@ -2,7 +2,7 @@
     <div>
         <!-- ═══════════ 阅读统计仪表盘 ═══════════ -->
         <template v-if="dashboard && dashboard.enabled">
-            <div class="dash-header" :class="{ 'is-dark': isDark }">
+            <div class="dash-header">
                 <div class="dash-header-main">
                     <div>
                         <div class="dash-total">{{ totalDurationText }}</div>
@@ -10,39 +10,37 @@
                             {{ firstReadingDate }} {{ $t('history.dashboard.since') }}
                         </div>
                     </div>
-                    <v-btn icon small class="dash-edit-btn" :color="editMode ? 'primary' : ''" :aria-label="$t('history.dashboard.editLayout')" :aria-pressed="editMode" @click="editMode = !editMode">
+                    <v-btn icon size="small" class="dash-edit-btn" :color="editMode ? 'primary' : ''" :aria-label="$t('history.dashboard.editLayout')" :aria-pressed="editMode" @click="editMode = !editMode" variant="text">
                         <v-icon>mdi-pencil</v-icon>
                     </v-btn>
                 </div>
             </div>
 
-            <div class="dash-cards" :class="{ 'is-dark': isDark }">
+            <div class="dash-cards">
                 <client-only>
                     <draggable
                         v-model="visibleCards"
+                        :item-key="cardKey"
                         class="dash-cards-grid"
                         v-bind="dragOptions"
                         @change="saveCardConfig"
                     >
-                        <div
-                            v-for="cardId in visibleCards"
-                            :key="cardId"
-                            class="dash-card"
-                            :class="[{ wide: isWideCard(cardId) }, 'dash-card-' + cardId]"
-                        >
+                        <template #item="{ element: cardId }">
+                            <div
+                                class="dash-card"
+                                :class="[{ wide: isWideCard(cardId) }, 'dash-card-' + cardId]"
+                            >
                             <v-btn
                                 v-if="editMode"
-                                icon
-                                x-small
+                                icon size="x-small"
                                 class="card-remove"
                                 :aria-label="$t('history.dashboard.removeCard')"
-                                @click.stop="removeCard(cardId)"
-                            ><v-icon small>mdi-close-circle</v-icon></v-btn>
+                                @click.stop="removeCard(cardId)" variant="text"><v-icon size="small">mdi-close-circle</v-icon></v-btn>
 
                             <!-- 阅读天数 -->
                             <template v-if="cardId === 'totalDays'">
                                 <div class="card-label">
-                                    <v-icon small class="mr-1">mdi-calendar-month-outline</v-icon>{{ $t('history.dashboard.card_totalDays') }}
+                                    <v-icon size="small" class="mr-1">mdi-calendar-month-outline</v-icon>{{ $t('history.dashboard.card_totalDays') }}
                                 </div>
                                 <div class="card-number">{{ dashboard.total_days }}</div>
                             </template>
@@ -50,7 +48,7 @@
                             <!-- 阅读书籍 -->
                             <template v-else-if="cardId === 'totalBooks'">
                                 <div class="card-label">
-                                    <v-icon small class="mr-1">mdi-book-multiple-outline</v-icon>{{ $t('history.dashboard.card_totalBooks') }}
+                                    <v-icon size="small" class="mr-1">mdi-book-multiple-outline</v-icon>{{ $t('history.dashboard.card_totalBooks') }}
                                 </div>
                                 <div class="card-number">{{ dashboard.total_books }}</div>
                             </template>
@@ -58,7 +56,7 @@
                             <!-- 本周时长（环比上周） -->
                             <template v-else-if="cardId === 'weekDuration'">
                                 <div class="card-label">
-                                    <v-icon small class="mr-1">mdi-clock-outline</v-icon>{{ $t('history.dashboard.card_weekDuration') }}
+                                    <v-icon size="small" class="mr-1">mdi-clock-outline</v-icon>{{ $t('history.dashboard.card_weekDuration') }}
                                 </div>
                                 <div class="card-number card-number-sm">{{ formatDuration(dashboard.period.week_to_date_seconds) }}</div>
                                 <div class="ratio-bar">
@@ -70,7 +68,7 @@
                             <!-- 连续阅读 -->
                             <template v-else-if="cardId === 'streak'">
                                 <div class="card-label">
-                                    <v-icon small class="mr-1 streak-flame">mdi-fire</v-icon>{{ $t('history.dashboard.card_streak') }}
+                                    <v-icon size="small" class="mr-1 streak-flame">mdi-fire</v-icon>{{ $t('history.dashboard.card_streak') }}
                                 </div>
                                 <div class="card-number" v-if="dashboard.streak.current > 0">
                                     {{ $t('history.dashboard.streakNow', { n: dashboard.streak.current }) }}
@@ -86,7 +84,7 @@
                             <!-- 在读的书 -->
                             <template v-else-if="cardId === 'currentBook'">
                                 <div class="card-label">
-                                    <v-icon small class="mr-1">mdi-book-open-page-variant-outline</v-icon>{{ $t('history.dashboard.card_currentBook') }}
+                                    <v-icon size="small" class="mr-1">mdi-book-open-page-variant-outline</v-icon>{{ $t('history.dashboard.card_currentBook') }}
                                 </div>
                                 <div class="current-book-row" v-if="currentBooks.length">
                                     <nuxt-link
@@ -95,7 +93,7 @@
                                         class="current-book-item"
                                         :to="'/book/' + b.id"
                                     >
-                                        <v-img :src="b.thumb || b.img" class="current-book-cover" />
+                                        <v-img :src="b.thumb || b.img" class="current-book-cover"  cover/>
                                         <div class="current-book-meta">
                                             <div class="current-book-title">{{ b.title }}</div>
                                             <div class="current-book-author">{{ b.author }}</div>
@@ -108,7 +106,7 @@
                             <!-- 即将读完 -->
                             <template v-else-if="cardId === 'nearFinish'">
                                 <div class="card-label">
-                                    <v-icon small class="mr-1">mdi-progress-check</v-icon>{{ $t('history.dashboard.card_nearFinish') }}
+                                    <v-icon size="small" class="mr-1">mdi-progress-check</v-icon>{{ $t('history.dashboard.card_nearFinish') }}
                                 </div>
                                 <div class="near-finish-body" v-if="nearFinishBooks.length">
                                     <div class="ring" :style="{ background: ringGradient }">
@@ -130,7 +128,7 @@
                             <!-- 近 7 天 / 近 30 天 -->
                             <template v-else-if="cardId === 'last7' || cardId === 'last30'">
                                 <div class="card-label">
-                                    <v-icon small class="mr-1">{{ cardId === 'last7' ? 'mdi-calendar-week-begin' : 'mdi-calendar-range' }}</v-icon>
+                                    <v-icon size="small" class="mr-1">{{ cardId === 'last7' ? 'mdi-calendar-week-begin' : 'mdi-calendar-range' }}</v-icon>
                                     {{ $t(cardId === 'last7' ? 'history.dashboard.card_last7' : 'history.dashboard.card_last30') }}
                                 </div>
                                 <div class="card-number card-number-sm">{{ formatDuration(periodSeconds(cardId)) }}</div>
@@ -140,7 +138,7 @@
                             <!-- 阅读时长排行（全站三档：本周/本月/总时长） -->
                             <template v-else-if="cardId === 'leaderboard'">
                                 <div class="card-label">
-                                    <v-icon small class="mr-1">mdi-trophy-outline</v-icon>{{ $t('history.dashboard.card_leaderboard') }}
+                                    <v-icon size="small" class="mr-1">mdi-trophy-outline</v-icon>{{ $t('history.dashboard.card_leaderboard') }}
                                 </div>
                                 <div class="lb-cols" v-if="leaderboard">
                                     <div v-for="tab in LEADERBOARD_TABS" :key="tab" class="lb-col">
@@ -160,23 +158,23 @@
                                 </div>
                                 <div class="card-sub" v-else>—</div>
                             </template>
-                        </div>
+                            </div>
+                        </template>
                     </draggable>
                 </client-only>
 
                 <!-- 编辑模式：重新添加被移除的卡片 -->
-                <div v-if="editMode" class="dash-add-row" :class="{ 'is-dark': isDark }">
+                <div v-if="editMode" class="dash-add-row">
                     <template v-if="hiddenCardDefs.length">
                         <span class="dash-add-label">{{ $t('history.dashboard.addCards') }}</span>
                         <v-chip
                             v-for="def in hiddenCardDefs"
-                            :key="def.id"
-                            small
+                            :key="def.id" size="small"
                             color="primary"
                             class="ma-1"
                             @click="addCard(def.id)"
                         >
-                            <v-icon small left>{{ def.icon }}</v-icon>{{ $t('history.dashboard.card_' + def.id) }}
+                            <v-icon size="small" start>{{ def.icon }}</v-icon>{{ $t('history.dashboard.card_' + def.id) }}
                         </v-chip>
                     </template>
                     <span v-else class="dash-add-label">{{ $t('history.dashboard.allCardsShown') }}</span>
@@ -191,19 +189,19 @@
             </div>
 
             <!-- 周 / 月 / 年 / 总 -->
-            <div class="dash-range" :class="{ 'is-dark': isDark }">
+            <div class="dash-range">
                 <div class="range-head">
-                    <v-btn-toggle v-model="rangeView" mandatory dense rounded class="range-toggle">
-                        <v-btn small value="week">{{ $t('history.dashboard.viewWeek') }}</v-btn>
-                        <v-btn small value="month">{{ $t('history.dashboard.viewMonth') }}</v-btn>
-                        <v-btn small value="year">{{ $t('history.dashboard.viewYear') }}</v-btn>
-                        <v-btn small value="all">{{ $t('history.dashboard.viewAll') }}</v-btn>
+                    <v-btn-toggle v-model="rangeView" mandatory density="compact" rounded class="range-toggle">
+                        <v-btn size="small" value="week">{{ $t('history.dashboard.viewWeek') }}</v-btn>
+                        <v-btn size="small" value="month">{{ $t('history.dashboard.viewMonth') }}</v-btn>
+                        <v-btn size="small" value="year">{{ $t('history.dashboard.viewYear') }}</v-btn>
+                        <v-btn size="small" value="all">{{ $t('history.dashboard.viewAll') }}</v-btn>
                     </v-btn-toggle>
                     <div class="range-nav">
                         <template v-if="rangeView !== 'all'">
-                            <v-btn icon small :aria-label="$t('history.dashboard.prevRange')" @click="navRange(-1)"><v-icon>mdi-chevron-left</v-icon></v-btn>
+                            <v-btn icon size="small" :aria-label="$t('history.dashboard.prevRange')" @click="navRange(-1)" variant="text"><v-icon>mdi-chevron-left</v-icon></v-btn>
                             <span class="range-title">{{ rangeTitle }}</span>
-                            <v-btn icon small :disabled="!canGoNext" :aria-label="$t('history.dashboard.nextRange')" @click="navRange(1)"><v-icon>mdi-chevron-right</v-icon></v-btn>
+                            <v-btn icon size="small" :disabled="!canGoNext" :aria-label="$t('history.dashboard.nextRange')" @click="navRange(1)" variant="text"><v-icon>mdi-chevron-right</v-icon></v-btn>
                         </template>
                         <span v-else class="range-title range-title-single">{{ $t('history.dashboard.allTime') }}</span>
                     </div>
@@ -225,9 +223,9 @@
         <!-- ═══════════ 阅读书目（默认折叠） ═══════════ -->
         <div class="walls-section">
             <div class="walls-toggle" @click="wallsOpen = !wallsOpen">
-                <v-icon small>{{ wallsOpen ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
+                <v-icon size="small">{{ wallsOpen ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
                 <legend class="ma-0 ml-1">{{ $t('history.dashboard.bookSection') }}</legend>
-                <v-chip x-small class="ml-2">{{ wallTotalCount }}</v-chip>
+                <v-chip size="x-small" class="ml-2">{{ wallTotalCount }}</v-chip>
             </div>
             <v-expand-transition>
                 <div v-show="wallsOpen">
@@ -239,8 +237,8 @@
                         </v-col>
                         <v-col cols=4 sm=2 v-for="book in currentReadingBooks" :key="'reading-' + book.id">
                             <v-card :to="'/book/' + book.id" class="ma-1 book-card">
-                                <v-img :src="book.thumb || book.img" :aspect-ratio="11/15">
-                                    <v-chip small color="primary" class="ma-1 reading-chip">{{ $t('readingState.reading') }}</v-chip>
+                                <v-img :src="book.thumb || book.img" :aspect-ratio="11/15" cover>
+                                    <v-chip size="small" color="primary" class="ma-1 reading-chip">{{ $t('readingState.reading') }}</v-chip>
                                 </v-img>
                             </v-card>
                         </v-col>
@@ -254,8 +252,8 @@
                         </v-col>
                         <v-col cols=4 sm=2 v-for="book in monthReadDoneBooks" :key="'done-' + book.id">
                             <v-card :to="'/book/' + book.id" class="ma-1 book-card">
-                                <v-img :src="book.thumb || book.img" :aspect-ratio="11/15">
-                                    <v-chip small color="success" class="ma-1 done-chip">{{ $t('readingState.done') }}</v-chip>
+                                <v-img :src="book.thumb || book.img" :aspect-ratio="11/15" cover>
+                                    <v-chip size="small" color="success" class="ma-1 done-chip">{{ $t('readingState.done') }}</v-chip>
                                 </v-img>
                             </v-card>
                         </v-col>
@@ -264,7 +262,7 @@
                     <!-- 在线阅读历史 -->
                     <v-row align=start v-if="history.length == 0">
                         <v-col cols=12>
-                            <p class="title"> {{ $t('history.noRecords') }} </p>
+                            <p class="text-h6"> {{ $t('history.noRecords') }} </p>
                         </v-col>
                     </v-row>
                     <v-row v-else v-for="item in history" :key="item.name">
@@ -272,14 +270,13 @@
                             <div class="d-flex align-center">
                                 <legend>{{ $t(`history.${item.name}`) }}</legend>
                                 <v-btn
-                                    v-if="item.name === 'onlineReading' && canClearHistory"
-                                    small
-                                    text
+                                    v-if="item.name === 'onlineReading' && canClearHistory" size="small"
+                                    variant="text"
                                     color="primary"
                                     class="ml-2"
                                     @click="historyManagerOpen = true"
                                 >
-                                    <v-icon small left>mdi-cog-outline</v-icon>
+                                    <v-icon size="small" start>mdi-cog-outline</v-icon>
                                     {{ $t('history.manageHistory') }}
                                 </v-btn>
                             </div>
@@ -290,7 +287,7 @@
                         </v-col>
                         <v-col cols=4 sm=2 v-else v-for="book in item.books" :key="item.name + book.id">
                             <v-card :to="book.href" class="ma-1 book-card">
-                                <v-img :src="book.thumb || book.img" :aspect-ratio="11/15" > </v-img>
+                                <v-img :src="book.thumb || book.img" :aspect-ratio="11/15"  cover> </v-img>
                             </v-card>
                         </v-col>
                     </v-row>
@@ -305,6 +302,7 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 import draggable from 'vuedraggable';
 import BarChart from '~/components/charts/BarChart.vue';
 import ReadingHeatmap from '~/components/ReadingHeatmap.vue';
@@ -312,6 +310,7 @@ import ReadingMonthCalendar from '~/components/ReadingMonthCalendar.vue';
 import ReadingHistoryManageDialog from '~/components/ReadingHistoryManageDialog.vue';
 import { intlLocale } from '~/utils/intlLocale';
 import { siteTodayDate } from '~/utils/siteTime';
+import { chartThemeTokens } from '~/utils/designTokens';
 
 // 卡片目录：默认全部展示；用户移除的卡片保存在 localStorage，可随时重新添加
 const CARD_DEFS = [
@@ -389,7 +388,7 @@ export default {
             return !!(this.user.allow_user_disable_statistic || this.user.is_admin);
         },
         isDark() {
-            return this.$vuetify.theme.dark;
+            return this.$vuetify.theme.global.current.dark;
         },
         // ---------- 仪表盘头部 ----------
         totalDurationText() {
@@ -412,11 +411,10 @@ export default {
             return theme.primary || '#1976d2';
         },
         ghostColor() {
-            return hexToRgba(this.primaryColor, this.isDark ? 0.28 : 0.1);
+            return `color-mix(in srgb, var(--at-color-primary) ${this.isDark ? 28 : 10}%, transparent)`;
         },
-        // 排行榜里"我自己"那一行跟主色淡背景
         lbMeStyle() {
-            return { background: hexToRgba(this.primaryColor, this.isDark ? 0.22 : 0.12) };
+            return { background: `color-mix(in srgb, var(--at-color-primary) ${this.isDark ? 22 : 12}%, transparent)` };
         },
         // ---------- 卡片 ----------
         // 榜单里出现过的不同读者数（三档并集）。判据用"榜上有没有第二个人"而非
@@ -483,8 +481,7 @@ export default {
         },
         ringGradient() {
             const percent = Math.max(0, Math.min(100, this.nearFinishAvg));
-            const track = this.isDark ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.08)';
-            return `conic-gradient(${this.primaryColor} ${percent}%, ${track} 0)`;
+            return `conic-gradient(var(--at-color-primary) ${percent}%, var(--at-bg-subtle-strong) 0)`;
         },
         weekRatioPercent() {
             // 与排行"本周"同口径：本周至今 vs 上周同期跨度（周一至相同星期几）
@@ -578,11 +575,15 @@ export default {
                 }],
             };
         },
+        themeTokens() {
+            void this.isDark;
+            return chartThemeTokens();
+        },
         chartTickColor() {
-            return this.isDark ? '#eee' : '#333';
+            return this.themeTokens.text;
         },
         chartGridColor() {
-            return this.isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)';
+            return this.themeTokens.grid;
         },
         weekChartOptions() {
             const self = this;
@@ -592,6 +593,11 @@ export default {
                 plugins: {
                     legend: { display: false },
                     tooltip: {
+                        backgroundColor: this.themeTokens.tooltipBg,
+                        titleColor: this.themeTokens.tooltipText,
+                        bodyColor: this.themeTokens.tooltipText,
+                        borderColor: this.themeTokens.tooltipBorder,
+                        borderWidth: 1,
                         callbacks: {
                             label: (ctx) => self.formatDuration(ctx.parsed.y),
                         },
@@ -637,16 +643,19 @@ export default {
         anchor: null,
         rangeDays: [],
     }),
-    head() {
-        return { title: this.$t('appHeader.reading_history') };
-    },
     created() {
+      useHead(() => {
+                  return { title: this.$t('appHeader.reading_history') };
+              });
         this.init(this.$route);
     },
     beforeRouteUpdate(to, from, next) {
         this.init(to, next);
     },
     methods: {
+        cardKey(cardId) {
+            return cardId;
+        },
         init(route, next) {
             this.$store.commit('navbar', true);
 
@@ -898,24 +907,17 @@ export default {
 }
 
 .dash-total {
-    font-size: 34px;
-    font-weight: bold;
+    font-size: var(--at-font-4xl);
+    font-weight: 600;
     line-height: 1.2;
-    color: rgba(0, 0, 0, 0.87);
-}
-
-.dash-header.is-dark .dash-total {
-    color: rgba(255, 255, 255, 0.92);
+    letter-spacing: var(--at-letter-tight);
+    color: var(--at-text-primary);
 }
 
 .dash-since {
     font-size: 13px;
-    color: rgba(0, 0, 0, 0.5);
+    color: var(--at-text-tertiary);
     margin-top: 2px;
-}
-
-.dash-header.is-dark .dash-since {
-    color: rgba(255, 255, 255, 0.55);
 }
 
 /* ═══ 卡片网格 ═══ */
@@ -935,11 +937,11 @@ export default {
     min-width: 158px;
     max-width: 100%;
     min-height: 132px;
-    background: #ffffff;
-    border: 1px solid rgba(0, 0, 0, 0.06);
-    border-radius: 16px;
+    background: var(--at-bg-surface);
+    border: 1px solid var(--at-border);
+    border-radius: var(--at-radius-card, 12px);
     padding: 14px 16px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    box-shadow: var(--at-shadow-subtle);
     overflow: hidden;
     cursor: grab;
 }
@@ -950,11 +952,6 @@ export default {
 
 .dash-card.wide {
     flex: 2 1 calc(50% - 12px);
-}
-
-.dash-cards.is-dark .dash-card {
-    background: rgba(0, 0, 0, 0.82);
-    border-color: transparent;
 }
 
 /* draggable 排序时的占位样式 */
@@ -973,52 +970,36 @@ export default {
     display: flex;
     align-items: center;
     font-size: 12px;
-    color: rgba(0, 0, 0, 0.55);
+    color: var(--at-text-secondary);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-.dash-cards.is-dark .card-label {
-    color: rgba(255, 255, 255, 0.65);
-}
-
 .card-number {
-    font-size: 26px;
-    font-weight: bold;
-    color: rgba(0, 0, 0, 0.87);
+    font-size: var(--at-font-3xl);
+    font-weight: 600;
+    color: var(--at-text-primary);
     margin-top: 8px;
     line-height: 1.25;
 }
 
 .card-number-sm {
-    font-size: 22px;
-}
-
-.dash-cards.is-dark .card-number {
-    color: rgba(255, 255, 255, 0.92);
+    font-size: var(--at-font-2xl);
 }
 
 .card-sub {
     font-size: 12px;
-    color: rgba(0, 0, 0, 0.5);
+    color: var(--at-text-tertiary);
     margin-top: 4px;
-}
-
-.dash-cards.is-dark .card-sub {
-    color: rgba(255, 255, 255, 0.55);
 }
 
 .ratio-bar {
     height: 6px;
     border-radius: 3px;
-    background: rgba(0, 0, 0, 0.08);
+    background: var(--at-bg-subtle-strong);
     margin-top: 8px;
     overflow: hidden;
-}
-
-.dash-cards.is-dark .ratio-bar {
-    background: rgba(255, 255, 255, 0.12);
 }
 
 .ratio-bar-fill {
@@ -1028,7 +1009,7 @@ export default {
 }
 
 .streak-flame {
-    color: #f57c00 !important;
+    color: var(--at-color-warning) !important;
 }
 
 .streak-motivation {
@@ -1057,8 +1038,8 @@ export default {
     width: 48px;
     min-width: 48px;
     height: 72px;
-    border-radius: 4px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+    border-radius: var(--at-radius-xs);
+    box-shadow: var(--at-shadow-subtle);
     flex: none;
 }
 
@@ -1072,7 +1053,7 @@ export default {
 .current-book-title {
     font-size: 13px;
     font-weight: 600;
-    color: rgba(0, 0, 0, 0.87);
+    color: var(--at-text-primary);
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -1080,21 +1061,13 @@ export default {
     line-height: 1.4;
 }
 
-.dash-cards.is-dark .current-book-title {
-    color: rgba(255, 255, 255, 0.92);
-}
-
 .current-book-author {
     font-size: 11px;
-    color: rgba(0, 0, 0, 0.5);
+    color: var(--at-text-tertiary);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     margin-top: 2px;
-}
-
-.dash-cards.is-dark .current-book-author {
-    color: rgba(255, 255, 255, 0.55);
 }
 
 /* 即将读完 */
@@ -1119,36 +1092,24 @@ export default {
     width: 48px;
     height: 48px;
     border-radius: 50%;
-    background: #ffffff;
+    background: var(--at-bg-surface);
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
 }
 
-.dash-cards.is-dark .ring-inner {
-    background: rgba(0, 0, 0, 0.9);
-}
-
 .ring-number {
     font-size: 13px;
     font-weight: bold;
-    color: rgba(0, 0, 0, 0.87);
+    color: var(--at-text-primary);
     line-height: 1;
-}
-
-.dash-cards.is-dark .ring-number {
-    color: rgba(255, 255, 255, 0.92);
 }
 
 .ring-label {
     font-size: 8px;
-    color: rgba(0, 0, 0, 0.5);
+    color: var(--at-text-tertiary);
     margin-top: 2px;
-}
-
-.dash-cards.is-dark .ring-label {
-    color: rgba(255, 255, 255, 0.55);
 }
 
 .near-finish-list {
@@ -1167,15 +1128,11 @@ export default {
 }
 
 .near-finish-title {
-    color: rgba(0, 0, 0, 0.75);
+    color: var(--at-text-body);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     min-width: 0;
-}
-
-.dash-cards.is-dark .near-finish-title {
-    color: rgba(255, 255, 255, 0.75);
 }
 
 .near-finish-percent {
@@ -1213,13 +1170,9 @@ export default {
 
 .lb-col-head {
     font-size: 11px;
-    color: rgba(0, 0, 0, 0.5);
+    color: var(--at-text-tertiary);
     margin-bottom: 2px;
     white-space: nowrap;
-}
-
-.dash-cards.is-dark .lb-col-head {
-    color: rgba(255, 255, 255, 0.5);
 }
 
 .lb-row {
@@ -1229,7 +1182,7 @@ export default {
     gap: 4px;
     font-size: 12px;
     line-height: 1.5;
-    border-radius: 6px;
+    border-radius: var(--at-radius-sm);
     padding: 0 2px;
 }
 
@@ -1242,29 +1195,24 @@ export default {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: rgba(0, 0, 0, 0.06);
-    color: rgba(0, 0, 0, 0.6);
+    background: var(--at-bg-subtle-strong);
+    color: var(--at-text-secondary);
     flex: none;
 }
 
-.dash-cards.is-dark .lb-rank {
-    background: rgba(255, 255, 255, 0.1);
-    color: rgba(255, 255, 255, 0.7);
-}
-
 .lb-rank-1 {
-    background: #f2c14e;
-    color: #5d430c;
+    background: var(--at-bg-tint-yellow-bold);
+    color: var(--at-color-brand-brown);
 }
 
 .lb-rank-2 {
-    background: #c8c9cc;
-    color: #46464a;
+    background: var(--at-bg-subtle-strong);
+    color: var(--at-text-body);
 }
 
 .lb-rank-3 {
-    background: #d9a066;
-    color: #5a3a1c;
+    background: var(--at-bg-tint-peach);
+    color: var(--at-color-brand-orange-deep);
 }
 
 .lb-name {
@@ -1272,31 +1220,19 @@ export default {
     overflow: hidden;
     text-overflow: ellipsis;
     min-width: 0;
-    color: rgba(0, 0, 0, 0.75);
-}
-
-.dash-cards.is-dark .lb-name {
-    color: rgba(255, 255, 255, 0.75);
+    color: var(--at-text-body);
 }
 
 .lb-sec {
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
-    color: rgba(0, 0, 0, 0.55);
+    color: var(--at-text-tertiary);
     font-size: 11px;
 }
 
-.dash-cards.is-dark .lb-sec {
-    color: rgba(255, 255, 255, 0.55);
-}
-
 .lb-empty {
-    color: rgba(0, 0, 0, 0.35);
+    color: var(--at-text-muted);
     justify-content: center;
-}
-
-.dash-cards.is-dark .lb-empty {
-    color: rgba(255, 255, 255, 0.35);
 }
 
 @media (max-width: 600px) {
@@ -1330,22 +1266,14 @@ export default {
     flex-wrap: wrap;
     margin-top: 12px;
     padding: 8px 12px;
-    border-radius: 10px;
-    background: rgba(0, 0, 0, 0.04);
-}
-
-.dash-add-row.is-dark {
-    background: rgba(255, 255, 255, 0.08);
+    border-radius: var(--at-radius-md);
+    background: var(--at-bg-subtle);
 }
 
 .dash-add-label {
     font-size: 12px;
-    color: rgba(0, 0, 0, 0.55);
+    color: var(--at-text-tertiary);
     margin-right: 8px;
-}
-
-.dash-cards.is-dark .dash-add-label {
-    color: rgba(255, 255, 255, 0.55);
 }
 
 /* 空状态卡 */
@@ -1362,48 +1290,31 @@ export default {
 
 .empty-kaomoji {
     font-size: 30px;
-    color: rgba(0, 0, 0, 0.35);
+    color: var(--at-text-muted);
     letter-spacing: 2px;
-}
-
-.dash-cards.is-dark .empty-kaomoji {
-    color: rgba(255, 255, 255, 0.4);
 }
 
 .empty-title {
     font-size: 14px;
     font-weight: 500;
-    color: rgba(0, 0, 0, 0.75);
+    color: var(--at-text-body);
     margin-top: 8px;
-}
-
-.dash-cards.is-dark .empty-title {
-    color: rgba(255, 255, 255, 0.8);
 }
 
 .empty-sub {
     font-size: 12px;
-    color: rgba(0, 0, 0, 0.45);
+    color: var(--at-text-tertiary);
     margin-top: 4px;
-}
-
-.dash-cards.is-dark .empty-sub {
-    color: rgba(255, 255, 255, 0.5);
 }
 
 /* ═══ 周/月/年/总 ═══ */
 .dash-range {
-    background: #ffffff;
-    border: 1px solid rgba(0, 0, 0, 0.06);
-    border-radius: 16px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    background: var(--at-bg-surface);
+    border: 1px solid var(--at-border);
+    border-radius: var(--at-radius-card, 12px);
+    box-shadow: var(--at-shadow-subtle);
     padding: 14px 16px;
     margin-bottom: 16px;
-}
-
-.dash-range.is-dark {
-    background: rgba(0, 0, 0, 0.82);
-    border-color: transparent;
 }
 
 .range-head {
@@ -1416,12 +1327,8 @@ export default {
 }
 
 .range-toggle {
-    background: rgba(0, 0, 0, 0.04);
-    border-radius: 20px;
-}
-
-.dash-range.is-dark .range-toggle {
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--at-bg-subtle);
+    border-radius: var(--at-radius-pill);
 }
 
 .range-nav {
@@ -1433,13 +1340,9 @@ export default {
 .range-title {
     font-size: 14px;
     font-weight: 500;
-    color: rgba(0, 0, 0, 0.75);
+    color: var(--at-text-body);
     min-width: 110px;
     text-align: center;
-}
-
-.dash-range.is-dark .range-title {
-    color: rgba(255, 255, 255, 0.8);
 }
 
 .range-title-single {
@@ -1458,7 +1361,7 @@ export default {
 
 /* chart.js 量的是 canvas 包裹层的高度：包裹层 auto 时会退化成 400px 撑出容器，
    让它填满 chart-box 即可（非 !important，不影响 chart.js 自身的内联样式元素） */
-.chart-box ::v-deep div:first-child {
+.chart-box :deep(div:first-child) {
     width: 100%;
     height: 100%;
 }
@@ -1488,52 +1391,52 @@ export default {
 
 /* ═══ 原 4 张统计卡（保留在折叠区） ═══ */
 .stats-card {
-    border-radius: 16px;
+    border-radius: var(--at-radius-card, 12px);
     border: none;
     min-height: 120px;
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    box-shadow: var(--at-shadow-subtle);
 }
 
 .stats-card:hover {
     transform: translateY(-4px);
-    box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+    box-shadow: var(--at-shadow-panel);
 }
 
 .stat-number-badge {
-    background: rgba(0,0,0,0.3);
-    color: #ffffff;
+    background: color-mix(in srgb, var(--at-text-emphasis) 30%, transparent);
+    color: var(--at-color-on-primary);
     padding: 8px 16px;
-    border-radius: 20px;
+    border-radius: var(--at-radius-pill);
     font-weight: bold;
     font-size: 18px;
     min-width: 50px;
     text-align: center;
-    box-shadow: inset 0 2px 4px rgba(0,0,0,0.2);
+    box-shadow: none;
     display: inline-block;
 }
 
 .stat-label-text {
-    color: white !important;
+    color: var(--at-color-on-primary) !important;
     font-weight: 500;
     font-size: 14px;
     padding-top: 8px;
 }
 
 .gradient-bg-primary {
-    background: linear-gradient(135deg, #1976d2 0%, #42a5f5 100%);
+    background: linear-gradient(135deg, var(--at-color-primary) 0%, color-mix(in srgb, var(--at-color-primary) 60%, var(--at-text-inverse)) 100%);
 }
 
 .gradient-bg-success {
-    background: linear-gradient(135deg, #388e3c 0%, #66bb6a 100%);
+    background: linear-gradient(135deg, var(--at-color-success) 0%, color-mix(in srgb, var(--at-color-success) 60%, var(--at-text-inverse)) 100%);
 }
 
 .gradient-bg-info {
-    background: linear-gradient(135deg, #0288d1 0%, #29b6f6 100%);
+    background: linear-gradient(135deg, var(--at-color-info) 0%, color-mix(in srgb, var(--at-color-info) 60%, var(--at-text-inverse)) 100%);
 }
 
 .gradient-bg-orange {
-    background: linear-gradient(135deg, #f57c00 0%, #ffb74d 100%);
+    background: linear-gradient(135deg, var(--at-color-warning) 0%, color-mix(in srgb, var(--at-color-warning) 60%, var(--at-text-inverse)) 100%);
 }
 
 .book-card {
@@ -1549,7 +1452,7 @@ export default {
     top: 8px;
     left: 8px;
     z-index: 1;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+    box-shadow: var(--at-shadow-subtle);
 }
 
 .done-chip {
@@ -1557,7 +1460,7 @@ export default {
     top: 8px;
     left: 8px;
     z-index: 1;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+    box-shadow: var(--at-shadow-subtle);
 }
 
 @media (max-width: 960px) {
@@ -1573,7 +1476,7 @@ export default {
     }
 
     .dash-total {
-        font-size: 28px;
+        font-size: var(--at-font-3xl);
     }
 }
 </style>

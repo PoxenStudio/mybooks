@@ -9,7 +9,7 @@
 
         <!-- Batch Set Category Card -->
         <v-col cols="12">
-          <v-card outlined class="mb-4">
+          <v-card variant="outlined" class="mb-4">
             <v-card-title
               class="py-2"
               role="button"
@@ -19,7 +19,7 @@
               @keydown.enter.prevent="showBatch = !showBatch"
               @keydown.space.prevent="showBatch = !showBatch"
             >
-              <v-btn icon aria-hidden="true" tabindex="-1">
+              <v-btn icon aria-hidden="true" tabindex="-1" variant="text">
                 <v-icon>{{ showBatch ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
               </v-btn>
               <span class="text-subtitle-1 font-weight-bold">{{ $t('listBook.batchSetCategory') }}</span>
@@ -33,11 +33,11 @@
                       <v-select
                         v-model="targetCategory"
                         :items="categories"
-                        item-text="name"
+                        item-title="name"
                         item-value="name"
                         :label="$t('listBook.selectCategory')"
-                        outlined
-                        dense
+                        variant="outlined"
+                        density="compact"
                         hide-details
                       ></v-select>
                     </v-col>
@@ -60,7 +60,7 @@
                       </v-btn>
                     </v-col>
                   </v-row>
-                  <div class="caption text-grey mt-2" v-if="targetCategory">
+                  <div class="text-caption text-medium-emphasis mt-2" v-if="targetCategory">
                     {{ $t('listBook.setCategoryForTagBooks', { category: targetCategory || '...', tag: currentTag }) }}
                   </div>
                 </v-card-text>
@@ -77,7 +77,7 @@
         <!-- Pagination -->
         <v-col cols="12">
            <v-container class="max-width">
-            <v-pagination v-if="page_cnt > 0" v-model="page" :length="page_cnt" circle @input="change_page"></v-pagination>
+            <v-pagination v-if="page_cnt > 0" v-model="page" :length="page_cnt" @update:model-value="change_page" rounded="circle"></v-pagination>
           </v-container>
         </v-col>
       </v-row>
@@ -90,18 +90,15 @@
           <!-- Pinned Tags -->
           <div v-if="pins && pins.length > 0" class="mb-2">
             <v-chip
-              class="ma-1"
+              class="ma-1 pinned-chip"
               v-for="pin in pins"
               :key="'pin-' + pin.name"
-              color="#01847F"
               @click="selectTag(pin.name)"
-              style="cursor: pointer; color: white;"
             >
               {{ pin.name }}
               <v-icon
-                v-if="isLoggedIn"
-                small
-                right
+                v-if="isLoggedIn" size="small"
+                end
                 @click.stop="unpinTag(pin.name)"
                 class="ml-1"
               >
@@ -114,8 +111,8 @@
 
       <!-- Tag Groups -->
       <v-row>
-        <template v-for="nav in visibleNavs">
-          <v-col cols="12" :key="nav.legend">
+        <template v-for="nav in visibleNavs" :key="nav.legend">
+          <v-col cols="12">
             <h2>{{ nav.legend }}</h2>
             <v-chip
               class="ma-1"
@@ -128,9 +125,8 @@
               {{ item.name }}
               <span v-if="item.count">&nbsp;({{ item.count }})</span>
               <v-icon
-                v-if="isLoggedIn"
-                small
-                right
+                v-if="isLoggedIn" size="small"
+                end
                 @click.stop="pinTag(item.name)"
                 class="ml-1"
               >
@@ -168,12 +164,12 @@
     >
       <div v-html="$t('listBook.confirmUpdateTagsContent', { tag: currentTag })"></div>
       <div class="mt-2" v-html="$t('listBook.confirmUpdateTagsCount', { total: total })"></div>
-      <div class="mt-2 error--text" v-if="total > 300">
-        <v-icon color="error" small>mdi-alert</v-icon>
+      <div class="mt-2 text-error" v-if="total > 300">
+        <v-icon color="error" size="small">mdi-alert</v-icon>
         {{ $t('listBook.confirmUpdateTagsLimit') }}
       </div>
-      <div class="mt-2 warning--text">
-        <v-icon color="warning" small>mdi-clock-alert</v-icon>
+      <div class="mt-2 text-warning">
+        <v-icon color="warning" size="small">mdi-clock-alert</v-icon>
         {{ $t('listBook.confirmUpdateTagsWarning') }}
       </div>
     </AppDialog>
@@ -181,6 +177,7 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 import BookCards from "../components/BookCards.vue";
 
 export default {
@@ -223,31 +220,13 @@ export default {
         .filter(nav => nav.tags.length > 0);
     }
   },
-  head() {
-    if (this.currentTag) {
-        return { title: this.$t('listBook.tagBooks', { name: this.currentTag }) };
-    }
-    return { title: this.$t('listMeta.allTags') };
-  },
-  async asyncData({ app, route, res }) {
-    if (res !== undefined) {
-        res.setHeader('Cache-Control', 'no-cache');
-    }
-    // Pre-load tag list if no specific tag selected
-    let name = route.query.name || route.params.name;
-    if (name) {
-        name = decodeURIComponent(name);
-    }
-    if (!name) {
-        let [rsp, navRsp] = await Promise.all([
-            app.$backend("/tag"),
-            app.$backend("/book/nav"),
-        ]);
-        return { items: rsp.items || [], pins: rsp.pins || [], total: rsp.total, navs: navRsp.navs || [] };
-    }
-    return {};
-  },
   created() {
+    useHead(() => {
+            if (this.currentTag) {
+                return { title: this.$t('listBook.tagBooks', { name: this.currentTag }) };
+            }
+            return { title: this.$t('listMeta.allTags') };
+          });
     this.init();
     // Watch will handle the initial name param, no need to call selectTag here
   },
@@ -371,7 +350,7 @@ export default {
     },
     change_page() {
         this.fetchBooks();
-        this.$vuetify.goTo(0);
+        window.scrollTo({ top: 0, behavior: "smooth" });
     },
     confirmBatchSet() {
         this.dialog = true;
@@ -484,3 +463,11 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+.pinned-chip {
+    cursor: pointer;
+    background-color: var(--at-color-brand-teal) !important;
+    color: var(--at-color-on-primary) !important;
+}
+</style>

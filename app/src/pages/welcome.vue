@@ -1,21 +1,21 @@
 <template>
 <v-row justify=center class='fill-center'>
     <v-col xs=12 sm=8 md=4>
-        <v-card class="elevation-12">
-            <v-toolbar dark color="primary">
+        <v-card class="auth-card">
+            <v-toolbar color="primary" theme="dark">
                 <v-toolbar-title align-center >{{ $t('welcome.enterPassword') }}</v-toolbar-title>
             </v-toolbar>
             <v-card-text>
                 <p class="py-6 body-3 text-center" >{{ $t('welcome.description') }}</p>
                 <v-form @submit.prevent="access_login" >
-                    <v-text-field prepend-icon="mdi-lock" v-model="invite_code" required
+                    <v-text-field prepend-inner-icon="mdi-lock" v-model="invite_code" required
                         :label="$t('welcome.passwordLabel')" type="password" :error="is_err" :error-messages="msg" :loading="loading"></v-text-field>
                 </v-form>
             </v-card-text>
 
             <v-card-actions>
                 <v-spacer></v-spacer>
-                <v-btn dark @click="access_login" color="blue darken-2">{{ $t('welcome.loginButton') }}</v-btn>
+                <v-btn @click="access_login" color="primary">{{ $t('welcome.loginButton') }}</v-btn>
                 <v-spacer></v-spacer>
             </v-card-actions>
 
@@ -25,9 +25,15 @@
 </template>
 
 <script>
+import { useNuxtApp, useHead } from '#app';
+import usePageAsyncData from "~/composables/usePageAsyncData";
 import safeNext from "~/utils/safeNext";
 
 export default {
+    async setup() {
+        const nuxtApp = useNuxtApp();
+        return usePageAsyncData("welcome-access", () => nuxtApp.$backend("/access"));
+    },
     data: () => ({
         valid: true,
         form: null,
@@ -37,24 +43,15 @@ export default {
         loading: false,
         invite_code: "",
     }),
-    async asyncData({ app, res }) {
-        app.store.commit('navbar', false);
-        if ( res !== undefined ) {
-            res.setHeader('Cache-Control', 'no-cache');
-        }
-        return app.$backend("/access");
-    },
-    head() {
-        return {
-            title: this.$t('welcome.pageTitle')
-        }
-    },
     created() {
+      useHead(() => ({
+                  title: this.$t('welcome.pageTitle')
+              }));
         this.$store.commit('navbar', false);
         if (process.client && !localStorage.getItem('appearance_settings')) {
             // 用户保存过外观时（本地缓存 / 账号下发都会写这个缓存）以它为准，
             // 不能被站点默认顶掉 —— 外观设置是账号级的，优先级更高。
-            // 同样走 store 的 mutation，避免 store 与 $vuetify.theme.dark 两个真值源。
+            // 同样走 store 的 mutation，避免 store 与 Vuetify theme 两个真值源。
             this.$store.commit('appearance/adoptSiteTheme', localStorage.getItem('site_theme'));
         }
         if ( this.err == 'free' ) {
@@ -89,4 +86,5 @@ export default {
     },
 }
 </script>
+
 

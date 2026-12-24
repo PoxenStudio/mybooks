@@ -15,8 +15,8 @@
                 <v-col cols="12" md="5">
                     <ShareCardView :image-url="cardImageUrl" :generating="cardGenerating" :alt="book.title" />
                     <div v-if="cardImageUrl && !cardGenerating" class="text-center mt-3">
-                        <v-btn text color="primary" @click="downloadCard">
-                            <v-icon left>mdi-download</v-icon>{{ $t('book.downloadShareCard') }}
+                        <v-btn variant="text" color="primary" @click="downloadCard">
+                            <v-icon start>mdi-download</v-icon>{{ $t('book.downloadShareCard') }}
                         </v-btn>
                     </div>
                 </v-col>
@@ -25,33 +25,33 @@
                     <template v-else>
                         <!-- 提示行放在 isActive 判断之外：复制失败的提醒本身就是"链接没能送到手里"，
                              要是它也被 isActive 关着，就变成点了没反应 -->
-                        <div v-if="hint" class="text-caption mb-2 d-flex align-center" :class="hintType === 'error' ? 'error--text' : 'success--text'">
-                            <v-icon small class="mr-1" :color="hintType">{{ hintType === 'error' ? 'mdi-alert-circle-outline' : 'mdi-check-circle-outline' }}</v-icon>{{ hint }}
+                        <div v-if="hint" class="text-caption mb-2 d-flex align-center" :class="hintType === 'error' ? 'text-error' : 'text-success'">
+                            <v-icon size="small" class="mr-1" :color="hintType">{{ hintType === 'error' ? 'mdi-alert-circle-outline' : 'mdi-check-circle-outline' }}</v-icon>{{ hint }}
                         </div>
                         <template v-if="isActive">
                             <v-text-field
-                                :value="shareUrl"
+                                :model-value="shareUrl"
                                 :label="$t('share.link')"
                                 readonly
                                 @focus="$event.target.select()"
                             >
-                                <template v-slot:append-outer>
-                                    <v-btn small text color="primary" class="mt-1" @click="copy(shareUrl)">
-                                        <v-icon left small>mdi-content-copy</v-icon>{{ $t('share.copyLink') }}
+                                <template v-slot:append>
+                                    <v-btn size="small" variant="text" color="primary" class="mt-1" @click="copy(shareUrl)">
+                                        <v-icon start size="small">mdi-content-copy</v-icon>{{ $t('share.copyLink') }}
                                     </v-btn>
                                 </template>
                             </v-text-field>
-                            <div class="mb-4 text-caption grey--text">
+                            <div class="mb-4 text-caption text-medium-emphasis">
                                 {{ viewsText }}
-                                <v-chip v-if="share.state !== 'active'" x-small color="orange darken-4" text-color="white" class="ml-2">{{ $t('share.state.' + share.state) }}</v-chip>
+                                <v-chip v-if="share.state !== 'active'" size="x-small" color="orange-darken-4" class="ml-2 text-white">{{ $t('share.state.' + share.state) }}</v-chip>
                             </div>
                         </template>
 
                         <v-switch v-model="form.allow_read" :label="$t('share.allowRead')" color="primary" class="mt-0" hide-details></v-switch>
                         <v-switch v-model="form.allow_download" :label="$t('share.allowDownload')" color="primary" hide-details></v-switch>
-                        <div v-if="!form.allow_read && !form.allow_download" class="error--text text-caption mt-1">{{ $t('share.needOnePermission') }}</div>
+                        <div v-if="!form.allow_read && !form.allow_download" class="text-error text-caption mt-1">{{ $t('share.needOnePermission') }}</div>
 
-                        <v-select v-model="form.expire_days" :items="expireItems" :label="$t('share.expire')" class="mt-4"></v-select>
+                        <v-select v-model="form.expire_days" :items="expireItems" :label="$t('share.expire')" class="mt-4" item-title="text" ></v-select>
                         <v-text-field
                             v-model="form.max_views"
                             :label="$t('share.maxViews')"
@@ -63,13 +63,13 @@
                             v-model="form.password"
                             :label="$t('share.password')"
                             maxlength="32"
-                            append-icon="mdi-dice-multiple-outline"
-                            @click:append="randomPassword"
+                            append-inner-icon="mdi-dice-multiple-outline"
+                            @click:append-inner="randomPassword"
                         ></v-text-field>
 
                         <div v-if="isActive" class="text-center mt-2">
-                            <v-btn text color="deep-orange" @click="cancelDialog = true">
-                                <v-icon left>mdi-link-off</v-icon>{{ $t('share.cancelShare') }}
+                            <v-btn variant="text" color="deep-orange" @click="cancelDialog = true">
+                                <v-icon start>mdi-link-off</v-icon>{{ $t('share.cancelShare') }}
                             </v-btn>
                         </div>
                     </template>
@@ -103,7 +103,7 @@ const DEFAULT_EXPIRE_DAYS = 7;
 export default {
     name: 'BookShareDialog',
     props: {
-        value: { type: Boolean, default: false },
+        modelValue: { type: Boolean, default: false },
         book: { type: Object, required: true },
     },
     data() {
@@ -124,8 +124,8 @@ export default {
     },
     computed: {
         internalValue: {
-            get() { return this.value; },
-            set(v) { this.$emit('input', v); },
+            get() { return this.modelValue; },
+            set(v) { this.$emit('update:modelValue', v); },
         },
         bookId() {
             return this.book.id;
@@ -162,13 +162,13 @@ export default {
         },
     },
     watch: {
-        value(v) {
+        modelValue(v) {
             if (!v) return;
             this.load();
             this.refreshCard();
         },
         cardQrUrl() {
-            if (this.value) this.refreshCard();
+            if (this.modelValue) this.refreshCard();
         },
     },
     methods: {
@@ -322,7 +322,7 @@ export default {
             }
         },
     },
-    beforeDestroy() {
+    beforeUnmount() {
         clearTimeout(this.hintTimer);
     },
 };

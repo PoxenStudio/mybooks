@@ -1,5 +1,5 @@
 <template>
-  <v-card outlined class="mb-2">
+  <v-card variant="outlined" class="mb-2">
     <v-card-title
       class="py-1 pr-2 clickable"
       role="button"
@@ -10,10 +10,10 @@
       @keydown.space.prevent="expanded = !expanded"
     >
       <v-icon class="mr-2">mdi-folder-off-outline</v-icon>
-      <span class="subtitle-1">{{ $t("settings.scan_ignore_dirs") }}</span>
-      <v-chip v-if="names.length" x-small class="ml-2">{{ names.length }}</v-chip>
+      <span class="text-subtitle-1">{{ $t("settings.scan_ignore_dirs") }}</span>
+      <v-chip v-if="names.length" size="x-small" class="ml-2">{{ names.length }}</v-chip>
       <v-spacer></v-spacer>
-      <v-btn icon small aria-hidden="true" tabindex="-1" @click.stop="expanded = !expanded">
+      <v-btn icon size="small" aria-hidden="true" tabindex="-1" @click.stop="expanded = !expanded" variant="text">
         <v-icon>{{
           expanded ? "mdi-chevron-up" : "mdi-chevron-down"
         }}</v-icon>
@@ -21,7 +21,7 @@
     </v-card-title>
     <v-expand-transition>
       <v-card-text v-show="expanded" class="pt-0">
-        <div class="text-caption grey--text mb-3">
+        <div class="text-caption text-medium-emphasis mb-3">
           {{ $t("settings.scan_ignore_dirs_hint") }}
         </div>
         <v-row
@@ -32,27 +32,27 @@
         >
           <v-col>
             <v-text-field
-              :value="name"
-              dense
-              outlined
+              :model-value="name"
+              density="compact"
+              variant="outlined"
               hide-details="auto"
               :placeholder="$t('settings.scan_ignore_dirs_placeholder')"
               :error-messages="errorFor(name)"
-              @input="updateAt(idx, $event)"
+              @update:model-value="updateAt(idx, $event)"
               @blur="normalizeAt(idx)"
               @keydown.enter.prevent="add"
             ></v-text-field>
           </v-col>
           <v-col cols="auto" class="ml-1">
-            <v-btn :aria-label="$t('common.delete')" icon small @click="removeAt(idx)">
-              <v-icon small>mdi-delete</v-icon>
+            <v-btn :aria-label="$t('common.delete')" icon size="small" @click="removeAt(idx)" variant="text">
+              <v-icon size="small">mdi-delete</v-icon>
             </v-btn>
           </v-col>
         </v-row>
         <v-row>
           <v-col align="center">
-            <v-btn text color="primary" small @click="add">
-              <v-icon small class="mr-1">mdi-plus</v-icon>
+            <v-btn variant="text" color="primary" size="small" @click="add">
+              <v-icon size="small" class="mr-1">mdi-plus</v-icon>
               {{ $t("settings.scan_ignore_dirs_add") }}
             </v-btn>
           </v-col>
@@ -82,21 +82,21 @@ export function isInvalidScanIgnoreDirName(name) {
 export default {
   name: "ScanIgnoreDirsEditor",
   props: {
-    value: { type: Array, default: () => [] },
+    modelValue: { type: Array, default: () => [] },
   },
   data() {
     return { expanded: false };
   },
   computed: {
     names() {
-      return Array.isArray(this.value) ? this.value : [];
+      return Array.isArray(this.modelValue) ? this.modelValue : [];
     },
   },
   methods: {
     updateAt(idx, val) {
       const next = this.names.slice();
       next[idx] = val;
-      this.$emit("input", next);
+      this.$emit("update:modelValue", next);
     },
     normalizeAt(idx) {
       const trimmed = (this.names[idx] || "").trim();
@@ -105,13 +105,13 @@ export default {
     removeAt(idx) {
       const next = this.names.slice();
       next.splice(idx, 1);
-      this.$emit("input", next);
+      this.$emit("update:modelValue", next);
     },
     add() {
       const next = this.names.slice();
       next.push("");
       this.expanded = true;
-      this.$emit("input", next);
+      this.$emit("update:modelValue", next);
     },
     errorFor(name) {
       const trimmed = (name || "").trim();
@@ -138,11 +138,11 @@ export default {
   cursor: pointer;
 }
 
-.v-card__title {
+.v-card-title {
   font-size: 1.1em;
 }
 
-.v-card__title .subtitle-1 {
+.v-card-title .subtitle-1 {
   font-size: inherit;
 }
 </style>

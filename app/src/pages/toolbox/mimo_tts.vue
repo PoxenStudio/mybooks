@@ -5,16 +5,16 @@
         <span class="text-h5 font-weight-bold">{{ $t('mimoTts.title') }}</span>
       </v-col>
       <v-col cols="auto">
-        <v-btn small color="error" @click="$router.go(-1)">
-          <v-icon small left>mdi-close</v-icon>{{ $t('mimoTts.close') }}
+        <v-btn size="small" color="error" @click="$router.go(-1)">
+          <v-icon size="small" start>mdi-close</v-icon>{{ $t('mimoTts.close') }}
         </v-btn>
       </v-col>
     </v-row>
 
     <v-row justify="center">
       <v-col cols="12" md="8" lg="6">
-        <v-card rounded="xl" outlined class="mt-card pa-6">
-          <v-alert type="warning" dense text rounded="lg" class="mb-5">
+        <v-card rounded="xl" variant="outlined" class="mt-card pa-6">
+          <v-alert type="warning" density="compact" rounded="lg" class="mb-5" variant="text">
             {{ $t('mimoTts.hint') }}
           </v-alert>
 
@@ -22,8 +22,8 @@
             v-model="query"
             :label="$t('mimoTts.selectBook')"
             :loading="searching"
-            outlined
-            dense
+            variant="outlined"
+            density="compact"
             clearable
             hide-details
             class="mb-3"
@@ -36,40 +36,39 @@
             <div v-if="searching" class="text-center py-6">
               <v-progress-circular indeterminate color="primary" size="32" />
             </div>
-            <div v-else-if="books.length === 0 && searched" class="text-center py-4 grey--text">
+            <div v-else-if="books.length === 0 && searched" class="text-center py-4 text-medium-emphasis">
               {{ $t('mimoTts.noResults') }}
             </div>
-            <v-list v-else-if="books.length > 0" dense class="mt-list pa-0">
+            <v-list v-else-if="books.length > 0" density="compact" class="mt-list pa-0">
               <v-list-item
                 v-for="book in books"
                 :key="book.id"
                 :class="['mt-book-item', { 'mt-book-selected': selected && selected.id === book.id }]"
                 @click="selectBook(book)"
               >
-                <v-list-item-avatar tile size="44" class="mr-3">
-                  <v-img :src="book.thumb" :alt="book.title">
+                <template #prepend><v-avatar size="44" class="mr-3">
+                  <v-img :src="book.thumb" :alt="book.title" cover>
                     <template #error>
-                      <v-icon color="grey lighten-1">mdi-book-outline</v-icon>
+                      <v-icon color="grey-lighten-1">mdi-book-outline</v-icon>
                     </template>
                   </v-img>
-                </v-list-item-avatar>
-                <v-list-item-content>
+                </v-avatar></template>
+
                   <v-list-item-title class="mt-book-title">{{ book.title }}</v-list-item-title>
                   <v-list-item-subtitle class="mt-book-author">{{ (book.authors || []).join(', ') }}</v-list-item-subtitle>
                   <div class="mt-1">
                     <v-chip
                       v-for="file in (book.files || [])"
-                      :key="file.format"
-                      x-small
+                      :key="file.format" size="x-small"
                       :color="['EPUB', 'TXT'].includes(file.format) ? 'primary' : 'default'"
-                      outlined
+                      variant="outlined"
                       class="mr-1"
                     >{{ file.format }}</v-chip>
                   </div>
-                </v-list-item-content>
-                <v-list-item-action v-if="selected && selected.id === book.id">
+
+                <template #append v-if="selected && selected.id === book.id">
                   <v-icon color="primary">mdi-check-circle</v-icon>
-                </v-list-item-action>
+                </template>
               </v-list-item>
             </v-list>
           </div>
@@ -81,10 +80,10 @@
               v-model="apiType"
               :label="$t('mimoTts.apiType')"
               :items="apiTypeOptions"
-              item-text="label"
+              item-title="label"
               item-value="value"
-              outlined
-              dense
+              variant="outlined"
+              density="compact"
               hide-details
               class="mb-3"
               prepend-inner-icon="mdi-api"
@@ -95,8 +94,8 @@
               v-model="apiUrl"
               :label="$t('mimoTts.apiUrl')"
               :placeholder="$t('mimoTts.apiUrlPlaceholder')"
-              outlined
-              dense
+              variant="outlined"
+              density="compact"
               hide-details
               class="mb-3"
               prepend-inner-icon="mdi-link-variant"
@@ -109,8 +108,8 @@
               :disabled="apiType === 'chat_completions'"
               :hint="apiType === 'chat_completions' ? $t('mimoTts.modelFixed') : ''"
               persistent-hint
-              outlined
-              dense
+              variant="outlined"
+              density="compact"
               hide-details
               class="mb-3"
               prepend-inner-icon="mdi-chip"
@@ -120,10 +119,10 @@
               v-model="authType"
               :label="$t('mimoTts.authType')"
               :items="authTypeOptions"
-              item-text="label"
+              item-title="label"
               item-value="value"
-              outlined
-              dense
+              variant="outlined"
+              density="compact"
               hide-details
               class="mb-3"
               prepend-inner-icon="mdi-shield-key"
@@ -133,8 +132,8 @@
               v-model="apiKey"
               :label="$t('mimoTts.apiKey')"
               :placeholder="$t('mimoTts.apiKeyPlaceholder')"
-              outlined
-              dense
+              variant="outlined"
+              density="compact"
               hide-details
               class="mb-4"
               prepend-inner-icon="mdi-key-variant"
@@ -142,7 +141,7 @@
             />
 
             <template v-if="apiType === 'chat_completions'">
-              <v-radio-group v-model="voiceType" dense row class="mb-2 mt-1">
+              <v-radio-group v-model="voiceType" density="compact" class="mb-2 mt-1" inline>
                 <v-radio :label="$t('mimoTts.voicePreset')" value="preset" />
                 <v-radio :label="$t('mimoTts.voiceCustom')" value="custom" />
                 <v-radio :label="$t('mimoTts.voiceClone')" value="clone" />
@@ -153,26 +152,25 @@
                   v-model="presetVoiceId"
                   :label="$t('mimoTts.voicePresetSelect')"
                   :items="presetVoiceOptions"
-                  item-text="name"
+                  item-title="name"
                   item-value="id"
-                  outlined
-                  dense
+                  variant="outlined"
+                  density="compact"
                   hide-details
                   class="mb-2"
                   prepend-inner-icon="mdi-account-voice"
                 />
                 <div class="d-flex align-center">
-                  <v-btn
-                    small
+                  <v-btn size="small"
                     color="primary"
                     variant="outlined"
                     :disabled="!presetVoiceId"
                     @click="togglePresetSample"
                   >
-                    <v-icon small left>{{ playingSample === presetVoiceId ? 'mdi-stop' : 'mdi-play' }}</v-icon>
+                    <v-icon size="small" start>{{ playingSample === presetVoiceId ? 'mdi-stop' : 'mdi-play' }}</v-icon>
                     {{ playingSample === presetVoiceId ? $t('mimoTts.voiceStopSample') : $t('mimoTts.voicePlaySample') }}
                   </v-btn>
-                  <span class="text-caption grey--text ml-2">{{ presetVoiceLang }}</span>
+                  <span class="text-caption text-medium-emphasis ml-2">{{ presetVoiceLang }}</span>
                 </div>
               </div>
 
@@ -181,8 +179,8 @@
                 v-model="customVoice"
                 :label="$t('mimoTts.voiceCustom')"
                 :placeholder="$t('mimoTts.voiceCustomPlaceholder')"
-                outlined
-                dense
+                variant="outlined"
+                density="compact"
                 hide-details
                 auto-grow
                 rows="2"
@@ -195,41 +193,40 @@
                     v-model="promptNameInput"
                     :label="$t('mimoTts.promptName')"
                     :placeholder="$t('mimoTts.promptNamePlaceholder')"
-                    outlined
-                    dense
+                    variant="outlined"
+                    density="compact"
                     hide-details
                     class="mr-2"
                   />
-                  <v-btn
-                    small
+                  <v-btn size="small"
                     color="secondary"
                     variant="outlined"
                     :loading="promptSaving"
                     :disabled="!promptNameInput.trim() || !customVoice.trim()"
                     @click="savePrompt"
                   >
-                    <v-icon left small>mdi-content-save</v-icon>{{ $t('mimoTts.promptSave') }}
+                    <v-icon start size="small">mdi-content-save</v-icon>{{ $t('mimoTts.promptSave') }}
                   </v-btn>
                 </div>
                 <div class="text-subtitle-2 mb-1 mt-3">{{ $t('mimoTts.promptList') }}</div>
-                <div v-if="prompts.length === 0" class="text-caption grey--text mb-1">
+                <div v-if="prompts.length === 0" class="text-caption text-medium-emphasis mb-1">
                   {{ $t('mimoTts.promptEmpty') }}
                 </div>
-                <v-list v-else dense class="pa-0">
+                <v-list v-else density="compact" class="pa-0">
                   <v-list-item
                     v-for="p in prompts"
                     :key="p.name"
                     :class="{ 'mt-clone-selected': promptNameInput === p.name }"
                     @click="applyPrompt(p)"
                   >
-                    <v-list-item-content>
+
                       <v-list-item-title class="mt-book-title">{{ p.name }}</v-list-item-title>
-                      <v-list-item-subtitle class="text-caption grey--text text-truncate">{{ p.desc }}</v-list-item-subtitle>
-                    </v-list-item-content>
-                    <v-list-item-action class="flex-row align-center">
-                      <v-icon small class="mr-2" @click.stop="deletePrompt(p.name)">mdi-delete</v-icon>
-                      <v-icon small color="primary" @click.stop="applyPrompt(p)">mdi-application</v-icon>
-                    </v-list-item-action>
+                      <v-list-item-subtitle class="text-caption text-medium-emphasis text-truncate">{{ p.desc }}</v-list-item-subtitle>
+
+                    <template #append>
+                      <v-icon size="small" class="mr-2" @click.stop="deletePrompt(p.name)">mdi-delete</v-icon>
+                      <v-icon size="small" color="primary" @click.stop="applyPrompt(p)">mdi-application</v-icon>
+                    </template>
                   </v-list-item>
                 </v-list>
               </div>
@@ -240,8 +237,8 @@
                     v-model="cloneNameInput"
                     :label="$t('mimoTts.cloneName')"
                     :placeholder="$t('mimoTts.cloneNamePlaceholder')"
-                    outlined
-                    dense
+                    variant="outlined"
+                    density="compact"
                     hide-details
                     class="mr-2"
                   />
@@ -253,63 +250,60 @@
                     @change="onCloneFileChange"
                   />
                   <v-btn color="secondary" variant="outlined" @click="$refs.cloneFileInput.click()">
-                    <v-icon left small>mdi-paperclip</v-icon>{{ $t('mimoTts.cloneChooseBtn') }}
+                    <v-icon start size="small">mdi-paperclip</v-icon>{{ $t('mimoTts.cloneChooseBtn') }}
                   </v-btn>
                 </div>
-                <div class="text-caption grey--text mb-2">
+                <div class="text-caption text-medium-emphasis mb-2">
                   {{ selectedCloneFile ? selectedCloneFile.name : $t('mimoTts.cloneChooseFile') }}
                 </div>
                 <v-btn
-                  block
-                  small
+                  block size="small"
                   color="primary"
                   :loading="cloneUploading"
                   :disabled="!cloneNameInput.trim() || !selectedCloneFile"
                   @click="uploadClone"
                 >
-                  <v-icon left>mdi-upload</v-icon>{{ $t('mimoTts.cloneUpload') }}
+                  <v-icon start>mdi-upload</v-icon>{{ $t('mimoTts.cloneUpload') }}
                 </v-btn>
 
                 <v-divider class="my-3" />
 
                 <div class="text-subtitle-2 mb-2">{{ $t('mimoTts.cloneList') }}</div>
-                <div v-if="clones.length === 0" class="text-caption grey--text mb-2">
+                <div v-if="clones.length === 0" class="text-caption text-medium-emphasis mb-2">
                   {{ $t('mimoTts.cloneEmpty') }}
                 </div>
-                <v-list v-else dense class="pa-0">
+                <v-list v-else density="compact" class="pa-0">
                   <v-list-item
                     v-for="c in clones"
                     :key="c.name"
                     :class="{ 'mt-clone-selected': cloneVoice === c.name }"
                     @click="selectClone(c.name)"
                   >
-                    <v-list-item-content>
+
                       <v-list-item-title class="mt-book-title">
                         {{ c.name }}
-                        <span class="text-caption grey--text">({{ c.ext }}, {{ formatSize(c.size) }})</span>
+                        <span class="text-caption text-medium-emphasis">({{ c.ext }}, {{ formatSize(c.size) }})</span>
                       </v-list-item-title>
-                    </v-list-item-content>
-                    <v-list-item-action class="flex-row align-center">
-                      <v-icon
-                        small
+
+                    <template #append>
+                      <v-icon size="small"
                         :color="playingClone === c.name ? 'primary' : ''"
                         class="mr-2"
                         @click.stop="toggleCloneSample(c.name)"
                       >
                         {{ playingClone === c.name ? 'mdi-stop' : 'mdi-play' }}
                       </v-icon>
-                      <v-icon small class="mr-2" @click.stop="deleteClone(c.name)">mdi-delete</v-icon>
-                      <v-icon
-                        small
-                        :color="cloneVoice === c.name ? 'primary' : 'grey lighten-1'"
+                      <v-icon size="small" class="mr-2" @click.stop="deleteClone(c.name)">mdi-delete</v-icon>
+                      <v-icon size="small"
+                        :color="cloneVoice === c.name ? 'primary' : 'grey-lighten-1'"
                         @click.stop="selectClone(c.name)"
                       >
                         {{ cloneVoice === c.name ? 'mdi-check-circle' : 'mdi-circle-outline' }}
                       </v-icon>
-                    </v-list-item-action>
+                    </template>
                   </v-list-item>
                 </v-list>
-                <v-chip v-if="cloneVoice" small color="primary" class="mt-2">
+                <v-chip v-if="cloneVoice" size="small" color="primary" class="mt-2">
                   {{ $t('mimoTts.cloneSelected') }}：{{ cloneVoice }}
                 </v-chip>
               </div>
@@ -320,10 +314,10 @@
                 v-model="voiceName"
                 :label="$t('mimoTts.voiceName')"
                 :items="speechVoiceOptions"
-                item-text="label"
+                item-title="label"
                 item-value="value"
-                outlined
-                dense
+                variant="outlined"
+                density="compact"
                 hide-details
                 class="mb-4"
                 prepend-inner-icon="mdi-account-voice"
@@ -335,10 +329,10 @@
                 v-model="voiceType"
                 :label="$t('mimoTts.voiceLabel')"
                 :items="voiceOptions"
-                item-text="label"
+                item-title="label"
                 item-value="value"
-                outlined
-                dense
+                variant="outlined"
+                density="compact"
                 hide-details
                 class="mb-3"
                 prepend-inner-icon="mdi-account-voice"
@@ -348,8 +342,8 @@
                 v-model="customVoice"
                 :label="$t('mimoTts.voiceCustom')"
                 :placeholder="$t('mimoTts.voiceCustomPlaceholder')"
-                outlined
-                dense
+                variant="outlined"
+                density="compact"
                 hide-details
                 auto-grow
                 rows="2"
@@ -361,11 +355,11 @@
               <v-alert
                 v-if="resultMsg"
                 :type="resultType"
-                dense
-                text
+                density="compact"
+               
                 rounded="lg"
                 class="mb-4"
-              >{{ resultMsg }}</v-alert>
+               variant="text">{{ resultMsg }}</v-alert>
             </transition>
 
             <div class="d-flex justify-center flex-wrap mt-btn-row">
@@ -377,7 +371,7 @@
                 :disabled="!apiKey.trim() || !apiUrl.trim() || !modelName.trim()"
                 @click="testConnection"
               >
-                <v-icon left>mdi-connection</v-icon>
+                <v-icon start>mdi-connection</v-icon>
                 {{ testing ? $t('mimoTts.testTesting') : $t('mimoTts.testBtn') }}
               </v-btn>
 
@@ -388,7 +382,7 @@
                 :disabled="processing || !canConvert"
                 @click="startConvert"
               >
-                <v-icon left>mdi-headphones</v-icon>
+                <v-icon start>mdi-headphones</v-icon>
                 {{ $t('mimoTts.startBtn') }}
               </v-btn>
             </div>
@@ -404,10 +398,10 @@
             <div v-if="completed" class="d-flex justify-center mt-4">
               <v-btn
                 color="success"
-                outlined
+                variant="outlined"
                 @click="$router.push('/audio/' + selected.id)"
               >
-                <v-icon left>mdi-headphones</v-icon>
+                <v-icon start>mdi-headphones</v-icon>
                 {{ $t('mimoTts.audioOpen') }}
               </v-btn>
             </div>
@@ -565,7 +559,7 @@ export default {
     await this.loadClones();
     await this.loadPrompts();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     if (this.pollInterval) {
       clearInterval(this.pollInterval);
       this.pollInterval = null;

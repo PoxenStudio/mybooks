@@ -1,8 +1,8 @@
 <template>
-    <v-row v-if="stats" class="reading-stats-banner" :class="{ 'is-dark': isDark }">
+    <v-row v-if="stats" class="reading-stats-banner">
         <v-col cols=12>
             <div class="d-flex align-center mb-2" v-if="showTitle">
-                <p class="ma-0 title">{{ $t('index.readingStats.title') }}</p>
+                <p class="ma-0 text-h6">{{ $t('index.readingStats.title') }}</p>
             </div>
             <div class="reading-stats-cards">
                 <!-- 总阅读时长 -->
@@ -70,16 +70,18 @@
 </template>
 
 <script>
+import { defineAsyncComponent } from "vue";
 import ReadingHeatmap from '~/components/ReadingHeatmap.vue';
+import { chartThemeTokens } from '~/utils/designTokens';
 
 // 图表依赖 chart.js，体积较大且只在有统计数据后才需要。
 // 保持异步组件，避免 chart.js 被打进首页首屏 chunk。
 export default {
     name: 'ReadingStatsBanner',
     components: {
-        BarChart: () => import('~/components/charts/BarChart.vue'),
-        LineChart: () => import('~/components/charts/LineChart.vue'),
-        DoughnutChart: () => import('~/components/charts/DoughnutChart.vue'),
+        BarChart: defineAsyncComponent(() => import('~/components/charts/BarChart.vue')),
+        LineChart: defineAsyncComponent(() => import('~/components/charts/LineChart.vue')),
+        DoughnutChart: defineAsyncComponent(() => import('~/components/charts/DoughnutChart.vue')),
         ReadingHeatmap,
     },
     props: {
@@ -96,13 +98,17 @@ export default {
             return { position: 'relative', width: '100%', height: '100%' };
         },
         isDark() {
-            return this.$vuetify.theme.dark;
+            return this.$vuetify.theme.global.current.dark;
+        },
+        themeTokens() {
+            void this.isDark;
+            return chartThemeTokens();
         },
         chartTickColor() {
-            return this.isDark ? '#eee' : '#333';
+            return this.themeTokens.text;
         },
         chartGridColor() {
-            return this.isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)';
+            return this.themeTokens.grid;
         },
         isLoggedIn() {
             return !!(this.$store.state.user && this.$store.state.user.is_login);
@@ -213,7 +219,11 @@ export default {
                 plugins: {
                     legend: { display: false },
                     tooltip: {
-                        backgroundColor: 'rgba(17, 24, 39, 0.92)',
+                        backgroundColor: this.themeTokens.tooltipBg,
+                        titleColor: this.themeTokens.tooltipText,
+                        bodyColor: this.themeTokens.tooltipText,
+                        borderColor: this.themeTokens.tooltipBorder,
+                        borderWidth: 1,
                         padding: 10,
                         cornerRadius: 8,
                         displayColors: false,
@@ -284,20 +294,14 @@ export default {
     flex: 1 1 155px;
     min-width: 0;
     height: 150px;
-    background: rgba(255, 255, 255, 0.9);
-    border: 1px solid rgba(0, 0, 0, 0.08);
-    border-radius: 16px;
+    background: var(--at-bg-surface);
+    border: 1px solid var(--at-border);
+    border-radius: var(--at-radius-card, 12px);
     padding: 8px 12px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    box-shadow: var(--at-shadow-subtle);
     display: flex;
     flex-direction: column;
     overflow: hidden;
-}
-
-.reading-stats-banner.is-dark .stats-card {
-    background: rgba(0, 0, 0, 0.82);
-    border-color: transparent;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 
 .stats-card.wide {
@@ -312,15 +316,11 @@ export default {
 }
 
 .stats-card-label {
-    color: rgba(0, 0, 0, 0.65);
+    color: var(--at-text-secondary);
     font-size: 12px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-}
-
-.reading-stats-banner.is-dark .stats-card-label {
-    color: rgba(255, 255, 255, 0.85);
 }
 
 .stats-card-body {
@@ -367,23 +367,15 @@ export default {
     font-size: 15px;
     font-weight: 600;
     line-height: 1.1;
-    color: rgba(0, 0, 0, 0.87);
+    color: var(--at-text-primary);
     font-variant-numeric: tabular-nums;
 }
 
 .book-status-caption {
     font-size: 8px;
     letter-spacing: 0.2px;
-    color: rgba(0, 0, 0, 0.5);
+    color: var(--at-text-tertiary);
     white-space: nowrap;
-}
-
-.reading-stats-banner.is-dark .book-status-total {
-    color: rgba(255, 255, 255, 0.92);
-}
-
-.reading-stats-banner.is-dark .book-status-caption {
-    color: rgba(255, 255, 255, 0.55);
 }
 
 .book-status-legend {
@@ -418,22 +410,14 @@ export default {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: rgba(0, 0, 0, 0.75);
+    color: var(--at-text-body);
 }
 
 .book-status-count {
     flex: 0 0 auto;
     font-size: 10px;
-    color: rgba(0, 0, 0, 0.45);
+    color: var(--at-text-tertiary);
     font-variant-numeric: tabular-nums;
-}
-
-.reading-stats-banner.is-dark .book-status-name {
-    color: rgba(255, 255, 255, 0.8);
-}
-
-.reading-stats-banner.is-dark .book-status-count {
-    color: rgba(255, 255, 255, 0.5);
 }
 
 .total-hours-body {
@@ -448,17 +432,12 @@ export default {
     width: min(100cqw, 100cqh);
     height: min(100cqw, 100cqh);
     border-radius: 50%;
-    background: rgba(33, 150, 243, 0.18);
+    background: color-mix(in srgb, var(--at-color-primary) 18%, transparent);
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    color: rgba(0, 0, 0, 0.87);
-}
-
-.reading-stats-banner.is-dark .total-hours-circle {
-    background: rgba(33, 150, 243, 0.28);
-    color: #ffffff;
+    color: var(--at-text-primary);
 }
 
 .total-hours-number {
@@ -478,11 +457,7 @@ export default {
 .total-hours-unit {
     font-size: 11px;
     margin-top: 2px;
-    color: rgba(0, 0, 0, 0.6);
-}
-
-.reading-stats-banner.is-dark .total-hours-unit {
-    color: rgba(255, 255, 255, 0.85);
+    color: var(--at-text-secondary);
 }
 
 @media (max-width: 600px) {

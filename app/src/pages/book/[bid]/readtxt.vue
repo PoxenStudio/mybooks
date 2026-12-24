@@ -1,27 +1,28 @@
 <template>
   <div id="txt-main">
-    <v-navigation-drawer v-model="sidebar" app fixed width="240"
-                         class="d-flex flex-column" style="height: 100%"
-                         :clipped="$vuetify.breakpoint.lgAndUp">
-      <v-subheader style="height: 48px">{{ name }}</v-subheader>
+    <v-navigation-drawer
+      v-model="sidebar"
+      width="240"
+      class="d-flex flex-column"
+      style="height: 100%"
+    >
+      <v-list-subheader style="height: 48px">{{ name }}</v-list-subheader>
       <v-virtual-scroll
         style="height: calc(100% - 48px)"
         :items="content" bench="20"
         item-height="40">
         <template v-slot:default="{item,index}">
-          <v-list-item dense :key="item.title" @click="getNovelContent(index)"
+          <v-list-item density="compact" :key="item.title" @click="getNovelContent(index)"
                        :color="selected===index?'primary':''">
-            <v-list-item-content>
-              <v-list-item-title>
-                {{ item.title }}
-              </v-list-item-title>
-            </v-list-item-content>
+            <v-list-item-title>
+              {{ item.title }}
+            </v-list-item-title>
           </v-list-item>
         </template>
       </v-virtual-scroll>
     </v-navigation-drawer>
 
-    <v-app-bar class="px-0" color="blue" dense dark app fixed clipped-left extension-height="64">
+    <v-app-bar class="px-0" color="blue" theme="dark" density="compact" extension-height="64">
 
       <v-toolbar-title class="ml-n5 mr-12 align-center">
         <v-app-bar-nav-icon @click.stop="sidebar = !sidebar">
@@ -35,7 +36,7 @@
     </v-app-bar>
     <div>
       <v-container>
-        <v-card outlined v-if="!inited" width="300" style="margin: 0 auto">
+        <v-card variant="outlined" v-if="!inited" width="300" style="margin: 0 auto">
           <v-card-title ref="tipTitle">{{ tip.title }}</v-card-title>
           <v-card-text ref="tip" class="text-center">
             <v-progress-circular v-if="!tip.content" color="primary" indeterminate size="28"/>
@@ -43,7 +44,7 @@
           </v-card-text>
         </v-card>
         <div v-else>
-          <div class="text-center caption grey--text" style="margin-bottom: 10px" v-if="!tocReady">
+          <div class="text-center text-caption text-medium-emphasis" style="margin-bottom: 10px" v-if="!tocReady">
             {{ tocHint }}
           </div>
           <div class="d-flex justify-center align-content-center" style="margin-bottom: 20px" v-if="loading">
@@ -59,7 +60,7 @@
                    @click="getNovelContent(selected-1)">
               {{ $t('reader.previous') }}
             </v-btn>
-            <v-btn outlined elevation="0" @click="sidebar=true" v-show="tocReady && !sidebar">
+            <v-btn variant="outlined" elevation="0" @click="sidebar=true" v-show="tocReady && !sidebar">
               {{ $t('reader.directory') }}
             </v-btn>
             <v-btn color="primary" elevation="0" :disabled="!tocReady || selected>=content.length-1"
@@ -123,7 +124,7 @@ export default {
       if (this.inited) this.loadToc();
     });
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.stopPolling();
   },
   methods: {

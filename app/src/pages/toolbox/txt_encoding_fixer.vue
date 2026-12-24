@@ -6,8 +6,8 @@
         <span class="text-h5 font-weight-bold">{{ $t('txtEncodingFixer.title') }}</span>
       </v-col>
       <v-col cols="auto">
-        <v-btn small color="error" @click="$router.go(-1)">
-          <v-icon small left>mdi-close</v-icon>{{ $t('txtEncodingFixer.close') }}
+        <v-btn size="small" color="error" @click="$router.go(-1)">
+          <v-icon size="small" start>mdi-close</v-icon>{{ $t('txtEncodingFixer.close') }}
         </v-btn>
       </v-col>
     </v-row>
@@ -15,9 +15,9 @@
     <!-- Main card -->
     <v-row justify="center">
       <v-col cols="12" md="8" lg="6">
-        <v-card rounded="xl" outlined class="tef-card pa-6">
+        <v-card rounded="xl" variant="outlined" class="tef-card pa-6">
           <!-- Hint -->
-          <v-alert type="info" dense text rounded="lg" class="mb-5">
+          <v-alert type="info" density="compact" rounded="lg" class="mb-5" variant="text">
             {{ $t('txtEncodingFixer.hint') }}
           </v-alert>
 
@@ -26,8 +26,8 @@
             v-model="query"
             :label="$t('txtEncodingFixer.selectBook')"
             :loading="searching"
-            outlined
-            dense
+            variant="outlined"
+            density="compact"
             clearable
             hide-details
             class="mb-3"
@@ -41,40 +41,39 @@
             <div v-if="searching" class="text-center py-6">
               <v-progress-circular indeterminate color="primary" size="32" />
             </div>
-            <div v-else-if="books.length === 0 && searched" class="text-center py-4 grey--text">
+            <div v-else-if="books.length === 0 && searched" class="text-center py-4 text-medium-emphasis">
               {{ $t('txtEncodingFixer.noResults') }}
             </div>
-            <v-list v-else-if="books.length > 0" dense class="tef-list pa-0">
+            <v-list v-else-if="books.length > 0" density="compact" class="tef-list pa-0">
               <v-list-item
                 v-for="book in books"
                 :key="book.id"
                 :class="['tef-book-item', { 'tef-book-selected': selected && selected.id === book.id }]"
                 @click="selectBook(book)"
               >
-                <v-list-item-avatar tile size="44" class="mr-3">
-                  <v-img :src="book.thumb" :alt="book.title">
+                <template #prepend><v-avatar size="44" class="mr-3">
+                  <v-img :src="book.thumb" :alt="book.title" cover>
                     <template #error>
-                      <v-icon color="grey lighten-1">mdi-book-outline</v-icon>
+                      <v-icon color="grey-lighten-1">mdi-book-outline</v-icon>
                     </template>
                   </v-img>
-                </v-list-item-avatar>
-                <v-list-item-content>
+                </v-avatar></template>
+
                   <v-list-item-title class="tef-book-title">{{ book.title }}</v-list-item-title>
                   <v-list-item-subtitle class="tef-book-author">{{ (book.authors || []).join(', ') }}</v-list-item-subtitle>
                   <div class="mt-1">
                     <v-chip
                       v-for="file in (book.files || [])"
-                      :key="file.format"
-                      x-small
+                      :key="file.format" size="x-small"
                       :color="file.format === 'TXT' ? 'primary' : 'default'"
-                      outlined
+                      variant="outlined"
                       class="mr-1"
                     >{{ file.format }}</v-chip>
                   </div>
-                </v-list-item-content>
-                <v-list-item-action v-if="selected && selected.id === book.id">
+
+                <template #append v-if="selected && selected.id === book.id">
                   <v-icon color="primary">mdi-check-circle</v-icon>
-                </v-list-item-action>
+                </template>
               </v-list-item>
             </v-list>
           </div>
@@ -85,38 +84,37 @@
             <!-- Analyze -->
             <v-btn
               block
-              outlined
+              variant="outlined"
               color="info"
               class="mb-3"
               :loading="analyzing"
               :disabled="!canAnalyze || processing"
               @click="startAnalyze"
             >
-              <v-icon left>mdi-text-recognition</v-icon>{{ $t('txtEncodingFixer.analyzeBtn') }}
+              <v-icon start>mdi-text-recognition</v-icon>{{ $t('txtEncodingFixer.analyzeBtn') }}
             </v-btn>
 
             <!-- Report -->
             <template v-if="report">
-              <v-card outlined rounded="lg" class="tef-report mb-4">
+              <v-card variant="outlined" rounded="lg" class="tef-report mb-4">
                 <v-card-title class="py-2 text-subtitle-1">
-                  <v-icon small left color="primary">mdi-file-document-outline</v-icon>
+                  <v-icon size="small" start color="primary">mdi-file-document-outline</v-icon>
                   {{ $t('txtEncodingFixer.reportTitle') }}
                 </v-card-title>
                 <v-card-text class="pt-0">
                   <div class="d-flex flex-wrap mb-2">
-                    <v-chip small outlined class="mr-2 mb-1">
-                      <v-icon small left>mdi-file-code-outline</v-icon>{{ report.encoding }}
+                    <v-chip size="small" variant="outlined" class="mr-2 mb-1">
+                      <v-icon size="small" start>mdi-file-code-outline</v-icon>{{ report.encoding }}
                     </v-chip>
-                    <v-chip small outlined class="mr-2 mb-1">
-                      <v-icon small left>mdi-percent-outline</v-icon>{{ $t('txtEncodingFixer.confidence') }}：{{ Math.round(report.confidence * 100) }}%
+                    <v-chip size="small" variant="outlined" class="mr-2 mb-1">
+                      <v-icon size="small" start>mdi-percent-outline</v-icon>{{ $t('txtEncodingFixer.confidence') }}：{{ Math.round(report.confidence * 100) }}%
                     </v-chip>
-                    <v-chip
-                      small
+                    <v-chip size="small"
                       :color="report.mojibake ? 'warning' : 'success'"
-                      outlined
+                      variant="outlined"
                       class="mr-2 mb-1"
                     >
-                      <v-icon small left>{{ report.mojibake ? 'mdi-alert-circle-outline' : 'mdi-check-circle-outline' }}</v-icon>
+                      <v-icon size="small" start>{{ report.mojibake ? 'mdi-alert-circle-outline' : 'mdi-check-circle-outline' }}</v-icon>
                       {{ report.mojibake ? $t('txtEncodingFixer.mojibakeYes') : $t('txtEncodingFixer.mojibakeNo') }}
                     </v-chip>
                   </div>
@@ -124,32 +122,32 @@
                   <v-alert
                     v-if="report.garbage"
                     type="error"
-                    dense
-                    text
+                    density="compact"
+                   
                     rounded="lg"
                     class="mb-3"
-                  >{{ $t('txtEncodingFixer.garbageAlert') }}</v-alert>
+                   variant="text">{{ $t('txtEncodingFixer.garbageAlert') }}</v-alert>
 
                   <v-alert
                     v-if="report.replacement_chars > 0"
                     type="warning"
-                    dense
-                    text
+                    density="compact"
+                   
                     rounded="lg"
                     class="mb-3"
-                  >{{ $t('txtEncodingFixer.replacementAlert', { n: report.replacement_chars }) }}</v-alert>
+                   variant="text">{{ $t('txtEncodingFixer.replacementAlert', { n: report.replacement_chars }) }}</v-alert>
 
                   <div v-if="report.reasons && report.reasons.length" class="mb-3">
-                    <div class="caption grey--text mb-1">{{ $t('txtEncodingFixer.reasons') }}</div>
+                    <div class="text-caption text-medium-emphasis mb-1">{{ $t('txtEncodingFixer.reasons') }}</div>
                     <div
                       v-for="(reason, i) in report.reasons"
                       :key="i"
-                      class="caption"
+                      class="text-caption"
                     >• {{ reason }}</div>
                   </div>
 
                   <div class="text-subtitle-2 mb-1">{{ $t('txtEncodingFixer.previewTitle') }}</div>
-                  <v-sheet outlined rounded="lg" class="tef-preview pa-3">
+                  <v-sheet border rounded="lg" class="tef-preview pa-3">
                     <div class="tef-preview-text">{{ report.preview || $t('txtEncodingFixer.previewEmpty') }}</div>
                   </v-sheet>
                 </v-card-text>
@@ -158,15 +156,14 @@
 
             <!-- Fix -->
             <v-btn
-              block
-              large
+              block size="large"
               color="primary"
               class="mt-2"
               :loading="processing"
               :disabled="!canFix || analyzing"
               @click="startFix"
             >
-              <v-icon left>mdi-cog-refresh</v-icon>{{ $t('txtEncodingFixer.fixBtn') }}
+              <v-icon start>mdi-cog-refresh</v-icon>{{ $t('txtEncodingFixer.fixBtn') }}
             </v-btn>
 
             <!-- Progress -->
@@ -178,7 +175,7 @@
                 rounded
                 class="mb-2"
               />
-              <div class="text-center caption grey--text">
+              <div class="text-center text-caption text-medium-emphasis">
                 {{ progressMsg }}
               </div>
             </div>
@@ -187,11 +184,11 @@
             <v-alert
               v-if="resultMsg"
               :type="resultType"
-              dense
-              text
+              density="compact"
+             
               rounded="lg"
               class="mt-4"
-            >{{ resultMsg }}</v-alert>
+             variant="text">{{ resultMsg }}</v-alert>
           </template>
         </v-card>
       </v-col>
@@ -230,7 +227,7 @@ export default {
   created() {
     this.$store.commit('navbar', true);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.stopPolling();
   },
   methods: {

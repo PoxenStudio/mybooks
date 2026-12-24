@@ -1,7 +1,7 @@
 <template>
     <AppDialog
-        :value="open"
-        @input="$emit('update:open', $event)"
+        :model-value="open"
+        @update:model-value="$emit('update:open', $event)"
         type="action"
         :title="$t('booklist.sendToEmail')"
         icon="mdi-email-send"
@@ -16,13 +16,13 @@
         <v-text-field
             v-model="email_address"
             :label="$t('booklist.emailAddress') + ' *'"
-            outlined
-            dense
+            variant="outlined"
+            density="compact"
             type="email"
             :rules="emailRules"
             :error-messages="email_error"
             placeholder="example@email.com"
-            @input="email_error = ''"
+            @update:model-value="email_error = ''"
         >
             <template v-slot:prepend-inner>
                 <v-icon>mdi-email</v-icon>

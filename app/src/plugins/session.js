@@ -5,11 +5,12 @@
 // 失败/超时（后端启动中时 $backend 会返回永不 settle 的 Promise）不缓存，
 // 否则守卫会被一个挂起的 Promise 卡住。
 import { resolveLocale } from "~/utils/locale";
+import { defineNuxtPlugin } from "#app";
 
 const TTL_MS = 60 * 1000;
 const TIMEOUT_MS = 5000;
 
-export default ({ app }, inject) => {
+export default defineNuxtPlugin((nuxtApp) => {
     let pending = null;
     let cached = null;
     let cachedAt = 0;
@@ -19,10 +20,10 @@ export default ({ app }, inject) => {
 
     const isFresh = () => cached !== null && Date.now() - cachedAt < TTL_MS;
 
-    inject("ensureSession", function () {
-        const user = app.store.state.user;
+    nuxtApp.provide("ensureSession", function () {
+        const user = nuxtApp.$store.state.user;
         if (user && user.is_login) {
-            return Promise.resolve({ err: "ok", user, sys: app.store.state.sys });
+            return Promise.resolve({ err: "ok", user, sys: nuxtApp.$store.state.sys });
         }
         if (isFresh()) {
             return Promise.resolve(cached);
@@ -33,15 +34,15 @@ export default ({ app }, inject) => {
             const timeout = new Promise((resolve) => {
                 timer = setTimeout(() => resolve({ err: "timeout" }), TIMEOUT_MS);
             });
-            pending = Promise.race([app.$backend("/user/info"), timeout])
+            pending = Promise.race([nuxtApp.$backend("/user/info"), timeout])
                 .then(async (rsp) => {
                     if (requestEpoch !== epoch) {
                         return {};
                     }
                     if (rsp && rsp.sys) {
-                        if (typeof app.$applyLocale === "function") {
+                        if (typeof nuxtApp.$applyLocale === "function") {
                             try {
-                                await app.$applyLocale(resolveLocale({
+                                await nuxtApp.$applyLocale(resolveLocale({
                                     userLanguage: rsp.user && rsp.user.language,
                                     siteLanguage: rsp.sys.language,
                                 }));
@@ -49,7 +50,7 @@ export default ({ app }, inject) => {
                                 // 语言包加载失败不阻断会话初始化
                             }
                         }
-                        app.store.commit("login", rsp);
+                        nuxtApp.$store.commit("login", rsp);
                         // 匿名快照只在"站点不要求登录"时缓存：否则另一个标签页登录后，
                         // 本标签页会拿着 60 秒内的匿名快照把已登录用户弹回登录页。
                         const loggedIn = !!(rsp.user && rsp.user.is_login);
@@ -75,7 +76,7 @@ export default ({ app }, inject) => {
         return pending;
     });
 
-    inject("resetSession", function () {
+    nuxtApp.provide("resetSession", function () {
         epoch += 1;
         pending = null;
         cached = null;
@@ -84,7 +85,7 @@ export default ({ app }, inject) => {
 
     // 给 $backend 用：请求发出时记下代次，回来时若已变（登录/退出）
     // 就丢弃这个响应，避免迟到的 need_login 把刚登录的用户清掉。
-    inject("sessionEpoch", function () {
+    nuxtApp.provide("sessionEpoch", function () {
         return epoch;
     });
-};
+});

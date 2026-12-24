@@ -319,11 +319,11 @@ class TestFrontendIntegrationGuards(unittest.TestCase):
             return fp.read()
 
     def test_app_html_background_and_radius_lists_match_backend(self):
-        html = self._read("app/src/app.html")
+        html = self._read("app/scripts/first-frame-appearance.js")
 
         def js_list(name):
             match = re.search(r"var %s = \[([^\]]*)\];" % name, html)
-            self.assertIsNotNone(match, msg="app/src/app.html 里找不到 %s" % name)
+            self.assertIsNotNone(match, msg="app/scripts/first-frame-appearance.js 里找不到 %s" % name)
             return {item.strip().strip("'\"") for item in match.group(1).split(",") if item.strip()}
 
         self.assertEqual(js_list("BACKGROUNDS"), set(ALLOWED_BACKGROUNDS))
@@ -338,13 +338,13 @@ class TestFrontendIntegrationGuards(unittest.TestCase):
 
     def test_contrast_threshold_matches_inline_script(self):
         utils = self._read("app/src/utils/appearance.js")
-        html = self._read("app/src/app.html")
+        html = self._read("app/scripts/first-frame-appearance.js")
         # 首帧脚本里有一份同步实现，阈值必须一致，否则刷新瞬间会闪一下
         self.assertIn("0.179", utils)
         self.assertIn("0.179", html)
 
     def test_inline_script_uses_same_site_theme_predicate(self):
-        html = self._read("app/src/app.html")
+        html = self._read("app/scripts/first-frame-appearance.js")
         # 「不等于 light 就算深色」——与 utils/appearance.js 的 siteThemeIsDark() 同判据
         self.assertIn("siteTheme !== 'light'", html)
 

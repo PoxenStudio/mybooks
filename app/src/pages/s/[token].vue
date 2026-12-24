@@ -1,32 +1,32 @@
 <template>
     <v-row justify="center" class="fill-center">
         <v-col cols="12" sm="8" md="5" lg="4">
-            <v-card class="elevation-12">
-                <v-toolbar flat dark color="primary">
+            <v-card class="auth-card">
+                <v-toolbar flat color="primary" theme="dark">
                     <v-icon class="mr-2">mdi-cloud-outline</v-icon>
                     <v-toolbar-title>{{ toolbarTitle }}</v-toolbar-title>
                     <v-spacer></v-spacer>
-                    <v-btn text to="/">
-                        <v-icon left>mdi-home-outline</v-icon>{{ $t('appHeader.home') }}
+                    <v-btn variant="text" to="/">
+                        <v-icon start>mdi-home-outline</v-icon>{{ $t('appHeader.home') }}
                     </v-btn>
                 </v-toolbar>
 
                 <v-card-text v-if="err !== 'ok'" class="text-center py-8">
                     <v-icon size="48" color="grey">mdi-link-off</v-icon>
                     <div class="text-h6 mt-3">{{ $t('share.invalidTitle') }}</div>
-                    <p class="mt-2 mb-0 grey--text">{{ $t('share.invalidDesc') }}</p>
+                    <p class="mt-2 mb-0 text-medium-emphasis">{{ $t('share.invalidDesc') }}</p>
                 </v-card-text>
 
                 <template v-else>
                     <v-card-text>
                         <v-row>
                             <v-col cols="auto" class="pr-0">
-                                <v-img :src="thumb || img" :aspect-ratio="11 / 15" width="88" style="border-radius: 8px"></v-img>
+                                <v-img :src="thumb || img" :aspect-ratio="11 / 15" width="88" style="border-radius: 8px" cover></v-img>
                             </v-col>
                             <v-col>
                                 <div class="text-h6">{{ title }}</div>
-                                <div class="grey--text mb-2">{{ author }}</div>
-                                <div v-if="expire_time" class="text-caption grey--text">{{ $t('share.expireAt', { time: expireText }) }}</div>
+                                <div class="text-medium-emphasis mb-2">{{ author }}</div>
+                                <div v-if="expire_time" class="text-caption text-medium-emphasis">{{ $t('share.expireAt', { time: expireText }) }}</div>
                             </v-col>
                         </v-row>
                         <div v-if="comments" class="mt-4 share-comments" v-html="comments"></div>
@@ -37,14 +37,15 @@
                             <v-text-field
                                 v-model="password"
                                 :label="$t('share.passwordLabel')"
-                                prepend-icon="mdi-lock"
+                                type="password"
+                                prepend-inner-icon="mdi-lock"
                                 :error-messages="msg"
                                 :loading="verifying"
                                 autofocus
                             ></v-text-field>
                         </v-form>
                         <v-progress-linear v-else-if="verifying" indeterminate></v-progress-linear>
-                        <div v-else-if="msg" class="error--text text-center">{{ msg }}</div>
+                        <div v-else-if="msg" class="text-error text-center">{{ msg }}</div>
                     </v-card-text>
 
                     <v-card-actions v-if="!granted && need_password" class="justify-center pb-4">
@@ -53,11 +54,11 @@
 
                     <v-card-text v-if="granted" class="text-center pb-6">
                         <v-btn v-if="allow_read" color="primary" class="ma-1" :href="'/read/' + book_id" target="_blank">
-                            <v-icon left>mdi-book-open-page-variant</v-icon>{{ $t('share.read') }}
+                            <v-icon start>mdi-book-open-page-variant</v-icon>{{ $t('share.read') }}
                         </v-btn>
                         <template v-if="allow_download">
                             <v-btn v-for="file in files" :key="file.format" color="primary" class="ma-1" :href="file.href">
-                                <v-icon left>mdi-download</v-icon>{{ file.format.toUpperCase() }}
+                                <v-icon start>mdi-download</v-icon>{{ file.format.toUpperCase() }}
                             </v-btn>
                         </template>
                     </v-card-text>
@@ -68,7 +69,18 @@
 </template>
 
 <script>
+import { useNuxtApp, useRoute, useHead } from '#app';
+import usePageAsyncData from "~/composables/usePageAsyncData";
+
 export default {
+    async setup() {
+        const route = useRoute();
+        const nuxtApp = useNuxtApp();
+        return usePageAsyncData(
+            `share:${route.params.token}`,
+            () => nuxtApp.$backend(`/share/${route.params.token}`)
+        );
+    },
     data: () => ({
         err: 'ok',
         site_title: '',
@@ -88,16 +100,6 @@ export default {
         verifying: false,
         msg: '',
     }),
-    async asyncData({ params, app, res }) {
-        app.store.commit('navbar', false);
-        if (res !== undefined) {
-            res.setHeader('Cache-Control', 'no-cache');
-        }
-        return app.$backend(`/share/${params.token}`);
-    },
-    head() {
-        return { title: this.toolbarTitle };
-    },
     computed: {
         toolbarTitle() {
             return this.site_title ? this.$t('share.fromSite', { title: this.site_title }) : this.$t('share.pageTitle');
@@ -107,6 +109,9 @@ export default {
         },
     },
     created() {
+      useHead(() => ({
+                  title: this.toolbarTitle,
+              }));
         this.$store.commit('navbar', false);
     },
     mounted() {

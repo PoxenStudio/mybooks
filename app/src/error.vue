@@ -8,7 +8,7 @@
         <h1 class="error-title">
           {{ message }}
         </h1>
-        <v-btn to="/" color="primary" rounded large class="error-btn">
+        <v-btn to="/" color="primary" rounded size="large" class="error-btn">
           {{ backHome }}
         </v-btn>
       </div>
@@ -16,9 +16,10 @@
 </template>
 
 <script>
+import { useHead } from "#app";
+
 export default {
-  name: "EmptyLayout",
-  layout: "empty",
+  name: "ErrorPage",
 
   props: {
     error: {
@@ -27,9 +28,12 @@ export default {
     },
   },
   created() {
+    useHead(() => ({
+          title: this.message,
+        }));
     //this.$store.commit("puremode", true);
     // 只有从未保存过外观的用户才按站点默认走；否则会把账号级/本地保存的深浅色顶掉。
-    // 走 store 的 mutation（而不是直接改 $vuetify.theme.dark），避免出现第二个真值源。
+    // 走 store 的 mutation（而不是直接改 Vuetify theme），避免出现第二个真值源。
     if (process.client && !localStorage.getItem("appearance_settings")) {
       this.$store.commit("appearance/adoptSiteTheme", localStorage.getItem("site_theme"));
     }
@@ -51,11 +55,6 @@ export default {
     backHome() {
       return this.$t ? this.$t("common.backToHome") : "返回首页";
     },
-  },
-  head() {
-    return {
-      title: this.message,
-    };
   },
 };
 </script>
@@ -84,7 +83,7 @@ export default {
   font-size: 72px;
   font-weight: 700;
   line-height: 1;
-  color: var(--primary-color, #1976D2);
+  color: var(--at-color-primary, #1976D2);
 }
 
 .error-divider {
@@ -93,10 +92,10 @@ export default {
 }
 
 .error-title {
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 400;
   margin: 0 0 32px;
-  opacity: 0.87;
+  color: var(--at-text-primary);
 }
 
 .error-btn {

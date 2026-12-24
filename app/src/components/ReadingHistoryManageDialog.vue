@@ -1,5 +1,5 @@
 <template>
-    <div :class="{ 'is-dark': isDark }">
+    <div>
         <AppDialog
             v-model="visible"
             type="action"
@@ -15,7 +15,7 @@
             </div>
             <template v-else>
                 <div v-if="summary.records === 0 && summary.manual_records === 0" class="empty-state">
-                    <v-icon large color="grey">mdi-history</v-icon>
+                    <v-icon size="large" color="grey">mdi-history</v-icon>
                     <p class="mt-2 mb-0">{{ $t('history.manage.empty') }}</p>
                 </div>
                 <template v-else>
@@ -41,9 +41,9 @@
                                     class="book-cover"
                                     width="36"
                                     height="48"
-                                ></v-img>
+                                 cover></v-img>
                                 <div v-else class="book-cover book-cover-empty">
-                                    <v-icon small color="grey">mdi-book-open-page-variant-outline</v-icon>
+                                    <v-icon size="small" color="grey">mdi-book-open-page-variant-outline</v-icon>
                                 </div>
                                 <div class="book-meta">
                                     <div class="book-title">{{ bookTitle(book) }}</div>
@@ -52,11 +52,11 @@
                                         · {{ book.first_date }} ~ {{ book.last_date }}
                                     </div>
                                 </div>
-                                <v-btn icon small :title="$t('history.manage.expand')" @click="toggleDetail(book)">
-                                    <v-icon small>{{ expanded[book.book_id] ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
+                                <v-btn icon size="small" :title="$t('history.manage.expand')" @click="toggleDetail(book)" variant="text">
+                                    <v-icon size="small">{{ expanded[book.book_id] ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
                                 </v-btn>
-                                <v-btn icon small color="error" :title="$t('history.manage.deleteBook')" @click="askDeleteBook(book)">
-                                    <v-icon small>mdi-delete-outline</v-icon>
+                                <v-btn icon size="small" color="error" :title="$t('history.manage.deleteBook')" @click="askDeleteBook(book)" variant="text">
+                                    <v-icon size="small">mdi-delete-outline</v-icon>
                                 </v-btn>
                             </div>
                             <div v-if="expanded[book.book_id]" class="detail-box">
@@ -66,7 +66,7 @@
                                 <div v-else-if="!(detailRows[book.book_id] || []).length" class="detail-empty">
                                     {{ $t('history.manage.detailEmpty') }}
                                 </div>
-                                <v-simple-table v-else dense>
+                                <v-table v-else density="compact">
                                     <thead>
                                         <tr>
                                             <th>{{ $t('history.manage.date') }}</th>
@@ -79,13 +79,13 @@
                                             <td>{{ row.date }}</td>
                                             <td>{{ formatDuration(row.duration) }}</td>
                                             <td class="text-right">
-                                                <v-btn icon small color="error" :title="$t('history.manage.deleteDay')" @click="askDeleteDay(book, row)">
-                                                    <v-icon small>mdi-delete-outline</v-icon>
+                                                <v-btn icon size="small" color="error" :title="$t('history.manage.deleteDay')" @click="askDeleteDay(book, row)" variant="text">
+                                                    <v-icon size="small">mdi-delete-outline</v-icon>
                                                 </v-btn>
                                             </td>
                                         </tr>
                                     </tbody>
-                                </v-simple-table>
+                                </v-table>
                             </div>
                         </div>
                     </div>
@@ -94,8 +94,8 @@
                     <div class="danger-zone">
                         <div class="danger-title">{{ $t('history.manage.dangerTitle') }}</div>
                         <div class="danger-hint">{{ $t('history.manage.dangerHint') }}</div>
-                        <v-btn outlined small color="error" @click="askClearAll">
-                            <v-icon small left>mdi-delete-outline</v-icon>
+                        <v-btn variant="outlined" size="small" color="error" @click="askClearAll">
+                            <v-icon size="small" start>mdi-delete-outline</v-icon>
                             {{ $t('history.manage.clearAll') }}
                         </v-btn>
                     </div>
@@ -139,7 +139,7 @@ const EMPTY_SUMMARY = {
 export default {
     name: 'ReadingHistoryManageDialog',
     props: {
-        value: { type: Boolean, default: false },
+        modelValue: { type: Boolean, default: false },
     },
     data: () => ({
         summary: { ...EMPTY_SUMMARY },
@@ -157,14 +157,14 @@ export default {
     }),
     computed: {
         isDark() {
-            return this.$vuetify.theme.dark;
+            return this.$vuetify.theme.global.current.dark;
         },
         visible: {
             get() {
-                return this.value;
+                return this.modelValue;
             },
             set(value) {
-                this.$emit('input', value);
+                this.$emit('update:modelValue', value);
             },
         },
         confirmTitle() {
@@ -198,7 +198,7 @@ export default {
         },
     },
     watch: {
-        value(value) {
+        modelValue(value) {
             if (value) {
                 this.open();
             } else {
@@ -246,13 +246,13 @@ export default {
         },
         loadDetail(bookId) {
             const seq = (this.detailSeq[bookId] || 0) + 1;
-            this.$set(this.detailSeq, bookId, seq);
-            this.$set(this.detailLoading, bookId, true);
+            this.detailSeq[bookId] = seq;
+            this.detailLoading[bookId] = true;
             this.$backend(`/user/history/books/${bookId}`)
                 .then((rsp) => {
                     if (this.detailSeq[bookId] !== seq) return;
                     if (rsp.err === 'ok') {
-                        this.$set(this.detailRows, bookId, rsp.records || []);
+                        this.detailRows[bookId] = rsp.records || [];
                     } else {
                         this.$alert('error', rsp.msg || this.$t('history.manage.detailFailed'));
                     }
@@ -263,13 +263,13 @@ export default {
                 })
                 .finally(() => {
                     if (this.detailSeq[bookId] === seq) {
-                        this.$set(this.detailLoading, bookId, false);
+                        this.detailLoading[bookId] = false;
                     }
                 });
         },
         toggleDetail(book) {
             const bookId = book.book_id;
-            this.$set(this.expanded, bookId, !this.expanded[bookId]);
+            this.expanded[bookId] = !this.expanded[bookId];
             if (this.expanded[bookId] && !this.detailRows[bookId]) {
                 this.loadDetail(bookId);
             }
@@ -352,8 +352,8 @@ export default {
         },
         refreshAfterDelete(bookId) {
             // Invalidate any in-flight detail request for this book before reloading.
-            this.$set(this.detailSeq, bookId, (this.detailSeq[bookId] || 0) + 1);
-            this.$delete(this.detailRows, bookId);
+            this.detailSeq[bookId] = (this.detailSeq[bookId] || 0) + 1;
+            delete this.detailRows[bookId];
             this.load();
             if (this.expanded[bookId]) {
                 this.loadDetail(bookId);
@@ -365,8 +365,8 @@ export default {
 
 <style scoped>
 .summary-box {
-    background: rgba(0, 0, 0, 0.04);
-    border-radius: 8px;
+    background: var(--at-bg-subtle);
+    border-radius: var(--at-radius-md);
     padding: 12px 16px;
     margin-bottom: 12px;
 }
@@ -376,7 +376,7 @@ export default {
 }
 .summary-sub {
     font-size: 12px;
-    color: rgba(0, 0, 0, 0.6);
+    color: var(--at-text-secondary);
     margin-top: 4px;
 }
 .book-list {
@@ -385,7 +385,7 @@ export default {
     padding-right: 4px;
 }
 .book-item {
-    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+    border-bottom: 1px solid var(--at-border);
 }
 .book-row {
     display: flex;
@@ -395,14 +395,14 @@ export default {
 }
 .book-cover {
     flex: 0 0 auto;
-    border-radius: 3px;
+    border-radius: var(--at-radius-xs);
     object-fit: cover;
 }
 .book-cover-empty {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(0, 0, 0, 0.05);
+    background: var(--at-bg-subtle-strong);
 }
 .book-meta {
     flex: 1 1 auto;
@@ -417,61 +417,38 @@ export default {
 }
 .book-sub {
     font-size: 12px;
-    color: rgba(0, 0, 0, 0.6);
+    color: var(--at-text-secondary);
     margin-top: 2px;
 }
 .detail-box {
-    background: rgba(0, 0, 0, 0.03);
-    border-radius: 6px;
+    background: var(--at-bg-subtle-soft);
+    border-radius: var(--at-radius-sm);
     padding: 4px 12px 8px;
     margin-bottom: 8px;
 }
 .detail-empty {
     font-size: 12px;
-    color: rgba(0, 0, 0, 0.5);
+    color: var(--at-text-tertiary);
     padding: 8px 0;
 }
 .danger-zone {
-    border: 1px solid rgba(198, 40, 40, 0.35);
-    border-radius: 8px;
+    border: 1px solid color-mix(in srgb, var(--at-color-danger) 35%, transparent);
+    border-radius: var(--at-radius-md);
     padding: 12px 16px;
 }
 .danger-title {
     font-size: 14px;
     font-weight: 600;
-    color: #c62828;
+    color: var(--at-color-danger);
 }
 .danger-hint {
     font-size: 12px;
-    color: rgba(0, 0, 0, 0.6);
+    color: var(--at-text-secondary);
     margin: 4px 0 10px;
 }
 .empty-state {
     text-align: center;
     padding: 24px 0;
-    color: rgba(0, 0, 0, 0.6);
-}
-.is-dark .summary-box {
-    background: rgba(255, 255, 255, 0.08);
-}
-.is-dark .summary-sub,
-.is-dark .book-sub,
-.is-dark .detail-empty,
-.is-dark .danger-hint,
-.is-dark .empty-state {
-    color: rgba(255, 255, 255, 0.7);
-}
-.is-dark .book-item {
-    border-bottom-color: rgba(255, 255, 255, 0.12);
-}
-.is-dark .book-cover-empty,
-.is-dark .detail-box {
-    background: rgba(255, 255, 255, 0.06);
-}
-.is-dark .danger-zone {
-    border-color: rgba(239, 83, 80, 0.6);
-}
-.is-dark .danger-title {
-    color: #ef5350;
+    color: var(--at-text-secondary);
 }
 </style>

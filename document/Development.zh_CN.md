@@ -2,19 +2,17 @@
 
 前端开发
 ===========
-本程序使用的前端框架是[Vue](https://cn.vuejs.org/)（[nuxtjs](https://www.nuxtjs.cn/guide) + [vuetify](https://vuetifyjs.com/zh-Hans/)），对于前端开发者，需要安装nodejs，熟悉vue框架即可，即可进行开发。参考命令如下：
+本程序使用 Vue 3、Nuxt 4 和 Vuetify 4。前端开发需要 Node.js 24.15.0 或更高版本及 npm。参考命令如下：
 ```
 $ cd mybooks/app/
-$ npm install
-$ npm run generate
-$ npm run build-spa
+$ npm ci
 $ npm run dev
+$ npm run lint
+$ npm run test:e2e
+$ npm run build-spa
 ```
 
-NodeJS 17+需要设置以下环境变量
-```
-export NODE_OPTIONS=--openssl-legacy-provider
-```
+首次运行浏览器测试前执行 `npx playwright install chromium`。
 
 因为前端访问的后端地址是固化的（强制为浏览器URL下的/api/地址），所以要调试后台时，需要一些技巧进行设置。
 
@@ -39,9 +37,9 @@ server {
         proxy_redirect off;
     }
 
-    # 其他地址转发到nodejs上（端口在vue.config.js配置）
+    # 其他地址转发到 Nuxt 开发服务器（端口 9000）
     location ~ / {
-        proxy_pass http://127.0.0.1:8081;
+        proxy_pass http://127.0.0.1:9000;
         proxy_set_header Host $http_host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Scheme $scheme;
@@ -88,7 +86,7 @@ services:
 首先，介绍下本程序的主要架构和依赖：
 ```
 mybooks
-  - app/          # 前端Web代码：依赖 nuxtjs + vuetifyjs -> vuejs -> nodejs
+  - app/          # 前端 Web 代码：Nuxt 4 + Vuetify 4 + Vue 3
   - webserver/    # 后台服务代码：依赖 tornado -> calibre -> PyQt5
   - tests/        # 后台单元测试代码
   - conf/         # 外围程序的配置文件（nginx和supervisor）
@@ -148,9 +146,9 @@ pip3 install flake8 pytest
 ```
 
 ### 安装nodejs
-Linux发行版里自带的nodejs版本一般比较旧了，推荐安装到nodejs的LTS版本
+前端依赖 Nuxt 4，需要 Node.js 24.15.0 或更高版本：
 ```
-RUN curl -fsSL https://deb.nodesource.com/setup_lts.x | bash -
+RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash -
 RUN apt-get install -y nodejs
 ```
 ### 安装其他工具（可选）
@@ -168,10 +166,10 @@ apt-get install -y gettext
 # npm config set registry http://mirrors.tencent.com/npm/
 
 cd /var/www/mybooks/app/
-npm install
-npm build-spa
+npm ci
+npm run build-spa
 ```
-前端，搞定！打包出来的web文件都在 `/var/www/mybooks/app/dist/` 目录中，后续会在nginx中配置使用。
+Nuxt 4 将静态文件生成到 `app/.output/public/`。Docker 构建会将其复制到 `/var/www/mybooks/app/dist/`，供 Nginx 使用；手动部署时也需将该目录内容复制到 Nginx 配置的静态根目录。
 
 ### 创建书库
 使用以下命令，基于代码自带的书籍，创建书库：

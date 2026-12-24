@@ -6,8 +6,8 @@
         <span class="text-h5 font-weight-bold">{{ $t('textProcessor.title') }}</span>
       </v-col>
       <v-col cols="auto">
-        <v-btn small color="error" @click="$router.go(-1)">
-          <v-icon small left>mdi-close</v-icon>{{ $t('textProcessor.close') }}
+        <v-btn size="small" color="error" @click="$router.go(-1)">
+          <v-icon size="small" start>mdi-close</v-icon>{{ $t('textProcessor.close') }}
         </v-btn>
       </v-col>
     </v-row>
@@ -42,9 +42,9 @@
               :class="{ selected: selectedBook && selectedBook.id === book.id }"
               @click="selectBook(book)"
             >
-              <v-img class="tp-book-result-cover" :src="book.thumb" :alt="book.title">
+              <v-img class="tp-book-result-cover" :src="book.thumb" :alt="book.title" cover>
                 <template #error>
-                  <v-icon color="grey lighten-1">mdi-book-outline</v-icon>
+                  <v-icon color="grey-lighten-1">mdi-book-outline</v-icon>
                 </template>
               </v-img>
               <div class="tp-book-result-info">
@@ -209,7 +209,7 @@ export default {
     this.inputCount = this.countText(this.inputText);
     this.processText();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     clearTimeout(this.debounceTimer);
     clearTimeout(this.toastTimer);
     document.removeEventListener('mousemove', this.onResize);
@@ -884,15 +884,15 @@ export default {
   word-break: break-word;
 }
 
-.tp-preview-content >>> p {
+.tp-preview-content :deep(p) {
   margin-bottom: var(--tp-paragraph-spacing, 0.8em);
 }
 
-.tp-preview-content >>> .highlight-bold {
+.tp-preview-content :deep(.highlight-bold) {
   font-weight: bold;
 }
 
-.tp-preview-content >>> h2 {
+.tp-preview-content :deep(h2) {
   font-size: 1.3em;
   font-weight: bold;
   margin: 0.5em 0;
@@ -900,7 +900,7 @@ export default {
   display: block;
 }
 
-.tp-preview-content >>> .highlight-color {
+.tp-preview-content :deep(.highlight-color) {
   color: var(--tp-highlight-color, #f9e2af);
 }
 

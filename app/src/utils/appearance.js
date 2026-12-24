@@ -16,10 +16,10 @@ export const SCHEMA_VERSION = 1;
 /** 顶栏 / 品牌面默认色：与改造前的硬编码 #003153 相同，保证默认外观零变化 */
 export const DEFAULT_BRAND_COLOR = '#003153';
 export const DEFAULT_ACCENT = '#1976D2';
-export const DEFAULT_RADIUS = '4px';
+export const DEFAULT_RADIUS = '8px';
 export const DEFAULT_BACKGROUND = 'default';
 
-/** 圆角：与 AppearanceMenu 的按钮、appearance.css 的 --app-radius 消费方一一对应 */
+/** 圆角：与 AppearanceMenu 的按钮、appearance.css 的 --at-radius-control 消费方一一对应 */
 export const ALLOWED_RADII = ['0px', '4px', '8px', '16px'];
 
 /** 背景图案：对应 appearance.css 的 html[data-bg-pattern="..."] */
@@ -158,7 +158,7 @@ function relativeLuminance(color) {
  * 在这里相等，所以判据等价于「永远选对比度更高的那一种前景色」。
  * 不要改成拍脑袋的亮度阈值（例如 0.45）：那样 #4CAF50 这类中等亮度的品牌色
  * 会被判成深底、配白字，实际对比度只有约 2.9:1，达不到 WCAG AA。
- * 注意 app/src/app.html 的内联脚本里有一份等价的同步实现，改这里要一起改。
+ * 注意 app/scripts/first-frame-appearance.js 的内联脚本里有一份等价的同步实现，改这里要一起改。
  */
 export function isLightBackground(color) {
     return relativeLuminance(color) > 0.179;
@@ -190,7 +190,7 @@ export function primaryTextColor(color) {
  * 站点默认深浅色（sys.theme / localStorage['site_theme']）→ 布尔。
  *
  * 判据是「不等于 'light' 就算深色」，即站点没设置过时回落到内置默认（深色）。
- * app/src/app.html 的首帧内联脚本、AppHeader / login / welcome / error 全部走这一条，
+ * app/scripts/first-frame-appearance.js 的首帧内联脚本、AppHeader / login / welcome / error 全部走这一条，
  * 之前有的用 `!== 'light'`、有的用 `=== 'dark'`，首次访问（site_theme 还没落盘）时
  * 两者结论相反，会白白闪一下。
  */
@@ -238,7 +238,7 @@ export function removeCache() {
 
 /**
  * 把外观落到「CSS 变量 + Vuetify 主题」两层。
- * 仅客户端可用；app/src/app.html 里有一段等价的同步脚本负责首帧不闪烁。
+ * 仅客户端可用；app/scripts/first-frame-appearance.js 里有一段等价的同步脚本负责首帧不闪烁。
  */
 export function applyAppearance(settings, vuetify) {
     if (typeof document === 'undefined') return;
@@ -247,18 +247,16 @@ export function applyAppearance(settings, vuetify) {
     const dark = s.darkMode !== false;
     const brand = resolveBrandColor(s.brandColor);
 
-    root.style.setProperty('--app-nav-bg', brand);
-    root.style.setProperty('--app-nav-fg', navForeground(brand));
-    // 主色沿用既有变量名（appearance.css 的背景渐变已经在消费它，不引入同义别名）
-    root.style.setProperty('--primary-color', s.accent);
-    // 文字版主色：深色下用同色系亮版，浅色下就是主色本身
-    root.style.setProperty('--ds-primary-text', dark ? primaryTextColor(s.accent) : s.accent);
-    root.style.setProperty('--app-radius', s.radius);
-    root.style.setProperty('--dot-color', dark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.12)');
+    root.style.setProperty('--at-color-nav-bg', brand);
+    root.style.setProperty('--at-color-nav-fg', navForeground(brand));
+    root.style.setProperty('--at-color-primary', s.accent);
+    root.style.setProperty('--at-color-primary-text', dark ? primaryTextColor(s.accent) : s.accent);
+    root.style.setProperty('--at-radius-control', s.radius);
+    root.style.setProperty('--at-bg-pattern-dot', dark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.12)');
 
     const iconColor = unifiedIconColor(s);
-    if (iconColor) root.style.setProperty('--app-sidebar-icon', iconColor);
-    else root.style.removeProperty('--app-sidebar-icon');
+    if (iconColor) root.style.setProperty('--at-sidebar-icon-color', iconColor);
+    else root.style.removeProperty('--at-sidebar-icon-color');
 
     root.setAttribute('data-sidebar-icon', s.sidebarIconMode);
     root.setAttribute('data-bg-pattern', s.background);
@@ -267,15 +265,22 @@ export function applyAppearance(settings, vuetify) {
     root.style.backgroundColor = dark ? '#191919' : '';
 
     if (vuetify && vuetify.theme && vuetify.theme.themes) {
-        vuetify.theme.dark = dark;
-        if (vuetify.theme.themes.light) {
-            vuetify.theme.themes.light.primary = s.accent;
-            vuetify.theme.themes.light.anchor = s.accent;
+        const theme = vuetify.theme;
+        if (theme.name && typeof theme.name === 'object' && 'value' in theme.name) {
+            theme.name.value = dark ? 'dark' : 'light';
+        } else {
+            theme.dark = dark;
         }
-        if (vuetify.theme.themes.dark) {
-            vuetify.theme.themes.dark.primary = s.accent;
+
+        const themes = theme.themes.value || theme.themes;
+        if (themes.light && themes.light.colors) {
+            themes.light.colors.primary = s.accent;
+            themes.light.colors.anchor = s.accent;
+        }
+        if (themes.dark && themes.dark.colors) {
+            themes.dark.colors.primary = s.accent;
             // Vuetify 用 anchor 生成 `.v-application a` 的默认链接色
-            vuetify.theme.themes.dark.anchor = primaryTextColor(s.accent);
+            themes.dark.colors.anchor = primaryTextColor(s.accent);
         }
     }
 }

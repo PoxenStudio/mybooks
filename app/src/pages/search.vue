@@ -9,7 +9,7 @@
       <v-col cols="12" v-if="searching">
         <v-container class="text-center py-8">
           <v-progress-circular indeterminate color="primary" size="64"></v-progress-circular>
-          <p class="mt-4 grey--text">{{ searchStatus }}</p>
+          <p class="mt-4 text-medium-emphasis">{{ searchStatus }}</p>
         </v-container>
       </v-col>
 
@@ -20,16 +20,16 @@
       <v-col cols="12" v-if="extendedSearching">
         <v-container class="text-center py-4">
           <v-progress-circular indeterminate color="primary" size="32"></v-progress-circular>
-          <span class="ml-3 grey--text">{{ searchStatus }}</span>
+          <span class="ml-3 text-medium-emphasis">{{ searchStatus }}</span>
         </v-container>
       </v-col>
 
       <v-col cols=12>
         <v-container class="max-width">
-          <v-pagination v-if="page_cnt > 0" v-model="page" :length="page_cnt" circle
-                        @input="change_page"></v-pagination>
+          <v-pagination v-if="page_cnt > 0" v-model="page" :length="page_cnt"
+                        @update:model-value="change_page" rounded="circle"></v-pagination>
         </v-container>
-        <div class="text-xs-center book-pager">
+        <div class="text-center book-pager">
         </div>
       </v-col>
     </v-row>
@@ -37,6 +37,7 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 import BookCards from "../components/BookCards.vue";
 
 export default {
@@ -44,6 +45,16 @@ export default {
     BookCards,
   },
   computed: {
+    pageDisplayTitle() {
+      let displayTitle = this.$t('listBook.search');
+      if (this.searchName) {
+        displayTitle = this.$t('listBook.search') + ': ' + this.searchName;
+      }
+      if (this.resultTitle) {
+        displayTitle = this.resultTitle;
+      }
+      return displayTitle;
+    },
     page_size() {
       if (process.client) {
         const stored = localStorage.getItem('defaultPageSize');
@@ -62,7 +73,6 @@ export default {
   },
   data: () => ({
     title: "",
-    pageDisplayTitle: "",
     page: 1,
     books: [],
     allBooks: [],
@@ -77,20 +87,10 @@ export default {
     cachedSearchName: "", // 缓存的搜索关键词，用于判断是否需要重新查询
     resultTitle: "", // searchByTitle 返回结果中携带的标题，用于覆盖默认标题
   }),
-  head() {
-    let displayTitle = this.$t('listBook.search');
-    if (this.searchName) {
-      displayTitle = this.$t('listBook.search') + ': ' + this.searchName;
-    }
-    if (this.resultTitle) {
-      displayTitle = this.resultTitle;
-    }
-    this.pageDisplayTitle = displayTitle;
-    return {
-      title: displayTitle,
-    }
-  },
   created() {
+    useHead(() => ({
+          title: this.pageDisplayTitle,
+        }));
     if (this.$route.query.start != undefined) {
       this.page = 1 + parseInt(this.$route.query.start / this.page_size)
     }
@@ -98,7 +98,7 @@ export default {
   mounted() {
     this.init();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.abortSearch();
     this.$store.commit('search_loading', false);
   },

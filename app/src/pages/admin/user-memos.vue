@@ -8,30 +8,29 @@
       :headers="headers"
       :items="items"
       :loading="loading"
-      :sort-by.sync="sortBy"
-      :sort-desc.sync="sortDesc"
-      :footer-props="{ 'items-per-page-options': [100, 500, 1000] }"
-      class="elevation-1"
+      v-model:sort-by="sortBy"
+      :items-per-page-options="[100, 500, 1000]"
+
     >
       <template v-slot:item.memo_type="{ item }">
-        <v-chip small :color="getTypeColor(item.memo_type)" text-color="white">
+        <v-chip size="small" :color="getTypeColor(item.memo_type)" class="text-white">
           {{ getTypeName(item.memo_type) }}
         </v-chip>
       </template>
 
       <template v-slot:item.stage="{ item }">
-        <v-chip small :color="item.stage === 'done' ? 'success' : 'warning'" text-color="white">
+        <v-chip size="small" :color="item.stage === 'done' ? 'success' : 'warning'" class="text-white">
           {{ item.stage === 'done' ? $t('memos.stageDone') : $t('memos.stageNew') }}
         </v-chip>
       </template>
 
       <template v-slot:item.actions="{ item }">
-        <v-btn small color="success" class="white--text mr-2 mb-1" v-if="item.stage !== 'done'" @click="openReplyDialog(item)">
-          <v-icon small left>mdi-check</v-icon>
+        <v-btn size="small" color="success" class="text-white mr-2 mb-1" v-if="item.stage !== 'done'" @click="openReplyDialog(item)">
+          <v-icon size="small" start>mdi-check</v-icon>
           {{ $t('memos.actionComplete') }}
         </v-btn>
-        <v-btn small color="error" class="white--text mb-1" @click="deleteItem(item)">
-          <v-icon small left>mdi-delete</v-icon>
+        <v-btn size="small" color="error" class="text-white mb-1" @click="deleteItem(item)">
+          <v-icon size="small" start>mdi-delete</v-icon>
           {{ $t('memos.actionDelete') }}
         </v-btn>
       </template>
@@ -51,7 +50,7 @@
       <v-textarea
         v-model="replyContent"
         :placeholder="$t('memos.replyPlaceholder')"
-        outlined
+        variant="outlined"
         rows="3"
         hide-details
       ></v-textarea>
@@ -75,13 +74,18 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 export default {
+    created() {
+    useHead(() => {
+            return { title: this.$t('memos.pageTitle') };
+          });
+    },
   data() {
     return {
       items: [],
       loading: false,
-      sortBy: 'create_date',
-      sortDesc: true,
+      sortBy: [{ key: 'create_date', order: 'desc' }],
       showReplyDialog: false,
       replySubmitting: false,
       replyContent: '',
@@ -90,19 +94,16 @@ export default {
       deleteTarget: null,
     };
   },
-  head() {
-    return { title: this.$t('memos.pageTitle') };
-  },
   computed: {
     headers() {
       return [
-        { text: this.$t('memos.colId'), value: 'id', sortable: true, width: '80px' },
-        { text: this.$t('memos.colReaderName'), value: 'reader_name', sortable: true, width: '15%' },
-        { text: this.$t('memos.colType'), value: 'memo_type', sortable: true, width: '10%' },
-        { text: this.$t('memos.colContent'), value: 'memo', sortable: false, width: '35%' },
-        { text: this.$t('memos.colStage'), value: 'stage', sortable: true, width: '10%' },
-        { text: this.$t('memos.colDate'), value: 'create_date', sortable: true, width: '15%' },
-        { text: this.$t('memos.colActions'), value: 'actions', sortable: false },
+        { title: this.$t('memos.colId'), key: 'id', sortable: true, width: '80px' },
+        { title: this.$t('memos.colReaderName'), key: 'reader_name', sortable: true, width: '15%' },
+        { title: this.$t('memos.colType'), key: 'memo_type', sortable: true, width: '10%' },
+        { title: this.$t('memos.colContent'), key: 'memo', sortable: false, width: '35%' },
+        { title: this.$t('memos.colStage'), key: 'stage', sortable: true, width: '10%' },
+        { title: this.$t('memos.colDate'), key: 'create_date', sortable: true, width: '15%' },
+        { title: this.$t('memos.colActions'), key: 'actions', sortable: false },
       ];
     },
   },

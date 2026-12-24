@@ -3,28 +3,26 @@
     <v-card-title>
       {{ $t('emailImport.title') }}
       <v-spacer></v-spacer>
-      <v-btn
-        small
-        text
+      <v-btn size="small"
+        variant="text"
         class="mr-2"
         :loading="checking"
         :disabled="!statusInfo.enabled || checking"
         @click="checkNow"
       >
-        <v-icon left>mdi-email-search</v-icon>{{ $t('emailImport.checkNow') }}
+        <v-icon start>mdi-email-search</v-icon>{{ $t('emailImport.checkNow') }}
       </v-btn>
-      <v-btn small text :loading="loading" @click="fetchAll">
-        <v-icon left>mdi-refresh</v-icon>{{ $t('emailImport.refresh') }}
+      <v-btn size="small" variant="text" :loading="loading" @click="fetchAll">
+        <v-icon start>mdi-refresh</v-icon>{{ $t('emailImport.refresh') }}
       </v-btn>
     </v-card-title>
 
     <v-card-subtitle class="pb-2">
       <v-chip
-        v-if="!statusInfo.enabled"
-        small
-        class="mr-2"
-        color="grey darken-3"
-        text-color="white"
+        v-if="!statusInfo.enabled" size="small"
+        class="mr-2 text-white"
+        color="grey-darken-3"
+       
       >
         {{ $t('emailImport.statusDisabled') }}
       </v-chip>
@@ -32,10 +30,10 @@
       <span class="mr-4">{{ $t('emailImport.pendingCount') }}: {{ counts.pending || 0 }}</span>
       <span class="mr-4">{{ $t('emailImport.quarantine') }}: {{ formatSize(statusInfo.quarantine_bytes) }}</span>
       <span class="mr-4">{{ $t('emailImport.lastPoll') }}: {{ lastPollText }}</span>
-      <span v-if="statusInfo.last_error" class="error--text">
+      <span v-if="statusInfo.last_error" class="text-error">
         {{ $t('emailImport.lastError') }}: {{ statusInfo.last_error }}
       </span>
-      <span v-if="itemsError" class="error--text ml-4">
+      <span v-if="itemsError" class="text-error ml-4">
         {{ $t('emailImport.loadFailed') }}: {{ itemsError }}
       </span>
     </v-card-subtitle>
@@ -45,86 +43,82 @@
         <v-select
           v-model="statusFilter"
           :items="statusOptions"
-          dense
+          density="compact"
           hide-details
           style="max-width: 220px"
           class="mr-2 mb-2"
-          @change="onFilterChange"
-        ></v-select>
+          @update:model-value="onFilterChange"
+        item-title="text" ></v-select>
         <v-spacer></v-spacer>
         <v-checkbox
           v-model="approvePrivate"
           :label="$t('emailImport.approvePrivate')"
           :disabled="actionLoading"
-          dense
+          density="compact"
           hide-details
           class="flex-grow-0 mr-2 mb-2"
         ></v-checkbox>
-        <v-btn
-          small
+        <v-btn size="small"
           color="success"
-          class="white--text mr-2 mb-2"
+          class="text-white mr-2 mb-2"
           :disabled="approvableSelected.length === 0 || actionLoading"
           @click="approveSelected"
         >
-          <v-icon left>mdi-check</v-icon>{{ $t('emailImport.approveSelected') }}
+          <v-icon start>mdi-check</v-icon>{{ $t('emailImport.approveSelected') }}
         </v-btn>
-        <v-btn
-          small
+        <v-btn size="small"
           color="error"
-          class="white--text mb-2"
+          class="text-white mb-2"
           :disabled="rejectableSelected.length === 0 || actionLoading"
           @click="rejectSelected"
         >
-          <v-icon left>mdi-close</v-icon>{{ $t('emailImport.rejectSelected') }}
+          <v-icon start>mdi-close</v-icon>{{ $t('emailImport.rejectSelected') }}
         </v-btn>
-        <v-btn
-          small
-          outlined
+        <v-btn size="small"
+          variant="outlined"
           color="error"
           class="mb-2 ml-2"
           :disabled="deletableSelected.length === 0 || actionLoading"
           @click="deleteSelected"
         >
-          <v-icon left>mdi-delete</v-icon>{{ $t('emailImport.deleteSelected') }}
+          <v-icon start>mdi-delete</v-icon>{{ $t('emailImport.deleteSelected') }}
         </v-btn>
       </div>
 
-      <v-data-table
+      <v-data-table-server
         v-model="selected"
         :headers="headers"
         :items="items"
         :loading="loading"
-        :options.sync="tableOptions"
-        :server-items-length="total"
-        :footer-props="{ 'items-per-page-options': [20, 50, 100] }"
-        item-key="id"
+        v-model:options="tableOptions"
+        :items-length="total"
+        :items-per-page-options="[20, 50, 100]"
+        item-value="id"
         show-select
-        class="elevation-1"
+
       >
-        <template v-slot:item.data-table-select="{ item, isSelected, select }">
-          <v-simple-checkbox
-            :value="isSelected"
+        <template v-slot:item.data-table-select="{ item, internalItem, isSelected, toggleSelect }">
+          <v-checkbox-btn
+            :model-value="isSelected(internalItem)"
             :disabled="!isSelectable(item.status)"
-            @input="select($event)"
-          ></v-simple-checkbox>
+            @update:model-value="toggleSelect(internalItem)"
+          ></v-checkbox-btn>
         </template>
         <template v-slot:item.attachment_name="{ item }">
           <div class="font-weight-medium">{{ item.attachment_name || '-' }}</div>
-          <div class="text-caption grey--text">{{ item.subject || '' }}</div>
+          <div class="text-caption text-medium-emphasis">{{ item.subject || '' }}</div>
         </template>
         <template v-slot:item.size="{ item }">{{ formatSize(item.size) }}</template>
         <template v-slot:item.status="{ item }">
-          <v-chip small :color="statusColor(item.status)" text-color="white">
+          <v-chip size="small" :color="statusColor(item.status)" class="text-white">
             {{ statusText(item.status) }}
           </v-chip>
-          <div v-if="item.reason" class="text-caption grey--text">{{ reasonText(item.reason) }}</div>
+          <div v-if="item.reason" class="text-caption text-medium-emphasis">{{ reasonText(item.reason) }}</div>
         </template>
         <template v-slot:item.actions="{ item }">
           <v-btn
-            v-if="item.status === 'pending'"
-            small
-            text
+            v-if="item.status === 'pending'" size="small"
+            variant="text"
             color="success"
             :disabled="actionLoading"
             @click="approve([item.id])"
@@ -132,9 +126,8 @@
             {{ $t('emailImport.approve') }}
           </v-btn>
           <v-btn
-            v-if="item.status === 'error' && item.attachment_name"
-            small
-            text
+            v-if="item.status === 'error' && item.attachment_name" size="small"
+            variant="text"
             color="warning"
             :disabled="actionLoading"
             @click="approve([item.id])"
@@ -142,9 +135,8 @@
             {{ $t('emailImport.retry') }}
           </v-btn>
           <v-btn
-            v-if="canReject(item.status)"
-            small
-            text
+            v-if="canReject(item.status)" size="small"
+            variant="text"
             color="error"
             :disabled="actionLoading"
             @click="reject([item.id])"
@@ -152,16 +144,15 @@
             {{ $t('emailImport.reject') }}
           </v-btn>
           <v-btn
-            v-if="item.book_id"
-            small
-            text
+            v-if="item.book_id" size="small"
+            variant="text"
             color="primary"
             @click="openBook(item.book_id)"
           >
             {{ $t('emailImport.openBook') }}
           </v-btn>
         </template>
-      </v-data-table>
+      </v-data-table-server>
     </v-card-text>
 
     <AppDialog
@@ -199,7 +190,13 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 export default {
+    created() {
+    useHead(() => {
+            return { title: this.$t('emailImport.title') };
+          });
+    },
   data() {
     return {
       items: [],
@@ -225,19 +222,16 @@ export default {
       checking: false,
     };
   },
-  head() {
-    return { title: this.$t('emailImport.title') };
-  },
   computed: {
     headers() {
       return [
-        { text: this.$t('emailImport.colAttachment'), value: 'attachment_name', sortable: false, width: '30%' },
-        { text: this.$t('emailImport.colSender'), value: 'sender', sortable: false, width: '18%' },
-        { text: this.$t('emailImport.colFormat'), value: 'format', sortable: false, width: '8%' },
-        { text: this.$t('emailImport.colSize'), value: 'size', sortable: false, width: '8%' },
-        { text: this.$t('emailImport.colReceived'), value: 'received_at', sortable: false, width: '14%' },
-        { text: this.$t('emailImport.colStatus'), value: 'status', sortable: false, width: '14%' },
-        { text: this.$t('emailImport.colActions'), value: 'actions', sortable: false },
+        { title: this.$t('emailImport.colAttachment'), key: 'attachment_name', sortable: false, width: '30%' },
+        { title: this.$t('emailImport.colSender'), key: 'sender', sortable: false, width: '18%' },
+        { title: this.$t('emailImport.colFormat'), key: 'format', sortable: false, width: '8%' },
+        { title: this.$t('emailImport.colSize'), key: 'size', sortable: false, width: '8%' },
+        { title: this.$t('emailImport.colReceived'), key: 'received_at', sortable: false, width: '14%' },
+        { title: this.$t('emailImport.colStatus'), key: 'status', sortable: false, width: '14%' },
+        { title: this.$t('emailImport.colActions'), key: 'actions', sortable: false },
       ];
     },
     statusOptions() {
@@ -259,18 +253,22 @@ export default {
       }
       return new Date(this.statusInfo.last_poll_at * 1000).toLocaleString();
     },
+    selectedItems() {
+      const byId = new Map(this.items.map((item) => [item.id, item]));
+      return this.selected.map((id) => byId.get(id)).filter(Boolean);
+    },
     approvableSelected() {
-      return this.selected.filter(
+      return this.selectedItems.filter(
         (item) =>
           item.status === 'pending' ||
           (item.status === 'error' && item.attachment_name)
       );
     },
     rejectableSelected() {
-      return this.selected.filter((item) => this.canReject(item.status));
+      return this.selectedItems.filter((item) => this.canReject(item.status));
     },
     deletableSelected() {
-      return this.selected.filter((item) => this.canDelete(item.status));
+      return this.selectedItems.filter((item) => this.canDelete(item.status));
     },
     actionLoading() {
       return this.approveLoading || this.rejectLoading || this.deleteLoading;
@@ -292,7 +290,7 @@ export default {
       this.fetchItems();
     }, 10000);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     if (this.refreshTimer) {
       clearInterval(this.refreshTimer);
       this.refreshTimer = null;
@@ -372,6 +370,7 @@ export default {
             return;
           }
           this.itemsError = '';
+          const previousStatus = new Map(this.items.map((item) => [item.id, item.status]));
           this.items = (rsp.items || []).map((item) => ({
             ...item,
             // Vuetify 默认按 isSelectable 过滤表头全选/Shift 连选。
@@ -382,17 +381,10 @@ export default {
           // 自动刷新后按 id 映射到最新行；状态变化或已进入 importing/终态的行
           // 直接取消选中，避免批量提交到管理员没在当前状态下选过的记录。
           const byId = new Map(this.items.map((item) => [item.id, item]));
-          const previousStatus = new Map(
-            this.selected.map((item) => [item.id, item.status])
-          );
-          this.selected = this.selected
-            .map((item) => byId.get(item.id))
-            .filter(
-              (item) =>
-                item &&
-                previousStatus.get(item.id) === item.status &&
-                this.isSelectable(item.status)
-            );
+          this.selected = this.selected.filter((id) => {
+            const item = byId.get(id);
+            return item && previousStatus.get(id) === item.status && this.isSelectable(item.status);
+          });
         })
         .catch((err) => {
           if (seq !== this.itemsReqSeq) {

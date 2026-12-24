@@ -1,7 +1,7 @@
 <template>
     <AppDialog
-        :value="open"
-        @input="$emit('update:open', $event)"
+        :model-value="open"
+        @update:model-value="$emit('update:open', $event)"
         type="action"
         :title="$t('book.sendToDevice')"
         icon="mdi-devices"
@@ -14,7 +14,7 @@
     >
         <p class="mb-4">
             {{ $t('book.selectDevice') }}:
-            <span class="caption grey--text">
+            <span class="text-caption text-medium-emphasis">
                 ({{ $t('message.willSendFormat', { format: selectedFormat }) }})
             </span>
         </p>
@@ -47,17 +47,17 @@
                 v-model="tempDevice.type"
                 :items="deviceTypes"
                 :label="$t('book.deviceType') + ' *'"
-                outlined
-                dense
+                variant="outlined"
+                density="compact"
                 :rules="[v => !!v || $t('book.deviceTypeRequired')]"
-            ></v-select>
+            item-title="text" ></v-select>
 
             <template v-if="tempDevice.type === 'kindle'">
                 <v-text-field
                     v-model="tempDevice.mailbox"
                     :label="$t('book.kindleMailbox') + ' *'"
-                    outlined
-                    dense
+                    variant="outlined"
+                    density="compact"
                     type="email"
                     :rules="[v => !!v || $t('book.kindleMailboxRequired')]"
                     placeholder="user@kindle.com"
@@ -68,16 +68,16 @@
                 <v-text-field
                     v-model="tempDevice.ip"
                     :label="$t('book.deviceIP') + ' *'"
-                    outlined
-                    dense
+                    variant="outlined"
+                    density="compact"
                     :rules="[v => !!v || $t('book.deviceIPRequired')]"
                     placeholder="192.168.1.100"
                 ></v-text-field>
                 <v-text-field
                     v-model="tempDevice.port"
                     :label="$t('book.devicePort') + ' *'"
-                    outlined
-                    dense
+                    variant="outlined"
+                    density="compact"
                     type="number"
                     :rules="[v => !!v || $t('book.devicePortRequired')]"
                     placeholder="21"
@@ -88,22 +88,22 @@
                 <v-text-field
                     v-model="tempDevice.ftp_username"
                     :label="$t('book.ftpUsername')"
-                    outlined
-                    dense
+                    variant="outlined"
+                    density="compact"
                     :placeholder="$t('book.ftpAnonymousHint')"
                 ></v-text-field>
                 <v-text-field
                     v-model="tempDevice.ftp_password"
                     :label="$t('book.ftpPassword')"
-                    outlined
-                    dense
+                    variant="outlined"
+                    density="compact"
                     type="password"
                 ></v-text-field>
                 <v-text-field
                     v-model="tempDevice.ftp_path"
                     :label="$t('book.ftpPath') + ' *'"
-                    outlined
-                    dense
+                    variant="outlined"
+                    density="compact"
                     :rules="[v => !!v || $t('book.ftpPathRequired')]"
                     placeholder="/books"
                 ></v-text-field>
@@ -112,7 +112,7 @@
 
         <div v-if="devices.length === 0 && selectedDeviceOption !== 'temporary'" class="text-center py-4">
             <v-icon size="48" color="grey">mdi-help-rhombus-outline</v-icon>
-            <p class="mt-2 grey--text">
+            <p class="mt-2 text-medium-emphasis">
                 {{ $t('book.noDevices') }}<br>
                 {{ $t('book.configDeviceDesc') }}
             </p>

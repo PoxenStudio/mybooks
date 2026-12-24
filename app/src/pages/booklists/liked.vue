@@ -3,7 +3,7 @@
         <h2 class="mb-4">{{ $t('booklist.likedBooklistsTitle') }}</h2>
 
         <v-progress-circular v-if="loading" indeterminate color="primary" class="d-block mx-auto my-6"></v-progress-circular>
-        <p v-else-if="booklists.length === 0" class="grey--text text-center my-6">{{ $t('booklist.noLikedBooklists') }}</p>
+        <p v-else-if="booklists.length === 0" class="text-medium-emphasis text-center my-6">{{ $t('booklist.noLikedBooklists') }}</p>
         <v-row v-else>
             <v-col v-for="b in booklists" :key="b.id" cols="12" md="6">
                 <BookListCard :booklist="b" @toggle-like="toggleLike" />
@@ -13,18 +13,21 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 import BookListCard from '~/components/BookListCard.vue';
 
 export default {
+    created() {
+    useHead(() => {
+                return { title: this.$t('booklist.likedBooklistsTitle') };
+            });
+    },
     components: { BookListCard },
     data() {
         return {
             loading: false,
             booklists: [],
         };
-    },
-    head() {
-        return { title: this.$t('booklist.likedBooklistsTitle') };
     },
     mounted() {
         this.fetchBooklists();

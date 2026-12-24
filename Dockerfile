@@ -3,7 +3,7 @@ ARG BASE_IMAGE=${DOCKER_REGISTRY}/poxenstudio/mybooks_base:latest
 
 # ----------------------------------------
 # 第一阶段，拉取 node 基础镜像并安装依赖，执行构建
-FROM ${DOCKER_REGISTRY}/library/node:16-alpine AS builder
+FROM ${DOCKER_REGISTRY}/library/node:24-alpine AS builder
 ARG BUILD_COUNTRY=""
 
 WORKDIR /build
@@ -12,14 +12,14 @@ RUN if [ "x${BUILD_COUNTRY}" = "xCN" ]; then \
     npm config set registry https://registry.npmmirror.com; \
     fi
 
-COPY app/package.json app/package-lock.json* ./
-RUN npm install
+COPY app/package.json app/package-lock.json ./
+RUN npm ci
 
-# spa build mode will clear ssr build data, run it first
 COPY app/ /build/
-RUN mkdir -p /app-static/ && \
+RUN mkdir -p /app-static/dist && \
     npm run build-spa && \
-    cp -r dist nuxt.config.js package* /app-static/
+    cp -r .output/public/. /app-static/dist/ && \
+    cp nuxt.config.ts package.json package-lock.json /app-static/
 
 # ----------------------------------------
 # 第二阶段，构建环境（基于预构建的基础镜像，含系统包、python依赖及calibre补丁）

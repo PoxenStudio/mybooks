@@ -92,14 +92,33 @@ export default {
 
 .mynexus-markdown :deep(pre) {
     padding: 0.6rem 0.8rem;
-    border-radius: 8px;
-    background: rgba(128, 128, 128, 0.12);
+    border-radius: var(--at-radius-md);
+    background: var(--at-bg-subtle);
 }
 
 .mynexus-markdown :deep(code) {
     padding: 0.1rem 0.3rem;
-    border-radius: 4px;
-    background: rgba(128, 128, 128, 0.12);
+    border-radius: var(--at-radius-xs);
+    background: var(--at-bg-subtle);
     font-size: 0.9em;
+}
+
+.mynexus-markdown :deep(a) {
+    color: var(--at-color-link);
+}
+
+.mynexus-markdown :deep(a:hover) {
+    color: var(--at-color-link-pressed);
+}
+
+.mynexus-markdown :deep(blockquote) {
+    border-left: 3px solid var(--at-border-strong);
+    color: var(--at-text-secondary);
+    margin: 0.6rem 0;
+    padding-left: 0.8rem;
+}
+
+.mynexus-markdown :deep(hr) {
+    border-color: var(--at-border);
 }
 </style>

@@ -7,11 +7,11 @@
       <v-select
         v-model="selectedUserId"
         :items="userFilterOptions"
-        item-text="text"
+        item-title="text"
         item-value="value"
         :label="$t('expected.filterByUser')"
-        dense
-        outlined
+        density="compact"
+        variant="outlined"
         hide-details
         style="max-width: 200px;"
       ></v-select>
@@ -21,18 +21,17 @@
       :headers="headers"
       :items="filteredItems"
       :loading="loading"
-      :sort-by.sync="sortBy"
-      :sort-desc.sync="sortDesc"
-      :footer-props="{ 'items-per-page-options': [10, 50, 100] }"
-      class="elevation-1"
+      v-model:sort-by="sortBy"
+      :items-per-page-options="[10, 50, 100]"
+
     >
       <template v-slot:item.actions="{ item }">
-        <v-btn small color="primary" class="white--text mr-1" @click="openUploadDialog(item)">
-          <v-icon small left>mdi-upload</v-icon>
+        <v-btn size="small" color="primary" class="text-white mr-1" @click="openUploadDialog(item)">
+          <v-icon size="small" start>mdi-upload</v-icon>
           {{ $t('expected.upload') }}
         </v-btn>
-        <v-btn small color="error" class="white--text" @click="deleteItem(item)">
-          <v-icon small left>mdi-delete</v-icon>
+        <v-btn size="small" color="error" class="text-white" @click="deleteItem(item)">
+          <v-icon size="small" start>mdi-delete</v-icon>
           {{ $t('expected.delete') }}
         </v-btn>
       </template>
@@ -43,7 +42,7 @@
       v-model="showUploadDialog"
       type="action"
       :title="$t('expected.uploadDialogTitle')"
-      color="blue darken-4"
+      color="blue-darken-4"
       confirm-dark
       width="400"
       transition="dialog-bottom-transition"
@@ -53,12 +52,12 @@
       @dismiss="closeUploadDialog"
       @confirm="submitUpload"
     >
-      <v-radio-group v-model="uploadBookType" row class="mt-0">
+      <v-radio-group v-model="uploadBookType" class="mt-0" inline>
         <v-radio :label="$t('expected.ebook')" value="ebook"></v-radio>
         <v-radio v-if="physicalModuleOn" :label="$t('expected.physicalBook')" value="physical"></v-radio>
       </v-radio-group>
-      <v-file-input v-if="uploadBookType === 'ebook'" v-model="uploadFile" :label="$t('expected.selectFile')" prepend-icon="mdi-book-open-variant"></v-file-input>
-      <v-text-field v-else ref="isbnField" v-model="uploadIsbn" :label="$t('expected.isbnNumber')" :rules="debouncedIsbnRules" prepend-icon="mdi-barcode" clearable @input="clearValidationCache"></v-text-field>
+      <v-file-input v-if="uploadBookType === 'ebook'" v-model="uploadFile" :label="$t('expected.selectFile')" prepend-inner-icon="mdi-book-open-variant"></v-file-input>
+      <v-text-field v-else ref="isbnField" v-model="uploadIsbn" :label="$t('expected.isbnNumber')" :rules="debouncedIsbnRules" prepend-inner-icon="mdi-barcode" clearable @update:model-value="clearValidationCache"></v-text-field>
     </AppDialog>
 
     <!-- Delete Confirm Dialog -->
@@ -79,7 +78,13 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 export default {
+    created() {
+    useHead(() => {
+            return { title: this.$t('expected.pageTitle') };
+          });
+    },
   data() {
     return {
       items: [],
@@ -88,8 +93,7 @@ export default {
       usersMap: {},
       selectedUserId: 0,
       loading: false,
-      sortBy: 'create_time',
-      sortDesc: true,
+      sortBy: [{ key: 'create_time', order: 'desc' }],
       newItem: {
         title: '',
         author: '',
@@ -108,9 +112,6 @@ export default {
       debouncedIsbnRules: [],
       showValidationErrors: false,
     };
-  },
-  head() {
-    return { title: this.$t('expected.pageTitle') };
   },
   computed: {
     // 实体书模块关闭时缺书登记的「实体书」上传方式一并隐藏
@@ -141,12 +142,12 @@ export default {
     },
     headers() {
       return [
-        { text: this.$t('expected.colReaderName'), value: 'reader_name', sortable: true, width: '20%' },
-        { text: this.$t('expected.colTitle'), value: 'title', sortable: true, width: '25%' },
-        { text: this.$t('expected.colAuthor'), value: 'author', sortable: true },
-        { text: this.$t('expected.colPublisher'), value: 'publisher', sortable: true },
-        { text: this.$t('expected.colCreateTime'), value: 'create_time', sortable: true },
-        { text: this.$t('expected.colActions'), value: 'actions', sortable: false },
+        { title: this.$t('expected.colReaderName'), key: 'reader_name', sortable: true, width: '20%' },
+        { title: this.$t('expected.colTitle'), key: 'title', sortable: true, width: '25%' },
+        { title: this.$t('expected.colAuthor'), key: 'author', sortable: true },
+        { title: this.$t('expected.colPublisher'), key: 'publisher', sortable: true },
+        { title: this.$t('expected.colCreateTime'), key: 'create_time', sortable: true },
+        { title: this.$t('expected.colActions'), key: 'actions', sortable: false },
       ];
     },
   },

@@ -1,20 +1,20 @@
 <template>
     <v-row justify=center class="fill-center">
       <v-col xs=12 sm=8 md=4>
-        <v-card class="elevation-12">
-            <v-toolbar dark color="primary">
+        <v-card class="auth-card">
+            <v-toolbar color="primary" theme="dark">
                 <v-toolbar-title>{{ $t('signup.title') }}</v-toolbar-title>
             </v-toolbar>
             <v-card-text>
                 <v-form ref="form" @submit.prevent="signup">
-                    <v-text-field required prepend-icon="mdi-account" v-model="username"  :label="$t('signup.username')"   type="text"     autocomplete="new-username"  :rules="[rules.user]"         ></v-text-field>
-                    <v-text-field required prepend-icon="mdi-lock"   v-model="password"  :label="$t('signup.password')"   type="password" autocomplete="new-password"  :rules="[rules.pass]" ></v-text-field>
-                    <v-text-field required prepend-icon="mdi-lock"   v-model="password2" :label="$t('signup.confirmPassword')" type="password" autocomplete="new-password2" :rules="[valid]"                  ></v-text-field>
-                    <v-text-field required prepend-icon="mdi-account-outline"   v-model="nickname"  :label="$t('signup.nickname')"   type="text"     autocomplete="new-nickname"  :rules="[rules.nick]"         ></v-text-field>
-                    <v-text-field required prepend-icon="mdi-email"  v-model="email"     :label="$t('signup.email')"      type="text"     autocomplete="new-email"     :rules="[rules.email]"            ></v-text-field>
+                    <v-text-field required prepend-inner-icon="mdi-account" v-model="username"  :label="$t('signup.username')"   type="text"     autocomplete="new-username"  :rules="[rules.user]"         ></v-text-field>
+                    <v-text-field required prepend-inner-icon="mdi-lock"   v-model="password"  :label="$t('signup.password')"   type="password" autocomplete="new-password"  :rules="[rules.pass]" ></v-text-field>
+                    <v-text-field required prepend-inner-icon="mdi-lock"   v-model="password2" :label="$t('signup.confirmPassword')" type="password" autocomplete="new-password2" :rules="[valid]"                  ></v-text-field>
+                    <v-text-field required prepend-inner-icon="mdi-account-outline"   v-model="nickname"  :label="$t('signup.nickname')"   type="text"     autocomplete="new-nickname"  :rules="[rules.nick]"         ></v-text-field>
+                    <v-text-field required prepend-inner-icon="mdi-email"  v-model="email"     :label="$t('signup.email')"      type="text"     autocomplete="new-email"     :rules="[rules.email]"            ></v-text-field>
                 </v-form>
                 <div align="center">
-                    <v-btn dark large rounded color="red darken-2" @click="signup">{{ $t('signup.registerButton') }}</v-btn>
+                    <v-btn size="large" rounded color="primary" @click="signup">{{ $t('signup.registerButton') }}</v-btn>
                 </div>
             </v-card-text>
 
@@ -25,8 +25,14 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 export default {
     created() {
+      useHead(() => {
+                  return {
+                      title: this.$t('signup.pageTitle'),
+                  };
+              });
         this.$store.commit("navbar", false);
     },
     data: () => ({
@@ -48,11 +54,6 @@ export default {
         },
 
     }),
-    head() {
-        return {
-            title: this.$t('signup.pageTitle'),
-        };
-    },
     methods: {
         valid: function(v) {
             if ( v.length < 6 ) {
@@ -60,8 +61,9 @@ export default {
             }
             return v == this.password || "密码不匹配";
         },
-        signup: function() {
-            if ( ! this.$refs.form.validate() ) {
+        signup: async function() {
+            const { valid } = await this.$refs.form.validate();
+            if ( ! valid ) {
                 return false;
             }
 

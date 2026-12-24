@@ -2,26 +2,26 @@
   <v-card>
     <v-card-title>{{ $t('share.manage.title') }}</v-card-title>
 
-    <v-data-table
+    <v-data-table-server
       :headers="headers"
       :items="items"
       :loading="loading"
-      :server-items-length="total"
-      :options.sync="tableOptions"
-      :footer-props="{ 'items-per-page-options': [10, 50, 100] }"
-      item-key="id"
-      class="elevation-1"
+      :items-length="total"
+      v-model:options="tableOptions"
+      :items-per-page-options="[10, 50, 100]"
+      item-value="id"
+
     >
       <template v-slot:item.title="{ item }">
         <div class="d-flex align-center py-1">
-          <v-img :src="item.thumb" :aspect-ratio="11 / 15" max-width="36" class="flex-grow-0 mr-3" style="border-radius: 4px"></v-img>
+          <v-img :src="item.thumb" :aspect-ratio="11 / 15" max-width="36" class="flex-grow-0 mr-3 share-thumb" cover></v-img>
           <nuxt-link :to="`/book/${item.book_id}`">{{ item.title || `#${item.book_id}` }}</nuxt-link>
         </div>
       </template>
 
       <template v-slot:item.permissions="{ item }">
-        <v-chip v-if="item.allow_read" x-small color="primary" text-color="white" class="mr-1">{{ $t('share.manage.read') }}</v-chip>
-        <v-chip v-if="item.allow_download" x-small color="teal" text-color="white">{{ $t('share.manage.download') }}</v-chip>
+        <v-chip v-if="item.allow_read" size="x-small" color="primary" class="mr-1 text-white">{{ $t('share.manage.read') }}</v-chip>
+        <v-chip v-if="item.allow_download" size="x-small" color="teal" class="text-white">{{ $t('share.manage.download') }}</v-chip>
       </template>
 
       <template v-slot:item.expire_time="{ item }">
@@ -33,7 +33,7 @@
       </template>
 
       <template v-slot:item.state="{ item }">
-        <v-chip small :color="stateColor(item.state)" text-color="white">{{ $t('share.state.' + item.state) }}</v-chip>
+        <v-chip size="small" :color="stateColor(item.state)" class="text-white">{{ $t('share.state.' + item.state) }}</v-chip>
       </template>
 
       <template v-slot:item.update_time="{ item }">
@@ -41,17 +41,17 @@
       </template>
 
       <template v-slot:item.actions="{ item }">
-        <v-btn icon small :title="$t('share.copyLink')" @click="copyLink(item)">
-          <v-icon small>mdi-content-copy</v-icon>
+        <v-btn icon size="small" :title="$t('share.copyLink')" @click="copyLink(item)" variant="text">
+          <v-icon size="small">mdi-content-copy</v-icon>
         </v-btn>
-        <v-btn v-if="item.status === 1" icon small :title="$t('share.cancelShare')" @click="askCancel(item)">
-          <v-icon small>mdi-link-off</v-icon>
+        <v-btn v-if="item.status === 1" icon size="small" :title="$t('share.cancelShare')" @click="askCancel(item)" variant="text">
+          <v-icon size="small">mdi-link-off</v-icon>
         </v-btn>
-        <v-btn icon small :title="$t('common.delete')" @click="askDelete(item)">
-          <v-icon small>mdi-delete-outline</v-icon>
+        <v-btn icon size="small" :title="$t('common.delete')" @click="askDelete(item)" variant="text">
+          <v-icon size="small">mdi-delete-outline</v-icon>
         </v-btn>
       </template>
-    </v-data-table>
+    </v-data-table-server>
 
     <AppDialog
       v-model="cancelDialog"
@@ -84,10 +84,16 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 import { siteBaseUrl } from '~/utils/siteUrl';
 import { copyText } from '~/utils/clipboard';
 
 export default {
+    created() {
+    useHead(() => {
+            return { title: this.$t('share.manage.title') };
+          });
+    },
   data() {
     return {
       items: [],
@@ -100,19 +106,16 @@ export default {
       deleteDialog: false,
     };
   },
-  head() {
-    return { title: this.$t('share.manage.title') };
-  },
   computed: {
     headers() {
       return [
-        { text: this.$t('share.manage.colBook'), value: 'title', sortable: false },
-        { text: this.$t('share.manage.colPermissions'), value: 'permissions', sortable: true },
-        { text: this.$t('share.manage.colExpire'), value: 'expire_time', sortable: true },
-        { text: this.$t('share.manage.colViews'), value: 'view_count', sortable: false },
-        { text: this.$t('share.manage.colState'), value: 'state', sortable: true },
-        { text: this.$t('share.manage.colUpdated'), value: 'update_time', sortable: true },
-        { text: this.$t('share.manage.colActions'), value: 'actions', sortable: false },
+        { title: this.$t('share.manage.colBook'), key: 'title', sortable: false },
+        { title: this.$t('share.manage.colPermissions'), key: 'permissions', sortable: true },
+        { title: this.$t('share.manage.colExpire'), key: 'expire_time', sortable: true },
+        { title: this.$t('share.manage.colViews'), key: 'view_count', sortable: false },
+        { title: this.$t('share.manage.colState'), key: 'state', sortable: true },
+        { title: this.$t('share.manage.colUpdated'), key: 'update_time', sortable: true },
+        { title: this.$t('share.manage.colActions'), key: 'actions', sortable: false },
       ];
     },
   },
@@ -134,16 +137,18 @@ export default {
     stateColor(state) {
       if (state === 'active') return 'success';
       if (state === 'cancelled') return 'grey';
-      return 'orange darken-4';
+      return 'orange-darken-4';
     },
     fetchItems() {
       this.loading = true;
       const size = this.tableOptions.itemsPerPage || 10;
       const start = ((this.tableOptions.page || 1) - 1) * size;
       const sortBy = this.tableOptions.sortBy;
-      const sortDesc = this.tableOptions.sortDesc;
-      const sort = Array.isArray(sortBy) ? sortBy[0] : sortBy;
-      const desc = Array.isArray(sortDesc) ? sortDesc[0] : sortDesc;
+      const sortItem = Array.isArray(sortBy) ? sortBy[0] : sortBy;
+      const sort = typeof sortItem === 'string' ? sortItem : sortItem?.key;
+      const desc = sortItem && typeof sortItem === 'object'
+        ? sortItem.order === 'desc'
+        : this.tableOptions.sortDesc;
       const params = new URLSearchParams({ start: String(start), limit: String(size) });
       if (sort) params.append('sort', sort);
       if (desc !== undefined && desc !== null) params.append('desc', desc ? 'true' : 'false');
@@ -200,3 +205,9 @@ export default {
   },
 };
 </script>
+
+<style scoped>
+.share-thumb {
+    border-radius: var(--at-radius-xs);
+}
+</style>

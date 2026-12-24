@@ -6,8 +6,8 @@
         <span class="text-h5 font-weight-bold">{{ $t('bookbarnAcceptor.title') }}</span>
       </v-col>
       <v-col cols="auto">
-        <v-btn small color="error" @click="$router.go(-1)">
-          <v-icon small left>mdi-close</v-icon>{{ $t('bookbarnAcceptor.close') }}
+        <v-btn size="small" color="error" @click="$router.go(-1)">
+          <v-icon size="small" start>mdi-close</v-icon>{{ $t('bookbarnAcceptor.close') }}
         </v-btn>
       </v-col>
     </v-row>
@@ -15,45 +15,42 @@
     <!-- Tool card -->
     <v-row justify="center">
       <v-col cols="12" md="8" lg="6">
-        <v-card rounded="xl" outlined class="rcb-card pa-6">
+        <v-card rounded="xl" variant="outlined" class="rcb-card pa-6">
           <!-- Description -->
           <p class="rcb-desc mb-4">{{ $t('bookbarnAcceptor.description') }}</p>
 
           <!-- BookBarn service status -->
           <div class="d-flex align-center mb-4">
             <span class="rcb-status-label">{{ $t('bookbarnAcceptor.serviceStatus') }}</span>
-            <v-chip small :color="status.enable_bookbarn ? 'success' : 'default'" text-color="white">
+            <v-chip size="small" :color="status.enable_bookbarn ? 'success' : 'default'" class="text-white">
               {{ status.enable_bookbarn ? $t('bookbarnAcceptor.enabled') : $t('bookbarnAcceptor.disabled') }}
             </v-chip>
           </div>
 
           <!-- Receiving books toggle -->
-          <v-checkbox
-            small
+          <v-checkbox density="compact"
             hide-details
             v-model="status.enable_receiving_books"
             :disabled="!status.enable_bookbarn || toggling"
             :label="$t('bookbarnAcceptor.enableReceiving')"
             class="mb-4"
-            @change="toggleReceiving"
+            @update:model-value="toggleReceiving"
           ></v-checkbox>
 
           <!-- Collection hour -->
-          <v-select
-            small
-            prepend-icon="mdi-clock-outline"
+          <v-select density="compact"
+            prepend-inner-icon="mdi-clock-outline"
             v-model="status.collection_hour"
             :disabled="!status.enable_bookbarn || !status.enable_receiving_books || savingHour"
             :items="hours"
             :label="$t('bookbarnAcceptor.collectionHour')"
             class="mb-4"
-            @change="setCollectionHour"
-          ></v-select>
+            @update:model-value="setCollectionHour"
+          item-title="text" ></v-select>
 
           <!-- Token -->
           <v-text-field
-            flat
-            small
+            flat density="compact"
             v-model="status.token"
             :label="$t('bookbarnAcceptor.token')"
             type="text"
@@ -67,7 +64,7 @@
               @click="applyToken"
             >
               <span v-if="applying" class="rcb-spinner" />
-              <span v-else><v-icon small left color="#fff">mdi-key</v-icon>{{ $t('bookbarnAcceptor.applyToken') }}</span>
+              <span v-else><v-icon size="small" start color="#fff">mdi-key</v-icon>{{ $t('bookbarnAcceptor.applyToken') }}</span>
             </button>
           </div>
 
@@ -76,11 +73,11 @@
             <v-alert
               v-if="resultMsg"
               :type="resultType"
-              dense
-              text
+              density="compact"
+             
               rounded="lg"
               class="mt-6 mb-0"
-            >{{ resultMsg }}</v-alert>
+             variant="text">{{ resultMsg }}</v-alert>
           </transition>
         </v-card>
       </v-col>
@@ -203,7 +200,7 @@ export default {
   margin: 0;
 }
 
-.theme--dark .rcb-desc {
+.v-theme--dark .rcb-desc {
   color: #8892a4;
 }
 
@@ -213,7 +210,7 @@ export default {
   margin-right: 12px;
 }
 
-.theme--dark .rcb-status-label {
+.v-theme--dark .rcb-status-label {
   color: #8892a4;
 }
 

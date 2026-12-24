@@ -1,30 +1,30 @@
 <template>
     <v-row align-center justify=center>
         <v-col xs=12 sm=8 md=4>
-            <v-card class="elevation-12">
-                <v-toolbar dark color="#003153">
+            <v-card class="auth-card">
+                <v-toolbar class="install-toolbar" theme="dark">
                     <v-toolbar-title>{{ $t('install.title') }}</v-toolbar-title>
                 </v-toolbar>
                 <v-card-text>
-                    <v-form dark ref="form" @submit.prevent="do_intall">
-                        <v-text-field required prepend-icon="mdi-home" v-model="title" :label="$t('install.siteTitle')"
+                    <v-form ref="form" @submit.prevent="do_intall">
+                        <v-text-field required prepend-inner-icon="mdi-home" v-model="title" :label="$t('install.siteTitle')"
                             type="text"></v-text-field>
                         <v-select
-                            prepend-icon="mdi-web"
+                            prepend-inner-icon="mdi-web"
                             v-model="language"
                             :items="languageOptions"
-                            item-text="text"
+                            item-title="text"
                             item-value="value"
                             :label="$t('install.defaultLanguage')"
                         ></v-select>
-                        <v-text-field required prepend-icon="mdi-account" v-model="username" :label="$t('install.adminUsername')" type="text"
+                        <v-text-field required prepend-inner-icon="mdi-account" v-model="username" :label="$t('install.adminUsername')" type="text"
                             autocomplete="new-username" :rules="[rules.user]"></v-text-field>
-                        <v-text-field required prepend-icon="mdi-lock" v-model="password" :label="$t('install.adminPassword')" type="text"
+                        <v-text-field required prepend-inner-icon="mdi-lock" v-model="password" :label="$t('install.adminPassword')" type="text"
                             autocomplete="new-password" :rules="[rules.pass]"></v-text-field>
-                        <v-text-field required prepend-icon="mdi-email" v-model="email" :label="$t('install.adminEmail')" type="text"
+                        <v-text-field required prepend-inner-icon="mdi-email" v-model="email" :label="$t('install.adminEmail')" type="text"
                             autocomplete="new-email" :rules="[rules.email]"></v-text-field>
                         <v-divider class="my-4"></v-divider>
-                        <v-sheet outlined rounded class="pa-3">
+                        <v-sheet border rounded class="pa-3">
                             <div class="text-subtitle-2 mb-2">{{ $t('install.modulesTitle') }}</div>
                             <v-checkbox v-model="moduleMultiUser" :label="$t('install.moduleMultiUser')"
                                 prepend-icon="mdi-account-multiple-outline" hide-details class="mt-0"></v-checkbox>
@@ -38,7 +38,7 @@
                                 prepend-icon="mdi-bookshelf" hide-details class="mt-0"></v-checkbox>
                             <v-checkbox v-model="moduleAi" :label="$t('install.moduleAi')"
                                 prepend-icon="mdi-robot-outline" hide-details class="mt-0"></v-checkbox>
-                            <p class="text-caption grey--text mt-2 mb-0">{{ $t('install.modulesHint') }}</p>
+                            <p class="text-caption text-medium-emphasis mt-2 mb-0">{{ $t('install.modulesHint') }}</p>
                         </v-sheet>
                     </v-form>
                     <v-alert type="info" v-if="tips"><span v-html="tips"></span></v-alert>
@@ -46,7 +46,7 @@
 
                 <v-card-actions>
                     <v-spacer></v-spacer>
-                    <v-btn ref="install_btn" @click="do_install" color="blue" style="color: white;" :disabled="installing" :loading="installing">{{ $t('install.completeSetup') }}</v-btn>
+                    <v-btn ref="install_btn" @click="do_install" color="primary" :disabled="installing" :loading="installing">{{ $t('install.completeSetup') }}</v-btn>
                     <v-spacer></v-spacer>
                 </v-card-actions>
             </v-card>
@@ -81,9 +81,6 @@ export default {
         },
 
     }),
-    asyncData({ store }) {
-        store.commit("navbar", false);
-    },
     created() {
         this.rules.user = (v) => (20 >= v.length && v.length >= 3) || this.$t('install.usernameRule');
         this.rules.pass = (v) => (20 >= v.length && v.length >= 6) || this.$t('install.passwordRule');
@@ -95,11 +92,11 @@ export default {
         this.language = this.getDefaultLanguage();
         // 设置默认为dark主题
         if (process.client) {
-            this.$vuetify.theme.dark = true;
+            this.$vuetify.theme.global.name = 'dark';
             document.body.classList.add('install-page');
         }
     },
-    beforeDestroy() {
+    beforeUnmount() {
         // 页面销毁时移除install-page类名
         if (process.client) {
             document.body.classList.remove('install-page');
@@ -154,8 +151,9 @@ export default {
 
             });
         },
-        do_install: function () {
-            if (!this.$refs.form.validate()) {
+        do_install: async function () {
+            const { valid } = await this.$refs.form.validate();
+            if (!valid) {
                 return false;
             }
             // 设置按钮为禁用状态
@@ -202,3 +200,9 @@ export default {
     },
 }
 </script>
+
+<style>
+.install-toolbar {
+    background-color: var(--at-color-nav-bg, #003153) !important;
+}
+</style>

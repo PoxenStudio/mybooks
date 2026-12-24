@@ -3,7 +3,7 @@
     <v-card-title>
       {{ $t('expected.title') }}
       <v-btn color="primary" @click="showAddDialog = true" class="ml-4">
-        <v-icon left>mdi-plus</v-icon>
+        <v-icon start>mdi-plus</v-icon>
         {{ $t('expected.add') }}
       </v-btn>
     </v-card-title>
@@ -12,14 +12,13 @@
       :headers="headers"
       :items="items"
       :loading="loading"
-      :sort-by.sync="sortBy"
-      :sort-desc.sync="sortDesc"
-      :footer-props="{ 'items-per-page-options': [10, 50, 100] }"
-      class="elevation-1"
+      v-model:sort-by="sortBy"
+      :items-per-page-options="[10, 50, 100]"
+
     >
       <template v-slot:item.actions="{ item }">
-        <v-btn small color="error" class="white--text" @click="deleteItem(item)">
-          <v-icon small left>mdi-delete</v-icon>
+        <v-btn size="small" color="error" class="text-white" @click="deleteItem(item)">
+          <v-icon size="small" start>mdi-delete</v-icon>
           {{ $t('expected.delete') }}
         </v-btn>
       </template>
@@ -75,13 +74,18 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 export default {
+    created() {
+    useHead(() => {
+            return { title: this.$t('expected.pageTitle') };
+          });
+    },
   data() {
     return {
       items: [],
       loading: false,
-      sortBy: 'create_time',
-      sortDesc: true,
+      sortBy: [{ key: 'create_time', order: 'desc' }],
       showAddDialog: false,
       adding: false,
       showDeleteDialog: false,
@@ -94,17 +98,14 @@ export default {
       },
     };
   },
-  head() {
-    return { title: this.$t('expected.pageTitle') };
-  },
   computed: {
     headers() {
       return [
-        { text: this.$t('expected.colTitle'), value: 'title', sortable: true, width: '25%' },
-        { text: this.$t('expected.colAuthor'), value: 'author', sortable: true },
-        { text: this.$t('expected.colPublisher'), value: 'publisher', sortable: true },
-        { text: this.$t('expected.colCreateTime'), value: 'create_time', sortable: true },
-        { text: this.$t('expected.colActions'), value: 'actions', sortable: false },
+        { title: this.$t('expected.colTitle'), key: 'title', sortable: true, width: '25%' },
+        { title: this.$t('expected.colAuthor'), key: 'author', sortable: true },
+        { title: this.$t('expected.colPublisher'), key: 'publisher', sortable: true },
+        { title: this.$t('expected.colCreateTime'), key: 'create_time', sortable: true },
+        { title: this.$t('expected.colActions'), key: 'actions', sortable: false },
       ];
     },
   },
@@ -134,8 +135,9 @@ export default {
         this.$refs.addForm.resetValidation();
       }
     },
-    submitAdd() {
-      if (!this.$refs.addForm.validate()) return;
+    async submitAdd() {
+      const { valid } = await this.$refs.addForm.validate();
+      if (!valid) return;
       this.adding = true;
       this.addError = '';
       this.$backend('/user/expected', {

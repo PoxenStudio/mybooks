@@ -1,13 +1,11 @@
 <template>
     <v-card
         class="resource-card"
-        :class="{ 'resource-card--dark': $vuetify.theme.dark }"
         @click="openLink"
         role="button"
         tabindex="0"
         @keydown.enter.prevent="openLink"
         @keydown.space.prevent="openLink"
-        style="cursor: pointer;"
     >
         <v-card-text class="d-flex align-center pa-4">
             <!-- Left: Icon -->
@@ -18,7 +16,7 @@
                     :alt="title"
                     class="resource-card__image"
                 >
-                <v-icon v-else size="40" :color="$vuetify.theme.dark ? 'white' : 'black'">
+                <v-icon v-else size="40">
                     {{ 'mdi-open-in-new' }}
                 </v-icon>
             </div>
@@ -34,12 +32,11 @@
                 <div
                     v-if="description"
                     class="resource-card__description text-body-2 mt-1"
-                    :class="$vuetify.theme.dark ? 'grey--text text--lighten-1' : 'grey--text text--darken-1'"
                 >
                     {{ description }}
                 </div>
             </div>
-            <v-icon class="ml-2 resource-card__arrow" :color="$vuetify.theme.dark ? 'grey lighten-1' : 'grey darken-1'" size="20">
+            <v-icon class="ml-2 resource-card__arrow" size="20">
                 mdi-chevron-right
             </v-icon>
         </v-card-text>
@@ -79,55 +76,33 @@ export default {
 
 <style scoped>
 .resource-card {
-    border-radius: 12px !important;
-    border: 1px solid rgba(0, 0, 0, 0.1) !important;
-    box-shadow:
-        0 2px 4px rgba(0, 0, 0, 0.06),
-        0 4px 12px rgba(0, 0, 0, 0.08) !important;
+    cursor: pointer;
+    border-radius: var(--at-radius-card, 12px) !important;
+    border: 1px solid var(--at-border) !important;
+    box-shadow: var(--at-shadow-subtle) !important;
     transition: transform 0.2s ease, box-shadow 0.2s ease !important;
 }
 
 .resource-card:hover {
     transform: translateY(-3px);
-    box-shadow:
-        0 6px 16px rgba(0, 0, 0, 0.12),
-        0 12px 24px rgba(0, 0, 0, 0.1) !important;
+    box-shadow: var(--at-shadow-panel) !important;
 }
 
 .resource-card:active {
     transform: translateY(-1px);
-    box-shadow:
-        0 3px 8px rgba(0, 0, 0, 0.1),
-        0 6px 12px rgba(0, 0, 0, 0.08) !important;
-}
-
-.resource-card--dark {
-    border-color: rgba(255, 255, 255, 0.1) !important;
-    box-shadow:
-        0 2px 4px rgba(0, 0, 0, 0.2),
-        0 4px 12px rgba(0, 0, 0, 0.3) !important;
-}
-
-.resource-card--dark:hover {
-    box-shadow:
-        0 6px 16px rgba(0, 0, 0, 0.4),
-        0 12px 24px rgba(0, 0, 0, 0.3) !important;
+    box-shadow: var(--at-shadow-subtle) !important;
 }
 
 .resource-card__icon-wrap {
     flex-shrink: 0;
     width: 56px;
     height: 56px;
-    border-radius: 14px;
-    background: linear-gradient(145deg, rgba(0, 49, 83, 0.12), rgba(0, 49, 83, 0.05));
+    border-radius: var(--at-radius-lg);
+    background: color-mix(in srgb, var(--at-color-primary) 10%, transparent);
+    color: var(--at-text-primary);
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(255, 255, 255, 0.08);
-}
-
-.theme--dark .resource-card__icon-wrap {
-    background: linear-gradient(145deg, rgba(74, 158, 202, 0.18), rgba(74, 158, 202, 0.07));
 }
 
 .resource-card__image {
@@ -146,6 +121,7 @@ export default {
 }
 
 .resource-card__description {
+    color: var(--at-text-secondary);
     display: -webkit-box;
     line-clamp: 2;
     -webkit-line-clamp: 2;
@@ -156,6 +132,7 @@ export default {
 
 .resource-card__arrow {
     flex-shrink: 0;
+    color: var(--at-text-secondary);
     opacity: 0.5;
     transition: opacity 0.2s ease, transform 0.2s ease;
 }

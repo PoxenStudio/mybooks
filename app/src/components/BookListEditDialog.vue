@@ -25,7 +25,7 @@
                     rows="3"
                 ></v-textarea>
 
-                <div class="mb-2 grey--text text-caption">{{ $t('booklist.fieldColor') }}</div>
+                <div class="mb-2 text-medium-emphasis text-caption">{{ $t('booklist.fieldColor') }}</div>
                 <div class="d-flex flex-wrap mb-4">
                     <v-btn
                         v-for="c in colors"
@@ -33,8 +33,7 @@
                         icon
                         class="ma-1 booklist-color-swatch"
                         :style="{ backgroundColor: dark ? c.dark : c.light }"
-                        @click="form.color = c.key"
-                    >
+                        @click="form.color = c.key" variant="text">
                         <v-icon v-if="form.color === c.key" color="white">mdi-check</v-icon>
                     </v-btn>
                 </div>
@@ -61,7 +60,7 @@ import { BOOKLIST_COLORS, DEFAULT_BOOKLIST_COLOR } from '~/utils/booklistColors'
 export default {
     name: 'BookListEditDialog',
     props: {
-        value: { type: Boolean, default: false },
+        modelValue: { type: Boolean, default: false },
         mode: { type: String, default: 'create' }, // 'create' | 'edit'
         booklist: { type: Object, default: null }, // 编辑态下的原始书单对象
     },
@@ -80,11 +79,11 @@ export default {
     },
     computed: {
         internalValue: {
-            get() { return this.value; },
-            set(v) { this.$emit('input', v); },
+            get() { return this.modelValue; },
+            set(v) { this.$emit('update:modelValue', v); },
         },
         dark() {
-            return this.$vuetify.theme.dark;
+            return this.$vuetify.theme.global.current.dark;
         },
         canSetGuestRead() {
             return this.$store.state.user?.is_admin === true && !this.$store.state.sys.allow.read;
@@ -94,7 +93,7 @@ export default {
         'form.is_public'(v) {
             if (!v) this.form.guest_read = false;
         },
-        value(v) {
+        modelValue(v) {
             if (v) this.resetForm();
         },
     },

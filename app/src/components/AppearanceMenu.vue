@@ -1,30 +1,30 @@
 <template>
-    <v-menu v-model="menu" :close-on-content-click="false" offset-y bottom left min-width="336" max-width="336">
-        <template v-slot:activator="{ on, attrs }">
-            <v-btn icon class="mx-1" v-bind="attrs" v-on="on" :title="$t('appearance.title')">
+    <v-menu v-model="menu" :close-on-content-click="false" min-width="336" max-width="336" location="bottom start">
+        <template v-slot:activator="{ props }">
+            <v-btn icon class="mx-1" v-bind="props" :title="$t('appearance.title')" variant="text">
                 <v-icon>mdi-palette-outline</v-icon>
             </v-btn>
         </template>
         <v-card class="appearance-menu-card">
-            <v-card-title class="subtitle-2 font-weight-bold pb-2 pt-4">{{ $t('appearance.title') }}</v-card-title>
+            <v-card-title class="text-subtitle-2 font-weight-bold pb-2 pt-4">{{ $t('appearance.title') }}</v-card-title>
             <v-card-text class="appearance-menu-body">
                 <!-- Theme Mode -->
                 <div class="mb-4">
-                    <div class="caption text--secondary mb-2">{{ $t('appearance.theme') }}</div>
-                    <v-btn-toggle v-model="darkMode" mandatory dense class="w-100 d-flex">
-                        <v-btn :value="false" class="flex-grow-1" small>
-                            <v-icon left small>mdi-white-balance-sunny</v-icon> {{ $t('appearance.light') }}
+                    <div class="text-caption text-medium-emphasis mb-2">{{ $t('appearance.theme') }}</div>
+                    <v-btn-toggle v-model="darkMode" mandatory density="compact" class="w-100 d-flex">
+                        <v-btn :value="false" class="flex-grow-1" size="small">
+                            <v-icon start size="small">mdi-white-balance-sunny</v-icon> {{ $t('appearance.light') }}
                         </v-btn>
-                        <v-btn :value="true" class="flex-grow-1" small>
-                            <v-icon left small>mdi-weather-night</v-icon> {{ $t('appearance.dark') }}
+                        <v-btn :value="true" class="flex-grow-1" size="small">
+                            <v-icon start size="small">mdi-weather-night</v-icon> {{ $t('appearance.dark') }}
                         </v-btn>
                     </v-btn-toggle>
                 </div>
 
                 <!-- Accent Colors -->
                 <div class="mb-4">
-                    <div class="caption text--secondary mb-2">{{ $t('appearance.accent') }}</div>
-                    <div class="d-flex flex-wrap" style="gap: 8px;">
+                    <div class="text-caption text-medium-emphasis mb-2">{{ $t('appearance.accent') }}</div>
+                    <div class="d-flex flex-wrap swatch-row">
                         <div
                             v-for="color in accentColors"
                             :key="color.value"
@@ -39,22 +39,22 @@
                             @keydown.enter.prevent="update({ accent: color.value })"
                             @keydown.space.prevent="update({ accent: color.value })"
                         >
-                            <v-icon v-if="isSameColor(settings.accent, color.value)" small color="white" style="text-shadow: 0 1px 2px rgba(0,0,0,0.5);">mdi-check</v-icon>
+                            <v-icon v-if="isSameColor(settings.accent, color.value)" size="small" class="swatch-check">mdi-check</v-icon>
                         </div>
                     </div>
-                    <div class="d-flex align-center mt-2" style="gap: 10px;">
-                        <label class="custom-color-field text--secondary">
+                    <div class="d-flex align-center mt-2 color-field-row">
+                        <label class="custom-color-field text-medium-emphasis">
                             <input type="color" :value="settings.accent" @input="update({ accent: $event.target.value })" />
                             <span>{{ $t('appearance.custom') }}</span>
                         </label>
-                        <v-btn x-small text @click="restoreAccent">{{ $t('appearance.restore') }}</v-btn>
+                        <v-btn size="x-small" variant="text" @click="restoreAccent">{{ $t('appearance.restore') }}</v-btn>
                     </div>
                 </div>
 
                 <!-- Top bar / brand color -->
                 <div class="mb-4">
-                    <div class="caption text--secondary mb-2">{{ $t('appearance.brandColor') }}</div>
-                    <div class="d-flex flex-wrap" style="gap: 8px;">
+                    <div class="text-caption text-medium-emphasis mb-2">{{ $t('appearance.brandColor') }}</div>
+                    <div class="d-flex flex-wrap swatch-row">
                         <div
                             v-for="color in brandColors"
                             :key="color.value"
@@ -70,29 +70,29 @@
                             @keydown.enter.prevent="update({ brandColor: color.value })"
                             @keydown.space.prevent="update({ brandColor: color.value })"
                         >
-                            <v-icon v-if="isBrandColorSelected(color.value)" small color="white" style="text-shadow: 0 1px 2px rgba(0,0,0,0.5);">mdi-check</v-icon>
+                            <v-icon v-if="isBrandColorSelected(color.value)" size="small" class="swatch-check">mdi-check</v-icon>
                         </div>
                     </div>
-                    <div class="d-flex align-center mt-2" style="gap: 10px;">
-                        <label class="custom-color-field text--secondary">
+                    <div class="d-flex align-center mt-2 color-field-row">
+                        <label class="custom-color-field text-medium-emphasis">
                             <input type="color" :value="currentBrandColor" @input="update({ brandColor: $event.target.value })" />
                             <span>{{ $t('appearance.custom') }}</span>
                         </label>
-                        <v-btn x-small text @click="update({ brandColor: null })">{{ $t('appearance.restore') }}</v-btn>
+                        <v-btn size="x-small" variant="text" @click="update({ brandColor: null })">{{ $t('appearance.restore') }}</v-btn>
                     </div>
-                    <div v-if="brandIsLight" class="caption text--secondary mt-1">{{ $t('appearance.contrastHint') }}</div>
+                    <div v-if="brandIsLight" class="text-caption text-medium-emphasis mt-1">{{ $t('appearance.contrastHint') }}</div>
                 </div>
 
                 <!-- Sidebar icon color -->
                 <div class="mb-4">
-                    <div class="caption text--secondary mb-2">{{ $t('appearance.sidebarIcon') }}</div>
-                    <v-btn-toggle v-model="iconMode" mandatory dense class="w-100 d-flex">
-                        <v-btn v-for="mode in iconModes" :key="mode.value" :value="mode.value" class="flex-grow-1" small>
+                    <div class="text-caption text-medium-emphasis mb-2">{{ $t('appearance.sidebarIcon') }}</div>
+                    <v-btn-toggle v-model="iconMode" mandatory density="compact" class="w-100 d-flex">
+                        <v-btn v-for="mode in iconModes" :key="mode.value" :value="mode.value" class="flex-grow-1" size="small">
                             {{ $t(mode.label) }}
                         </v-btn>
                     </v-btn-toggle>
-                    <div v-if="iconMode !== 'multi'" class="d-flex align-center mt-2" style="gap: 10px;">
-                        <label class="custom-color-field text--secondary">
+                    <div v-if="iconMode !== 'multi'" class="d-flex align-center mt-2 color-field-row">
+                        <label class="custom-color-field text-medium-emphasis">
                             <input type="color" :value="currentIconColor" @input="update({ sidebarIconMode: 'custom', sidebarIconColor: $event.target.value })" />
                             <span>{{ $t('appearance.iconColor') }}</span>
                         </label>
@@ -101,9 +101,9 @@
 
                 <!-- Radius -->
                 <div class="mb-4">
-                    <div class="caption text--secondary mb-2">{{ $t('appearance.radius') }}</div>
-                    <v-btn-toggle v-model="radius" mandatory dense class="w-100 d-flex">
-                        <v-btn v-for="r in radiusOptions" :key="r.value" :value="r.value" class="flex-grow-1" small>
+                    <div class="text-caption text-medium-emphasis mb-2">{{ $t('appearance.radius') }}</div>
+                    <v-btn-toggle v-model="radius" mandatory density="compact" class="w-100 d-flex">
+                        <v-btn v-for="r in radiusOptions" :key="r.value" :value="r.value" class="flex-grow-1" size="small">
                             {{ r.label }}
                         </v-btn>
                     </v-btn-toggle>
@@ -111,25 +111,23 @@
 
                 <!-- Background Pattern -->
                 <div class="mb-2">
-                    <div class="caption text--secondary mb-2">{{ $t('appearance.background') }}</div>
+                    <div class="text-caption text-medium-emphasis mb-2">{{ $t('appearance.background') }}</div>
                     <div class="bg-name-grid">
                         <v-btn
                             v-for="bg in bgOptions"
-                            :key="bg.value"
-                            x-small
-                            depressed
+                            :key="bg.value" size="x-small"
                             :color="settings.background === bg.value ? 'primary' : ''"
-                            :class="settings.background === bg.value ? 'white--text' : 'bg-name-btn'"
+                            :class="settings.background === bg.value ? 'bg-name-btn--active' : 'bg-name-btn'"
                             @click="update({ background: bg.value })"
-                        >{{ bg.label }}</v-btn>
+                         variant="flat">{{ bg.label }}</v-btn>
                     </div>
                 </div>
 
                 <!-- Sync actions -->
                 <div class="sync-block mt-3 pt-3">
-                    <div class="d-flex align-center justify-end" style="gap: 4px;">
-                        <v-btn v-if="canUpload" x-small text color="primary" @click="pushToServer">{{ $t('appearance.sync.upload') }}</v-btn>
-                        <v-btn x-small text @click="resetAll">{{ $t('appearance.reset') }}</v-btn>
+                    <div class="d-flex align-center justify-end sync-actions">
+                        <v-btn v-if="canUpload" size="x-small" variant="text" color="primary" @click="pushToServer">{{ $t('appearance.sync.upload') }}</v-btn>
+                        <v-btn size="x-small" variant="text" @click="resetAll">{{ $t('appearance.reset') }}</v-btn>
                     </div>
                 </div>
             </v-card-text>
@@ -267,7 +265,7 @@ export default {
             ];
         },
     },
-    beforeDestroy() {
+    beforeUnmount() {
         // 防抖窗口内被销毁（例如刚改完就跳到 /login、/logout、/welcome：这些页面用的是别的
         // layout，AppHeader 会被卸载）时，直接丢掉定时器会让最后一次改动永远不上传，
         // 而且 syncState 会永远停在 'saving' —— canUpload 恒为 false，「保存到账号」按钮
@@ -409,11 +407,11 @@ export default {
 }
 /* 色块是 role=button 的 div（与既有 accent 色块一致），键盘聚焦时需要有可见的焦点环 */
 .color-swatch:focus-visible {
-    outline: 2px solid var(--primary-color, #1976D2);
+    outline: 2px solid var(--at-color-primary, #1976D2);
     outline-offset: 2px;
 }
 .selected-swatch {
-    box-shadow: 0 0 0 2px var(--ds-canvas, #fff), 0 0 0 4px currentColor;
+    box-shadow: 0 0 0 2px var(--at-bg-page, #fff), 0 0 0 4px currentColor;
 }
 
 .custom-color-field {
@@ -428,7 +426,7 @@ export default {
     width: 24px;
     height: 24px;
     padding: 0;
-    border: 1px solid rgba(128, 128, 128, 0.4);
+    border: 1px solid var(--at-border-strong);
     border-radius: 50%;
     background: none;
     cursor: pointer;
@@ -458,7 +456,28 @@ export default {
     font-size: 10px;
 }
 
+.swatch-row {
+    gap: 8px;
+}
+
+.color-field-row {
+    gap: 10px;
+}
+
+.sync-actions {
+    gap: 4px;
+}
+
+.swatch-check {
+    color: var(--at-color-on-primary);
+    text-shadow: 0 1px 2px color-mix(in srgb, var(--at-text-emphasis) 50%, transparent);
+}
+
+.bg-name-btn--active {
+    color: var(--at-color-on-primary) !important;
+}
+
 .sync-block {
-    border-top: 1px solid rgba(128, 128, 128, 0.25);
+    border-top: 1px solid var(--at-border);
 }
 </style>

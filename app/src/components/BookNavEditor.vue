@@ -1,6 +1,6 @@
 <template>
   <div>
-    <v-alert v-if="duplicateNames.length" type="error" dense text>
+    <v-alert v-if="duplicateNames.length" type="error" density="compact" variant="text">
       {{
         $t("settings.book_nav_duplicate_error", {
           names: duplicateNames.join("、"),
@@ -10,7 +10,7 @@
     <v-card
       v-for="(cat, idx) in value"
       :key="cat.id"
-      outlined
+      variant="outlined"
       class="mb-2 book-nav-card"
       :class="{ 'book-nav-card--drag-over': dragOverIdx === idx }"
       @dragover.prevent="onDragOver(idx)"
@@ -28,20 +28,20 @@
         >
         <v-text-field
           v-model="cat.name"
-          solo
+         
           flat
-          dense
+          density="compact"
           hide-details
           class="book-nav-name-field"
           :error="isDuplicate(cat.name)"
           :placeholder="$t('settings.name')"
           @focus="cat.expanded = true"
-        ></v-text-field>
+         variant="solo"></v-text-field>
         <v-spacer></v-spacer>
-        <v-btn icon small :aria-label="$t('common.delete')" @click="removeCategory(idx)">
-          <v-icon small>mdi-delete</v-icon>
+        <v-btn icon size="small" :aria-label="$t('common.delete')" @click="removeCategory(idx)" variant="text">
+          <v-icon size="small">mdi-delete</v-icon>
         </v-btn>
-        <v-btn icon :aria-label="cat.expanded ? $t('common.collapse') : $t('common.expand')" :aria-expanded="cat.expanded" @click="cat.expanded = !cat.expanded">
+        <v-btn icon :aria-label="cat.expanded ? $t('common.collapse') : $t('common.expand')" :aria-expanded="cat.expanded" @click="cat.expanded = !cat.expanded" variant="text">
           <v-icon>{{
             cat.expanded ? "mdi-chevron-up" : "mdi-chevron-down"
           }}</v-icon>
@@ -52,9 +52,7 @@
           <v-chip
             v-for="(tag, tIdx) in cat.tags"
             :key="tag + '-' + tIdx"
-            class="ma-1"
-            color="#003153"
-            style="color: #fff"
+            class="ma-1 book-nav-tag"
             close
             close-icon="mdi-close"
             @click:close="cat.tags.splice(tIdx, 1)"
@@ -63,17 +61,15 @@
           </v-chip>
           <v-chip
             v-if="!cat.addingTag"
-            class="ma-1"
-            color="#003153"
-            style="color: #fff; cursor: pointer"
+            class="ma-1 book-nav-tag book-nav-tag--add"
             @click="startAddTag(cat)"
           >
-            <v-icon small color="white">mdi-plus</v-icon>
+            <v-icon size="small">mdi-plus</v-icon>
           </v-chip>
           <v-text-field
             v-else
             v-model="cat.newTag"
-            dense
+            density="compact"
             hide-details
             autofocus
             class="book-nav-tag-input ma-1"
@@ -105,7 +101,7 @@ export function createCategory(name = "", tags = [], expanded = false) {
 export default {
   name: "BookNavEditor",
   props: {
-    value: { type: Array, required: true },
+    modelValue: { type: Array, required: true },
   },
   data() {
     return { dragIdx: null, dragOverIdx: null };
@@ -113,7 +109,7 @@ export default {
   computed: {
     duplicateNames() {
       const counts = {};
-      this.value.forEach((cat) => {
+      this.modelValue.forEach((cat) => {
         const name = (cat.name || "").trim();
         if (!name) return;
         counts[name] = (counts[name] || 0) + 1;
@@ -127,12 +123,12 @@ export default {
       return !!trimmed && this.duplicateNames.includes(trimmed);
     },
     addCategory() {
-      this.$emit("input", [...this.value, createCategory("", [], true)]);
+      this.$emit("update:modelValue", [...this.modelValue, createCategory("", [], true)]);
     },
     removeCategory(idx) {
-      const list = this.value.slice();
+      const list = this.modelValue.slice();
       list.splice(idx, 1);
-      this.$emit("input", list);
+      this.$emit("update:modelValue", list);
     },
     startAddTag(cat) {
       cat.newTag = "";
@@ -167,10 +163,10 @@ export default {
     onDrop(idx) {
       const from = this.dragIdx;
       if (from !== null && from !== idx) {
-        const list = this.value.slice();
+        const list = this.modelValue.slice();
         const [moved] = list.splice(from, 1);
         list.splice(idx, 0, moved);
-        this.$emit("input", list);
+        this.$emit("update:modelValue", list);
       }
       this.onDragEnd();
     },
@@ -183,7 +179,7 @@ export default {
 </script>
 
 <style>
-.book-nav-card .v-card__title {
+.book-nav-card .v-card-title {
   font-size: 1.1em;
 }
 
@@ -194,7 +190,7 @@ export default {
   font-weight: 500;
 }
 
-.book-nav-card .book-nav-name-field .v-input__slot {
+.book-nav-card .book-nav-name-field .v-field {
   padding: 0 !important;
   box-shadow: none !important;
   background: transparent !important;
@@ -211,7 +207,16 @@ export default {
 }
 
 .book-nav-card--drag-over {
-  outline: 2px dashed #1976d2;
+  outline: 2px dashed var(--at-color-primary);
   outline-offset: 2px;
+}
+
+.book-nav-tag {
+  background-color: var(--at-color-nav-bg) !important;
+  color: var(--at-color-on-primary) !important;
+}
+
+.book-nav-tag--add {
+  cursor: pointer;
 }
 </style>

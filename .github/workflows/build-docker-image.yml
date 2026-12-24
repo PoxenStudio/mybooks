@@ -7,6 +7,15 @@ on:
         description: "MyReader 分支（留空使用最新 release tag；没有 release 时使用最新 tag）"
         required: false
         default: ""
+  pull_request:
+    paths:
+      - "app/**"
+      - ".github/workflows/build-docker-image.yml"
+  push:
+    branches: [develop, main, master]
+    paths:
+      - "app/**"
+      - ".github/workflows/build-docker-image.yml"
 
 permissions:
   contents: read
@@ -23,7 +32,95 @@ env:
   DOCKER_REGISTRY: ${{ vars.DOCKER_REGISTRY }}
 
 jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out MyBooks
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.15.0"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: app
+        run: npm ci
+
+      - name: Lint frontend
+        working-directory: app
+        run: npm run lint
+
+      - name: Install Playwright Chromium
+        working-directory: app
+        run: npx playwright install --with-deps chromium
+
+      - name: Run frontend E2E
+        working-directory: app
+        run: npm run test:e2e
+
+      - name: Build SPA
+        working-directory: app
+        run: npm run build-spa
+
+  docker-build:
+    needs: frontend
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out MyBooks
+        uses: actions/checkout@v4
+
+      - name: Check out Docker build submodules
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          auth_header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git -c "http.https://github.com/.extraheader=$auth_header" \
+            submodule update --init --depth 1 \
+            third-party/edge-tts third-party/foliate-js webserver/epub_to_audio
+
+      - name: Prepare MyReader placeholder for image validation
+        run: |
+          mkdir -p myreader-dist
+          printf '<!doctype html><title>myreader</title>\n' > myreader-dist/index.html
+
+      - name: Set up QEMU
+        run: docker run --privileged --rm tonistiigi/binfmt:latest --install arm64
+
+      - name: Set up Docker Buildx
+        run: |
+          docker buildx create --name mybooks-validate --driver docker-container --use
+          docker buildx inspect --bootstrap
+
+      - name: Log in to GitHub Container Registry
+        shell: bash
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$TOKEN" | docker login "$REGISTRY" --username "$GITHUB_ACTOR" --password-stdin
+
+      - name: Build production image for amd64 and arm64
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker_registry="${DOCKER_REGISTRY:-docker.io}"
+          docker buildx build \
+            --file Dockerfile \
+            --target production \
+            --platform linux/amd64,linux/arm64 \
+            --output type=oci,dest=/tmp/mybooks-production.tar \
+            --build-arg "DOCKER_REGISTRY=$docker_registry" \
+            --build-arg BASE_IMAGE=ghcr.io/poxenstudio/mybooks_base:latest \
+            --build-arg BUILD_COUNTRY=CN \
+            --build-arg "GIT_VERSION=$GITHUB_REF_NAME" \
+            .
+
   build:
+    needs: frontend
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Check out MyBooks

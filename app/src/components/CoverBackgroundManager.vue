@@ -1,10 +1,10 @@
 <template>
   <div class="cover-background-manager">
-    <p class="text-caption grey--text mb-3">{{ $t("settings.cover_background_hint") }}</p>
+    <p class="text-caption text-medium-emphasis mb-3">{{ $t("settings.cover_background_hint") }}</p>
 
     <div class="d-flex align-center flex-wrap mb-3">
-      <v-btn small color="primary" :loading="uploading" :disabled="!canUpload" @click="pickFile">
-        <v-icon small left>mdi-upload</v-icon>
+      <v-btn size="small" color="primary" :loading="uploading" :disabled="!canUpload" @click="pickFile">
+        <v-icon size="small" start>mdi-upload</v-icon>
         {{ $t("settings.cover_background_upload") }}
       </v-btn>
       <input
@@ -14,40 +14,40 @@
         style="display: none"
         @change="onFileChange"
       />
-      <span class="ml-3 text-caption grey--text">{{ count }} / {{ max }}</span>
+      <span class="ml-3 text-caption text-medium-emphasis">{{ count }} / {{ max }}</span>
     </div>
 
-    <v-alert v-if="error" type="error" dense text class="mb-3">{{ error }}</v-alert>
+    <v-alert v-if="error" type="error" density="compact" class="mb-3" variant="text">{{ error }}</v-alert>
 
-    <v-row dense>
+    <v-row density="compact">
       <v-col cols="6" sm="4" md="3" lg="2">
-        <v-card outlined>
-          <v-img :src="defaultPreviewSrc" aspect-ratio="0.75" @click="openDefaultPreview">
+        <v-card variant="outlined">
+          <v-img :src="defaultPreviewSrc" aspect-ratio="0.75" @click="openDefaultPreview" cover>
             <template v-slot:placeholder>
               <v-row class="fill-height ma-0" align="center" justify="center">
                 <v-progress-circular indeterminate size="20"></v-progress-circular>
               </v-row>
             </template>
           </v-img>
-          <div class="text-caption grey--text text-center pt-1">
+          <div class="text-caption text-medium-emphasis text-center pt-1">
             {{ $t("settings.cover_background_default") }}
           </div>
           <div class="d-flex align-center justify-space-between">
             <v-checkbox
-              dense
+              density="compact"
               hide-details
               class="mt-0"
-              :input-value="defaultSelected"
+              :model-value="defaultSelected"
               :disabled="selecting"
               :label="$t('settings.cover_background_select')"
-              @change="toggleDefault"
+              @update:model-value="toggleDefault"
             ></v-checkbox>
           </div>
         </v-card>
       </v-col>
       <v-col v-for="item in items" :key="item.id" cols="6" sm="4" md="3" lg="2">
-        <v-card outlined>
-          <v-img :src="item.url" aspect-ratio="0.75" @click="openPreview(item)">
+        <v-card variant="outlined">
+          <v-img :src="item.url" aspect-ratio="0.75" @click="openPreview(item)" cover>
             <template v-slot:placeholder>
               <v-row class="fill-height ma-0" align="center" justify="center">
                 <v-progress-circular indeterminate size="20"></v-progress-circular>
@@ -56,28 +56,26 @@
           </v-img>
           <div class="d-flex align-center justify-space-between">
             <v-checkbox
-              dense
+              density="compact"
               hide-details
               class="mt-0"
-              :input-value="item.selected"
+              :model-value="item.selected"
               :disabled="selecting"
               :label="$t('settings.cover_background_select')"
-              @change="toggleItem(item, $event)"
+              @update:model-value="toggleItem(item, $event)"
             ></v-checkbox>
             <v-btn
-              icon
-              x-small
+              icon size="x-small"
               color="error"
               :disabled="selecting"
-              @click.stop="askDelete(item)"
-            >
-              <v-icon small>mdi-delete</v-icon>
+              @click.stop="askDelete(item)" variant="text">
+              <v-icon size="small">mdi-delete</v-icon>
             </v-btn>
           </div>
         </v-card>
       </v-col>
     </v-row>
-    <p v-if="!items.length" class="text-caption grey--text mt-2">
+    <p v-if="!items.length" class="text-caption text-medium-emphasis mt-2">
       {{ $t("settings.cover_background_empty") }}
     </p>
 
@@ -86,16 +84,16 @@
     <div class="d-flex align-center flex-wrap">
       <v-text-field
         v-model="previewTitle"
-        dense
-        outlined
+        density="compact"
+        variant="outlined"
         hide-details
         class="mr-3"
         style="max-width: 280px"
         :label="$t('settings.cover_background_preview_title')"
         @keyup.enter="refreshPreview"
       ></v-text-field>
-      <v-btn small text color="primary" @click="refreshPreview">
-        <v-icon small left>mdi-image-sync-outline</v-icon>
+      <v-btn size="small" variant="text" color="primary" @click="refreshPreview">
+        <v-icon size="small" start>mdi-image-sync-outline</v-icon>
         {{ $t("settings.cover_background_preview") }}
       </v-btn>
     </div>
@@ -103,12 +101,11 @@
       v-if="previewSrc"
       :src="previewSrc"
       max-width="240"
-      class="mt-2"
-      style="border: 1px solid #ddd"
-    ></v-img>
+      class="mt-2 cover-preview"
+     cover></v-img>
 
     <v-dialog v-model="dialog" max-width="480">
-      <v-img v-if="dialogItem" :src="dialogItem.url" contain></v-img>
+      <v-img v-if="dialogItem" :src="dialogItem.url"></v-img>
     </v-dialog>
 
     <AppDialog
@@ -296,3 +293,9 @@ export default {
   },
 };
 </script>
+
+<style scoped>
+.cover-preview {
+  border: 1px solid var(--at-border);
+}
+</style>

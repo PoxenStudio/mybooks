@@ -1,8 +1,8 @@
 <template>
 <v-row justify=center class='fill-center'>
     <v-col xs=12 sm=8 md=4>
-        <v-card class="elevation-12">
-            <v-toolbar dark color="primary">
+        <v-card class="auth-card">
+            <v-toolbar color="primary" theme="dark">
                 <v-toolbar-title align-center >{{ $t('activation.successTitle') }}</v-toolbar-title>
             </v-toolbar>
             <v-card-text>
@@ -22,17 +22,18 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 export default {
     created() {
+      useHead(() => {
+                  return {
+                      title: this.$t('activation.successTitle'),
+                  };
+              });
         this.$store.commit('navbar', false);
     },
     data: () => ({
     }),
-    head() {
-        return {
-            title: this.$t('activation.successTitle'),
-        };
-    },
 }
 </script>
 

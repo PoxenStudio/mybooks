@@ -5,6 +5,7 @@
 // 后端拦不到"打开首页"这一下，所以页面级跳转只能在前端做。
 // 这里只管 UX，真正的安全边界仍在后端门禁。
 import { isLoginPublicPath } from "~/utils/loginPublicPaths";
+import { defineNuxtRouteMiddleware, navigateTo, useNuxtApp } from "#app";
 
 // TXT 专用阅读器是目前唯一走 SPA 路由的阅读页（EPUB/PDF 由后端直出页面，
 // MyReader 由 nginx 反代）。页面本身不含书籍内容，正文接口仍由后端按逐本分享
@@ -14,20 +15,21 @@ import { isLoginPublicPath } from "~/utils/loginPublicPaths";
 // "持有有效分享授权"（见 UserInfo.get_user_info）。
 const SHARE_READER_PATH = /^\/book\/\d+\/readtxt\/?$/;
 
-export default async function ({ app, route, redirect }) {
-    if (process.server) {
+export default defineNuxtRouteMiddleware(async (route) => {
+    if (import.meta.server) {
         return;
     }
     if (isLoginPublicPath(route.path)) {
         return;
     }
-    if (app.store.state.user && app.store.state.user.is_login) {
+    const nuxtApp = useNuxtApp();
+    if (nuxtApp.$store.state.user && nuxtApp.$store.state.user.is_login) {
         return;
     }
 
-    const info = await app.$ensureSession();
-    const user = (info && info.user) || app.store.state.user || {};
-    const allow = (info && info.sys && info.sys.allow) || (app.store.state.sys && app.store.state.sys.allow) || {};
+    const info = await nuxtApp.$ensureSession();
+    const user = (info && info.user) || nuxtApp.$store.state.user || {};
+    const allow = (info && info.sys && info.sys.allow) || (nuxtApp.$store.state.sys && nuxtApp.$store.state.sys.allow) || {};
     if (user.is_login || allow.require_login !== true) {
         return;
     }
@@ -36,5 +38,7 @@ export default async function ({ app, route, redirect }) {
         return;
     }
     // 带尾斜杠：/login 会先被 StaticFileHandler 301 到 /login/，那个 301 会丢掉 ?next=
-    redirect("/login/?next=" + encodeURIComponent(route.fullPath));
-}
+    return navigateTo("/login/?next=" + encodeURIComponent(route.fullPath), {
+        redirectCode: 302,
+    });
+});

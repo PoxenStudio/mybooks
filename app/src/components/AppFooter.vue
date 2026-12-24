@@ -7,17 +7,17 @@
             <v-divider class='mt-10 mb-3'></v-divider>
             <p class='mb-0 text-center footer-text' v-html="footer_text" v-if="footer_text"></p>
             <p>
-                <v-btn small text target="_blank" v-if="!hide_project_links" href="https://github.com/PoxenStudio/mybooks">Project</v-btn>
+                <v-btn size="small" variant="text" target="_blank" v-if="!hide_project_links" href="https://github.com/PoxenStudio/mybooks">Project</v-btn>
                 <span v-if="!hide_project_links">|</span>
-                <v-btn small text target="_blank" v-if="podcastEnabled" href="/podcast">Podcast</v-btn>
+                <v-btn size="small" variant="text" target="_blank" v-if="podcastEnabled" href="/podcast">Podcast</v-btn>
                 <span v-if="podcastEnabled">|</span>
-                <v-btn small text target="_blank" v-if="!hide_project_links" href="https://mybooks.top">MyBooks</v-btn>
+                <v-btn size="small" variant="text" target="_blank" v-if="!hide_project_links" href="https://mybooks.top">MyBooks</v-btn>
                 <span v-if="!hide_project_links">|</span>
-                <v-btn small text target="_blank" v-if="opdsEnabled" href="/opds-readme"> {{ $t('appHeader.opdsIntroduction') }}</v-btn>
+                <v-btn size="small" variant="text" target="_blank" v-if="opdsEnabled" href="/opds-readme"> {{ $t('appHeader.opdsIntroduction') }}</v-btn>
                 <span v-if="opdsEnabled">|</span>
-                <v-btn small text target="_blank" v-if="webdavEnabled" href="/webdav-readme"> {{ $t('appHeader.webdavIntroduction') }} </v-btn>
+                <v-btn size="small" variant="text" target="_blank" v-if="webdavEnabled" href="/webdav-readme"> {{ $t('appHeader.webdavIntroduction') }} </v-btn>
                 <span v-if="webdavEnabled">|</span>
-                <v-btn small text target="_blank" href="https://github.com/PoxenStudio/MyReader"> MyReader </v-btn>
+                <v-btn size="small" variant="text" target="_blank" href="https://github.com/PoxenStudio/MyReader"> MyReader </v-btn>
             </p>
             <p v-if="version" class="version-info cursor-pointer" @click="showReleaseNotes">
                 {{ $t('appHeader.systemVersion') }}: {{ version }} {{ standalone ? '(Standalone)' : '' }}
@@ -30,14 +30,14 @@
 
     <v-dialog v-model="releaseNotesDialog" max-width="480" persistent transition="dialog-bottom-transition">
         <v-card class="release-notes-card">
-            <v-card-title class="headline text-center">
+            <v-card-title class="text-h5 text-center">
                 {{ $t('index.versionChanges') }}
             </v-card-title>
             <v-card-text class="release-notes-card">
                 <div v-html="releaseNotesContent" style="max-height: 440px; overflow-y: auto;"></div>
             </v-card-text>
             <v-card-actions class="justify-center">
-                <v-btn rounded large color="primary" dark elevation="2" @click="closeReleaseNotesDialog">
+                <v-btn rounded size="large" color="primary" elevation="2" @click="closeReleaseNotesDialog" class="text-white">
                     {{ $t('common.close') }}
                 </v-btn>
             </v-card-actions>
@@ -131,7 +131,7 @@ export default {
     font-family: 'Times New Roman', serif;
     font-size: clamp(2rem, 5vw, 3rem);    /* 在 2rem–3rem 之间，按屏幕宽度自适应 */
     font-weight: bold;
-    color: var(--ds-muted);
+    color: var(--at-text-muted);
     opacity: 0.35;
     pointer-events: none;
     z-index: 0;
@@ -140,7 +140,7 @@ export default {
 }
 
 .version-info {
-    color: var(--ds-tertiary);
+    color: var(--at-text-tertiary);
     font-size: 12px;
     margin-top: 8px;
     margin-bottom: 8px;
@@ -152,7 +152,7 @@ export default {
 }
 
 .cursor-pointer:hover {
-    color: var(--ds-ink);
+    color: var(--at-text-primary);
 }
 
 /* Release Notes Dialog card font size */

@@ -4,7 +4,7 @@
         type="action"
         :title="$t('upload.serverBrowseTitle')"
         icon="mdi-server"
-        color="blue darken-4"
+        color="blue-darken-4"
         max-width="640"
         :dismiss-label="$t('common.cancel')"
         :confirm-text="$t('upload.serverBrowseImport', { count: selected.length })"
@@ -14,18 +14,16 @@
         @confirm="doImport"
     >
         <div class="d-flex align-center flex-wrap mb-2">
-            <v-chip :color="path ? '#003153' : 'amber darken-3'" dark small class="mr-1" @click="goTo('')">
-                <v-icon small>mdi-home</v-icon>
+            <v-chip :color="path ? 'primary' : 'warning'" size="small" class="mr-1 text-white" @click="goTo('')">
+                <v-icon size="small">mdi-home</v-icon>
                 <span class="ml-1">/data</span>
             </v-chip>
-            <template v-for="(crumb, idx) in crumbs">
-                <v-icon :key="'sep' + idx" small>mdi-chevron-right</v-icon>
+            <template v-for="(crumb, idx) in crumbs" :key="crumb.path">
+                <v-icon size="small">mdi-chevron-right</v-icon>
                 <v-chip
-                    :key="crumb.path"
-                    :color="idx === crumbs.length - 1 ? 'amber darken-3' : '#003153'"
-                    dark
-                    small
-                    class="mx-1"
+                    :color="idx === crumbs.length - 1 ? 'warning' : 'primary'"
+                    size="small"
+                    class="mx-1 text-white"
                     @click="goTo(crumb.path)"
                 >
                     {{ crumb.name }}
@@ -33,61 +31,57 @@
             </template>
         </div>
 
-        <v-list dense class="py-0 server-file-list">
+        <v-list density="compact" class="py-0 server-file-list">
             <v-list-item class="server-file-head">
-                <v-list-item-action class="mr-2">
+                <template #prepend>
                     <v-checkbox
-                        :input-value="allChecked"
+                        :model-value="allChecked"
                         :indeterminate="someChecked && !allChecked"
                         :disabled="!files.length"
                         hide-details
                         class="mt-0 pt-0"
-                        @change="toggleAll"
+                        @update:model-value="toggleAll"
                     ></v-checkbox>
-                </v-list-item-action>
-                <v-list-item-content>
-                    <div class="d-flex align-center">
-                        <span class="sort-col name-col" @click="toggleSort('name')">
-                            {{ $t('upload.serverBrowseName') }}
-                            <v-icon small>{{ sortIcon('name') }}</v-icon>
-                        </span>
-                        <v-spacer></v-spacer>
-                        <span class="sort-col time-col" @click="toggleSort('mtime')">
-                            {{ $t('upload.serverBrowseModified') }}
-                            <v-icon small>{{ sortIcon('mtime') }}</v-icon>
-                        </span>
-                    </div>
-                </v-list-item-content>
+                </template>
+                <div class="d-flex align-center">
+                    <span class="sort-col name-col" @click="toggleSort('name')">
+                        {{ $t('upload.serverBrowseName') }}
+                        <v-icon size="small">{{ sortIcon('name') }}</v-icon>
+                    </span>
+                    <v-spacer></v-spacer>
+                    <span class="sort-col time-col" @click="toggleSort('mtime')">
+                        {{ $t('upload.serverBrowseModified') }}
+                        <v-icon size="small">{{ sortIcon('mtime') }}</v-icon>
+                    </span>
+                </div>
             </v-list-item>
             <v-divider></v-divider>
 
             <div class="server-file-body">
                 <v-progress-linear v-if="loading" indeterminate height="2"></v-progress-linear>
                 <v-list-item v-if="path" @click="goTo(parentPath)">
-                    <v-list-item-action class="mr-2"><v-icon color="amber darken-3">mdi-folder-arrow-up</v-icon></v-list-item-action>
-                    <v-list-item-content><v-list-item-title>..</v-list-item-title></v-list-item-content>
+                    <template #prepend><v-icon color="amber-darken-3">mdi-folder-arrow-up</v-icon></template>
+                    <v-list-item-title>..</v-list-item-title>
                 </v-list-item>
                 <v-list-item v-for="item in sortedEntries" :key="item.name" @click="onRowClick(item)">
-                    <v-list-item-action class="mr-2">
-                        <v-icon v-if="item.is_dir" color="amber darken-3">mdi-folder</v-icon>
+                    <template #prepend>
+                        <v-icon v-if="item.is_dir" color="amber-darken-3">mdi-folder</v-icon>
                         <v-checkbox
                             v-else
-                            :input-value="isSelected(item)"
+                            :model-value="isSelected(item)"
                             hide-details
                             class="mt-0 pt-0"
                             @click.stop
-                            @change="toggleOne(item)"
+                            @update:model-value="toggleOne(item)"
                         ></v-checkbox>
-                    </v-list-item-action>
-                    <v-list-item-content>
-                        <div class="d-flex align-center">
-                            <span class="text-truncate">{{ item.name }}</span>
-                            <v-spacer></v-spacer>
-                            <span class="grey--text text-caption ml-2 flex-shrink-0">{{ formatTime(item.mtime) }}</span>
-                        </div>
-                    </v-list-item-content>
+                    </template>
+                    <div class="d-flex align-center">
+                        <span class="text-truncate">{{ item.name }}</span>
+                        <v-spacer></v-spacer>
+                        <span class="text-medium-emphasis text-caption ml-2 flex-shrink-0">{{ formatTime(item.mtime) }}</span>
+                    </div>
                 </v-list-item>
-                <div v-if="!loading && !sortedEntries.length" class="text-center grey--text py-6">
+                <div v-if="!loading && !sortedEntries.length" class="text-center text-medium-emphasis py-6">
                     {{ $t('upload.serverBrowseEmpty') }}
                 </div>
             </div>
@@ -98,7 +92,7 @@
 <script>
 export default {
     props: {
-        value: { type: Boolean, default: false },
+        modelValue: { type: Boolean, default: false },
     },
     data: () => ({
         path: '',
@@ -112,10 +106,10 @@ export default {
     computed: {
         show: {
             get() {
-                return this.value;
+                return this.modelValue;
             },
             set(val) {
-                this.$emit('input', val);
+                this.$emit('update:modelValue', val);
             },
         },
         segments() {
@@ -147,7 +141,7 @@ export default {
         },
     },
     watch: {
-        value(val) {
+        modelValue(val) {
             if (val) {
                 this.selected = [];
                 this.load('');

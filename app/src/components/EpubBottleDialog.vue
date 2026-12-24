@@ -13,12 +13,12 @@
         @confirm="onConfirm"
     >
         <div class="d-flex align-center mb-3">
-            <v-btn text color="primary" :disabled="loading || submitting || running" @click="openAdd">
-                <v-icon left>mdi-plus</v-icon>
+            <v-btn variant="text" color="primary" :disabled="loading || submitting || running" @click="openAdd">
+                <v-icon start>mdi-plus</v-icon>
                 {{ $t("book.epubBottleAdd") }}
             </v-btn>
             <v-spacer></v-spacer>
-            <span class="caption text--secondary">{{ $t("book.epubBottleCount", { count: items.length }) }}</span>
+            <span class="text-caption text-medium-emphasis">{{ $t("book.epubBottleCount", { count: items.length }) }}</span>
         </div>
 
         <div v-if="loading" class="d-flex justify-center py-6">
@@ -27,7 +27,7 @@
 
         <template v-else>
             <template v-if="running">
-                <div class="body-2 mb-2">{{ $t("book.epubStage_" + (stage || "backup")) }}</div>
+                <div class="text-body-2 mb-2">{{ $t("book.epubStage_" + (stage || "backup")) }}</div>
                 <v-progress-linear :value="progress" color="primary" height="6" rounded class="mb-3"></v-progress-linear>
             </template>
 
@@ -44,7 +44,7 @@
                     <div class="flex-grow-1 bottle-row__content">
                         <div class="d-flex align-center">
                             <span class="bottle-row__name">{{ entry.nickname }}</span>
-                            <v-chip small class="bottle-row__chip ml-2" color="primary" text-color="white">{{ $t("book.epubBottlePending") }}</v-chip>
+                            <v-chip size="small" class="bottle-row__chip ml-2 text-white" color="primary">{{ $t("book.epubBottlePending") }}</v-chip>
                         </div>
                         <div class="bottle-row__text">
                             <span v-if="entry.address" class="bottle-row__address">{{ entry.address }}</span>
@@ -98,7 +98,7 @@ export default {
             return !this.loading && !this.submitting && !this.running && this.pending.length > 0;
         },
     },
-    beforeDestroy() {
+    beforeUnmount() {
         this.stopPolling();
     },
     methods: {
@@ -140,7 +140,7 @@ export default {
             if (!this.canSubmit) return;
             const user = this.$store.state.user || {};
             const avatar = this.avatarFile(user.avatar);
-            const body = { add: this.pending.map(({ key, ...rest }) => rest) };
+            const body = { add: this.pending.map(({ key: _key, ...rest }) => rest) };
             if (avatar && this.pending.some((item) => item.useAvatar !== false)) body.avatar = avatar;
             this.submitting = true;
             this.$backend(`/admin/book/${this.bookId}/epub-bottles`, {
@@ -223,11 +223,11 @@ export default {
     align-items: center;
     gap: 8px;
     padding: 24px 0;
-    color: var(--ds-secondary);
+    color: var(--at-text-secondary);
 }
 
 .bottle-empty__icon {
-    color: var(--ds-muted);
+    color: var(--at-text-muted);
 }
 
 .bottle-empty__text {
@@ -248,7 +248,7 @@ export default {
 
 .bottle-list::-webkit-scrollbar-thumb {
     border-radius: 3px;
-    background: var(--ds-hairline);
+    background: var(--at-border);
 }
 
 .bottle-row {
@@ -259,15 +259,15 @@ export default {
 }
 
 .bottle-row + .bottle-row {
-    border-top: 1px solid var(--ds-hairline-soft);
+    border-top: 1px solid var(--at-border-soft);
 }
 
 .bottle-row.pending {
     margin-bottom: 8px;
     padding: 12px;
-    border: 1px solid var(--ds-hairline);
-    border-radius: var(--ds-radius-md);
-    background: var(--ds-surface-soft);
+    border: 1px solid var(--at-border);
+    border-radius: var(--at-radius-md);
+    background: var(--at-bg-subtle-soft);
 }
 
 .bottle-row.pending + .bottle-row:not(.pending) {
@@ -276,14 +276,14 @@ export default {
 
 .bottle-avatar {
     flex-shrink: 0;
-    border: 1px solid var(--ds-hairline);
-    background: var(--ds-surface-strong);
+    border: 1px solid var(--at-border);
+    background: var(--at-bg-subtle-strong);
 }
 
 .bottle-avatar__initial {
     font-size: 14px;
     font-weight: 600;
-    color: var(--ds-secondary);
+    color: var(--at-text-secondary);
 }
 
 .bottle-row__content {
@@ -294,7 +294,7 @@ export default {
     font-size: 14px;
     font-weight: 500;
     line-height: 1.5;
-    color: var(--ds-body);
+    color: var(--at-text-body);
 }
 
 .bottle-row__chip {
@@ -304,13 +304,13 @@ export default {
 .bottle-row__text {
     font-size: 14px;
     line-height: 1.5;
-    color: var(--ds-body);
+    color: var(--at-text-body);
     overflow-wrap: anywhere;
 }
 
 .bottle-row__address,
 .bottle-row__sep {
-    color: var(--ds-secondary);
+    color: var(--at-text-secondary);
 }
 
 .bottle-row__sep {
@@ -322,7 +322,7 @@ export default {
     margin-left: 12px;
     font-size: 13px;
     line-height: 1.4;
-    color: var(--ds-secondary);
+    color: var(--at-text-secondary);
     white-space: nowrap;
 }
 </style>

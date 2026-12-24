@@ -1,7 +1,7 @@
 <template>
     <AppDialog
-        :value="open"
-        @input="$emit('update:open', $event)"
+        :model-value="open"
+        @update:model-value="$emit('update:open', $event)"
         type="action"
         :title="$t('book.shareToEmail')"
         icon="mdi-email-send"
@@ -13,7 +13,7 @@
         @confirm="handleConfirm"
     >
         <p class="mb-4">
-            <span v-if="!hasMultipleEmailFormats" class="caption grey--text">
+            <span v-if="!hasMultipleEmailFormats" class="text-caption text-medium-emphasis">
                 ({{ $t('book.willSendFormat', { format: selected_email_format.toUpperCase() }) }})
             </span>
         </p>
@@ -29,14 +29,14 @@
             </v-radio-group>
         </template>
         <p class="mb-4">{{ $t('book.shareToEmailDesc') }}</p>
-        <p v-if="lastShareEmail" class="mb-2 body-2">{{ $t('book.emailSourceLabel') }}</p>
+        <p v-if="lastShareEmail" class="mb-2 text-body-2">{{ $t('book.emailSourceLabel') }}</p>
         <v-radio-group
             v-if="lastShareEmail"
             v-model="emailSource"
             class="mt-0"
-            dense
+            density="compact"
             hide-details
-            @change="fillEmailFromLast"
+            @update:model-value="fillEmailFromLast"
         >
             <v-radio value="manual" :label="$t('book.emailManualEntry')"></v-radio>
             <v-radio
@@ -47,19 +47,19 @@
         <v-text-field
             v-model="email_address"
             :label="$t('book.emailAddress') + ' *'"
-            outlined
-            dense
+            variant="outlined"
+            density="compact"
             type="email"
             :rules="emailRules"
             :error-messages="email_error"
             placeholder="example@email.com"
-            @input="email_error = ''"
+            @update:model-value="email_error = ''"
         >
             <template v-slot:prepend-inner>
                 <v-icon>mdi-email</v-icon>
             </template>
         </v-text-field>
-        <v-alert v-if="email_size_warning" type="warning" dense outlined class="mt-2">
+        <v-alert v-if="email_size_warning" type="warning" density="compact" variant="outlined" class="mt-2">
             {{ email_size_warning }}
         </v-alert>
     </AppDialog>

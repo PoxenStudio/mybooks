@@ -14,8 +14,8 @@
                         v-model="query"
                         :placeholder="$t('booklist.searchPlaceholder')"
                         hide-details
-                        dense
-                        outlined
+                        density="compact"
+                        variant="outlined"
                         clearable
                         @keyup.enter="search"
                     ></v-text-field>
@@ -25,39 +25,37 @@
                 <v-progress-circular v-if="searching" indeterminate color="primary" class="d-block mx-auto my-6"></v-progress-circular>
 
                 <template v-else>
-                    <p v-if="!searched" class="grey--text text-center my-6">{{ $t('booklist.searchHint') }}</p>
-                    <p v-else-if="results.length === 0" class="grey--text text-center my-6">{{ $t('booklist.searchNotFound') }}</p>
+                    <p v-if="!searched" class="text-medium-emphasis text-center my-6">{{ $t('booklist.searchHint') }}</p>
+                    <p v-else-if="results.length === 0" class="text-medium-emphasis text-center my-6">{{ $t('booklist.searchNotFound') }}</p>
                     <div v-else class="addbook-list">
                         <div v-for="b in results" :key="b.id" class="addbook-item d-flex py-2">
-                            <v-img :src="b.thumb || b.img" width="60" class="flex-grow-0 mr-3" :aspect-ratio="11 / 15"></v-img>
+                            <v-img :src="b.thumb || b.img" width="60" class="flex-grow-0 mr-3" :aspect-ratio="11 / 15" cover></v-img>
                             <div class="flex-grow-1" style="min-width: 0">
                                 <a :href="`/book/${b.id}`" target="_blank" class="font-weight-bold text-truncate d-block">{{ b.title }}</a>
-                                <div class="grey--text text-caption text-truncate">{{ b.author }}</div>
-                                <div class="grey--text text-caption">
+                                <div class="text-medium-emphasis text-caption text-truncate">{{ b.author }}</div>
+                                <div class="text-medium-emphasis text-caption">
                                     <span v-if="b.pubdate">{{ b.pubdate }}</span>
                                     <span v-if="b.languages"> · {{ b.languages }}</span>
-                                    <template v-for="(f, idx) in (b.files || []).slice(0, 3)">
-                                        <v-chip :key="idx" x-small class="ml-1" color="cyan" text-color="white">{{ f.format }}</v-chip>
+                                    <template v-for="(f, idx) in (b.files || []).slice(0, 3)" :key="idx">
+                                        <v-chip size="x-small" class="ml-1 text-white" color="cyan">{{ f.format }}</v-chip>
                                     </template>
                                 </div>
                             </div>
                             <div class="flex-grow-0 align-self-center">
                                 <v-btn
-                                    v-if="!isAdded(b.id)"
-                                    small
+                                    v-if="!isAdded(b.id)" size="small"
                                     color="primary"
                                     :loading="pending === b.id"
                                     @click="addBook(b)"
                                 >{{ $t('booklist.addToBooklist') }}</v-btn>
                                 <v-btn
-                                    v-else
-                                    small
-                                    outlined
+                                    v-else size="small"
+                                    variant="outlined"
                                     color="green"
                                     :loading="pending === b.id"
                                     @click="removeBook(b)"
                                 >
-                                    <v-icon small left>mdi-check</v-icon>{{ $t('booklist.added') }}
+                                    <v-icon size="small" start>mdi-check</v-icon>{{ $t('booklist.added') }}
                                 </v-btn>
                             </div>
                         </div>
@@ -70,7 +68,7 @@
 export default {
     name: 'BookListAddBooksDialog',
     props: {
-        value: { type: Boolean, default: false },
+        modelValue: { type: Boolean, default: false },
         booklistId: { type: [Number, String], required: true },
         existingBookIds: { type: Array, default: () => [] },
     },
@@ -86,12 +84,12 @@ export default {
     },
     computed: {
         internalValue: {
-            get() { return this.value; },
-            set(v) { this.$emit('input', v); },
+            get() { return this.modelValue; },
+            set(v) { this.$emit('update:modelValue', v); },
         },
     },
     watch: {
-        value(v) {
+        modelValue(v) {
             if (v) {
                 this.addedIds = new Set(this.existingBookIds || []);
             }
@@ -165,6 +163,6 @@ export default {
 
 <style scoped>
 .addbook-item + .addbook-item {
-    border-top: 1px solid rgba(128, 128, 128, 0.15);
+    border-top: 1px solid var(--at-border);
 }
 </style>

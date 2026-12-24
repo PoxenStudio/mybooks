@@ -3,18 +3,18 @@
         <v-row class="mb-3" align="center">
             <v-col>
                 <span class="text-h5 font-weight-bold">{{ $t('resources.pageTitle') }}</span>
-                <div class="text-caption grey--text mt-1">{{ $t('resources.pageSubtitle') }}</div>
+                <div class="text-caption text-medium-emphasis mt-1">{{ $t('resources.pageSubtitle') }}</div>
             </v-col>
         </v-row>
 
-        <v-alert v-if="error" type="error" dense class="mb-4">{{ error }}</v-alert>
+        <v-alert v-if="error" type="error" density="compact" class="mb-4">{{ error }}</v-alert>
 
         <v-row v-if="loading" justify="center" class="py-10">
             <v-progress-circular indeterminate color="primary" size="48" />
         </v-row>
 
         <v-row v-else-if="resources.length === 0" justify="center" class="py-10">
-            <v-col cols="auto" class="text-center grey--text">{{ $t('resources.noResources') }}</v-col>
+            <v-col cols="auto" class="text-center text-medium-emphasis">{{ $t('resources.noResources') }}</v-col>
         </v-row>
 
         <v-row v-else>

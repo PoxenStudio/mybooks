@@ -10,7 +10,7 @@
                     :title="expanded ? $t('common.collapse') : $t('common.expand')"
                     @click="toggle"
                 >
-                    <v-icon small class="mr-1">{{ icon }}</v-icon>
+                    <v-icon size="small" class="mr-1">{{ icon }}</v-icon>
                     <p class="ma-0">{{ title }}</p>
                     <span @click.stop><slot name="header-extra"></slot></span>
                     <v-spacer></v-spacer>
@@ -93,44 +93,35 @@ export default {
 
 <style>
 .home-section-card {
-    background: rgba(245, 255, 248, 0.8);
+    background: color-mix(in srgb, var(--at-bg-surface) 80%, transparent);
     backdrop-filter: blur(5px);
     -webkit-backdrop-filter: blur(5px);
-    border-radius: 10px !important;
+    border-radius: var(--at-radius-card, 12px) !important;
     padding: 12px 16px 16px;
     margin-top: 5px;
     margin-bottom: 15px;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+    box-shadow: var(--at-shadow-subtle);
     transition: box-shadow 200ms ease;
 }
 
-/* backdrop-filter 会让卡片在每一帧重新采样,低端移动端滚动抖动*/
 @media (max-width: 960px), (hover: none) {
     .home-section-card {
         backdrop-filter: none;
         -webkit-backdrop-filter: none;
-        background: rgb(245, 255, 248);
+        background: var(--at-bg-surface);
     }
 }
 
-/* 悬停整块卡片时只加深一层阴影，不做位移：区块卡片很大，位移会带着内部封面一起抖 */
 @media (hover: hover) and (pointer: fine) {
     .home-section-card:hover {
-        box-shadow: 0 6px 22px rgba(0, 0, 0, 0.12);
+        box-shadow: var(--at-shadow-panel);
     }
 }
 
-/* 减少动效时连阴影过渡也去掉。这条规则必须在本组件里：
-   index.vue 的 reduce 规则只覆盖了 .book-card / .book-img-hover / .library-stats-bar，
-   遗漏了 .home-section-card */
 @media (prefers-reduced-motion: reduce) {
     .home-section-card {
         transition: none;
     }
-}
-
-.theme--dark .home-section-card {
-    background: rgba(0, 0, 0, 0.8);
 }
 
 /* 收起时不出现第二行 v-row，用与 padding-top 对称的 padding-bottom 让标题行在卡片内垂直居中，

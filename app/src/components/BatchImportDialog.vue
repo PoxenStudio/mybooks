@@ -3,7 +3,7 @@
         v-model="show"
         type="action"
         :title="$t('upload.batchTitle')"
-        color="blue darken-4"
+        color="blue-darken-4"
         max-width="600"
         transition="dialog-bottom-transition"
         card-class="upload-dialog-card"
@@ -32,7 +32,7 @@
                     {{ cancelled ? $t('upload.batchCancelled') : $t('upload.batchCompleted') }}
                 </div>
 
-                <v-simple-table dense fixed-header height="320px">
+                <v-table density="compact" fixed-header height="320px">
                     <template v-slot:default>
                         <thead>
                             <tr>
@@ -43,14 +43,14 @@
                         <tbody>
                             <tr v-for="item in items" :key="item.id">
                                 <td>
-                                    <v-chip small v-if="item.status == 'imported'" color="primary" text-color="white">{{ $t('imports.status.imported') }}</v-chip>
-                                    <v-chip small v-else-if="item.status == 'exist'">{{ $t('imports.status.exist') }}</v-chip>
-                                    <v-chip small v-else-if="item.status == 'ready'" color="success" text-color="black">{{ $t('imports.status.ready') }}</v-chip>
-                                    <v-chip small v-else-if="item.status == 'drop'" color="warning" text-color="black">{{ $t('imports.status.drop') }}</v-chip>
-                                    <v-chip small v-else-if="item.status == 'invalid'" color="error" text-color="black">{{ $t('imports.status.invalid') }}</v-chip>
-                                    <v-chip small v-else-if="item.status == 'missed'" color="error" text-color="black">{{ $t('imports.status.missed') }}</v-chip>
-                                    <v-chip small v-else-if="item.status == 'permission'" color="error" text-color="black">{{ $t('imports.status.permission') }}</v-chip>
-                                    <v-chip small v-else color="grey darken-1" text-color="white">{{ $t('imports.status.new') }}</v-chip>
+                                    <v-chip size="small" v-if="item.status == 'imported'" color="primary" class="text-white">{{ $t('imports.status.imported') }}</v-chip>
+                                    <v-chip size="small" v-else-if="item.status == 'exist'">{{ $t('imports.status.exist') }}</v-chip>
+                                    <v-chip size="small" v-else-if="item.status == 'ready'" color="success" class="text-black">{{ $t('imports.status.ready') }}</v-chip>
+                                    <v-chip size="small" v-else-if="item.status == 'drop'" color="warning" class="text-black">{{ $t('imports.status.drop') }}</v-chip>
+                                    <v-chip size="small" v-else-if="item.status == 'invalid'" color="error" class="text-black">{{ $t('imports.status.invalid') }}</v-chip>
+                                    <v-chip size="small" v-else-if="item.status == 'missed'" color="error" class="text-black">{{ $t('imports.status.missed') }}</v-chip>
+                                    <v-chip size="small" v-else-if="item.status == 'permission'" color="error" class="text-black">{{ $t('imports.status.permission') }}</v-chip>
+                                    <v-chip size="small" v-else color="grey-darken-1" class="text-white">{{ $t('imports.status.new') }}</v-chip>
                                 </td>
                                 <td class="text-truncate batch-title-cell">
                                     <a v-if="item.book_id" target="_blank" :href="`/book/${item.book_id}`">{{ item.title || item.name }}</a>
@@ -59,14 +59,14 @@
                             </tr>
                         </tbody>
                     </template>
-                </v-simple-table>
+                </v-table>
     </AppDialog>
 </template>
 
 <script>
 export default {
     props: {
-        value: {
+        modelValue: {
             type: Boolean,
             default: false,
         },
@@ -91,10 +91,10 @@ export default {
     computed: {
         show: {
             get() {
-                return this.value;
+                return this.modelValue;
             },
             set(val) {
-                this.$emit('input', val);
+                this.$emit('update:modelValue', val);
             },
         },
         progressPercent() {
@@ -104,7 +104,7 @@ export default {
         },
     },
     watch: {
-        value(val) {
+        modelValue(val) {
             if (val && this.importId) {
                 this.startPolling();
             } else {
@@ -120,7 +120,7 @@ export default {
             }
         },
     },
-    beforeDestroy() {
+    beforeUnmount() {
         this.stopPolling();
     },
     methods: {
@@ -182,7 +182,7 @@ export default {
 
 <style scoped>
 .batch-progress-text {
-    color: var(--ds-on-dark);
+    color: var(--at-text-inverse);
     font-size: 12px;
     font-weight: 500;
 }
@@ -193,10 +193,10 @@ export default {
     max-width: 380px;
 }
 .upload-dialog-card {
-    border-radius: var(--app-dialog-radius, 8px) !important;
+    border-radius: var(--at-radius-dialog, 12px) !important;
 }
 .upload-dialog-toolbar {
-    border-radius: var(--app-dialog-radius, 8px) var(--app-dialog-radius, 8px) 0 0 !important;
+    border-radius: var(--at-radius-dialog, 12px) var(--at-radius-dialog, 12px) 0 0 !important;
     overflow: hidden;
 }
 </style>

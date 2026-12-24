@@ -21,16 +21,16 @@
                     <v-select
                         v-model="range.selectedCategories"
                         :items="allCategories"
-                        item-text="name"
+                        item-title="name"
                         item-value="name"
                         :label="$t('admin.users.reading_range_categories_label')"
                         multiple
                         chips
-                        small-chips
-                        deletable-chips
+                       
+                       
                         :loading="loadingCategories"
                         class="mb-2"
-                    ></v-select>
+                     closable-chips></v-select>
 
                     <!-- Tag search + chips -->
                      <!-- Selected tags chips -->
@@ -38,38 +38,37 @@
                         <v-chip
                             v-for="tag in range.selectedTags"
                             :key="tag"
-                            close
-                            small
+                            close size="small"
                             @click:close="removeTag(tag)"
                         >{{ tag }}
                         </v-chip>
                     </div>
-                    <div class="mb-1 subtitle-2">{{ $t('admin.users.reading_range_tags_label') }}</div>
+                    <div class="mb-1 text-subtitle-2">{{ $t('admin.users.reading_range_tags_label') }}</div>
                     <v-text-field
                         v-model="tagSearchInput"
                         :label="$t('admin.users.reading_range_tags_hint')"
                         :loading="loadingTags"
                         clearable
-                        dense
-                        outlined
-                        @input="onTagSearchInput"
+                        density="compact"
+                        variant="outlined"
+                        @update:model-value="onTagSearchInput"
                         @click:clear="tagSuggestions = []"
                     ></v-text-field>
                     <!-- Tag suggestions list -->
-                    <v-list dense class="mb-2" v-if="tagSuggestions.length > 0" style="max-height:160px;overflow-y:auto;border:1px solid #ddd;border-radius:4px;">
+                    <v-list density="compact" class="mb-2 tag-suggestion-list" v-if="tagSuggestions.length > 0">
                         <v-list-item
                             v-for="tag in tagSuggestions"
                             :key="tag.name"
                             @click="addTag(tag.name)"
                             :disabled="range.selectedTags.includes(tag.name)"
                         >
-                            <v-list-item-title>{{ tag.name }} <span class="grey--text caption">({{ tag.count }})</span></v-list-item-title>
-                            <v-list-item-action>
-                                <v-icon small color="primary">mdi-plus</v-icon>
-                            </v-list-item-action>
+                            <v-list-item-title>{{ tag.name }} <span class="text-medium-emphasis text-caption">({{ tag.count }})</span></v-list-item-title>
+                            <template #append>
+                                <v-icon size="small" color="primary">mdi-plus</v-icon>
+                            </template>
                         </v-list-item>
                         <v-list-item v-if="tagSuggestions.length === 0 && tagSearchInput">
-                            <v-list-item-title class="grey--text">{{ $t('admin.users.reading_range_tags_no_result') }}</v-list-item-title>
+                            <v-list-item-title class="text-medium-emphasis">{{ $t('admin.users.reading_range_tags_no_result') }}</v-list-item-title>
                         </v-list-item>
                     </v-list>
                 </template>
@@ -165,3 +164,12 @@ export default {
     },
 };
 </script>
+
+<style scoped>
+.tag-suggestion-list {
+    max-height: 160px;
+    overflow-y: auto;
+    border: 1px solid var(--at-border);
+    border-radius: var(--at-radius-xs);
+}
+</style>

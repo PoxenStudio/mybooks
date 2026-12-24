@@ -6,8 +6,8 @@
         <span class="text-h5 font-weight-bold">{{ $t('formatsPruning.title') }}</span>
       </v-col>
       <v-col cols="auto">
-        <v-btn small color="error" @click="$router.go(-1)">
-          <v-icon small left>mdi-close</v-icon>{{ $t('formatsPruning.close') }}
+        <v-btn size="small" color="error" @click="$router.go(-1)">
+          <v-icon size="small" start>mdi-close</v-icon>{{ $t('formatsPruning.close') }}
         </v-btn>
       </v-col>
     </v-row>
@@ -15,7 +15,7 @@
     <!-- Tool card -->
     <v-row justify="center">
       <v-col cols="12" md="8" lg="6">
-        <v-card rounded="xl" outlined class="fp-card pa-6">
+        <v-card rounded="xl" variant="outlined" class="fp-card pa-6">
           <!-- Options -->
           <p class="fp-options-title mb-2">{{ $t('formatsPruning.optionsTitle') }}</p>
 
@@ -25,7 +25,7 @@
               :key="opt.key"
               :label="$t(opt.labelKey)"
               :value="opt.key"
-              dense
+              density="compact"
               class="mt-1"
             ></v-radio>
           </v-radio-group>
@@ -55,7 +55,7 @@
               height="10"
               rounded
             ></v-progress-linear>
-            <div v-if="progressInfo.total" class="text-caption text-grey mt-2 text-center">
+            <div v-if="progressInfo.total" class="text-caption text-medium-emphasis mt-2 text-center">
               {{ $t('formatsPruning.progressInfo', {
                 checked: progressInfo.checked,
                 total: progressInfo.total,
@@ -70,11 +70,11 @@
             <v-alert
               v-if="resultMsg"
               :type="resultType"
-              dense
-              text
+              density="compact"
+             
               rounded="lg"
               class="mt-6 mb-0"
-            >{{ resultMsg }}</v-alert>
+             variant="text">{{ resultMsg }}</v-alert>
           </transition>
         </v-card>
       </v-col>
@@ -130,7 +130,7 @@ export default {
   created() {
     this.$store.commit('navbar', true);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     if (this.pollInterval) clearInterval(this.pollInterval);
   },
   methods: {
@@ -226,14 +226,14 @@ export default {
   color: #606880;
   margin: 0;
 }
-.theme--dark .fp-options-title {
+.v-theme--dark .fp-options-title {
   color: #8892a4;
 }
 
-.text-grey {
+.text-medium-emphasis {
   color: #606880;
 }
-.theme--dark .text-grey {
+.v-theme--dark .text-medium-emphasis {
   color: #8892a4;
 }
 

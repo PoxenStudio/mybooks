@@ -2,31 +2,24 @@
     <div>
         <input ref="ebookInput" type="file" multiple style="display: none" @change="onFilesSelected" />
 
-        <v-menu v-if="hasServerImport" top left offset-y>
-            <template v-slot:activator="{ on, attrs }">
+        <v-menu v-if="hasServerImport" location="top start">
+            <template v-slot:activator="{ props }">
                 <v-btn
                     v-show="showUploadButtons && ($store.state.sys.allow.upload || $store.state.user.is_login)"
-                    bottom
+                    icon
                     color="pink"
-                    dark
-                    fab
-                    fixed
-                    right
+                    class="position-fixed bottom-0 right-0 upload-fab mr-4"
                     :loading="loading"
-                    v-bind="attrs"
-                    v-on="on"
-                    style="z-index: 10; margin-bottom: 80px;"
-                >
+                    v-bind="props"
+                    style="z-index: 10; margin-bottom: 80px;" variant="flat">
                     <v-icon>mdi-upload</v-icon>
                 </v-btn>
             </template>
-            <v-list dense>
-                <v-list-item @click="pickFiles">
-                    <v-list-item-icon><v-icon>mdi-file-upload-outline</v-icon></v-list-item-icon>
+            <v-list density="compact">
+                <v-list-item prepend-icon="mdi-file-upload-outline" @click="pickFiles">
                     <v-list-item-title>{{ $t('upload.selectFile') }}</v-list-item-title>
                 </v-list-item>
-                <v-list-item @click="openServerBrowser">
-                    <v-list-item-icon><v-icon>mdi-server</v-icon></v-list-item-icon>
+                <v-list-item prepend-icon="mdi-server" @click="openServerBrowser">
                     <v-list-item-title>{{ $t('upload.serverBrowse') }}</v-list-item-title>
                 </v-list-item>
             </v-list>
@@ -34,31 +27,23 @@
         <v-btn
             v-else
             v-show="showUploadButtons && ($store.state.sys.allow.upload || $store.state.user.is_login)"
-            bottom
+            icon
             color="pink"
-            dark
-            fab
-            fixed
-            right
+            class="position-fixed bottom-0 right-0 upload-fab mr-4"
             :loading="loading"
             @click="pickFiles"
-            style="z-index: 10; margin-bottom: 80px;"
-        >
+            style="z-index: 10; margin-bottom: 80px;" variant="flat">
             <v-icon>mdi-upload</v-icon>
         </v-btn>
 
         <!-- 添加实体书按钮 -->
         <v-btn
             v-show="showUploadButtons && ($store.state.sys.allow.upload || $store.state.user.is_login) && $store.state.sys.allow.physical_books"
-            bottom
+            icon
             color="green"
-            dark
-            fab
-            fixed
-            right
+            class="position-fixed bottom-0 right-0 add-book-fab mb-4 mr-4"
             @click="isbn_dialog = !isbn_dialog"
-            style="z-index: 10;"
-        >
+            style="z-index: 10;" variant="flat">
             <v-icon>mdi-book-plus</v-icon>
         </v-btn>
 
@@ -92,56 +77,53 @@
             @dismiss="cancelAddBook"
             @confirm="confirmAddBook"
         >
-                    <v-radio-group v-model="addMode" row hide-details class="mt-0 mb-4">
+                    <v-radio-group v-model="addMode" hide-details class="mt-0 mb-4" inline>
                         <v-radio :label="$t('upload.modeIsbn')" value="isbn" color="green"></v-radio>
                         <v-radio :label="$t('upload.modeManual')" value="manual" color="green"></v-radio>
                     </v-radio-group>
                     <template v-if="addMode === 'manual'">
-                        <p class="body-1">{{ $t('upload.addManualDesc') }}</p>
-                        <v-text-field key="manual-title" ref="manualTitleField" v-model="manualTitle" :label="$t('upload.titleLabel')" outlined
+                        <p class="text-body-1">{{ $t('upload.addManualDesc') }}</p>
+                        <v-text-field key="manual-title" ref="manualTitleField" v-model="manualTitle" :label="$t('upload.titleLabel')" variant="outlined"
                             maxlength="100" counter :rules="manualTitleRules"
                             @keyup.enter="confirmAddBook"></v-text-field>
-                        <v-text-field key="manual-isbn" v-model="isbn" :label="$t('upload.isbnOptionalLabel')" outlined
+                        <v-text-field key="manual-isbn" v-model="isbn" :label="$t('upload.isbnOptionalLabel')" variant="outlined"
                             maxlength="17" :rules="manualIsbnRules" @keyup.enter="confirmAddBook">
                             <template v-slot:prepend-inner><v-icon>mdi-barcode</v-icon></template>
                         </v-text-field>
-                        <v-text-field key="manual-author" v-model="manualAuthor" :label="$t('upload.authorOptionalLabel')" outlined
+                        <v-text-field key="manual-author" v-model="manualAuthor" :label="$t('upload.authorOptionalLabel')" variant="outlined"
                             maxlength="64" counter :hint="$t('upload.authorHint')" persistent-hint :rules="manualAuthorRules"
                             @keyup.enter="confirmAddBook"></v-text-field>
                     </template>
                     <template v-else>
-                    <p class="body-1">{{ $t('upload.addPhysicalBookDesc') }}</p>
+                    <p class="text-body-1">{{ $t('upload.addPhysicalBookDesc') }}</p>
                     <v-text-field
                         key="isbn-field"
                         ref="isbnField"
                         v-model="isbn"
                         :label="$t('upload.isbnLabel')"
                         :placeholder="$t('upload.isbnPlaceholder')"
-                        outlined
+                        variant="outlined"
                         :rules="debouncedIsbnRules"
                         counter
                         maxlength="17"
                         :hint="$t('upload.isbnHint')"
                         persistent-hint
                         @keyup.enter="confirmAddBook"
-                        @input="clearValidationCache"
+                        @update:model-value="clearValidationCache"
                     >
                         <template v-slot:prepend-inner>
                             <v-icon>mdi-barcode</v-icon>
                         </template>
-                        <template v-slot:append>
-                            <v-tooltip bottom>
-                                <template v-slot:activator="{ on, attrs }">
+                        <template v-slot:append-inner>
+                            <v-tooltip location="bottom">
+                                <template v-slot:activator="{ props }">
                                     <v-btn
-                                        icon
-                                        small
+                                        icon size="small"
                                         @click="triggerImageUpload"
                                         :loading="recognizing_barcode"
                                         :disabled="recognizing_barcode"
                                         color="primary"
-                                        v-bind="attrs"
-                                        v-on="on"
-                                    >
+                                        v-bind="props" variant="text">
                                         <v-icon>mdi-camera</v-icon>
                                     </v-btn>
                                 </template>
@@ -743,11 +725,25 @@ export default {
 </script>
 
 <style scoped>
+.upload-fab,
+.add-book-fab {
+    width: 56px !important;
+    height: 56px !important;
+    border-radius: 50% !important;
+    color: var(--at-color-on-primary) !important;
+    box-shadow: 0 3px 5px -1px rgba(0, 0, 0, 0.2), 0 6px 10px 0 rgba(0, 0, 0, 0.14), 0 1px 18px 0 rgba(0, 0, 0, 0.12) !important;
+}
+
+.upload-fab .v-icon,
+.add-book-fab .v-icon {
+    font-size: 24px !important;
+}
+
 /* Vuetify 的 outlined text-field 在聚焦时会给 fieldset > legend 设置 width
    来制造"缺口"效果，浮动标签就放在缺口里。这个 width 由 setLabelWidth() 计算，
    如果在 dialog 过渡期间测量（element 尚未稳定），结果会是 0，缺口就消失了。
    这里给 legend 加一个最小宽度，作为时序竞态下的安全网。 */
-::v-deep .v-text-field--outlined > .v-input__control > .v-input__slot > fieldset > legend {
+:deep(.v-field--variant-outlined .v-field__outline__notch) {
     min-width: 48px;
 }
 </style>

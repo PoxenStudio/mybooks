@@ -8,7 +8,7 @@
         </v-col>
         <v-col v-if="showUserInfo" cols="12" class="d-flex">
           <div class="avatar-container flex-shrink-0" @click="dialog_set_avatar = true">
-            <v-img :src="avatarUrl" alt="author-avatar" class="author_avatar" contain></v-img>
+            <v-img :src="avatarUrl" alt="author-avatar" class="author_avatar"></v-img>
             <div class="avatar-overlay">
               <v-icon color="white">mdi-pencil</v-icon>
             </div>
@@ -18,16 +18,14 @@
           <div class="author-bio-container">
             <div class="author-bio">{{ authorInfo && authorInfo.bio ? authorInfo.bio : $t('listBook.noAuthorBio') }}</div>
             <div v-if="isAdmin" class="mt-2">
-              <v-btn
-                small
+              <v-btn size="small"
                 color="primary"
                 :loading="updatingAuthorInfo"
                 @click="updateAuthorInfo"
               >
                 {{ $t('listBook.updateAuthorInfo') }}
               </v-btn>
-              <v-btn
-                small
+              <v-btn size="small"
                 color="primary"
                 class="ml-2"
                 @click="openEditBioDialog"
@@ -40,7 +38,7 @@
 
         <!-- Batch Set Category Card -->
         <v-col cols="12">
-          <v-card outlined class="mb-4">
+          <v-card variant="outlined" class="mb-4">
             <v-card-title
               class="py-2"
               role="button"
@@ -50,7 +48,7 @@
               @keydown.enter.prevent="showBatch = !showBatch"
               @keydown.space.prevent="showBatch = !showBatch"
             >
-              <v-btn icon aria-hidden="true" tabindex="-1">
+              <v-btn icon aria-hidden="true" tabindex="-1" variant="text">
                 <v-icon>{{ showBatch ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
               </v-btn>
               <span class="text-subtitle-1 font-weight-bold">{{ $t('listBook.batchSetCategory') }}</span>
@@ -64,11 +62,11 @@
                       <v-select
                         v-model="targetCategory"
                         :items="categories"
-                        item-text="name"
+                        item-title="name"
                         item-value="name"
                         :label="$t('listBook.selectCategory')"
-                        outlined
-                        dense
+                        variant="outlined"
+                        density="compact"
                         hide-details
                       ></v-select>
                     </v-col>
@@ -83,7 +81,7 @@
                       </v-btn>
                     </v-col>
                   </v-row>
-                  <div class="caption text-grey mt-2" v-if="targetCategory">
+                  <div class="text-caption text-medium-emphasis mt-2" v-if="targetCategory">
                     {{ $t('listBook.setCategoryForAuthorBooks', { category: targetCategory || '...', author: currentAuthor }) }}
                   </div>
                 </v-card-text>
@@ -100,7 +98,7 @@
         <!-- Pagination -->
         <v-col cols="12">
            <v-container class="max-width">
-            <v-pagination v-if="page_cnt > 0" v-model="page" :length="page_cnt" circle @input="change_page"></v-pagination>
+            <v-pagination v-if="page_cnt > 0" v-model="page" :length="page_cnt" @update:model-value="change_page" rounded="circle"></v-pagination>
           </v-container>
         </v-col>
       </v-row>
@@ -113,18 +111,16 @@
           <!-- Pinned Authors -->
           <div v-if="pins && pins.length > 0" class="mb-2">
             <v-chip
-              class="ma-1"
+              class="ma-1 pinned-chip"
               v-for="pin in pins"
               :key="'pin-' + pin.name"
-              color="#01847F"
               @click="selectAuthor(pin.name)"
-              style="cursor: pointer; color: white;"
             >
               {{ pin.name }}
               <span>&nbsp;({{ pin.count }})</span>
               <v-icon
                 v-if="isLoggedIn"
-                right
+                end
                 @click.stop="unpinAuthor(pin.name)"
                 class="ml-1"
               >
@@ -135,18 +131,17 @@
 
           <!-- Regular Authors -->
           <v-chip
-            class="ma-1"
+            class="ma-1 author-chip"
             v-for="item in visibleMetaItems"
             :key="item.name"
             color="primary"
             @click="selectAuthor(item.name)"
-            style="cursor: pointer"
           >
             {{ item.name }}
             <span v-if="item.count">&nbsp;({{ item.count }})</span>
             <v-icon
               v-if="isLoggedIn"
-              right
+              end
               @click.stop="pinAuthor(item.name)"
               class="ml-1"
             >
@@ -188,8 +183,8 @@
         v-model="avatar_file"
         show-size
         :error-messages="avatar_error"
-        filled
-      ></v-file-input>
+       
+       variant="filled"></v-file-input>
     </AppDialog>
 
     <!-- Edit Bio Dialog -->
@@ -209,13 +204,14 @@
         :error-messages="bio_error"
         rows="6"
         counter="4096"
-        outlined
+        variant="outlined"
       ></v-textarea>
     </AppDialog>
   </div>
 </template>
 
 <script>
+import { useHead } from '#app';
 import BookCards from "../components/BookCards.vue";
 
 export default {
@@ -276,25 +272,13 @@ export default {
       return `/get/author/avatar/${this.currentAuthor}?t=${ts}`;
     }
   },
-  head() {
-    if (this.currentAuthor) {
-        return { title: this.$t('listBook.authorBooks', { name: this.currentAuthor }) };
-    }
-    return { title: this.$t('listMeta.allAuthors') };
-  },
-  async asyncData({ app, route, res }) {
-    if (res !== undefined) {
-        res.setHeader('Cache-Control', 'no-cache');
-    }
-    // Pre-load author list if no specific author selected
-    let name = route.query.name;
-    if (!name) {
-        let rsp = await app.$backend("/author");
-        return { items: rsp.items || [], pins: rsp.pins || [], total: rsp.total };
-    }
-    return {};
-  },
   created() {
+    useHead(() => {
+            if (this.currentAuthor) {
+                return { title: this.$t('listBook.authorBooks', { name: this.currentAuthor }) };
+            }
+            return { title: this.$t('listMeta.allAuthors') };
+          });
     console.log('[author.vue] created, route.query.name:', this.$route.query.name);
     this.init();
     // Watch will handle the initial name param, no need to call selectAuthor here
@@ -435,7 +419,7 @@ export default {
     },
     change_page() {
         this.fetchBooks();
-        this.$vuetify.goTo(0);
+        window.scrollTo({ top: 0, behavior: "smooth" });
     },
     confirmBatchSet() {
         this.dialog = true;
@@ -597,20 +581,23 @@ export default {
 
 <style>
 .author_avatar {
+    width: 107px;
     max-width: 107px;
     aspect-ratio: 3 / 4;
     border-radius: 4px;
     overflow: hidden;
 }
-.author_avatar .v-image__image {
-    background-size: contain !important;
+.author_avatar .v-img__img {
+    object-fit: contain !important;
 }
 .avatar-container {
     position: relative;
     cursor: pointer;
     display: inline-block;
-    border-radius: 4px;
-    background-color: #424242;
+    width: 107px;
+    max-width: 100%;
+    border-radius: var(--at-radius-xs);
+    background-color: var(--at-bg-subtle-strong);
 }
 .avatar-overlay {
     position: absolute;
@@ -618,7 +605,7 @@ export default {
     left: 0;
     right: 0;
     bottom: 0;
-    background-color: rgba(0, 0, 0, 0.5);
+    background-color: color-mix(in srgb, var(--at-text-emphasis) 50%, transparent);
     border-radius: 20px;
     display: flex;
     align-items: center;
@@ -642,5 +629,15 @@ export default {
     max-height: 8em;
     line-height: 1.6em;
     white-space: pre-wrap;
+}
+
+.pinned-chip {
+    cursor: pointer;
+    background-color: var(--at-color-brand-teal) !important;
+    color: var(--at-color-on-primary) !important;
+}
+
+.author-chip {
+    cursor: pointer;
 }
 </style>

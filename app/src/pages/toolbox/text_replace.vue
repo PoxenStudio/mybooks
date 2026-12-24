@@ -6,8 +6,8 @@
         <span class="text-h5 font-weight-bold">{{ $t('textReplace.title') }}</span>
       </v-col>
       <v-col cols="auto">
-        <v-btn small color="error" @click="$router.go(-1)">
-          <v-icon small left>mdi-close</v-icon>{{ $t('textReplace.close') }}
+        <v-btn size="small" color="error" @click="$router.go(-1)">
+          <v-icon size="small" start>mdi-close</v-icon>{{ $t('textReplace.close') }}
         </v-btn>
       </v-col>
     </v-row>
@@ -15,9 +15,9 @@
     <!-- Main card -->
     <v-row justify="center">
       <v-col cols="12" md="8" lg="6">
-        <v-card rounded="xl" outlined class="tr-card pa-6">
+        <v-card rounded="xl" variant="outlined" class="tr-card pa-6">
           <!-- Hint -->
-          <v-alert type="info" dense text rounded="lg" class="mb-5">
+          <v-alert type="info" density="compact" rounded="lg" class="mb-5" variant="text">
             {{ $t('textReplace.hint') }}
           </v-alert>
 
@@ -26,8 +26,8 @@
             v-model="query"
             :label="$t('textReplace.selectBook')"
             :loading="searching"
-            outlined
-            dense
+            variant="outlined"
+            density="compact"
             clearable
             hide-details
             class="mb-3"
@@ -41,40 +41,39 @@
             <div v-if="searching" class="text-center py-6">
               <v-progress-circular indeterminate color="primary" size="32" />
             </div>
-            <div v-else-if="books.length === 0 && searched" class="text-center py-4 grey--text">
+            <div v-else-if="books.length === 0 && searched" class="text-center py-4 text-medium-emphasis">
               {{ $t('textReplace.noResults') }}
             </div>
-            <v-list v-else-if="books.length > 0" dense class="tr-list pa-0">
+            <v-list v-else-if="books.length > 0" density="compact" class="tr-list pa-0">
               <v-list-item
                 v-for="book in books"
                 :key="book.id"
                 :class="['tr-book-item', { 'tr-book-selected': selected && selected.id === book.id }]"
                 @click="selectBook(book)"
               >
-                <v-list-item-avatar tile size="44" class="mr-3">
-                  <v-img :src="book.thumb" :alt="book.title">
+                <template #prepend><v-avatar size="44" class="mr-3">
+                  <v-img :src="book.thumb" :alt="book.title" cover>
                     <template #error>
-                      <v-icon color="grey lighten-1">mdi-book-outline</v-icon>
+                      <v-icon color="grey-lighten-1">mdi-book-outline</v-icon>
                     </template>
                   </v-img>
-                </v-list-item-avatar>
-                <v-list-item-content>
+                </v-avatar></template>
+
                   <v-list-item-title class="tr-book-title">{{ book.title }}</v-list-item-title>
                   <v-list-item-subtitle class="tr-book-author">{{ (book.authors || []).join(', ') }}</v-list-item-subtitle>
                   <div class="mt-1">
                     <v-chip
                       v-for="file in (book.files || [])"
-                      :key="file.format"
-                      x-small
+                      :key="file.format" size="x-small"
                       :color="['EPUB', 'TXT'].indexOf(file.format) >= 0 ? 'primary' : 'default'"
-                      outlined
+                      variant="outlined"
                       class="mr-1"
                     >{{ file.format }}</v-chip>
                   </div>
-                </v-list-item-content>
-                <v-list-item-action v-if="selected && selected.id === book.id">
+
+                <template #append v-if="selected && selected.id === book.id">
                   <v-icon color="primary">mdi-check-circle</v-icon>
-                </v-list-item-action>
+                </template>
               </v-list-item>
             </v-list>
           </div>
@@ -84,8 +83,8 @@
 
             <!-- Format selection (only when both TXT and EPUB exist) -->
             <div v-if="bookFormats.length > 1" class="mb-3">
-              <div class="caption font-weight-medium mb-1">{{ $t('textReplace.formatLabel') }}</div>
-              <v-radio-group v-model="selectedFormat" dense row class="mt-0">
+              <div class="text-caption font-weight-medium mb-1">{{ $t('textReplace.formatLabel') }}</div>
+              <v-radio-group v-model="selectedFormat" density="compact" class="mt-0" inline>
                 <v-radio
                   v-for="f in bookFormats"
                   :key="f"
@@ -95,12 +94,12 @@
                 />
               </v-radio-group>
             </div>
-            <div v-else-if="bookFormats.length === 1" class="caption grey--text mb-3">
+            <div v-else-if="bookFormats.length === 1" class="text-caption text-medium-emphasis mb-3">
               {{ $t('textReplace.formatOnly', { format: bookFormats[0] }) }}
             </div>
 
             <!-- Mode switch -->
-            <v-radio-group v-model="useRegex" dense row class="mt-1 mb-3">
+            <v-radio-group v-model="useRegex" density="compact" class="mt-1 mb-3" inline>
               <v-radio :label="$t('textReplace.modePlain')" :value="false" />
               <v-radio :label="$t('textReplace.modeRegex')" :value="true" />
             </v-radio-group>
@@ -109,13 +108,13 @@
             <v-alert
               v-if="useRegex"
               color="secondary"
-              dense
-              text
+              density="compact"
+             
               rounded="lg"
               class="mb-3 tr-cheat"
-            >
-              <div class="caption font-weight-medium mb-1">{{ $t('textReplace.cheatTitle') }}</div>
-              <div class="caption">{{ $t('textReplace.cheatBody') }}</div>
+             variant="text">
+              <div class="text-caption font-weight-medium mb-1">{{ $t('textReplace.cheatTitle') }}</div>
+              <div class="text-caption">{{ $t('textReplace.cheatBody') }}</div>
             </v-alert>
 
             <!-- Pattern & replacement -->
@@ -123,8 +122,8 @@
               v-model="pattern"
               :label="$t('textReplace.pattern')"
               :placeholder="$t('textReplace.patternPlaceholder')"
-              outlined
-              dense
+              variant="outlined"
+              density="compact"
               rows="2"
               auto-grow
               hide-details
@@ -136,8 +135,8 @@
               v-model="replacement"
               :label="$t('textReplace.replacement')"
               :placeholder="$t('textReplace.replacementPlaceholder')"
-              outlined
-              dense
+              variant="outlined"
+              density="compact"
               rows="2"
               auto-grow
               hide-details
@@ -148,8 +147,8 @@
             <v-text-field
               v-model="suffix"
               :label="$t('textReplace.suffix')"
-              outlined
-              dense
+              variant="outlined"
+              density="compact"
               hide-details
               class="mb-4"
               prepend-inner-icon="mdi-format-title"
@@ -158,14 +157,14 @@
             <!-- Preview -->
             <v-btn
               block
-              outlined
+              variant="outlined"
               color="info"
               class="mb-2"
               :loading="previewing"
               :disabled="!pattern || processing"
               @click="startPreview"
             >
-              <v-icon left>mdi-eye-outline</v-icon>{{ $t('textReplace.previewBtn') }}
+              <v-icon start>mdi-eye-outline</v-icon>{{ $t('textReplace.previewBtn') }}
             </v-btn>
 
             <!-- Preview result -->
@@ -173,26 +172,26 @@
               <v-alert
                 v-if="previewError"
                 type="error"
-                dense
-                text
+                density="compact"
+               
                 rounded="lg"
                 class="mt-3"
-              >{{ previewError }}</v-alert>
-              <v-card v-else outlined rounded="lg" class="tr-preview mt-3 mb-2">
+               variant="text">{{ previewError }}</v-alert>
+              <v-card v-else variant="outlined" rounded="lg" class="tr-preview mt-3 mb-2">
                 <v-card-title class="py-2 text-subtitle-1">
-                  <v-icon small left color="primary">mdi-format-list-bulleted</v-icon>
+                  <v-icon size="small" start color="primary">mdi-format-list-bulleted</v-icon>
                   {{ $t('textReplace.previewTitle', { format: previewResult.format, count: previewResult.matches }) }}
                 </v-card-title>
                 <v-card-text class="pt-0">
                   <v-alert
                     v-if="previewResult.truncated"
                     type="warning"
-                    dense
-                    text
+                    density="compact"
+                   
                     rounded="lg"
                     class="mb-3"
-                  >{{ $t('textReplace.previewTruncated') }}</v-alert>
-                  <div v-if="previewResult.matches === 0" class="caption grey--text">
+                   variant="text">{{ $t('textReplace.previewTruncated') }}</v-alert>
+                  <div v-if="previewResult.matches === 0" class="text-caption text-medium-emphasis">
                     {{ $t('textReplace.previewZero') }}
                   </div>
                   <div
@@ -200,8 +199,8 @@
                     :key="i"
                     class="tr-sample mb-2"
                   >
-                    <div class="caption grey--text mb-1">{{ $t('textReplace.sampleIndex', { index: sample.index }) }}</div>
-                    <v-sheet outlined rounded="lg" class="pa-2 tr-sample-text">
+                    <div class="text-caption text-medium-emphasis mb-1">{{ $t('textReplace.sampleIndex', { index: sample.index }) }}</div>
+                    <v-sheet border rounded="lg" class="pa-2 tr-sample-text">
                       <span>{{ sample.pre }}</span>
                       <mark class="tr-mark">{{ sample.match }}</mark>
                       <span>{{ sample.post }}</span>
@@ -213,15 +212,14 @@
 
             <!-- Run -->
             <v-btn
-              block
-              large
+              block size="large"
               color="primary"
               class="mt-3"
               :loading="processing"
               :disabled="!pattern || previewing"
               @click="startRun"
             >
-              <v-icon left>mdi-play</v-icon>{{ $t('textReplace.runBtn') }}
+              <v-icon start>mdi-play</v-icon>{{ $t('textReplace.runBtn') }}
             </v-btn>
 
             <!-- Progress -->
@@ -233,7 +231,7 @@
                 rounded
                 class="mb-2"
               />
-              <div class="text-center caption grey--text">
+              <div class="text-center text-caption text-medium-emphasis">
                 {{ progressMsg }}
               </div>
             </div>
@@ -242,11 +240,11 @@
             <v-alert
               v-if="resultMsg"
               :type="resultType === 'success' ? 'success' : 'error'"
-              dense
-              text
+              density="compact"
+             
               rounded="lg"
               class="mt-4"
-            >{{ resultMsg }}</v-alert>
+             variant="text">{{ resultMsg }}</v-alert>
           </template>
         </v-card>
       </v-col>
@@ -296,7 +294,7 @@ export default {
   created() {
     this.$store.commit('navbar', true);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.stopPolling();
   },
   methods: {

@@ -2,23 +2,22 @@
   <div>
     <v-row>
       <v-col cols="12" class="d-flex align-center flex-wrap">
-        <v-chip :color="path ? '#003153' : 'amber darken-3'" dark class="mr-1" @click="goTo('')">
+        <v-chip :color="path ? 'primary' : 'warning'" class="mr-1 text-white" @click="goTo('')">
           <v-icon>mdi-home</v-icon>
         </v-chip>
-        <template v-for="(crumb, idx) in crumbs">
-          <v-icon :key="'sep' + idx" small>mdi-chevron-right</v-icon>
+        <template v-for="(crumb, idx) in crumbs" :key="crumb.path">
+          <v-icon size="small">mdi-chevron-right</v-icon>
           <v-chip
-            :key="crumb.path"
-            :color="idx === crumbs.length - 1 ? 'amber darken-3' : '#003153'"
-            dark
-            class="mx-1"
+            :color="idx === crumbs.length - 1 ? 'warning' : 'primary'"
+           
+            class="mx-1 text-white"
             @click="goTo(crumb.path)"
           >
             {{ crumb.name }}
           </v-chip>
         </template>
-        <v-btn v-if="isAdmin && path" icon small :title="$t('folder.rename')" @click="openRename">
-          <v-icon small>mdi-pencil</v-icon>
+        <v-btn v-if="isAdmin && path" icon size="small" :title="$t('folder.rename')" @click="openRename" variant="text">
+          <v-icon size="small">mdi-pencil</v-icon>
         </v-btn>
         <v-divider class="mt-3 mb-0 mx-2"></v-divider>
       </v-col>
@@ -31,22 +30,22 @@
           class="mr-2 mb-2"
           @click="goTo(childPath(item.name))"
         >
-          <v-icon left color="amber darken-3">mdi-folder</v-icon>
+          <v-icon start color="amber-darken-3">mdi-folder</v-icon>
           {{ item.name }}
-          <span class="ml-2 grey--text">{{ item.count }}</span>
+          <span class="ml-2 text-medium-emphasis">{{ item.count }}</span>
         </v-chip>
       </v-col>
 
       <v-col v-if="books.length" cols="12">
         <book-cards :books="books"></book-cards>
       </v-col>
-      <v-col v-else-if="loaded && !subFolders.length" cols="12" class="text-center grey--text py-8">
+      <v-col v-else-if="loaded && !subFolders.length" cols="12" class="text-center text-medium-emphasis py-8">
         {{ $t('folder.empty') }}
       </v-col>
 
       <v-col cols="12">
         <v-container class="max-width">
-          <v-pagination v-if="pageCount > 1" v-model="page" :length="pageCount" circle @input="changePage"></v-pagination>
+          <v-pagination v-if="pageCount > 1" v-model="page" :length="pageCount" @update:model-value="changePage" rounded="circle"></v-pagination>
         </v-container>
       </v-col>
     </v-row>
@@ -64,13 +63,13 @@
       @confirm="submitRename(false)"
     >
       <v-text-field
-        :value="renameName"
+        :model-value="renameName"
         :label="$t('folder.newName')"
         :counter="maxLen"
-        outlined
+        variant="outlined"
         autofocus
         hide-details="auto"
-        @input="onRenameInput"
+        @update:model-value="onRenameInput"
         @keydown.enter="renameValid && submitRename(false)"
       ></v-text-field>
     </AppDialog>
@@ -92,6 +91,7 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 import BookCards from "~/components/BookCards.vue";
 import { cleanSegment } from "~/components/FolderEditor.vue";
 
@@ -111,9 +111,6 @@ export default {
     mergeTarget: "",
     mergeCount: 0,
   }),
-  head() {
-    return { title: this.path ? this.path : this.$t("folder.title") };
-  },
   computed: {
     path() {
       return this.$route.query.path || "";
@@ -153,6 +150,9 @@ export default {
     "$route.query": "loadBooks",
   },
   created() {
+    useHead(() => {
+            return { title: this.path ? this.path : this.$t("folder.title") };
+          });
     this.$store.commit("navbar", true);
     this.page = 1 + Math.floor(parseInt(this.$route.query.start || 0) / this.pageSize);
   },

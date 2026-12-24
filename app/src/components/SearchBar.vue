@@ -1,42 +1,40 @@
 <template>
     <v-text-field
-        dense
-        outlined
+        density="compact"
+        variant="outlined"
         hide-details
-        single-line
         v-model="searchText"
-        :label="label || $t('appHeader.search')"
+        :placeholder="label || $t('appHeader.search')"
+        :aria-label="label || $t('appHeader.search')"
         @keyup.enter="doSearch"
-        @click:append="doSearch"
-        append-icon="mdi-magnify"
+        @click:append-inner="doSearch"
+        append-inner-icon="mdi-magnify"
         class="search-bar"
     >
         <template v-if="categories && categories.length > 1" #prepend-inner>
             <v-menu
                 v-model="menuOpen"
                 :close-on-content-click="true"
-                :nudge-width="130"
-                offset-y
-            >
-                <template #activator="{ on, attrs }">
+               
+               
+             min-width="160">
+                <template #activator="{ props }">
                     <v-btn
-                        v-bind="attrs"
-                        v-on="on"
-                        text
-                        small
+                        v-bind="props"
+                        variant="text" size="small"
                         class="search-bar__category-btn px-1 mr-1"
                         style="min-width: unset; height: 28px;"
                     >
                         {{ $t(currentCategoryLabel) }}
-                        <v-icon small right>mdi-chevron-down</v-icon>
+                        <v-icon size="small" end>mdi-chevron-down</v-icon>
                     </v-btn>
                 </template>
-                <v-list dense>
+                <v-list density="compact">
                     <v-list-item
                         v-for="cat in categories"
                         :key="cat.value"
                         @click="selectCategory(cat.value)"
-                        :class="{ 'primary--text font-weight-bold': cat.value === searchCategory }"
+                        :class="{ 'text-primary font-weight-bold': cat.value === searchCategory }"
                     >
                         <v-list-item-title>{{ $t(cat.label) }}</v-list-item-title>
                     </v-list-item>
@@ -54,9 +52,9 @@ export default {
 
     props: {
         /**
-         * Initial query text (supports v-model via `value`).
+         * Search query text used by v-model.
          */
-        value: {
+        modelValue: {
             type: String,
             default: '',
         },
@@ -80,7 +78,7 @@ export default {
          */
         defaultCategory: {
             type: String,
-            default: 'all',
+            default: 'title',
         },
         /**
          * The function called when the user submits a search.
@@ -97,7 +95,7 @@ export default {
 
     data() {
         return {
-            searchText: this.value || '',
+            searchText: this.modelValue || '',
             searchCategory: this.defaultCategory,
             menuOpen: false,
         };
@@ -112,11 +110,11 @@ export default {
     },
 
     watch: {
-        value(val) {
+        modelValue(val) {
             this.searchText = val;
         },
         searchText(val) {
-            this.$emit('input', val);
+            this.$emit('update:modelValue', val);
         },
     },
 

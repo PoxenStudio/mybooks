@@ -7,8 +7,8 @@
 // WASM，无需装 python/fonttools）从官方 ttf 里抠出对应字形，生成一份小得多的
 // 子集 woff2 + 对应的精简 CSS。
 //
-// 通过 nuxt.config.js 的 build:before 钩子在每次 `nuxt dev`/`build`/`generate`
-// 启动时自动执行一遍（见 nuxt.config.js），不需要手动记得跑；也可以单独执行：
+// 通过 nuxt.config.ts 的 build:before 钩子在每次 `nuxt dev`/`build`/`generate`
+// 启动时自动执行一遍（见 nuxt.config.ts），不需要手动记得跑；也可以单独执行：
 //     npm run icons:subset
 //
 // 产物（会被覆盖，不要手改）：
@@ -26,6 +26,7 @@ const APP_DIR = path.resolve(__dirname, '..')
 const SRC_DIR = path.join(APP_DIR, 'src')
 
 const ICON_NAME_RE = /\bmdi-[a-zA-Z0-9-]+\b/g
+const NON_GLYPH_ICON_CLASSES = new Set(['spin'])
 // CSS 转义 "\F01C9" 里 F 是十六进制码点的一部分（不是分隔符），要整段一起捕获。
 const CSS_RULE_RE = /\.mdi-([a-z0-9-]+)::before\s*\{\s*content:\s*"\\(F[0-9A-Fa-f]+)"/g
 
@@ -67,7 +68,8 @@ function findUsedIconNames() {
       } else if (/\.(vue|js)$/.test(entry.name)) {
         const text = fs.readFileSync(full, 'utf8')
         for (const m of text.matchAll(ICON_NAME_RE)) {
-          names.add(m[0].slice('mdi-'.length))
+          const name = m[0].slice('mdi-'.length)
+          if (!NON_GLYPH_ICON_CLASSES.has(name)) names.add(name)
         }
       }
     }
@@ -125,7 +127,7 @@ async function buildMdiSubset() {
     '/* 由 scripts/build-mdi-subset.js 自动生成，不要手改；nuxt dev/build 会自动重新生成 */',
     '@font-face {',
     '  font-family: "Material Design Icons";',
-    '  src: url("~assets/fonts/materialdesignicons-subset.woff2") format("woff2");',
+    '  src: url("../fonts/materialdesignicons-subset.woff2") format("woff2");',
     '  font-weight: normal;',
     '  font-style: normal;',
     '  font-display: block;',
@@ -149,6 +151,17 @@ async function buildMdiSubset() {
     cssLines.push('}')
     cssLines.push('')
   }
+  cssLines.push(
+    '.mdi-spin::before {',
+    '  animation: mdi-spin 2s infinite linear;',
+    '}',
+    '',
+    '@keyframes mdi-spin {',
+    '  0% { transform: rotate(0deg); }',
+    '  100% { transform: rotate(359deg); }',
+    '}',
+    '',
+  )
   const outCssPath = path.join(outCssDir, 'mdi-subset.css')
   fs.writeFileSync(outCssPath, cssLines.join('\n'))
 

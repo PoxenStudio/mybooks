@@ -103,6 +103,14 @@ export const mutations = {
         state.site_title_template = ' %s | ' + v;
     }, set_sys(state, sys) {
         if (sys) state.sys = sys;
+    }, set_footer(state, footer) {
+        state.sys.footer = footer;
+    }, set_footer_watermark(state, watermark) {
+        state.sys.footer_watermark = watermark;
+    }, set_standalone(state, standalone) {
+        state.sys.standalone = standalone;
+    }, set_hide_project_links(state, hide) {
+        state.sys.hide_project_links = hide;
     }, refresh_sys(state) {
         state.sysRefresh += 1;
     }

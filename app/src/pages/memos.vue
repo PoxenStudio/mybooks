@@ -4,7 +4,7 @@
       {{ $t('memos.pageTitle') }}
       <v-spacer></v-spacer>
       <v-btn color="primary" @click="openMemoDialog">
-        <v-icon left>mdi-plus</v-icon>
+        <v-icon start>mdi-plus</v-icon>
         {{ $t('memos.actionNew') }}
       </v-btn>
     </v-card-title>
@@ -13,19 +13,18 @@
       :headers="headers"
       :items="items"
       :loading="loading"
-      :sort-by.sync="sortBy"
-      :sort-desc.sync="sortDesc"
-      :footer-props="{ 'items-per-page-options': [20, 50, 100] }"
-      class="elevation-1"
+      v-model:sort-by="sortBy"
+      :items-per-page-options="[20, 50, 100]"
+
     >
       <template v-slot:item.memo_type="{ item }">
-        <v-chip small :color="getTypeColor(item.memo_type)" :text-color="getTypeFontColor(item.memo_type)">
+        <v-chip size="small" :color="getTypeColor(item.memo_type)" :class="'text-' + getTypeFontColor(item.memo_type)">
           {{ getTypeName(item.memo_type) }}
         </v-chip>
       </template>
 
       <template v-slot:item.stage="{ item }">
-        <v-chip small :color="item.stage === 'done' ? 'success' : 'warning'" text-color="black">
+        <v-chip size="small" :color="item.stage === 'done' ? 'success' : 'warning'" class="text-black">
           {{ item.stage === 'done' ? $t('memos.stageDone') : $t('memos.stageNew') }}
         </v-chip>
       </template>
@@ -44,16 +43,16 @@
         <v-select
             v-model="memoType"
             :items="memoTypeOptions"
-            item-text="text"
+            item-title="text"
             item-value="value"
             :label="$t('appHeader.memoTypeLabel')"
-            outlined
-            dense
+            variant="outlined"
+            density="compact"
         ></v-select>
         <v-textarea
             v-model="memoContent"
             :placeholder="$t('appHeader.memoContentPlaceholder')"
-            outlined
+            variant="outlined"
             rows="6"
             hide-details
         ></v-textarea>
@@ -63,13 +62,18 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 export default {
+    created() {
+    useHead(() => {
+            return { title: this.$t('memos.pageTitle') };
+          });
+    },
   data() {
     return {
       items: [],
       loading: false,
-      sortBy: 'create_date',
-      sortDesc: true,
+      sortBy: [{ key: 'create_date', order: 'desc' }],
 
       memoDialog: false,
       memoType: 0,
@@ -77,18 +81,15 @@ export default {
       memoSubmitting: false,
     };
   },
-  head() {
-    return { title: this.$t('memos.pageTitle') };
-  },
   computed: {
     headers() {
       return [
-        { text: this.$t('memos.colId'), value: 'id', sortable: true, width: '80px' },
-        { text: this.$t('memos.colType'), value: 'memo_type', sortable: true, width: '10%' },
-        { text: this.$t('memos.colContent'), value: 'memo', sortable: false, width: '35%' },
-        { text: this.$t('memos.colReply'), value: 'reply', sortable: false, width: '25%' },
-        { text: this.$t('memos.colStage'), value: 'stage', sortable: true, width: '10%' },
-        { text: this.$t('memos.colDate'), value: 'create_date', sortable: true, width: '15%' },
+        { title: this.$t('memos.colId'), key: 'id', sortable: true, width: '80px' },
+        { title: this.$t('memos.colType'), key: 'memo_type', sortable: true, width: '10%' },
+        { title: this.$t('memos.colContent'), key: 'memo', sortable: false, width: '35%' },
+        { title: this.$t('memos.colReply'), key: 'reply', sortable: false, width: '25%' },
+        { title: this.$t('memos.colStage'), key: 'stage', sortable: true, width: '10%' },
+        { title: this.$t('memos.colDate'), key: 'create_date', sortable: true, width: '15%' },
       ];
     },
     memoTypeOptions() {
@@ -126,7 +127,7 @@ export default {
     getTypeColor(type) {
       if (type === 0) return 'blue';
       if (type === 1) return 'purple';
-      if (type === 2) return 'orange darken-4';
+      if (type === 2) return 'orange-darken-4';
       return 'grey';
     },
     getTypeFontColor(type) {

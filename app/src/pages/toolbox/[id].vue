@@ -5,13 +5,13 @@
         <span class="text-h5 font-weight-bold">{{ (tool && tool.name) || $t('toolboxTool.title') }}</span>
       </v-col>
       <v-col cols="auto">
-        <v-btn small color="error" @click="goBack">
-          <v-icon small left>mdi-close</v-icon>{{ $t('common.close') }}
+        <v-btn size="small" color="error" @click="goBack">
+          <v-icon size="small" start>mdi-close</v-icon>{{ $t('common.close') }}
         </v-btn>
       </v-col>
     </v-row>
 
-    <v-alert v-if="!tool" type="warning" dense class="mt-2">
+    <v-alert v-if="!tool" type="warning" density="compact" class="mt-2">
       {{ $t('toolboxTool.notFound') }}
     </v-alert>
 
@@ -44,6 +44,9 @@
 </template>
 
 <script>
+import { useNuxtApp, useRoute, useHead } from '#app';
+import usePageAsyncData from "~/composables/usePageAsyncData";
+
 // 通用的外部工具承载页：核心 App 只维护这一个构建期就存在的动态路由页面（/toolbox/:id），
 // 新增/删除任意数量的外部工具（或被"更新"覆盖过的内置工具）都不需要再改前端代码，见
 // document/Toolbox_Dynamic_Design.md 4.1/4.3 节。内置工具各自的静态页面（如
@@ -52,6 +55,24 @@
 // 才会走到这里。工具自身的 UI 是一个自包含的静态站点，由 <iframe> 加载
 // /get/tool/{id}/index.html，与宿主完全隔离（CSS/JS 互不影响）。
 export default {
+  async setup() {
+    const route = useRoute();
+    const nuxtApp = useNuxtApp();
+    return usePageAsyncData(
+      () => `toolbox-tool:${route.params.id}`,
+      async () => {
+        try {
+          const data = await nuxtApp.$backend('/toolbox/list');
+          const tools = (data && data.tools) || [];
+          const tool = tools.find((item) => item.id === route.params.id) || null;
+          return { tool: tool && tool.status === 'enabled' ? tool : null };
+        } catch (error) {
+          console.error('Failed to load toolbox tool', error);
+          return { tool: null };
+        }
+      }
+    );
+  },
   data: () => ({
     tool: null,
     // 首次渲染时携带一次 theme/locale 作为 iframe 的初始值（4.3 节），此后不再修改
@@ -68,27 +89,15 @@ export default {
     confirmRequest: { requestId: '', title: '', message: '', confirmText: '', cancelText: '', color: '' },
     confirmQueue: [],
   }),
-  head() {
-    return {
-      title: (this.tool && this.tool.name) || this.$t('toolboxTool.title'),
-    };
-  },
-  async asyncData({ params, app, res }) {
-    if (res !== undefined) {
-      res.setHeader('Cache-Control', 'no-cache');
-    }
-    try {
-      const data = await app.$backend('/toolbox/list');
-      const tools = (data && data.tools) || [];
-      const tool = tools.find((t) => t.id === params.id) || null;
-      // status 由后端根据 InstalledTool.enabled 计算，禁用的外部工具在这里也拿不到
-      // （见 3.3.1 节），和"根本不存在"是同一种展示——都提示"不存在或已禁用"
-      return { tool: tool && tool.status === 'enabled' ? tool : null };
-    } catch (e) {
-      return { tool: null };
-    }
+  watch: {
+    tool() {
+      this.initIframeSrc();
+    },
   },
   created() {
+    useHead(() => ({
+          title: (this.tool && this.tool.name) || this.$t('toolboxTool.title'),
+        }));
     this.$store.commit('navbar', true);
     this.initIframeSrc();
   },
@@ -100,13 +109,13 @@ export default {
       this.postToFrame('locale-change', { locale });
     });
     this.unwatchTheme = this.$watch(
-      () => this.$vuetify.theme.dark,
+      () => this.$vuetify.theme.global.current.dark,
       (dark) => {
         this.postToFrame('theme-change', { theme: dark ? 'dark' : 'light' });
       }
     );
   },
-  beforeDestroy() {
+  beforeUnmount() {
     window.removeEventListener('message', this.onBridgeMessage);
     if (this.unwatchLocale) this.unwatchLocale();
     if (this.unwatchTheme) this.unwatchTheme();
@@ -117,7 +126,7 @@ export default {
     },
     initIframeSrc() {
       if (!this.tool) return;
-      const theme = this.$vuetify.theme.dark ? 'dark' : 'light';
+      const theme = this.$vuetify.theme.global.current.dark ? 'dark' : 'light';
       const locale = this.$i18n.locale || 'zh';
       this.iframeSrc = `/get/tool/${this.tool.id}/index.html?theme=${theme}&locale=${encodeURIComponent(locale)}`;
     },

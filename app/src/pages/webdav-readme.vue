@@ -10,7 +10,7 @@
         <p>
           {{ $t('webdav.linkDescription') }}
           <code>{{ webdavUrl }}</code>
-          <v-btn icon :aria-label="$t('common.copy')" @click="copyWebdavUrl($event)" :data-copy-text="webdavUrl" class="copy-btn">
+          <v-btn icon :aria-label="$t('common.copy')" @click="copyWebdavUrl($event)" :data-copy-text="webdavUrl" class="copy-btn" variant="text">
             <v-icon :color="copied ? 'green' : ''">{{ copied ? 'mdi-check' : 'mdi-content-copy' }}</v-icon>
           </v-btn>
         </p>
@@ -125,9 +125,9 @@ li {
 code {
   padding: 2px 6px;
   margin-right: 8px;
-  border-radius: var(--ds-radius-xs);
-  background: var(--ds-surface-strong);
-  color: var(--ds-body);
+  border-radius: var(--at-radius-xs);
+  background: var(--at-bg-subtle-strong);
+  color: var(--at-text-body);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.875em;
   word-break: break-all;

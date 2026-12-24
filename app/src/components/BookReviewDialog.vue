@@ -14,15 +14,15 @@
                 <div class="text-center mb-2">
                     <v-rating
                         v-model="ratingStars"
-                        color="yellow accent-4"
+                        color="yellow-accent-4"
                         length="5"
-                        dense
+                        density="compact"
                     ></v-rating>
                 </div>
                 <v-textarea
                     v-model="comment"
-                    outlined
-                    dense
+                    variant="outlined"
+                    density="compact"
                     rows="3"
                     auto-grow
                     counter="5000"
@@ -38,7 +38,7 @@ import { toStars, fromStars } from "~/utils/rating";
 
 export default {
     props: {
-        value: {
+        modelValue: {
             type: Boolean,
             default: false,
         },
@@ -58,10 +58,10 @@ export default {
     computed: {
         internalValue: {
             get() {
-                return this.value;
+                return this.modelValue;
             },
             set(v) {
-                this.$emit("input", v);
+                this.$emit("update:modelValue", v);
             },
         },
         ratingStars: {
@@ -74,7 +74,7 @@ export default {
         },
     },
     watch: {
-        value(opened) {
+        modelValue(opened) {
             if (opened) {
                 this.loadOwnReview();
             }

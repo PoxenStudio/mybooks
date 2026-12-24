@@ -2,10 +2,10 @@
     <div>
     <div class="home-sections-container" :class="{ 'home-motion-reduced': !homeMotionEnabled }">
         <div v-if="isSectionEnabled('libraryStats')" class="home-section-slot" :style="{ order: sectionOrder.indexOf('libraryStats') }">
-            <v-row class="library-stats-bar">
+            <v-row class="library-stats-bar" @click="showDetail = !showDetail">
                 <v-col cols="12">
                     <div class="stats-container">
-                        <v-btn icon x-small dark class="stats-toggle" :title="showDetail ? $t('index.detailHideDetail') : $t('index.detailShowDetail')" @click="showDetail = !showDetail">
+                        <v-btn icon variant="text" size="x-small" class="stats-toggle text-white" :title="showDetail ? $t('index.detailHideDetail') : $t('index.detailShowDetail')" @click.stop="showDetail = !showDetail">
                             <v-icon>{{ showDetail ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
                         </v-btn>
                         <div class="stats-content">
@@ -40,10 +40,10 @@
 
         <div v-if="isSectionEnabled('readingStats')" class="home-section-slot" :style="{ order: sectionOrder.indexOf('readingStats') }">
             <div v-if="!lazyHome" class="reading-stats-banner-wrapper" :class="{ 'is-pending': readingStatsPending }" v-show="readingStatsHasData || readingStatsPending">
-                <reading-stats-banner v-if="!$vuetify.breakpoint.xsOnly" home :show-title="false" @has-stats="onReadingStatsHasData"></reading-stats-banner>
+                <reading-stats-banner v-if="!$vuetify.display.xs" home :show-title="false" @has-stats="onReadingStatsHasData"></reading-stats-banner>
             </div>
             <home-section-card
-                v-else-if="isLoggedIn && !$vuetify.breakpoint.xsOnly"
+                v-else-if="isLoggedIn && !$vuetify.display.xs"
                 v-show="readingStatsHasData || readingStatsPending"
                 icon="mdi-chart-box-outline"
                 :title="$t('index.readingStats.title')"
@@ -90,7 +90,7 @@
                                     :src="book.thumb"
                                     :aspect-ratio="11 / 15"
                                     class="cover-fill-img book-img-hover"
-                                ></v-img>
+                                 cover></v-img>
                                 <a
                                     class="reading-hover-overlay"
                                     :href="book.readHref"
@@ -126,9 +126,9 @@
                                     :src="book.thumb"
                                     :aspect-ratio="11 / 15"
                                     class="cover-fill-img book-img-hover"
-                                ></v-img>
+                                 cover></v-img>
                                 <div v-if="physicalModuleOn && book.book_type === 1" class="physical-book-badge">
-                                    <v-icon small color="white">mdi-bookshelf</v-icon>
+                                    <v-icon size="small" color="white">mdi-bookshelf</v-icon>
                                 </div>
                                 <div
                                     v-if="book.recommender && book.recommender.avatar"
@@ -136,7 +136,7 @@
                                     :title="book.recommender.nickname"
                                 >
                                     <v-avatar size="22">
-                                        <v-img :src="book.recommender.avatar"></v-img>
+                                        <v-img :src="book.recommender.avatar" cover></v-img>
                                     </v-avatar>
                                 </div>
                             </div>
@@ -193,10 +193,10 @@
                                     :src="book.thumb"
                                     :aspect-ratio="11 / 15"
                                     class="cover-fill-img book-img-hover"
-                                ></v-img>
+                                 cover></v-img>
                                 <!-- 实体书角标（模块关闭时隐藏） -->
                                 <div v-if="physicalModuleOn && book.book_type === 1" class="physical-book-badge">
-                                    <v-icon small color="white">mdi-bookshelf</v-icon>
+                                    <v-icon size="small" color="white">mdi-bookshelf</v-icon>
                                 </div>
                                 <div v-if="reasonText(book)" class="reason-badge">{{ reasonText(book) }}</div>
                             </div>
@@ -225,7 +225,7 @@
                     <v-col cols="12">
                         <book-cards :books="get_recent_books" class="home-cover-grid">
                             <template #introduce="{ book }">
-                                <div v-if="reasonText(book)" class="reason-line text-caption primary--text">{{ reasonText(book) }}</div>
+                                <div v-if="reasonText(book)" class="reason-line text-caption text-primary">{{ reasonText(book) }}</div>
                             </template>
                         </book-cards>
                     </v-col>
@@ -260,9 +260,9 @@
     </div>
 
     <div v-if="showEmptyState" class="home-empty-state text-center pa-8">
-        <v-icon size="48" color="grey lighten-1">mdi-view-dashboard-outline</v-icon>
+        <v-icon size="48" color="grey-lighten-1">mdi-view-dashboard-outline</v-icon>
         <p class="mt-3 mb-2">{{ $t("index.homeEmpty") }}</p>
-        <v-btn v-if="isAdmin" color="primary" text :to="{ path: '/admin/settings', hash: '#sec-site-site-home-cards' }">
+        <v-btn v-if="isAdmin" color="primary" variant="text" :to="{ path: '/admin/settings', hash: '#sec-site-site-home-cards' }">
             {{ $t("index.homeConfigure") }}
         </v-btn>
     </div>
@@ -270,17 +270,17 @@
     <!-- Release Notes Dialog -->
     <v-dialog v-model="releaseNotesDialog" max-width="480" persistent transition="dialog-bottom-transition">
         <v-card class="release-notes-card">
-            <v-card-title class="headline text-center">
+            <v-card-title class="text-h5 text-center">
                 {{ $t('index.versionChanges') }}
                 <v-spacer></v-spacer>
-                <span class="text-body-2 grey--text">{{ countdown }}s</span>
+                <span class="text-body-2 text-medium-emphasis">{{ countdown }}s</span>
             </v-card-title>
             <v-card-text class="release-notes-card">
                 <!-- Render HTML content for release notes -->
                 <div v-html="releaseNotesContent" style="max-height: 440px; overflow-y: auto;"></div>
             </v-card-text>
             <v-card-actions class="justify-center">
-                <v-btn rounded large color="primary" dark elevation="2" @click="closeReleaseNotesDialog">
+                <v-btn rounded size="large" color="primary" elevation="2" @click="closeReleaseNotesDialog" class="text-white">
                     {{ $t('common.close') }}
                 </v-btn>
             </v-card-actions>
@@ -290,17 +290,28 @@
 </template>
 
 <script>
+import { defineAsyncComponent } from "vue";
 import BookCards from "~/components/BookCards.vue";
 import BookListCard from "~/components/BookListCard.vue";
 import HomeSectionCard from "~/components/HomeSectionCard.vue";
 import HomeCustomCard from "~/components/HomeCustomCard.vue";
 import { cardSectionKey, defaultHomepageConfig, normalizeHomepageConfig } from "~/utils/homepage";
+import { useNuxtApp } from "#app";
+import usePageAsyncData from "~/composables/usePageAsyncData";
+
 export default {
+    async setup() {
+        const nuxtApp = useNuxtApp();
+        return usePageAsyncData("homepage-layout", async () => {
+            const response = (await nuxtApp.$backend("/index")) || {};
+            return { homepageConfig: response.homepage || null };
+        });
+    },
     name: 'IndexPage',
     components: {
         BookCards,
-        ReadingStatsBanner: () => import("~/components/ReadingStatsBanner.vue"),
-        LibraryOverview: () => import("~/components/LibraryOverview.vue"),
+        ReadingStatsBanner: defineAsyncComponent(() => import("~/components/ReadingStatsBanner.vue")),
+        LibraryOverview: defineAsyncComponent(() => import("~/components/LibraryOverview.vue")),
         BookListCard,
         HomeSectionCard,
         HomeCustomCard,
@@ -415,7 +426,7 @@ export default {
             };
         },
         readingStatsPending() {
-            return this.isLoggedIn && !this.$vuetify.breakpoint.xsOnly && !this.readingStatsResolved;
+            return this.isLoggedIn && !this.$vuetify.display.xs && !this.readingStatsResolved;
         },
         sysReady() {
             return !!(this.$store.state.sys && this.$store.state.sys.version);
@@ -480,8 +491,8 @@ export default {
                 const ids = new Set(this.enabledCustomCards.map((card) => card.id));
                 Object.keys(this.customCardBooks).forEach((key) => {
                     if (!ids.has(key)) {
-                        this.$delete(this.customCardBooks, key);
-                        this.$delete(this.customCardLoading, key);
+                        delete this.customCardBooks[key];
+                        delete this.customCardLoading[key];
                     }
                 });
             },
@@ -498,8 +509,8 @@ export default {
             return !this.hiddenSections.has(section);
         },
         onCustomCardState(id, state) {
-            this.$set(this.customCardBooks, id, !!(state && state.hasBooks));
-            this.$set(this.customCardLoading, id, !!(state && state.loading));
+            this.customCardBooks[id] = !!(state && state.hasBooks);
+            this.customCardLoading[id] = !!(state && state.loading);
         },
         async loadLibraryStats() {
             this.statsLoading = true;
@@ -629,16 +640,16 @@ export default {
             // 就能把刚换出来的书也算上。排队态图标也转（模板里认 pendingRefresh），
             // 否则点了没反应，用户会以为点击丢了
             if (this.refreshing.random || this.refreshing.new) {
-                this.$set(this.pendingRefresh, section, true);
+                this.pendingRefresh[section] = true;
                 return;
             }
-            this.$set(this.refreshing, section, true);
+            this.refreshing[section] = true;
             // 作废上一轮尚未落地的 settled 定时器
             clearTimeout(this.refreshSettleTimers[section]);
             this.refreshSettleTimers[section] = null;
             // 旧书先依次抽出（phase=out），数据回来后再依次弹回（phase=in）。
             // 两段都只靠 data-phase 驱动，不依赖 v-if 重挂载，所以书没变时也不会闪
-            this.$set(this.refreshPhase, section, 'out');
+            this.refreshPhase[section] = 'out';
             const shown = this.random_books.concat(this.new_books).map(b => b.id);
             // 退场动画总时长（末张卡片 24ms x 11 + 300ms ≈ 564ms）内不切数据，
             // 否则接口快于动画时卡片会在半途被换掉，退场只播了一半
@@ -659,7 +670,7 @@ export default {
                 // opacity:0，直接撤掉 data-phase 会让它们从 0 硬跳到 1；走一遍回场
                 // 动画才是「把书还回来」该有的观感
                 if (!rsp || rsp.err !== 'ok') {
-                    this.$set(this.refreshPhase, section, 'in');
+                    this.refreshPhase[section] = 'in';
                     this.settleRefreshPhase(section);
                     return;
                 }
@@ -667,13 +678,13 @@ export default {
                 // 换不出书（极小书库全被排除等）：保留旧数组、让卡片回场，
                 // 否则空数组会把整个区块卡的 v-if 打掉，卡片直接消失
                 if (books.length === 0) {
-                    this.$set(this.refreshPhase, section, 'in');
+                    this.refreshPhase[section] = 'in';
                     this.settleRefreshPhase(section);
                     return;
                 }
                 // 切阶段与换数组放在同一 tick：新卡片一挂载就处在入场动画里，
                 // 不会再叠加一次常规进场（home-cover-in）
-                this.$set(this.refreshPhase, section, 'in');
+                this.refreshPhase[section] = 'in';
                 this.settleRefreshPhase(section);
                 if (section === 'new') {
                     this.new_books = books;
@@ -682,20 +693,20 @@ export default {
                 }
             }).catch( error => {
                 console.error('Failed to refresh books:', error);
-                this.$set(this.refreshPhase, section, 'in');
+                this.refreshPhase[section] = 'in';
                 this.settleRefreshPhase(section);
             }).finally( () => {
                 // 结局已定，两个定时器都没用了：不清的话死线会在成功 15s 后
                 // 空 reject 一次（被 race 吞掉，但计时器白挂）
                 clearTimeout(exitTimer);
                 clearTimeout(deadlineTimer);
-                this.$set(this.refreshing, section, false);
+                this.refreshing[section] = false;
                 // 落地后放行排队的下一棒。这里会重新过一遍守卫——目前唯一可能拦住
                 // 它的是 homeBooksLoading（初始加载只在 mounted 跑一次，和刷新起跑
                 // 条件互斥，实际到不了），真发生则这一棒被丢弃，不会卡住队列
                 const next = ['new', 'random'].find(s => this.pendingRefresh[s]);
                 if (next) {
-                    this.$set(this.pendingRefresh, next, false);
+                    this.pendingRefresh[next] = false;
                     this.refreshBooks(next);
                 }
             });
@@ -706,7 +717,7 @@ export default {
             this.refreshSettleTimers[section] = setTimeout(() => {
                 this.refreshSettleTimers[section] = null;
                 if (this.refreshPhase[section] === 'in') {
-                    this.$set(this.refreshPhase, section, 'settled');
+                    this.refreshPhase[section] = 'settled';
                 }
             }, 1300);
         },
@@ -844,7 +855,7 @@ export default {
     },
     mounted() {
         setTimeout(() => this.checkReleaseNotes(), 1500);
-        // 书籍区块不参与 SSR/asyncData：首屏 HTML 先出来，挂载后再按配置并行拉取。
+        // Load book sections in parallel after the layout configuration is available.
         this.loadHomeBooks();
         if (this.isSectionEnabled('index.myReading')) {
             this.loadReadingBooks();
@@ -867,7 +878,7 @@ export default {
             window.dispatchEvent(new Event('resize'));
         });
     },
-    beforeDestroy() {
+    beforeUnmount() {
         this.deferTimers.forEach((id) => clearTimeout(id));
         Object.keys(this.refreshSettleTimers).forEach((key) => {
             clearTimeout(this.refreshSettleTimers[key]);
@@ -884,20 +895,7 @@ export default {
     created() {
         this.$store.commit('navbar', true);
         this.readingLoading = this.isLoggedIn;
-        // 初始就把加载态打开：SSR 首屏只渲染骨架，避免书籍区块加载完成前闪出"首页为空"。
         this.homeBooksLoading = ['social', 'random', 'new'].some((s) => this.homeSectionEnabled(s));
-    },
-    async asyncData({ app, res }) {
-        if ( res !== undefined ) {
-            res.setHeader('Cache-Control', 'no-cache');
-        }
-        // /api/index 现在只返回首页布局配置（书籍列表已拆到 /api/index/<section> 按需加载），
-        // 配置读取是内存操作，不会阻塞首屏 HTML 的生成。旧后端没有 homepage 字段时
-        // homepageConfig 为 null，computed 里回退到老站点默认可见性。
-        const rsp = (await app.$backend("/index")) || {};
-        return {
-            homepageConfig: rsp.homepage || null,
-        };
     },
     data: () => ({
         random_books: [],
@@ -932,9 +930,6 @@ export default {
         statsLoading: true,
         customCardBooks: {},
         customCardLoading: {},
-    }),
-    head: () => ({
-        titleTemplate: "%s",
     })
 }
 </script>
@@ -952,15 +947,16 @@ export default {
 
 /* 书库统计标题栏样式 */
 .library-stats-bar {
-    background: #55655f;
-    color: white;
+    background: var(--at-color-nav-bg);
+    color: var(--at-color-on-primary);
     padding: 2px;
     margin: 0;
-    border-radius: 5px;
-    box-shadow: 0 8px 12px rgba(0,0,0,0.15);
+    border-radius: var(--at-radius-sm);
+    box-shadow: var(--at-shadow-subtle);
+    cursor: pointer;
 }
 
-.library-stats-bar > .col-12 {
+.library-stats-bar > .v-col--cols-12 {
     padding-top: 6px !important;
     padding-bottom: 6px !important;
 }
@@ -975,6 +971,18 @@ export default {
 
 .stats-toggle {
     margin-left: 8px;
+    width: 20px !important;
+    height: 20px !important;
+    min-width: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+.stats-toggle .v-icon {
+    font-size: 16px !important;
+    width: 16px;
+    height: 16px;
 }
 
 .stats-content {
@@ -994,28 +1002,27 @@ export default {
 
 .stat-label {
     font-size: 14px;
-    color: #e3f2fd;
+    color: color-mix(in srgb, var(--at-color-on-primary) 88%, transparent);
     white-space: nowrap;
 }
 
 .stat-value {
     /* 数字滚动时逐帧改文本，等宽字形避免整条统计栏宽度抖动 */
     font-variant-numeric: tabular-nums;
-    background: rgba(0,0,0,0.3);
-    color: #ffffff;
+    background: color-mix(in srgb, var(--at-text-emphasis) 30%, transparent);
+    color: var(--at-color-on-primary);
     padding: 4px 12px;
-    border-radius: 16px;
+    border-radius: var(--at-radius-pill);
     font-weight: bold;
     font-size: 14px;
     min-width: 40px;
     text-align: center;
-    box-shadow: inset 0 2px 4px rgba(0,0,0,0.2);
+    box-shadow: none;
 }
 
 .stat-value.month-new {
-    /* 原来是绿色底：绿色在这套界面里代表「成功/已完成」，用在一个中性计数上会误读 */
-    background: rgba(255, 255, 255, 0.22);
-    border: 1px solid rgba(255, 255, 255, 0.35);
+    background: color-mix(in srgb, var(--at-color-on-primary) 22%, transparent);
+    border: 1px solid color-mix(in srgb, var(--at-color-on-primary) 35%, transparent);
 }
 
 /* 数据未到时的骨架：在胶囊里放一条半透明占位条。
@@ -1033,9 +1040,9 @@ export default {
     vertical-align: -0.12em;
     background: linear-gradient(
         90deg,
-        rgba(255, 255, 255, 0.14) 25%,
-        rgba(255, 255, 255, 0.30) 37%,
-        rgba(255, 255, 255, 0.14) 63%
+        color-mix(in srgb, var(--at-color-on-primary) 14%, transparent) 25%,
+        color-mix(in srgb, var(--at-color-on-primary) 30%, transparent) 37%,
+        color-mix(in srgb, var(--at-color-on-primary) 14%, transparent) 63%
     );
     background-size: 400% 100%;
     animation: stat-skeleton-shimmer 1.4s ease infinite;
@@ -1047,7 +1054,7 @@ export default {
 }
 
 .stat-separator {
-    color: rgba(255,255,255,0.6);
+    color: color-mix(in srgb, var(--at-color-on-primary) 60%, transparent);
     font-size: 16px;
     margin: 0 4px;
 }
@@ -1087,13 +1094,9 @@ export default {
 }
 
 .home-empty-state {
-    background: rgba(245, 255, 248, 0.8);
-    border-radius: 10px;
+    background: color-mix(in srgb, var(--at-bg-surface) 80%, transparent);
+    border-radius: var(--at-radius-card, 12px);
     margin-top: 5px;
-}
-
-.theme--dark .home-empty-state {
-    background: rgba(0, 0, 0, 0.8);
 }
 
 .home-section-slot {
@@ -1228,7 +1231,7 @@ export default {
 
 .refresh-icon:hover {
     transform: rotate(180deg) scale(1.12);
-    color: #1976d2 !important;
+    color: var(--at-color-primary) !important;
 }
 
 /* #140-2 「换一批」请求在途时的自旋反馈。这是功能性加载指示（与
@@ -1245,7 +1248,7 @@ export default {
 }
 
 .refresh-icon:focus-visible {
-    outline: 2px solid var(--primary-color, #1976D2);
+    outline: 2px solid var(--at-color-primary, #1976D2);
     outline-offset: 2px;
 }
 
@@ -1264,19 +1267,15 @@ export default {
     aspect-ratio: 11 / 15;
     overflow: hidden;
     /* #140-3 封面加载期间的占位底色，弱网下不再是一片空白 */
-    background: rgba(0, 0, 0, 0.05);
+    background: var(--at-bg-subtle-strong);
 }
 
-.theme--dark .book-img-container {
-    background: rgba(255, 255, 255, 0.08);
-}
-
-.book-img-container > .v-image {
+.book-img-container > .v-img {
     width: 100% !important;
     height: auto !important;
 }
 
-.book-img-container > .v-image .v-responsive__content {
+.book-img-container > .v-img .v-responsive__content {
     width: 100% !important;
     height: 100% !important;
 }
@@ -1299,20 +1298,22 @@ export default {
 
 .reason-line {
     margin: 2px 4px;
+    font-size: 12px;
+    line-height: 20px;
 }
 
 .physical-book-badge {
     position: absolute;
     top: 6px;
     left: 6px;
-    background-color: #2196F3;
+    background-color: var(--at-color-info);
     border-radius: 50%;
     width: 24px;
     height: 24px;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 2px 8px rgba(33, 150, 243, 0.4);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--at-color-info) 40%, transparent);
     z-index: 3;
 }
 
@@ -1325,9 +1326,9 @@ export default {
     justify-content: center;
     line-height: 0;
     border-radius: 50%;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+    box-shadow: var(--at-shadow-subtle);
     z-index: 3;
-    border: 2px solid white;
+    border: 2px solid var(--at-color-on-primary);
 }
 
 .book-img-hover {
@@ -1339,7 +1340,7 @@ export default {
     cursor: pointer;
 }
 
-.cover-fill-img.v-image {
+.cover-fill-img.v-img {
     position: absolute;
     top: 50%;
     left: 0;
@@ -1347,8 +1348,8 @@ export default {
     transform: translateY(-50%);
 }
 
-.cover-fill-img .v-image__image {
-    background-size: 100% 100% !important;
+.cover-fill-img .v-img__img {
+    object-fit: fill !important;
 }
 
 /* ── #140-3 封面加载淡入 ─────────────────────────────────────────
@@ -1358,7 +1359,7 @@ export default {
    前缀限定在首页区块内，其他页面维持原生 0.3s。
    Vuetify 对 transition-default() 生成的规则自带 !important，覆盖必须跟随；
    图片自身 loading 期间由 .book-img-container 的占位底色兜住 */
-.home-section-slot .v-image__image.fade-transition-enter-active {
+.home-section-slot .v-img__img.fade-transition-enter-active {
     transition: opacity 450ms ease !important;
 }
 
@@ -1370,7 +1371,7 @@ export default {
     height: min(46cqw, 46cqh);
     transform: translate(-50%, -50%) scale(0.85);
     border-radius: 50%;
-    background: rgba(0, 87, 179, 0.75);
+    background: color-mix(in srgb, var(--at-color-primary) 80%, transparent);
     box-sizing: border-box;
     padding: 1px;
     display: flex;
@@ -1389,11 +1390,11 @@ export default {
 }
 
 .reading-hover-overlay:hover {
-    background: rgba(0, 87, 179, 0.95);
+    background: color-mix(in srgb, var(--at-color-primary) 95%, transparent);
 }
 
 .reading-hover-icon.v-icon {
-    color: #ffffff !important;
+    color: var(--at-color-on-primary) !important;
     font-size: min(40cqw, 40cqh) !important;
 }
 
@@ -1419,7 +1420,7 @@ export default {
 .book-img-hover:hover {
     transform: translateY(-50%) scale(1.1);
     z-index: 2;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+    box-shadow: var(--at-shadow-panel);
 }
 
 /* 确保书籍卡片在路由切换时正确渲染 */
@@ -1444,8 +1445,10 @@ export default {
 }
 
 /* 在读/新评书籍/随机推荐/新书推荐：收窄网格间距，相邻卡片间距 32px → 8px */
-.home-cover-grid.row {
-    margin: -4px;
+.home-cover-grid.v-row {
+    --v-col-gap-x: 0px;
+    --v-col-gap-y: 0px;
+    margin: -8px;
 }
 
 .home-cover-grid > .book-card,
@@ -1456,6 +1459,12 @@ export default {
 .home-cover-grid .book-card > .v-card,
 .home-cover-grid .book-list-card > .v-card {
     margin: 0 !important;
+}
+
+/* 首页书卡封面仅右侧圆角，固定 8px，不跟随外观圆角设置 */
+.home-section-slot .book-card > .v-card,
+.home-section-slot .book-card .book-img-container {
+    border-radius: 0 8px 8px 0 !important;
 }
 
 /* Release Notes Dialog card font size */
@@ -1497,11 +1506,7 @@ export default {
 
     .home-section-slot .book-card .v-card:hover {
         transform: translateY(var(--card-hover-lift));
-        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.14);
-    }
-
-    .theme--dark .home-section-slot .book-card .v-card:hover {
-        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+        box-shadow: var(--at-shadow-panel);
     }
 
     /* 在读卡片的封面上盖着 .reading-hover-overlay 圆形按钮，指针落在按钮上而不是图片上，
@@ -1512,7 +1517,7 @@ export default {
     }
 
     .library-stats-bar:hover {
-        box-shadow: 0 10px 18px rgba(0, 0, 0, 0.2);
+        box-shadow: var(--at-shadow-panel);
     }
 }
 
@@ -1538,7 +1543,7 @@ export default {
     animation: none !important;
 }
 
-.home-motion-reduced .home-section-slot .v-image__image.fade-transition-enter-active {
+.home-motion-reduced .home-section-slot .v-img__img.fade-transition-enter-active {
     transition: none !important;
 }
 
@@ -1556,7 +1561,7 @@ export default {
         animation: none !important;
     }
 
-    .home-section-slot .v-image__image.fade-transition-enter-active {
+    .home-section-slot .v-img__img.fade-transition-enter-active {
         transition: none !important;
     }
 

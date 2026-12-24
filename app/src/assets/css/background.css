@@ -29,8 +29,8 @@ body.install-page .v-application::before {
 }
 
 /* 确保内容在背景图之上 */
-body.login-page .v-application > .v-application--wrap,
-body.install-page .v-application > .v-application--wrap {
+body.login-page .v-application > .v-application__wrap,
+body.install-page .v-application > .v-application__wrap {
   position: relative;
   z-index: 1;
 }

@@ -4,11 +4,11 @@
     <v-row class="mb-2" align="center">
       <v-col class="py-0">
         <span class="text-h5 font-weight-bold">{{ $t('epubBeautify.title') }}</span>
-        <span class="caption grey--text ml-2">{{ $t('epubBeautify.hint') }}</span>
+        <span class="text-caption text-medium-emphasis ml-2">{{ $t('epubBeautify.hint') }}</span>
       </v-col>
       <v-col cols="auto" class="py-0">
-        <v-btn small color="error" @click="$router.go(-1)">
-          <v-icon small left>mdi-close</v-icon>{{ $t('epubBeautify.close') }}
+        <v-btn size="small" color="error" @click="$router.go(-1)">
+          <v-icon size="small" start>mdi-close</v-icon>{{ $t('epubBeautify.close') }}
         </v-btn>
       </v-col>
     </v-row>
@@ -17,7 +17,7 @@
       <!-- ═══ 左栏：配置（① 选书 → ② 挑风格 → ③ 微调） ═══ -->
       <v-col cols="12" lg="7" class="pt-0">
         <!-- ─── ① 选书 ─── -->
-        <v-card outlined class="eb-card mb-4 pa-5 rounded-lg">
+        <v-card variant="outlined" class="eb-card mb-4 pa-5 rounded-lg">
           <div class="d-flex align-center mb-3">
             <span class="eb-stepnum mr-2">1</span>
             <span class="text-subtitle-1 font-weight-bold">{{ $t('epubBeautify.selectBookTitle') }}</span>
@@ -27,8 +27,8 @@
             v-model="query"
             :label="$t('epubBeautify.selectBook')"
             :loading="searching"
-            outlined
-            dense
+            variant="outlined"
+            density="compact"
             clearable
             :hide-details="true"
             class="mb-3"
@@ -41,76 +41,78 @@
             <div v-if="searching" class="text-center py-6">
               <v-progress-circular indeterminate color="primary" size="32" />
             </div>
-            <div v-else-if="books.length === 0 && searched" class="text-center py-4 grey--text">
+            <div v-else-if="books.length === 0 && searched" class="text-center py-4 text-medium-emphasis">
               {{ $t('epubBeautify.noResults') }}
             </div>
-            <v-list v-else-if="books.length > 0" dense class="eb-list pa-0">
+            <v-list v-else-if="books.length > 0" density="compact" class="eb-list pa-0">
               <v-list-item
                 v-for="book in books"
                 :key="book.id"
                 :class="['eb-book-item', { 'eb-book-selected': selected && selected.id === book.id }]"
                 @click="selectBook(book)"
               >
-                <v-list-item-action class="mr-2 my-0" @click.stop>
-                  <v-checkbox
-                    :input-value="batchIds.includes(book.id)"
-                    dense hide-details class="mt-0 pt-0"
-                    @change="togBatch(book.id)"
-                  />
-                </v-list-item-action>
-                <v-list-item-avatar tile size="44" class="mr-3">
-                  <v-img :src="book.thumb" :alt="book.title">
-                    <template #error>
-                      <v-icon color="grey lighten-1">mdi-book-outline</v-icon>
-                    </template>
-                  </v-img>
-                </v-list-item-avatar>
-                <v-list-item-content>
+                <template #prepend>
+                  <div class="d-flex align-center">
+                    <v-checkbox
+                      :model-value="batchIds.includes(book.id)"
+                      density="compact" hide-details class="mt-0 pt-0 mr-2"
+                      @click.stop
+                      @update:model-value="togBatch(book.id)"
+                    />
+                    <v-avatar size="44" class="mr-3">
+                      <v-img :src="book.thumb" :alt="book.title" cover>
+                        <template #error>
+                          <v-icon color="grey-lighten-1">mdi-book-outline</v-icon>
+                        </template>
+                      </v-img>
+                    </v-avatar>
+                  </div>
+                </template>
+
                   <v-list-item-title class="eb-book-title">{{ book.title }}</v-list-item-title>
                   <v-list-item-subtitle class="eb-book-author">{{ (book.authors || []).join(', ') }}</v-list-item-subtitle>
                   <div class="mt-1">
                     <v-chip
                       v-for="(file, idx) in (book.files || [])"
-                      :key="file.format + '_' + idx"
-                      x-small
+                      :key="file.format + '_' + idx" size="x-small"
                       :color="file.format === 'EPUB' ? 'primary' : 'default'"
-                      outlined
+                      variant="outlined"
                       class="mr-1"
                     >{{ file.format }}</v-chip>
                   </div>
-                </v-list-item-content>
-                <v-list-item-action v-if="selected && selected.id === book.id">
+
+                <template #append v-if="selected && selected.id === book.id">
                   <v-icon color="primary">mdi-check-circle</v-icon>
-                </v-list-item-action>
+                </template>
               </v-list-item>
             </v-list>
           </div>
 
           <!-- 分析结果 / 体检报告 -->
           <template v-if="selected">
-            <v-alert v-if="analysisError" type="error" dense text rounded class="mb-0 mt-3">{{ analysisError }}</v-alert>
+            <v-alert v-if="analysisError" type="error" density="compact" rounded class="mb-0 mt-3" variant="text">{{ analysisError }}</v-alert>
             <div v-else-if="analysis" class="eb-health mt-3">
               <div class="eb-health-head" @click="healthOpen = !healthOpen">
-                <v-icon small class="mr-1" :class="{ 'eb-arr-open': healthOpen }">mdi-chevron-right</v-icon>
+                <v-icon size="small" class="mr-1" :class="{ 'eb-arr-open': healthOpen }">mdi-chevron-right</v-icon>
                 {{ $t('epubBeautify.healthTitle') }}
               </div>
               <v-expand-transition>
                 <div v-show="healthOpen" class="pt-2">
                   <div class="d-flex flex-wrap">
-                    <v-chip x-small outlined class="mr-2 mb-1">{{ $t('epubBeautify.analysisChapters', { count: analysis.text_entries }) }}</v-chip>
-                    <v-chip x-small outlined class="mr-2 mb-1">{{ $t('epubBeautify.analysisToc', { kind: tocKindText }) }}</v-chip>
-                    <v-chip x-small outlined class="mr-2 mb-1">{{ $t('epubBeautify.analysisFonts', { has: analysis.has_fontface ? $t('epubBeautify.yes') : $t('epubBeautify.no') }) }}</v-chip>
-                    <v-chip v-if="analysis.calibre_soup" x-small outlined color="warning" class="mr-2 mb-1">{{ $t('epubBeautify.analysisCalibre') }}</v-chip>
-                    <v-chip x-small outlined class="mr-2 mb-1">{{ $t('epubBeautify.analysisHeadings', { count: headingCount }) }}</v-chip>
-                    <v-chip v-if="analysis.leading_space_paras" x-small outlined color="secondary" class="mr-2 mb-1">{{ $t('epubBeautify.anaLeading', { count: analysis.leading_space_paras }) }}</v-chip>
-                    <v-chip v-if="analysis.empty_para_est" x-small outlined color="secondary" class="mr-2 mb-1">{{ $t('epubBeautify.anaEmpty', { count: analysis.empty_para_est }) }}</v-chip>
-                    <v-chip v-if="analysis.p_close_mismatch_files" x-small outlined color="error" class="mr-2 mb-1">{{ $t('epubBeautify.anaMismatch', { count: analysis.p_close_mismatch_files }) }}</v-chip>
-                    <v-chip v-if="analysis.css_conflict_risk" x-small outlined color="warning" class="mr-2 mb-1">{{ $t('epubBeautify.anaConflict', { count: analysis.css_important_count }) }}</v-chip>
-                    <v-chip v-if="analysis.image_count" x-small outlined class="mb-1">{{ $t('epubBeautify.anaImages', { count: analysis.image_count, big: analysis.image_oversize || 0 }) }}</v-chip>
-                    <v-chip v-if="analysis.dialogue_paras" x-small outlined color="secondary" class="mr-2 mb-1">{{ $t('epubBeautify.anaDialogue', { count: analysis.dialogue_paras }) }}</v-chip>
-                    <v-chip v-if="analysis.notes_refs" x-small outlined color="secondary" class="mr-2 mb-1">{{ $t('epubBeautify.anaNotes', { count: analysis.notes_refs }) }}</v-chip>
+                    <v-chip size="x-small" variant="outlined" class="mr-2 mb-1">{{ $t('epubBeautify.analysisChapters', { count: analysis.text_entries }) }}</v-chip>
+                    <v-chip size="x-small" variant="outlined" class="mr-2 mb-1">{{ $t('epubBeautify.analysisToc', { kind: tocKindText }) }}</v-chip>
+                    <v-chip size="x-small" variant="outlined" class="mr-2 mb-1">{{ $t('epubBeautify.analysisFonts', { has: analysis.has_fontface ? $t('epubBeautify.yes') : $t('epubBeautify.no') }) }}</v-chip>
+                    <v-chip v-if="analysis.calibre_soup" size="x-small" variant="outlined" color="warning" class="mr-2 mb-1">{{ $t('epubBeautify.analysisCalibre') }}</v-chip>
+                    <v-chip size="x-small" variant="outlined" class="mr-2 mb-1">{{ $t('epubBeautify.analysisHeadings', { count: headingCount }) }}</v-chip>
+                    <v-chip v-if="analysis.leading_space_paras" size="x-small" variant="outlined" color="secondary" class="mr-2 mb-1">{{ $t('epubBeautify.anaLeading', { count: analysis.leading_space_paras }) }}</v-chip>
+                    <v-chip v-if="analysis.empty_para_est" size="x-small" variant="outlined" color="secondary" class="mr-2 mb-1">{{ $t('epubBeautify.anaEmpty', { count: analysis.empty_para_est }) }}</v-chip>
+                    <v-chip v-if="analysis.p_close_mismatch_files" size="x-small" variant="outlined" color="error" class="mr-2 mb-1">{{ $t('epubBeautify.anaMismatch', { count: analysis.p_close_mismatch_files }) }}</v-chip>
+                    <v-chip v-if="analysis.css_conflict_risk" size="x-small" variant="outlined" color="warning" class="mr-2 mb-1">{{ $t('epubBeautify.anaConflict', { count: analysis.css_important_count }) }}</v-chip>
+                    <v-chip v-if="analysis.image_count" size="x-small" variant="outlined" class="mb-1">{{ $t('epubBeautify.anaImages', { count: analysis.image_count, big: analysis.image_oversize || 0 }) }}</v-chip>
+                    <v-chip v-if="analysis.dialogue_paras" size="x-small" variant="outlined" color="secondary" class="mr-2 mb-1">{{ $t('epubBeautify.anaDialogue', { count: analysis.dialogue_paras }) }}</v-chip>
+                    <v-chip v-if="analysis.notes_refs" size="x-small" variant="outlined" color="secondary" class="mr-2 mb-1">{{ $t('epubBeautify.anaNotes', { count: analysis.notes_refs }) }}</v-chip>
                   </div>
-                  <div v-if="tocPreviewText" class="mt-2 caption grey--text eb-toc-preview">
+                  <div v-if="tocPreviewText" class="mt-2 text-caption text-medium-emphasis eb-toc-preview">
                     <div class="font-weight-medium">{{ $t('epubBeautify.tocPreviewTitle') }}</div>
                     <div style="max-height:96px;overflow-y:auto;white-space:pre-line">{{ tocPreviewText }}</div>
                   </div>
@@ -121,11 +123,11 @@
         </v-card>
 
         <!-- ─── ② 挑风格 ─── -->
-        <v-card outlined class="eb-card mb-4 pa-5 rounded-lg">
+        <v-card variant="outlined" class="eb-card mb-4 pa-5 rounded-lg">
           <div class="d-flex align-center mb-3">
             <span class="eb-stepnum mr-2">2</span>
             <span class="text-subtitle-1 font-weight-bold">{{ $t('epubBeautify.presetTitle') }}</span>
-            <span class="caption grey--text ml-2">{{ $t('epubBeautify.previewHint') }}</span>
+            <span class="text-caption text-medium-emphasis ml-2">{{ $t('epubBeautify.previewHint') }}</span>
           </div>
 
           <div class="eb-pgrid mb-2">
@@ -136,14 +138,14 @@
               :style="{ '--pa': (p.accent || '#1976d2') }"
               @click="preset = p.id"
             >
-              <div class="body-2 font-weight-bold d-flex align-center">
+              <div class="text-body-2 font-weight-bold d-flex align-center">
                 {{ $i18n.locale === 'en' ? p.name_en : p.name }}
                 <span v-if="p.page_progression === 'rtl'" class="eb-rtlb">{{ $t('epubBeautify.rtlBadge') }}</span>
               </div>
               <div class="eb-mini mt-1" :style="miniStyle(p)">
                 <span>{{ $i18n.locale === 'en' ? p.name_en : p.name }}</span>
               </div>
-              <div class="caption grey--text eb-scene mt-1">{{ p.scene }}</div>
+              <div class="text-caption text-medium-emphasis eb-scene mt-1">{{ p.scene }}</div>
               <div class="d-flex mt-1">
                 <span class="eb-swatch" :style="{ background: p.accent }" />
                 <span class="eb-swatch eb-swatch-b" :style="{ background: p.quote_bg }" />
@@ -154,17 +156,17 @@
           </div>
 
           <div class="text-subtitle-2 font-weight-medium mb-1 mt-3">{{ $t('epubBeautify.tocStyleTitle') }}</div>
-          <v-row dense>
+          <v-row density="compact">
             <v-col v-for="ts in tocStyles" :key="ts.id" cols="6" sm="3" class="mb-1">
               <v-card
-                outlined
+                variant="outlined"
                 rounded
                 :class="['eb-preset', { 'eb-preset-selected': tocStyle === ts.id }]"
                 @click="tocStyle = ts.id"
               >
                 <v-card-text class="pa-2">
-                  <div class="caption font-weight-medium d-flex align-center">
-                    <v-icon v-if="tocStyle === ts.id" x-small color="primary" class="mr-1">mdi-check-circle</v-icon>
+                  <div class="text-caption font-weight-medium d-flex align-center">
+                    <v-icon v-if="tocStyle === ts.id" size="x-small" color="primary" class="mr-1">mdi-check-circle</v-icon>
                     {{ $i18n.locale === 'en' ? ts.name_en : ts.name }}
                   </div>
                   <div class="eb-toc-mini mt-1" :style="tocMiniFrame(ts.id)">
@@ -181,24 +183,24 @@
         </v-card>
 
         <!-- ─── ③ 微调选项（默认收起） ─── -->
-        <v-expansion-panels flat class="eb-panels" style="border:1px solid var(--ds-hairline, #e0e0e0)">
+        <v-expansion-panels flat class="eb-panels" style="border:1px solid var(--at-border, #e0e0e0)">
           <v-expansion-panel>
-            <v-expansion-panel-header class="eb-tune-head">
+            <v-expansion-panel-title class="eb-tune-head">
               <div class="d-flex align-center min-width-0">
                 <span class="eb-stepnum eb-stepnum-alt mr-2">3</span>
                 <span class="text-subtitle-1 font-weight-bold">{{ $t('epubBeautify.tuneTitle') }}</span>
-                <v-chip x-small class="ml-3 eb-dsum grey--text text--darken-1">{{ tuneSummary }}</v-chip>
+                <v-chip size="x-small" class="ml-3 eb-dsum text-medium-emphasis">{{ tuneSummary }}</v-chip>
               </div>
-            </v-expansion-panel-header>
-            <v-expansion-panel-content class="pt-2">
+            </v-expansion-panel-title>
+            <v-expansion-panel-text class="pt-2">
 
               <!-- 字体排版：三态分段，仅第三档展开分档开关 -->
               <div class="eb-grp">
                 <div class="text-subtitle-2 font-weight-medium mb-2">{{ $t('epubBeautify.grpFonts') }}</div>
-                <v-btn-toggle v-model="fontMode" mandatory dense class="mb-1">
-                  <v-btn small value="sys">{{ $t('epubBeautify.fontModeSys') }}</v-btn>
-                  <v-btn small value="orig">{{ $t('epubBeautify.fontModeOrig') }}</v-btn>
-                  <v-btn small value="mix">{{ $t('epubBeautify.fontModeMix') }}</v-btn>
+                <v-btn-toggle v-model="fontMode" mandatory density="compact" class="mb-1">
+                  <v-btn size="small" value="sys">{{ $t('epubBeautify.fontModeSys') }}</v-btn>
+                  <v-btn size="small" value="orig">{{ $t('epubBeautify.fontModeOrig') }}</v-btn>
+                  <v-btn size="small" value="mix">{{ $t('epubBeautify.fontModeMix') }}</v-btn>
                 </v-btn-toggle>
                 <div v-if="fontMode === 'mix'" class="d-flex flex-wrap mt-1">
                   <span :class="['eb-fpill', { 'on': fontBody }]" @click="fontBody = !fontBody">{{ $t('epubBeautify.fontBody') }}</span>
@@ -207,10 +209,10 @@
                   <span :class="['eb-fpill', { 'on': fontCode }]" @click="fontCode = !fontCode">{{ $t('epubBeautify.fontCode') }}</span>
                 </div>
                 <div class="eb-crow mt-1">
-                  <v-switch v-model="titleSplit" dense hide-details class="mt-0 pt-0" />
+                  <v-switch v-model="titleSplit" density="compact" hide-details class="mt-0 pt-0" />
                   <div class="min-width-0">
-                    <div class="body-2">{{ $t('epubBeautify.titleSplitEnable') }}</div>
-                    <div class="caption grey--text">{{ $t('epubBeautify.titleSplitDesc') }}</div>
+                    <div class="text-body-2">{{ $t('epubBeautify.titleSplitEnable') }}</div>
+                    <div class="text-caption text-medium-emphasis">{{ $t('epubBeautify.titleSplitDesc') }}</div>
                   </div>
                 </div>
               </div>
@@ -219,14 +221,14 @@
               <div class="eb-grp">
                 <div class="text-subtitle-2 font-weight-medium mb-1">{{ $t('epubBeautify.paraModeTitle') }}</div>
                 <div class="eb-crow">
-                  <v-switch v-model="paraIndent" dense hide-details class="mt-0 pt-0" />
+                  <v-switch v-model="paraIndent" density="compact" hide-details class="mt-0 pt-0" />
                   <div class="min-width-0">
-                    <div class="body-2">{{ $t('epubBeautify.paraIndentLabel') }}</div>
-                    <div class="caption grey--text">{{ $t('epubBeautify.paraIndentDesc') }}</div>
+                    <div class="text-body-2">{{ $t('epubBeautify.paraIndentLabel') }}</div>
+                    <div class="text-caption text-medium-emphasis">{{ $t('epubBeautify.paraIndentDesc') }}</div>
                   </div>
                 </div>
                 <div class="d-flex align-center mt-1">
-                  <span class="body-2 mr-4" style="min-width:56px">{{ $t('epubBeautify.paraGapLabel') }}</span>
+                  <span class="text-body-2 mr-4" style="min-width:56px">{{ $t('epubBeautify.paraGapLabel') }}</span>
                   <v-slider
                     v-model="paraGap"
                     :min="0"
@@ -237,9 +239,9 @@
                     class="mt-0 pt-0"
                     style="max-width:230px"
                   />
-                  <span class="caption grey--text ml-3">em</span>
+                  <span class="text-caption text-medium-emphasis ml-3">em</span>
                 </div>
-                <div class="caption grey--text mt-n2">{{ paraGapText }}</div>
+                <div class="text-caption text-medium-emphasis mt-n2">{{ paraGapText }}</div>
               </div>
 
               <!-- 内容清理：联动体检推荐 -->
@@ -249,24 +251,24 @@
                   <span class="eb-count ml-2">{{ cleanCount }}/3</span>
                 </div>
                 <div class="eb-crow">
-                  <v-switch v-model="cleanLeading" dense hide-details class="mt-0 pt-0" />
+                  <v-switch v-model="cleanLeading" density="compact" hide-details class="mt-0 pt-0" />
                   <div class="min-width-0">
-                    <div class="body-2">{{ $t('epubBeautify.cleanLeading') }}<span v-if="recs.leading" class="eb-recb ml-1">{{ $t('epubBeautify.recBadge') }}</span></div>
-                    <div class="caption grey--text">{{ cleanLeadingDesc }}</div>
+                    <div class="text-body-2">{{ $t('epubBeautify.cleanLeading') }}<span v-if="recs.leading" class="eb-recb ml-1">{{ $t('epubBeautify.recBadge') }}</span></div>
+                    <div class="text-caption text-medium-emphasis">{{ cleanLeadingDesc }}</div>
                   </div>
                 </div>
                 <div class="eb-crow">
-                  <v-switch v-model="cleanEmpty" dense hide-details class="mt-0 pt-0" />
+                  <v-switch v-model="cleanEmpty" density="compact" hide-details class="mt-0 pt-0" />
                   <div class="min-width-0">
-                    <div class="body-2">{{ $t('epubBeautify.cleanEmpty') }}<span v-if="recs.empty" class="eb-recb ml-1">{{ $t('epubBeautify.recBadge') }}</span></div>
-                    <div class="caption grey--text">{{ cleanEmptyDesc }}</div>
+                    <div class="text-body-2">{{ $t('epubBeautify.cleanEmpty') }}<span v-if="recs.empty" class="eb-recb ml-1">{{ $t('epubBeautify.recBadge') }}</span></div>
+                    <div class="text-caption text-medium-emphasis">{{ cleanEmptyDesc }}</div>
                   </div>
                 </div>
                 <div class="eb-crow">
-                  <v-switch v-model="cleanMeta" dense hide-details class="mt-0 pt-0" />
+                  <v-switch v-model="cleanMeta" density="compact" hide-details class="mt-0 pt-0" />
                   <div class="min-width-0">
-                    <div class="body-2">{{ $t('epubBeautify.cleanMeta') }}<span v-if="recs.meta" class="eb-recb ml-1">{{ $t('epubBeautify.recBadge') }}</span></div>
-                    <div class="caption grey--text">{{ cleanMetaDesc }}</div>
+                    <div class="text-body-2">{{ $t('epubBeautify.cleanMeta') }}<span v-if="recs.meta" class="eb-recb ml-1">{{ $t('epubBeautify.recBadge') }}</span></div>
+                    <div class="text-caption text-medium-emphasis">{{ cleanMetaDesc }}</div>
                   </div>
                 </div>
               </div>
@@ -275,10 +277,10 @@
         <div class="eb-grp">
           <div class="text-subtitle-2 font-weight-medium mb-1">{{ $t('epubBeautify.dialogueTitle') }}</div>
           <div class="eb-crow">
-            <v-switch v-model="dialogue" dense hide-details class="mt-0 pt-0" />
+            <v-switch v-model="dialogue" density="compact" hide-details class="mt-0 pt-0" />
             <div class="min-width-0">
-              <div class="body-2">{{ $t('epubBeautify.dialogueEnable') }}</div>
-              <div class="caption grey--text">{{ dialogueHint }}</div>
+              <div class="text-body-2">{{ $t('epubBeautify.dialogueEnable') }}</div>
+              <div class="text-caption text-medium-emphasis">{{ dialogueHint }}</div>
             </div>
           </div>
         </div>
@@ -287,21 +289,21 @@
         <div class="eb-grp">
           <div class="text-subtitle-2 font-weight-medium mb-1">{{ $t('epubBeautify.notesTitle') }}</div>
           <div class="eb-crow">
-            <v-switch v-model="notesOn" dense hide-details class="mt-0 pt-0" />
+            <v-switch v-model="notesOn" density="compact" hide-details class="mt-0 pt-0" />
             <div class="min-width-0">
-              <div class="body-2">{{ $t('epubBeautify.notesEnable') }}<span v-if="notesRec" class="eb-recb ml-1">{{ $t('epubBeautify.recBadge') }}</span></div>
-              <div class="caption grey--text">{{ notesHint }}</div>
+              <div class="text-body-2">{{ $t('epubBeautify.notesEnable') }}<span v-if="notesRec" class="eb-recb ml-1">{{ $t('epubBeautify.recBadge') }}</span></div>
+              <div class="text-caption text-medium-emphasis">{{ notesHint }}</div>
             </div>
           </div>
           <v-expand-transition>
             <div v-if="notesOn" class="d-flex align-center ml-6 mt-1">
-              <span class="body-2 mr-3" style="min-width:64px">{{ $t('epubBeautify.noteMarkLabel') }}</span>
+              <span class="text-body-2 mr-3" style="min-width:64px">{{ $t('epubBeautify.noteMarkLabel') }}</span>
               <v-select
                 v-model="noteMark"
                 :items="noteMarkItems"
-                item-text="label"
+                item-title="label"
                 item-value="value"
-                dense hide-details
+                density="compact" hide-details
                 style="max-width:210px"
                 class="mt-0"
               />
@@ -317,26 +319,26 @@
                   <v-select
                     v-model="tocDepth"
                     :items="depthItems"
-                    item-text="label"
+                    item-title="label"
                     item-value="value"
-                    dense hide-details
+                    density="compact" hide-details
                     style="max-width:160px"
                     class="mt-0"
                   />
                   <v-switch
                     v-model="tocColumns"
                     :label="$t('epubBeautify.tocColumns')"
-                    dense hide-details
+                    density="compact" hide-details
                     class="mt-0 pt-0 ml-6"
                   />
                 </div>
-                <div class="caption grey--text mt-n1">{{ $t('epubBeautify.tocColumnsDesc') }}</div>
+                <div class="text-caption text-medium-emphasis mt-n1">{{ $t('epubBeautify.tocColumnsDesc') }}</div>
                 <div class="d-flex align-center flex-wrap mt-3">
                   <span class="text-subtitle-2 font-weight-medium mr-3">{{ $t('epubBeautify.pageTintTitle') }}</span>
-                  <v-btn-toggle v-model="pageTint" mandatory dense>
-                    <v-btn small value="auto">{{ $t('epubBeautify.pageTintAuto') }}</v-btn>
-                    <v-btn small value="on">{{ $t('epubBeautify.pageTintOn') }}</v-btn>
-                    <v-btn small value="off">{{ $t('epubBeautify.pageTintOff') }}</v-btn>
+                  <v-btn-toggle v-model="pageTint" mandatory density="compact">
+                    <v-btn size="small" value="auto">{{ $t('epubBeautify.pageTintAuto') }}</v-btn>
+                    <v-btn size="small" value="on">{{ $t('epubBeautify.pageTintOn') }}</v-btn>
+                    <v-btn size="small" value="off">{{ $t('epubBeautify.pageTintOff') }}</v-btn>
                   </v-btn-toggle>
                 </div>
               </div>
@@ -344,41 +346,41 @@
               <!-- 自定义配色 -->
               <div class="eb-grp">
                 <div class="text-subtitle-2 font-weight-medium mb-1">{{ $t('epubBeautify.paletteTitle') }}</div>
-                <v-switch v-model="paletteOn" :label="$t('epubBeautify.paletteEnable')" dense hide-details class="mt-0" />
+                <v-switch v-model="paletteOn" :label="$t('epubBeautify.paletteEnable')" density="compact" hide-details class="mt-0" />
                 <v-expand-transition>
                   <div v-if="paletteOn" class="d-flex flex-wrap align-end ml-6 mt-1">
                     <div class="mr-6 text-center">
-                      <div class="caption mb-1">{{ $t('epubBeautify.paletteAccent') }}</div>
+                      <div class="text-caption mb-1">{{ $t('epubBeautify.paletteAccent') }}</div>
                       <v-color-picker
                         v-model="palAccent"
-                        mode="hex" hide-mode-switch hide-inputs
+                        mode="hex" hide-inputs
                         width="120" flat
-                        @update:color="palTouched.accent = true"
+                        @update:model-value="palTouched.accent = true"
                       ></v-color-picker>
                     </div>
                     <div class="text-center">
-                      <div class="caption mb-1">{{ $t('epubBeautify.paletteBg') }}</div>
+                      <div class="text-caption mb-1">{{ $t('epubBeautify.paletteBg') }}</div>
                       <v-color-picker
                         v-model="palBg"
-                        mode="hex" hide-mode-switch hide-inputs
+                        mode="hex" hide-inputs
                         width="120" flat
-                        @update:color="palTouched.bg = true"
+                        @update:model-value="palTouched.bg = true"
                       ></v-color-picker>
                     </div>
                   </div>
                 </v-expand-transition>
-                <div class="caption grey--text mt-1">{{ $t('epubBeautify.paletteHint') }}</div>
+                <div class="text-caption text-medium-emphasis mt-1">{{ $t('epubBeautify.paletteHint') }}</div>
               </div>
 
               <!-- 背景图片 -->
               <div class="eb-grp">
                 <div class="grp-t">{{ $t('epubBeautify.bgTitle') }}</div>
                 <div class="d-flex align-center flex-wrap">
-                  <v-btn small outlined :loading="bgLoading" @click="triggerBgUpload">
-                    <v-icon small left>mdi-image-plus</v-icon>{{ $t('epubBeautify.bgUpload') }}
+                  <v-btn size="small" variant="outlined" :loading="bgLoading" @click="triggerBgUpload">
+                    <v-icon size="small" start>mdi-image-plus</v-icon>{{ $t('epubBeautify.bgUpload') }}
                   </v-btn>
                   <input ref="bgFile" type="file" accept=".jpg,.jpeg,.png,.webp,image/*" style="display:none" @change="onBgFile">
-                  <span class="caption grey--text mx-2">{{ $t('epubBeautify.bgTexture') }}</span>
+                  <span class="text-caption text-medium-emphasis mx-2">{{ $t('epubBeautify.bgTexture') }}</span>
                   <span
                     v-for="t in textures"
                     :key="t.id"
@@ -389,15 +391,15 @@
                   ></span>
                   <template v-if="bgHas && bgObjectUrl">
                     <img :src="bgObjectUrl" class="eb-bgpick" alt="">
-                    <v-btn small text color="error" class="ml-1" @click="delBg">{{ $t('epubBeautify.bgDelete') }}</v-btn>
+                    <v-btn size="small" variant="text" color="error" class="ml-1" @click="delBg">{{ $t('epubBeautify.bgDelete') }}</v-btn>
                   </template>
-                  <span v-else-if="!bgHas" class="caption grey--text ml-2">{{ $t('epubBeautify.bgNone') }}</span>
+                  <span v-else-if="!bgHas" class="text-caption text-medium-emphasis ml-2">{{ $t('epubBeautify.bgNone') }}</span>
                 </div>
                 <div class="eb-crow mt-1">
-                  <v-switch v-model="bgOn" :disabled="!bgHas" dense hide-details class="mt-0 pt-0" />
+                  <v-switch v-model="bgOn" :disabled="!bgHas" density="compact" hide-details class="mt-0 pt-0" />
                   <div class="min-width-0">
-                    <div class="body-2">{{ $t('epubBeautify.bgEnable') }}</div>
-                    <div class="caption grey--text">{{ $t('epubBeautify.bgEnableDesc') }}</div>
+                    <div class="text-body-2">{{ $t('epubBeautify.bgEnable') }}</div>
+                    <div class="text-caption text-medium-emphasis">{{ $t('epubBeautify.bgEnableDesc') }}</div>
                   </div>
                 </div>
               </div>
@@ -407,15 +409,15 @@
                 <v-text-field
                   v-model="suffix"
                   :label="$t('epubBeautify.suffix')"
-                  outlined
-                  dense
+                  variant="outlined"
+                  density="compact"
                   maxlength="30"
                   :counter="30"
                   prepend-inner-icon="mdi-format-title"
                 />
               </div>
 
-            </v-expansion-panel-content>
+            </v-expansion-panel-text>
           </v-expansion-panel>
         </v-expansion-panels>
       </v-col>
@@ -423,10 +425,10 @@
       <!-- ═══ 右栏：实时预览 ═══ -->
       <v-col cols="12" lg="5" class="pt-0">
         <div class="eb-previewcol">
-          <v-btn-toggle v-model="previewTab" mandatory dense class="eb-ptabs mb-3">
-            <v-btn small value="ch">{{ $t('epubBeautify.previewBodyTab') }}</v-btn>
-            <v-btn small value="toc">{{ $t('epubBeautify.previewTocTab') }}</v-btn>
-            <v-btn small value="orig">{{ $t('epubBeautify.previewOrigTab') }}</v-btn>
+          <v-btn-toggle v-model="previewTab" mandatory density="compact" class="eb-ptabs mb-3">
+            <v-btn size="small" value="ch">{{ $t('epubBeautify.previewBodyTab') }}</v-btn>
+            <v-btn size="small" value="toc">{{ $t('epubBeautify.previewTocTab') }}</v-btn>
+            <v-btn size="small" value="orig">{{ $t('epubBeautify.previewOrigTab') }}</v-btn>
           </v-btn-toggle>
 
           <div class="eb-phone">
@@ -435,7 +437,7 @@
               <template v-if="!selected">
                 <div class="eb-empty-tip">
                   {{ $t('epubBeautify.previewIdleTitle') }}<br>
-                  <span class="caption">{{ $t('epubBeautify.previewIdleSub') }}</span>
+                  <span class="text-caption">{{ $t('epubBeautify.previewIdleSub') }}</span>
                 </div>
               </template>
                 <template v-else-if="previewTab === 'ch'">
@@ -469,16 +471,16 @@
                   <p :class="['eb-p', paraIndent ? 'eb-indent' : 'eb-spacing']" :style="paraPStyle">{{ chapterParas[2] }}<sup v-if="notesOn" :style="{color: currentPreset.accent, fontWeight: 700, fontSize: '0.78em'}"> {{ markGlyph }}</sup></p>
                   <!-- 弹注注释卡预览（章末/弹出内容样式） -->
                   <div v-if="notesOn" :style="{background: currentPreset.quote_bg, borderLeft: '3px solid ' + currentPreset.accent, borderRadius: '3px', padding: '7px 9px', marginTop: '14px'}">
-                    <div class="caption" :style="{fontFamily: kaiFont, color: '#666', lineHeight: 1.6}"><span :style="{color: currentPreset.muted}">{{ markGlyph }}</span> {{ $t('epubBeautify.notesPreviewLine') }}</div>
+                    <div class="text-caption" :style="{fontFamily: kaiFont, color: '#666', lineHeight: 1.6}"><span :style="{color: currentPreset.muted}">{{ markGlyph }}</span> {{ $t('epubBeautify.notesPreviewLine') }}</div>
                   </div>
                   <!-- 引文样式演示（保留但标“演示”并置末，避免全书误为正文） -->
-                  <blockquote class="eb-quote" :style="{ background: currentPreset.quote_bg, borderLeftColor: currentPreset.accent, color: currentPreset.muted, fontFamily: kaiFont, borderRadius: currentPreset.id === 'children' ? '8px' : '3px', marginTop: '16px' }">「满纸荒唐言，一把辛酸泪。都云作者痴，谁解其中味。」<span class="caption grey--text ml-2" style="font-size:10px; vertical-align:middle;">{{ $t('epubBeautify.demoTag') }}</span></blockquote>
+                  <blockquote class="eb-quote" :style="{ background: currentPreset.quote_bg, borderLeftColor: currentPreset.accent, color: currentPreset.muted, fontFamily: kaiFont, borderRadius: currentPreset.id === 'children' ? '8px' : '3px', marginTop: '16px' }">「满纸荒唐言，一把辛酸泪。都云作者痴，谁解其中味。」<span class="text-caption text-medium-emphasis ml-2" style="font-size:10px; vertical-align:middle;">{{ $t('epubBeautify.demoTag') }}</span></blockquote>
                 </div>
               </template>
               <template v-else-if="previewTab === 'toc'">
                 <!-- 目录预览：按目录形式渲染（tocIsMock 时标“示例”） -->
                 <div class="eb-tocbig" :class="{ 'eb-toc-cols': tocColumns && tocStyle !== 'seal' }">
-                  <div v-if="tocIsMock" class="caption grey--text text-center mb-2">{{ $t('epubBeautify.tocMockHint') }}</div>
+                  <div v-if="tocIsMock" class="text-caption text-medium-emphasis text-center mb-2">{{ $t('epubBeautify.tocMockHint') }}</div>
                   <div v-if="tocStyle === 'elegant'" class="eb-toc-frame" :style="{ borderColor: currentPreset.border }">
                     <div class="eb-th-elegant" :style="{ background: currentPreset.accent_light, borderTopColor: currentPreset.accent, color: currentPreset.accent }">目 录<div class="eb-th-sub" :style="{ color: currentPreset.muted }">CONTENTS</div></div>
                     <div v-for="(r, i) in tocSampleRowsDisplay" :key="i" class="eb-tr" :style="{ borderBottomColor: currentPreset.border }">
@@ -504,7 +506,7 @@
                       <span class="flex-grow-1 eb-rt">{{ r[1] }}</span>
                       <span style="color:#A2906A;font-size:11px">\ ✦</span>
                     </div>
-                    <div v-if="tocColumns" class="caption grey--text text-center mt-2">{{ $t('epubBeautify.sealNoColumns') }}</div>
+                    <div v-if="tocColumns" class="text-caption text-medium-emphasis text-center mt-2">{{ $t('epubBeautify.sealNoColumns') }}</div>
                   </div>
                   <div v-else class="eb-min-frame">
                     <div class="eb-min-head" :style="{ color: currentPreset.accent }">目 录</div>
@@ -524,10 +526,10 @@
                   <p style="margin: 0 0 14px; text-indent: 2em">{{ dialogDemoText }}</p>
                 </div>
               </template>
-              <div v-if="selected" class="eb-screen-end grey--text">— {{ $t('epubBeautify.chapterEnd') }} —</div>
+              <div v-if="selected" class="eb-screen-end text-medium-emphasis">— {{ $t('epubBeautify.chapterEnd') }} —</div>
             </div>
           </div>
-          <div class="caption grey--text text-center mt-2">{{ $t('epubBeautify.previewNote') }}</div>
+          <div class="text-caption text-medium-emphasis text-center mt-2">{{ $t('epubBeautify.previewNote') }}</div>
         </div>
       </v-col>
     </v-row>
@@ -538,46 +540,44 @@
         <template v-if="processing">
           <div class="flex-grow-1 mr-2" style="min-width:220px">
             <v-progress-linear :value="progress" color="primary" height="8" rounded class="mb-1" />
-            <div class="text-center caption grey--text">{{ progressMsg }}</div>
+            <div class="text-center text-caption text-medium-emphasis">{{ progressMsg }}</div>
           </div>
         </template>
         <template v-else-if="resultMsg">
           <div class="flex-grow-1">
-            <v-alert dense :type="resultType === 'success' ? 'success' : resultType === 'warning' ? 'warning' : 'error'" text class="mb-0 py-1">
+            <v-alert density="compact" :type="resultType === 'success' ? 'success' : resultType === 'warning' ? 'warning' : 'error'" class="mb-0 py-1" variant="text">
               {{ resultMsg }}
             </v-alert>
             <div v-if="resultDetails.length" class="mt-1">
-              <div v-for="r in resultDetails" :key="r.book_id" class="caption red--text">{{ $t('epubBeautify.batchFail', { id: r.book_id, err: r.error || '' }) }}</div>
+              <div v-for="r in resultDetails" :key="r.book_id" class="text-caption text-red">{{ $t('epubBeautify.batchFail', { id: r.book_id, err: r.error || '' }) }}</div>
             </div>
           </div>
           <v-btn
-            v-if="resultType === 'success' && newBookId"
-            small
-            outlined
+            v-if="resultType === 'success' && newBookId" size="small"
+            variant="outlined"
             color="primary"
             @click="$router.push('/book/' + newBookId)"
           >
-            <v-icon small left>mdi-book-open-page-variant</v-icon>{{ $t('epubBeautify.viewBook') }}
+            <v-icon size="small" start>mdi-book-open-page-variant</v-icon>{{ $t('epubBeautify.viewBook') }}
           </v-btn>
         </template>
         <template v-else>
-          <v-chip v-if="!selected && !batchIds.length" small class="eb-schip eb-schip-mut">{{ $t('epubBeautify.noBookChip') }}</v-chip>
+          <v-chip v-if="!selected && !batchIds.length" size="small" class="eb-schip eb-schip-mut">{{ $t('epubBeautify.noBookChip') }}</v-chip>
           <template v-else>
-            <v-chip v-if="selected" small class="eb-schip"><strong class="mr-1">{{ selected.title }}</strong></v-chip>
-            <v-chip small class="eb-schip"><span class="eb-dot mr-1" :style="{ background: currentPreset.accent }"></span>{{ currentPresetName }}</v-chip>
-            <v-chip small class="eb-schip">{{ tocStyleName }}{{ $t('epubBeautify.tocChip') }}</v-chip>
-            <v-chip v-if="batchIds.length" small class="eb-schip eb-schip-batch">{{ $t('epubBeautify.batchQueued') }} {{ batchIds.length }}</v-chip>
+            <v-chip v-if="selected" size="small" class="eb-schip"><strong class="mr-1">{{ selected.title }}</strong></v-chip>
+            <v-chip size="small" class="eb-schip"><span class="eb-dot mr-1" :style="{ background: currentPreset.accent }"></span>{{ currentPresetName }}</v-chip>
+            <v-chip size="small" class="eb-schip">{{ tocStyleName }}{{ $t('epubBeautify.tocChip') }}</v-chip>
+            <v-chip v-if="batchIds.length" size="small" class="eb-schip eb-schip-batch">{{ $t('epubBeautify.batchQueued') }} {{ batchIds.length }}</v-chip>
           </template>
         </template>
         <v-spacer></v-spacer>
         <v-btn
-          v-if="!processing"
-          large
+          v-if="!processing" size="large"
           color="primary"
           :disabled="((!selected || analysisError !== '') && !batchIds.length)"
           @click="startRun"
         >
-          <v-icon left>mdi-play</v-icon>{{ runBtnLabel }}
+          <v-icon start>mdi-play</v-icon>{{ runBtnLabel }}
         </v-btn>
       </div>
     </div>
@@ -918,7 +918,7 @@ export default {
     this.$store.commit('navbar', true);
     this.loadBgMeta();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.stopPolling();
     clearTimeout(this.searchDebounce);
     if (this.bgObjectUrl) URL.revokeObjectURL(this.bgObjectUrl);
@@ -1350,7 +1350,7 @@ export default {
   cursor: pointer;
   font-size: 12.5px;
   font-weight: 600;
-  color: var(--ds-tertiary);
+  color: var(--at-text-tertiary);
   display: flex;
   align-items: center;
   user-select: none;
@@ -1370,17 +1370,17 @@ export default {
   gap: 10px;
 }
 .eb-pcard {
-  border: 1px solid var(--ds-hairline, #e0e0e0);
+  border: 1px solid var(--at-border, #e0e0e0);
   border-radius: 10px;
   padding: 10px;
   cursor: pointer;
   transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
-  background: var(--ds-surface-card, #fff);
+  background: var(--at-bg-surface, #fff);
 }
 .eb-pcard:hover {
-  border-color: var(--ds-hairline-strong, #b0bec5);
+  border-color: var(--at-border-strong, #b0bec5);
   transform: translateY(-1px);
-  box-shadow: var(--ds-shadow-2);
+  box-shadow: var(--at-shadow-panel);
 }
 .eb-pcard-selected {
   border-color: var(--pa, #1976d2);
@@ -1447,12 +1447,12 @@ export default {
   height: 100%;
 }
 .eb-preset:hover {
-  border-color: var(--primary-color, #1976d2);
+  border-color: var(--at-color-primary, #1976d2);
 }
 .eb-preset-selected {
-  border-color: var(--primary-color, #1976d2) !important;
+  border-color: var(--at-color-primary, #1976d2) !important;
   background: #e3f2fd !important;
-  background: color-mix(in srgb, var(--primary-color, #1976d2) 10%, var(--ds-surface-card)) !important;
+  background: color-mix(in srgb, var(--at-color-primary, #1976d2) 10%, var(--at-bg-surface)) !important;
 }
 /* ─── ③ 微调抽屉 ─── */
 .eb-panels {
@@ -1504,21 +1504,21 @@ export default {
 }
 .eb-fpill {
   font-size: 12px;
-  border: 1.5px solid var(--ds-hairline-strong);
+  border: 1.5px solid var(--at-border-strong);
   border-radius: 999px;
   padding: 3px 12px;
-  color: var(--ds-tertiary);
+  color: var(--at-text-tertiary);
   cursor: pointer;
   user-select: none;
   margin: 2px 6px 2px 0;
   transition: all 0.15s;
 }
 .eb-fpill.on {
-  border-color: var(--primary-color, #1976d2);
+  border-color: var(--at-color-primary, #1976d2);
   /* 文字保持正文色：主色落在淡色选中底上只有约 4.1:1，不达正文对比度 */
-  color: var(--ds-body);
+  color: var(--at-text-body);
   background: #eaf2fd;
-  background: color-mix(in srgb, var(--primary-color, #1976d2) 12%, var(--ds-surface-card));
+  background: color-mix(in srgb, var(--at-color-primary, #1976d2) 12%, var(--at-bg-surface));
   font-weight: 600;
 }
 /* ─── 右栏实时预览 ─── */
@@ -1534,7 +1534,7 @@ export default {
 .eb-ptabs {
   width: 100%;
 }
-.eb-ptabs ::v-deep .v-btn {
+.eb-ptabs :deep(.v-btn) {
   flex: 1;
 }
 .eb-phone {
@@ -1560,7 +1560,7 @@ export default {
 }
 .eb-empty-tip {
   text-align: center;
-  color: var(--ds-tertiary);
+  color: var(--at-text-tertiary);
   padding: 120px 10px 0;
   font-size: 14px;
 }
@@ -1689,7 +1689,7 @@ export default {
   height: 62px;
   object-fit: cover;
   border-radius: 5px;
-  border: 1px solid var(--v-primary-base, #1976d2);
+  border: 1px solid var(--at-color-primary, #1976d2);
   margin-left: 10px;
 }
 .eb-vpad {

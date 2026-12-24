@@ -9,7 +9,7 @@
 
         <!-- Batch Set Category Card -->
         <v-col cols="12">
-          <v-card outlined class="mb-4">
+          <v-card variant="outlined" class="mb-4">
             <v-card-title
               class="py-2"
               role="button"
@@ -19,7 +19,7 @@
               @keydown.enter.prevent="showBatch = !showBatch"
               @keydown.space.prevent="showBatch = !showBatch"
             >
-              <v-btn icon aria-hidden="true" tabindex="-1">
+              <v-btn icon aria-hidden="true" tabindex="-1" variant="text">
                 <v-icon>{{ showBatch ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
               </v-btn>
               <span class="text-subtitle-1 font-weight-bold">{{ $t('listBook.batchSetCategory') }}</span>
@@ -33,11 +33,11 @@
                       <v-select
                         v-model="targetCategory"
                         :items="categories"
-                        item-text="name"
+                        item-title="name"
                         item-value="name"
                         :label="$t('listBook.selectCategory')"
-                        outlined
-                        dense
+                        variant="outlined"
+                        density="compact"
                         hide-details
                       ></v-select>
                     </v-col>
@@ -52,7 +52,7 @@
                       </v-btn>
                     </v-col>
                   </v-row>
-                  <div class="caption text-grey mt-2" v-if="targetCategory">
+                  <div class="text-caption text-medium-emphasis mt-2" v-if="targetCategory">
                     {{ $t('listBook.setCategoryForSeriesBooks', { category: targetCategory || '...', series: currentSeries }) }}
                   </div>
                 </v-card-text>
@@ -69,7 +69,7 @@
         <!-- Pagination -->
         <v-col cols="12">
            <v-container class="max-width">
-            <v-pagination v-if="page_cnt > 0" v-model="page" :length="page_cnt" circle @input="change_page"></v-pagination>
+            <v-pagination v-if="page_cnt > 0" v-model="page" :length="page_cnt" @update:model-value="change_page" rounded="circle"></v-pagination>
           </v-container>
         </v-col>
       </v-row>
@@ -113,6 +113,7 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 import BookCards from "../components/BookCards.vue";
 
 export default {
@@ -149,28 +150,13 @@ export default {
       return this.$store.state.user?.is_login === true;
     }
   },
-  head() {
-    if (this.currentSeries) {
-        return { title: this.$t('listBook.seriesBooks', { name: this.currentSeries }) };
-    }
-    return { title: this.$t('listMeta.allSeries') };
-  },
-  async asyncData({ app, route, res }) {
-    if (res !== undefined) {
-        res.setHeader('Cache-Control', 'no-cache');
-    }
-    // Pre-load series list if no specific series selected
-    let name = route.query.name || route.params.name;
-    if (name) {
-        name = decodeURIComponent(name);
-    }
-    if (!name) {
-        let rsp = await app.$backend("/series");
-        return { items: rsp.items || [], total: rsp.total };
-    }
-    return {};
-  },
   created() {
+    useHead(() => {
+            if (this.currentSeries) {
+                return { title: this.$t('listBook.seriesBooks', { name: this.currentSeries }) };
+            }
+            return { title: this.$t('listMeta.allSeries') };
+          });
     this.init();
     // Watch will handle the initial name param, no need to call selectSeries here
   },
@@ -289,7 +275,7 @@ export default {
     },
     change_page() {
         this.fetchBooks();
-        this.$vuetify.goTo(0);
+        window.scrollTo({ top: 0, behavior: "smooth" });
     },
     confirmBatchSet() {
         this.dialog = true;

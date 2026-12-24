@@ -6,8 +6,8 @@
         <span class="text-h5 font-weight-bold">{{ $t('reviewBookLanguage.title') }}</span>
       </v-col>
       <v-col cols="auto">
-        <v-btn small color="error" @click="$router.go(-1)">
-          <v-icon small left>mdi-close</v-icon>{{ $t('reviewBookLanguage.close') }}
+        <v-btn size="small" color="error" @click="$router.go(-1)">
+          <v-icon size="small" start>mdi-close</v-icon>{{ $t('reviewBookLanguage.close') }}
         </v-btn>
       </v-col>
     </v-row>
@@ -15,7 +15,7 @@
     <!-- Tool card -->
     <v-row justify="center">
       <v-col cols="12" md="8" lg="6">
-        <v-card rounded="xl" outlined class="rcb-card pa-6">
+        <v-card rounded="xl" variant="outlined" class="rcb-card pa-6">
           <!-- Description -->
           <p class="rcb-desc mb-6">{{ $t('reviewBookLanguage.description') }}</p>
 
@@ -37,11 +37,11 @@
             <v-alert
               v-if="resultMsg"
               :type="resultType"
-              dense
-              text
+              density="compact"
+             
               rounded="lg"
               class="mt-6 mb-0"
-            >{{ resultMsg }}</v-alert>
+             variant="text">{{ resultMsg }}</v-alert>
           </transition>
         </v-card>
       </v-col>
@@ -94,7 +94,7 @@ export default {
   margin: 0;
 }
 
-.theme--dark .rcb-desc {
+.v-theme--dark .rcb-desc {
   color: #8892a4;
 }
 

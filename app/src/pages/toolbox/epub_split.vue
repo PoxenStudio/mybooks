@@ -6,8 +6,8 @@
         <span class="text-h5 font-weight-bold">{{ $t('epubSplit.title') }}</span>
       </v-col>
       <v-col cols="auto">
-        <v-btn small color="error" @click="$router.go(-1)">
-          <v-icon small left>mdi-close</v-icon>{{ $t('epubSplit.close') }}
+        <v-btn size="small" color="error" @click="$router.go(-1)">
+          <v-icon size="small" start>mdi-close</v-icon>{{ $t('epubSplit.close') }}
         </v-btn>
       </v-col>
     </v-row>
@@ -15,8 +15,8 @@
     <!-- Main card -->
     <v-row justify="center">
       <v-col cols="12" md="9" lg="7">
-        <v-card rounded="xl" outlined class="es-card pa-6">
-          <v-alert type="warning" dense text rounded="lg" class="mb-5">
+        <v-card rounded="xl" variant="outlined" class="es-card pa-6">
+          <v-alert type="warning" density="compact" rounded="lg" class="mb-5" variant="text">
             {{ $t('epubSplit.hint') }}
           </v-alert>
 
@@ -25,8 +25,8 @@
             v-model="query"
             :label="$t('epubSplit.searchPlaceholder')"
             :loading="searching"
-            outlined
-            dense
+            variant="outlined"
+            density="compact"
             clearable
             hide-details
             class="mb-3"
@@ -40,40 +40,39 @@
             <div v-if="searching" class="text-center py-6">
               <v-progress-circular indeterminate color="primary" size="32" />
             </div>
-            <div v-else-if="books.length === 0 && searched" class="text-center py-4 grey--text">
+            <div v-else-if="books.length === 0 && searched" class="text-center py-4 text-medium-emphasis">
               {{ $t('epubSplit.noResults') }}
             </div>
-            <v-list v-else-if="books.length > 0" dense class="es-list pa-0">
+            <v-list v-else-if="books.length > 0" density="compact" class="es-list pa-0">
               <v-list-item
                 v-for="book in books"
                 :key="book.id"
                 :class="['es-book-item', { 'es-book-selected': selected && selected.id === book.id }]"
                 @click="selectBook(book)"
               >
-                <v-list-item-avatar tile size="44" class="mr-3">
-                  <v-img :src="book.thumb" :alt="book.title">
+                <template #prepend><v-avatar size="44" class="mr-3">
+                  <v-img :src="book.thumb" :alt="book.title" cover>
                     <template #error>
-                      <v-icon color="grey lighten-1">mdi-book-outline</v-icon>
+                      <v-icon color="grey-lighten-1">mdi-book-outline</v-icon>
                     </template>
                   </v-img>
-                </v-list-item-avatar>
-                <v-list-item-content>
+                </v-avatar></template>
+
                   <v-list-item-title class="es-book-title">{{ book.title }}</v-list-item-title>
                   <v-list-item-subtitle class="es-book-author">{{ (book.authors || []).join(', ') }}</v-list-item-subtitle>
                   <div class="mt-1">
                     <v-chip
                       v-for="file in (book.files || [])"
-                      :key="file.format"
-                      x-small
+                      :key="file.format" size="x-small"
                       :color="file.format === 'EPUB' ? 'primary' : 'default'"
-                      outlined
+                      variant="outlined"
                       class="mr-1"
                     >{{ file.format }}</v-chip>
                   </div>
-                </v-list-item-content>
-                <v-list-item-action v-if="selected && selected.id === book.id">
+
+                <template #append v-if="selected && selected.id === book.id">
                   <v-icon color="primary">mdi-check-circle</v-icon>
-                </v-list-item-action>
+                </template>
               </v-list-item>
             </v-list>
           </div>
@@ -91,8 +90,8 @@
                   </span>
                 </v-col>
                 <v-col cols="auto">
-                  <v-btn x-small text color="primary" :disabled="selectedChapters.length === 0" @click="clearChapterSelection">
-                    <v-icon x-small left>mdi-broom</v-icon>{{ $t('epubSplit.clearSelection') }}
+                  <v-btn size="x-small" variant="text" color="primary" :disabled="selectedChapters.length === 0" @click="clearChapterSelection">
+                    <v-icon size="x-small" start>mdi-broom</v-icon>{{ $t('epubSplit.clearSelection') }}
                   </v-btn>
                 </v-col>
               </v-row>
@@ -100,18 +99,18 @@
                 <v-checkbox
                   v-for="(chapter, index) in chapters"
                   :key="chapter.num"
-                  :input-value="selectedChapters.includes(chapter.num)"
+                  :model-value="selectedChapters.includes(chapter.num)"
                   :label="chapter.title"
                   :title="chapter.preview"
-                  dense
+                  density="compact"
                   hide-details
                   class="es-chapter-item"
-                  @click.native.capture="onChapterClick($event, chapter, index)"
+                  @click.capture="onChapterClick($event, chapter, index)"
                 />
               </div>
             </template>
             <div v-else-if="chaptersErrorMsg" class="text-center py-4">
-              <v-alert type="error" dense text rounded="lg">{{ chaptersErrorMsg }}</v-alert>
+              <v-alert type="error" density="compact" rounded="lg" variant="text">{{ chaptersErrorMsg }}</v-alert>
             </div>
           </template>
 
@@ -120,14 +119,14 @@
             v-if="chapters.length > 0"
             v-model="useFirstChapterCover"
             :label="$t('epubSplit.useFirstChapterCoverLabel')"
-            dense
+           
             hide-details
             class="mt-0 mb-2"
-          />
+           density="compact"/>
 
           <!-- Result message -->
           <transition name="es-fade">
-            <v-alert v-if="errorMsg" type="error" dense text rounded="lg" class="mb-4">{{ errorMsg }}</v-alert>
+            <v-alert v-if="errorMsg" type="error" density="compact" rounded="lg" class="mb-4" variant="text">{{ errorMsg }}</v-alert>
           </transition>
 
           <!-- Generate button -->
@@ -139,7 +138,7 @@
               :disabled="processing || selectedChapters.length === 0"
               @click="generateBook"
             >
-              <v-icon left>mdi-content-cut</v-icon>
+              <v-icon start>mdi-content-cut</v-icon>
               {{ $t('epubSplit.generateBtn') }}
             </v-btn>
           </div>
@@ -147,7 +146,7 @@
           <!-- Result -->
           <transition name="es-fade">
             <div v-if="resultBook" class="text-center mt-4">
-              <v-alert type="success" dense text rounded="lg">
+              <v-alert type="success" density="compact" rounded="lg" variant="text">
                 {{ $t('epubSplit.generateSuccess') }}
                 <a :href="'/book/' + resultBook.book_id" target="_blank" class="font-weight-bold">{{ resultBook.title }}</a>
               </v-alert>

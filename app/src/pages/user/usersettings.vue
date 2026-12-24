@@ -7,20 +7,20 @@
     </v-tabs>
 
     <!-- Tab 1: Basic Info -->
-    <v-tabs-items v-model="activeTab">
-      <v-tab-item>
+    <v-window v-model="activeTab">
+      <v-window-item>
         <v-form ref="form" @submit.prevent="save" style="padding: 15px">
           <v-row align="start">
             <!-- Avatar -->
             <v-col cols="3">
-              <v-subheader class="pa-0 float-right">{{
+              <v-list-subheader class="pa-0 float-right">{{
                 $t("user.avatar")
-              }}</v-subheader>
+              }}</v-list-subheader>
             </v-col>
             <v-col cols="9">
               <div class="d-flex align-center">
                 <v-avatar size="80" class="mr-4">
-                  <v-img :src="user.avatar" style="cursor: pointer" />
+                  <v-img :src="user.avatar" style="cursor: pointer"  cover/>
                 </v-avatar>
                 <v-btn color="primary" @click="showAvatarDialog = true">
                   {{ $t("user.modifyAvatar") }}
@@ -45,8 +45,8 @@
                   v-model="avatarImage"
                   accept="image/png,image/jpeg"
                   :label="$t('user.uploadImage')"
-                  prepend-icon="mdi-upload"
-                  @change="onAvatarChange"
+                  prepend-inner-icon="mdi-upload"
+                  @update:model-value="onAvatarChange"
                   :disabled="isUploading"
                 ></v-file-input>
 
@@ -71,9 +71,9 @@
 
             <!-- Username -->
             <v-col cols="3">
-              <v-subheader class="pa-0 float-right">{{
+              <v-list-subheader class="pa-0 float-right">{{
                 $t("user.username")
-              }}</v-subheader>
+              }}</v-list-subheader>
             </v-col>
             <v-col cols="9">
               <p class="pt-3 mb-0">{{ user.username }}</p>
@@ -81,9 +81,9 @@
 
             <!-- Email -->
             <v-col cols="3">
-              <v-subheader class="pa-0 float-right">{{
+              <v-list-subheader class="pa-0 float-right">{{
                 $t("user.email")
-              }}</v-subheader>
+              }}</v-list-subheader>
             </v-col>
             <v-col cols="9">
               <p class="pt-3 mb-0">
@@ -131,79 +131,78 @@
 
             <!-- Password -->
             <v-col cols="3">
-              <v-subheader class="pa-0 float-right">{{
+              <v-list-subheader class="pa-0 float-right">{{
                 $t("user.password")
-              }}</v-subheader>
+              }}</v-list-subheader>
             </v-col>
             <v-col cols="9">
-              <v-subheader class="pa-0">
+              <v-list-subheader class="pa-0">
                 <a href="#" @click.stop="show_pass = !show_pass">{{
                   $t("user.modifyPassword")
                 }}</a>
-              </v-subheader>
+              </v-list-subheader>
               <div v-if="show_pass">
                 <v-text-field
-                  solo
+                 
                   v-model="user.password0"
                   :label="$t('user.currentPassword')"
                   type="password"
                   autocomplete="new-password0"
                   :rules="[rules.pass]"
-                ></v-text-field>
+                 variant="solo"></v-text-field>
                 <v-text-field
-                  solo
+                 
                   v-model="user.password1"
                   :label="$t('user.newPassword')"
                   type="password"
                   autocomplete="new-password1"
                   :rules="[rules.pass]"
-                ></v-text-field>
+                 variant="solo"></v-text-field>
                 <v-text-field
-                  solo
+                 
                   v-model="user.password2"
                   :label="$t('user.confirmPassword')"
                   type="password"
                   autocomplete="new-password2"
                   :rules="[valid]"
-                ></v-text-field>
+                 variant="solo"></v-text-field>
               </div>
             </v-col>
 
             <!-- Nickname -->
             <v-col cols="3">
-              <v-subheader class="pa-0 float-right">{{
+              <v-list-subheader class="pa-0 float-right">{{
                 $t("user.nickname")
-              }}</v-subheader>
+              }}</v-list-subheader>
             </v-col>
             <v-col cols="9">
               <v-text-field
-                solo
+               
                 v-model="user.nickname"
                 :label="$t('user.nickname')"
                 type="text"
                 autocomplete="new-nickname"
                 :rules="[rules.nick]"
-              ></v-text-field>
+               variant="solo"></v-text-field>
             </v-col>
 
             <!-- Podcast Token -->
             <v-col cols="3">
-              <v-subheader class="pa-0 float-right">{{
+              <v-list-subheader class="pa-0 float-right">{{
                 $t("user.podcast_token") || "Podcast Token"
-              }}</v-subheader>
+              }}</v-list-subheader>
             </v-col>
             <v-col cols="9">
               <v-text-field
-                solo
+               
                 v-model="user.podcast_token"
                 :label="$t('user.podcast_token_label') || 'Token'"
                 type="text"
                 readonly
-              >
+               variant="solo">
                 <template v-slot:prepend>
                   <v-btn
-                    color="primary"
-                    small
+                    color="primary" size="small"
                     @click="generatePodcastToken"
                     rounded
                     >{{ $t("user.generate_token") || "Generate Token" }}</v-btn
@@ -214,9 +213,9 @@
 
             <!-- VIP Quota -->
             <v-col cols="3" v-if="user.vipquota !== undefined">
-              <v-subheader class="pa-0 float-right">{{
+              <v-list-subheader class="pa-0 float-right">{{
                 $t("user.vipquota")
-              }}</v-subheader>
+              }}</v-list-subheader>
             </v-col>
             <v-col cols="9" v-if="user.vipquota !== undefined">
               <p class="pt-3 mb-0">{{ user.vipquota }}</p>
@@ -227,9 +226,9 @@
               cols="3"
               v-if="user.vip_expire && user.vip_expire.length > 0"
             >
-              <v-subheader class="pa-0 float-right">{{
+              <v-list-subheader class="pa-0 float-right">{{
                 $t("user.vip_expire")
-              }}</v-subheader>
+              }}</v-list-subheader>
             </v-col>
             <v-col
               cols="9"
@@ -241,204 +240,49 @@
             <!-- Save Button -->
             <v-col cols="12">
               <div class="text-center">
-                <v-btn dark large rounded color="deep-orange" type="submit">{{
+                <v-btn size="large" rounded color="deep-orange" type="submit" class="text-white">{{
                   $t("user.save")
                 }}</v-btn>
               </div>
             </v-col>
           </v-row>
         </v-form>
-      </v-tab-item>
+      </v-window-item>
 
       <!-- Tab 2: Reading Devices -->
-      <v-tab-item>
+      <v-window-item>
         <v-card flat class="pa-2">
           <v-card-subtitle class="px-0 text-center">{{
             $t("user.device_mgt_description")
           }}</v-card-subtitle>
 
-          <template v-for="(device, idx) in userDevices">
-            <div :key="'udev-' + idx" class="device-item mb-3">
-              <v-row>
-                <v-col class="py-1" cols="3">
-                  <v-text-field
-                    outlined
-                    dense
-                    hide-details="auto"
-                    v-model="device.name"
-                    :label="$t('settings.device_name')"
-                    type="text"
-                    maxlength="64"
-                  ></v-text-field>
-                </v-col>
-                <v-col class="py-1" cols="2">
-                  <v-select
-                    outlined
-                    dense
-                    hide-details="auto"
-                    v-model="device.type"
-                    :items="deviceTypes"
-                    :label="$t('settings.device_type')"
-                  ></v-select>
-                </v-col>
-                <template v-if="device.type === 'kindle'">
-                  <v-col class="py-1" cols="6">
-                    <v-text-field
-                      outlined
-                      dense
-                      hide-details="auto"
-                      v-model="device.mailbox"
-                      :label="$t('settings.device_mailbox')"
-                      type="email"
-                      placeholder="user@kindle.com"
-                    ></v-text-field>
-                  </v-col>
-                </template>
-                <template v-else-if="device.type === 'ftp'">
-                  <v-col class="py-1" cols="3">
-                    <v-text-field
-                      outlined
-                      dense
-                      hide-details="auto"
-                      v-model="device.ip"
-                      :label="$t('settings.device_ip')"
-                      type="text"
-                      placeholder="192.168.1.100"
-                    ></v-text-field>
-                  </v-col>
-                  <v-col class="py-1" cols="2">
-                    <v-text-field
-                      outlined
-                      dense
-                      hide-details="auto"
-                      v-model.number="device.port"
-                      :label="$t('settings.device_port')"
-                      type="number"
-                      placeholder="21"
-                    ></v-text-field>
-                  </v-col>
-                </template>
-                <template v-else>
-                  <v-col class="py-1" cols="2">
-                    <v-text-field
-                      outlined
-                      dense
-                      hide-details="auto"
-                      v-model="device.ip"
-                      :label="$t('settings.device_ip')"
-                      type="text"
-                      placeholder="192.168.1.100"
-                    ></v-text-field>
-                  </v-col>
-                  <v-col class="py-1" cols="2">
-                    <v-text-field
-                      outlined
-                      dense
-                      hide-details="auto"
-                      v-model.number="device.port"
-                      :label="$t('settings.device_port')"
-                      type="number"
-                      placeholder="8080"
-                    ></v-text-field>
-                  </v-col>
-                  <v-col class="py-1" cols="2">
-                    <v-select
-                      outlined
-                      dense
-                      hide-details="auto"
-                      v-model="device.schema"
-                      :items="deviceSchemas"
-                      :label="$t('settings.device_schema')"
-                    ></v-select>
-                  </v-col>
-                </template>
-                <v-col class="py-1" cols="auto" align-self="center">
-                  <v-btn icon small :aria-label="$t('common.delete')" @click="userDevices.splice(idx, 1)">
-                    <v-icon>mdi-delete</v-icon>
-                  </v-btn>
-                </v-col>
-              </v-row>
-              <v-row v-if="device.type === 'ftp'">
-                <v-col class="py-1" cols="3"></v-col>
-                <v-col class="py-1" cols="2">
-                  <v-text-field
-                    outlined
-                    dense
-                    hide-details="auto"
-                    v-model="device.ftp_username"
-                    :label="$t('settings.device_ftp_username')"
-                    type="text"
-                    autocomplete="off"
-                    :placeholder="$t('book.ftpAnonymousHint')"
-                  ></v-text-field>
-                </v-col>
-                <v-col class="py-1" cols="2">
-                  <v-text-field
-                    outlined
-                    dense
-                    hide-details="auto"
-                    v-model="device.ftp_password"
-                    :label="$t('settings.device_ftp_password')"
-                    type="password"
-                    autocomplete="new-password"
-                  ></v-text-field>
-                </v-col>
-                <v-col class="py-1" cols="3">
-                  <v-text-field
-                    outlined
-                    dense
-                    hide-details="auto"
-                    v-model="device.ftp_path"
-                    :label="$t('settings.device_ftp_path')"
-                    type="text"
-                    placeholder="/books"
-                  ></v-text-field>
-                </v-col>
-              </v-row>
-            </div>
-          </template>
-
-          <v-row>
-            <v-col align="center">
-              <v-btn
-                color="primary"
-                @click="
-                  userDevices.push({
-                    name: $t('settings.default_reader_name'),
-                    type: 'duokan',
-                    ip: '',
-                    port: 12121,
-                    schema: 'http',
-                    mailbox: '',
-                  })
-                "
-              >
-                <v-icon>mdi-plus</v-icon>{{ $t("settings.add") }}
-              </v-btn>
-            </v-col>
-          </v-row>
+          <DeviceListEditor
+            v-model="userDevices"
+            :device-types="deviceTypes"
+            :device-schemas="deviceSchemas"
+          />
 
           <v-row class="mt-4">
             <v-col cols="12" class="text-center">
               <v-btn
-                dark
-                large
+                size="large"
                 rounded
                 color="deep-orange"
                 @click="saveDevices"
                 :loading="savingDevices"
-              >
+               class="text-white">
                 {{ $t("user.save") }}
               </v-btn>
             </v-col>
           </v-row>
         </v-card>
-      </v-tab-item>
-    </v-tabs-items>
+      </v-window-item>
+    </v-window>
   </div>
 </template>
 
 <script>
+import { useHead } from '#app';
 export default {
   data() {
     return {
@@ -503,13 +347,10 @@ export default {
       deviceSchemas: ["http", "https"],
     };
   },
-  async asyncData({ app }) {
-    return app.$backend("/user/info?detail=1");
-  },
-  head() {
-    return { title: this.$t("user.user_center") };
-  },
   created() {
+    useHead(() => {
+            return { title: this.$t("user.user_center") };
+          });
     this.deviceTypes = [
       { text: this.$t("settings.device_type_duokan"), value: "duokan" },
       { text: this.$t("settings.device_type_ireader"), value: "ireader" },
@@ -674,8 +515,9 @@ export default {
         this.cropper = null;
       }
     },
-    save() {
-      if (!this.$refs.form.validate()) {
+    async save() {
+      const { valid } = await this.$refs.form.validate();
+      if (!valid) {
         return false;
       }
 
@@ -711,7 +553,7 @@ export default {
       const token = Array.from(array, (byte) =>
         ("0" + (byte & 0xff).toString(16)).slice(-2)
       ).join("");
-      this.$set(this.user, "podcast_token", token);
+      this.user.podcast_token = token;
     },
     sendActiveEmail() {
       this.$backend("/user/active/send").then((rsp) => {
@@ -750,15 +592,6 @@ export default {
 </script>
 
 <style scoped>
-.device-item {
-  border: 1.5px dashed rgba(0, 0, 0, 0.8);
-  border-radius: 6px;
-  padding: 15px 4px 15px;
-}
-.theme--dark .device-item {
-  border-color: rgba(255, 255, 255, 0.8);
-}
-
 .cropper-container {
   position: relative;
   min-height: 300px;
@@ -766,13 +599,13 @@ export default {
   display: flex;
   justify-content: center;
   align-items: center;
-  border: 1px solid #eee;
-  border-radius: 4px;
+  border: 1px solid var(--at-border);
+  border-radius: var(--at-radius-xs);
   overflow: hidden;
-  background-color: #f5f5f5;
+  background-color: var(--at-bg-subtle);
 }
 
-.cropper-container >>> .vue-cropper {
+.cropper-container :deep(.cropper-container) {
   width: 100%;
   min-height: 300px;
   max-height: 60vh;

@@ -1,28 +1,19 @@
+<template>
+    <ChartLine :chart-data="chartData" :chart-options="chartOptions" :styles="styles" />
+</template>
+
 <script>
-import { Line } from 'vue-chartjs';
+import { Line as ChartLine } from "vue-chartjs";
+import { registerChartComponents } from "./registerChartComponents";
+
+registerChartComponents();
 
 export default {
-    extends: Line,
+    components: { ChartLine },
     props: {
         chartData: { type: Object, required: true },
         chartOptions: { type: Object, default: () => ({}) },
-    },
-    watch: {
-        chartData: {
-            deep: true,
-            handler() {
-                this.renderChart(this.chartData, this.chartOptions);
-            },
-        },
-        chartOptions: {
-            deep: true,
-            handler() {
-                this.renderChart(this.chartData, this.chartOptions);
-            },
-        },
-    },
-    mounted() {
-        this.renderChart(this.chartData, this.chartOptions);
+        styles: { type: Object, default: () => ({}) },
     },
 };
 </script>

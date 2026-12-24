@@ -21,7 +21,7 @@
     </div>
 
     <v-container class="max-width">
-      <v-pagination v-if="page_cnt > 0" v-model="page" :length="page_cnt" circle @input="change_page"></v-pagination>
+      <v-pagination v-if="page_cnt > 0" v-model="page" :length="page_cnt" @update:model-value="change_page" rounded="circle"></v-pagination>
     </v-container>
   </div>
 </template>
@@ -153,7 +153,7 @@ export default {
     },
     change_page() {
       this.fetchBooks();
-      this.$vuetify.goTo(0);
+      window.scrollTo({ top: 0, behavior: "smooth" });
     },
   },
 };
@@ -174,7 +174,10 @@ export default {
   display: inline-flex;
   align-items: center;
   padding: 8px 16px;
-  border-radius: 6px;
+  border-radius: var(--at-radius-sm);
+  background-color: var(--at-bg-subtle);
+  color: var(--at-text-body);
+  border: 1px solid var(--at-border);
   cursor: pointer;
   transition: all 0.3s ease;
   user-select: none;
@@ -207,12 +210,16 @@ export default {
 
 .folder-tab:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  background-color: var(--at-bg-subtle-strong);
+  box-shadow: var(--at-shadow-subtle);
 }
 
 .folder-tab.active {
   transform: translateY(-4px);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
+  background-color: var(--at-color-primary);
+  color: var(--at-color-on-primary);
+  border-color: var(--at-color-primary);
+  box-shadow: var(--at-shadow-panel);
 }
 
 .folder-tab.active::before {
@@ -226,38 +233,6 @@ export default {
 
 .folder-tab.active .tab-name {
   font-weight: 600;
-}
-
-.theme--light .folder-tab {
-  background-color: #f5f5f5;
-  color: #424242;
-  border: 1px solid #e0e0e0;
-}
-
-.theme--light .folder-tab:hover {
-  background-color: #eeeeee;
-}
-
-.theme--light .folder-tab.active {
-  background-color: #1976d2;
-  color: white;
-  border-color: #1976d2;
-}
-
-.theme--dark .folder-tab {
-  background-color: #2d2d2d;
-  color: #e0e0e0;
-  border: 1px solid #424242;
-}
-
-.theme--dark .folder-tab:hover {
-  background-color: #3d3d3d;
-}
-
-.theme--dark .folder-tab.active {
-  background-color: #1976d2;
-  color: white;
-  border-color: #1976d2;
 }
 
 @media (max-width: 600px) {

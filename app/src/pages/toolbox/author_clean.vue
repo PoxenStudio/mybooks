@@ -6,8 +6,8 @@
         <span class="text-h5 font-weight-bold">{{ $t('authorClean.title') }}</span>
       </v-col>
       <v-col cols="auto">
-        <v-btn small color="error" @click="$router.go(-1)">
-          <v-icon small left>mdi-close</v-icon>{{ $t('authorClean.close') }}
+        <v-btn size="small" color="error" @click="$router.go(-1)">
+          <v-icon size="small" start>mdi-close</v-icon>{{ $t('authorClean.close') }}
         </v-btn>
       </v-col>
     </v-row>
@@ -15,7 +15,7 @@
     <!-- Tool card -->
     <v-row justify="center">
       <v-col cols="12" md="8" lg="6">
-        <v-card rounded="xl" outlined class="ac-card pa-6">
+        <v-card rounded="xl" variant="outlined" class="ac-card pa-6">
           <p class="ac-desc mb-4">{{ $t('authorClean.description') }}</p>
 
           <!-- Existing author -->
@@ -25,18 +25,18 @@
             :label="$t('authorClean.authorLabel')"
             :placeholder="$t('authorClean.authorPlaceholder')"
             :loading="loadingAuthors"
-            outlined
-            dense
+            variant="outlined"
+            density="compact"
             clearable
             hide-details
             class="mb-5"
-          ></v-autocomplete>
+          item-title="text" ></v-autocomplete>
 
           <!-- Action -->
           <p class="ac-options-title mb-2">{{ $t('authorClean.actionLabel') }}</p>
           <v-radio-group v-model="action" hide-details class="mt-0 mb-4">
-            <v-radio :label="$t('authorClean.actionClean')" value="clean" dense></v-radio>
-            <v-radio :label="$t('authorClean.actionReplace')" value="replace" dense></v-radio>
+            <v-radio :label="$t('authorClean.actionClean')" value="clean" density="compact"></v-radio>
+            <v-radio :label="$t('authorClean.actionReplace')" value="replace" density="compact"></v-radio>
           </v-radio-group>
 
           <p v-if="action === 'clean'" class="ac-hint mb-4">{{ $t('authorClean.cleanHint') }}</p>
@@ -48,8 +48,8 @@
               :label="$t('authorClean.newAuthorLabel')"
               :placeholder="$t('authorClean.newAuthorPlaceholder')"
               :error-messages="newAuthorNameError"
-              outlined
-              dense
+              variant="outlined"
+              density="compact"
               class="mb-2"
             ></v-text-field>
             <p class="ac-hint mb-4">{{ $t('authorClean.replaceHint') }}</p>
@@ -73,11 +73,11 @@
             <v-alert
               v-if="resultMsg"
               :type="resultType"
-              dense
-              text
+              density="compact"
+             
               rounded="lg"
               class="mt-6 mb-0"
-            >{{ resultMsg }}</v-alert>
+             variant="text">{{ resultMsg }}</v-alert>
           </transition>
         </v-card>
       </v-col>
@@ -195,7 +195,7 @@ export default {
   margin: 0;
 }
 
-.theme--dark .ac-desc {
+.v-theme--dark .ac-desc {
   color: #8892a4;
 }
 
@@ -205,7 +205,7 @@ export default {
   color: #606880;
   margin: 0;
 }
-.theme--dark .ac-options-title {
+.v-theme--dark .ac-options-title {
   color: #8892a4;
 }
 

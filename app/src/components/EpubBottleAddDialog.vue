@@ -19,14 +19,14 @@
                 :maxlength="500"
                 rows="3"
                 auto-grow
-                outlined
-                dense
+                variant="outlined"
+                density="compact"
             ></v-textarea>
             <div class="bottle-consent">
                 <v-checkbox
                     v-model="consent"
                     class="bottle-consent__checkbox"
-                    dense
+                    density="compact"
                     hide-details
                     :label="$t('book.epubBottleConsent')"
                 ></v-checkbox>
@@ -37,8 +37,8 @@
                     :label="$t('book.epubBottleAddress')"
                     :counter="40"
                     :maxlength="40"
-                    outlined
-                    dense
+                    variant="outlined"
+                    density="compact"
                 ></v-text-field>
             </div>
             <div class="bottle-identity">
@@ -48,7 +48,7 @@
                 </v-avatar>
                 <v-switch
                     v-model="useAvatar"
-                    dense
+                    density="compact"
                     hide-details
                     class="bottle-identity__switch"
                     :disabled="!avatarUrl"
@@ -61,8 +61,8 @@
                 :label="$t('book.epubBottleNickname')"
                 :counter="40"
                 :maxlength="40"
-                outlined
-                dense
+                variant="outlined"
+                density="compact"
             ></v-text-field>
         </div>
     </AppDialog>
@@ -130,7 +130,7 @@ export default {
 .bottle-form {
     display: flex;
     flex-direction: column;
-    gap: var(--ds-space-sm);
+    gap: var(--at-space-3);
 }
 
 .bottle-form .bottle-form__field {
@@ -140,9 +140,9 @@ export default {
 
 .bottle-consent {
     padding: 8px 12px;
-    border: 1px solid var(--ds-hairline);
-    border-radius: var(--ds-radius-md);
-    background: var(--ds-surface-soft);
+    border: 1px solid var(--at-border);
+    border-radius: var(--at-radius-md);
+    background: var(--at-bg-subtle-soft);
 }
 
 .bottle-consent .bottle-consent__checkbox {
@@ -155,10 +155,10 @@ export default {
     padding-top: 0;
 }
 
-.bottle-consent .bottle-consent__checkbox ::v-deep .v-label {
+.bottle-consent .bottle-consent__checkbox :deep(.v-label) {
     font-size: 13px;
     line-height: 1.4;
-    color: var(--ds-secondary);
+    color: var(--at-text-secondary);
 }
 
 .bottle-identity {
@@ -169,8 +169,8 @@ export default {
 }
 
 .bottle-avatar {
-    border: 1px solid var(--ds-hairline);
-    background: var(--primary-color, #1976d2);
+    border: 1px solid var(--at-border);
+    background: var(--at-color-primary, #1976d2);
 }
 
 .bottle-avatar img {
@@ -182,7 +182,7 @@ export default {
 .bottle-avatar__initial {
     font-size: 14px;
     font-weight: 600;
-    color: #fff;
+    color: var(--at-color-on-primary);
 }
 
 .bottle-identity .bottle-identity__switch {
@@ -190,8 +190,8 @@ export default {
     padding-top: 0;
 }
 
-.bottle-identity ::v-deep .v-label {
+.bottle-identity :deep(.v-label) {
     font-size: 14px;
-    color: var(--ds-body);
+    color: var(--at-text-body);
 }
 </style>

@@ -1,7 +1,7 @@
 <template>
     <AppDialog
-        :value="open"
-        @input="$emit('update:open', $event)"
+        :model-value="open"
+        @update:model-value="$emit('update:open', $event)"
         type="action"
         :title="$t('book.mynexusCompanion')"
         icon="mdi-forum-outline"
@@ -33,8 +33,8 @@
                     <div class="mynexus-chat-content mt-1">{{ citation.content }}</div>
                 </details>
             </div>
-            <div v-if="mynexusChatError" class="error--text">{{ mynexusChatError }}</div>
-            <div v-if="mynexusMessages.length === 0 && !mynexusChatLoading" class="grey--text text-center py-8">
+            <div v-if="mynexusChatError" class="text-error">{{ mynexusChatError }}</div>
+            <div v-if="mynexusMessages.length === 0 && !mynexusChatLoading" class="text-medium-emphasis text-center py-8">
                 {{ $t('book.mynexusChatEmpty') }}
             </div>
         </div>
@@ -176,16 +176,16 @@ export default {
 .mynexus-chat-message {
     max-width: 92%;
     padding: 10px 14px;
-    border-radius: 12px;
+    border-radius: var(--at-radius-lg);
     overflow-wrap: anywhere;
 }
 .mynexus-chat-user {
     align-self: flex-end;
-    background: rgba(25, 118, 210, 0.12);
+    background: color-mix(in srgb, var(--at-color-primary) 12%, transparent);
 }
 .mynexus-chat-assistant {
     align-self: flex-start;
-    background: rgba(128, 128, 128, 0.12);
+    background: color-mix(in srgb, var(--at-text-body) 12%, transparent);
 }
 .mynexus-chat-content {
     line-height: 1.6;

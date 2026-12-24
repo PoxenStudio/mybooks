@@ -3,7 +3,7 @@
         <h2 class="mb-4">{{ $t('booklist.publicBooklistsTitle') }}</h2>
 
         <v-progress-circular v-if="loading && booklists.length === 0" indeterminate color="primary" class="d-block mx-auto my-6"></v-progress-circular>
-        <p v-else-if="booklists.length === 0" class="grey--text text-center my-6">{{ $t('booklist.noPublicBooklists') }}</p>
+        <p v-else-if="booklists.length === 0" class="text-medium-emphasis text-center my-6">{{ $t('booklist.noPublicBooklists') }}</p>
         <template v-else>
             <v-row>
                 <v-col v-for="b in booklists" :key="b.id" cols="12" md="6">
@@ -17,16 +17,22 @@
                 </v-col>
             </v-row>
             <div class="text-center mt-4" v-if="hasMore">
-                <v-btn text :loading="loading" @click="loadMore">{{ $t('common.loadMore') }}</v-btn>
+                <v-btn variant="text" :loading="loading" @click="loadMore">{{ $t('common.loadMore') }}</v-btn>
             </div>
         </template>
     </div>
 </template>
 
 <script>
+import { useHead } from '#app';
 import BookListCard from '~/components/BookListCard.vue';
 
 export default {
+    created() {
+    useHead(() => {
+                return { title: this.$t('booklist.publicBooklistsTitle') };
+            });
+    },
     components: { BookListCard },
     data() {
         return {
@@ -36,9 +42,6 @@ export default {
             pageSize: 20,
             total: 0,
         };
-    },
-    head() {
-        return { title: this.$t('booklist.publicBooklistsTitle') };
     },
     computed: {
         isAdmin() {

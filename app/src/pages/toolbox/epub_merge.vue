@@ -9,16 +9,16 @@
         <span class="text-h5 font-weight-bold">{{ $t('epubMerge.title') }}</span>
       </v-col>
       <v-col cols="auto">
-        <v-btn small color="error" @click="$router.go(-1)">
-          <v-icon small left>mdi-close</v-icon>{{ $t('epubMerge.close') }}
+        <v-btn size="small" color="error" @click="$router.go(-1)">
+          <v-icon size="small" start>mdi-close</v-icon>{{ $t('epubMerge.close') }}
         </v-btn>
       </v-col>
     </v-row>
 
     <v-row justify="center">
       <v-col cols="12" md="10" lg="8">
-        <v-card rounded="xl" outlined class="pa-6" style="border: 2px solid #90CAF9;">
-          <v-alert type="info" dense text rounded="lg" class="mb-5">
+        <v-card rounded="xl" variant="outlined" class="pa-6" style="border: 2px solid #90CAF9;">
+          <v-alert type="info" density="compact" rounded="lg" class="mb-5" variant="text">
             {{ $t('epubMerge.hint', { max: maxBooks, maxExpanded: maxBooks }) }}
           </v-alert>
 
@@ -27,8 +27,8 @@
             v-model="query"
             :label="$t('epubMerge.searchPlaceholder')"
             :loading="searching"
-            outlined
-            dense
+            variant="outlined"
+            density="compact"
             clearable
             hide-details
             class="mb-3"
@@ -36,51 +36,49 @@
             @keydown.enter.prevent="onEnterSearch"
             @click:clear="clearSearch"
           />
-          <div v-if="limitHint" class="text-caption error--text mb-2">{{ limitHint }}</div>
+          <div v-if="limitHint" class="text-caption text-error mb-2">{{ limitHint }}</div>
           <div class="em-book-list mb-4">
             <div v-if="searching" class="text-center py-6">
               <v-progress-circular indeterminate color="primary" size="32" />
             </div>
-            <div v-else-if="books.length === 0 && searched" class="text-center py-4 grey--text">
+            <div v-else-if="books.length === 0 && searched" class="text-center py-4 text-medium-emphasis">
               {{ $t('epubMerge.noResults') }}
             </div>
-            <v-list v-else-if="books.length > 0" dense class="pa-0" style="background: transparent;">
+            <v-list v-else-if="books.length > 0" density="compact" class="pa-0" style="background: transparent;">
               <v-list-item
                 v-for="book in books"
                 :key="book.id"
                 class="em-book-item"
               >
-                <v-list-item-avatar tile size="44" class="mr-3">
-                  <v-img :src="book.thumb" :alt="book.title">
+                <template #prepend><v-avatar size="44" class="mr-3">
+                  <v-img :src="book.thumb" :alt="book.title" cover>
                     <template #error>
-                      <v-icon color="grey lighten-1">mdi-book-outline</v-icon>
+                      <v-icon color="grey-lighten-1">mdi-book-outline</v-icon>
                     </template>
                   </v-img>
-                </v-list-item-avatar>
-                <v-list-item-content>
+                </v-avatar></template>
+
                   <v-list-item-title class="em-book-title">{{ book.title }}</v-list-item-title>
                   <v-list-item-subtitle class="em-book-author">{{ (book.authors || []).join(', ') }}</v-list-item-subtitle>
                   <div class="mt-1">
                     <v-chip
                       v-for="file in (book.files || [])"
-                      :key="file.format"
-                      x-small
+                      :key="file.format" size="x-small"
                       :color="file.format === 'EPUB' ? 'primary' : 'default'"
-                      outlined
+                      variant="outlined"
                       class="mr-1"
                     >{{ file.format }}</v-chip>
                   </div>
-                </v-list-item-content>
-                <v-list-item-action>
-                  <v-btn
-                    x-small
+
+                <template #append>
+                  <v-btn size="x-small"
                     color="primary"
                     :disabled="isSelected(book.id) || !hasEpub(book)"
                     @click="addBook(book)"
                   >
-                    <v-icon x-small left>mdi-plus</v-icon>{{ $t('epubMerge.addBtn') }}
+                    <v-icon size="x-small" start>mdi-plus</v-icon>{{ $t('epubMerge.addBtn') }}
                   </v-btn>
-                </v-list-item-action>
+                </template>
               </v-list-item>
             </v-list>
           </div>
@@ -91,8 +89,8 @@
               <span class="text-subtitle-2 font-weight-bold">
                 {{ $t('epubMerge.selectedTitle') }} ({{ flatCount }})
               </span>
-              <v-btn x-small text color="primary" @click="clearSelected">
-                <v-icon x-small left>mdi-broom</v-icon>{{ $t('epubMerge.clearSelection') }}
+              <v-btn size="x-small" variant="text" color="primary" @click="clearSelected">
+                <v-icon size="x-small" start>mdi-broom</v-icon>{{ $t('epubMerge.clearSelection') }}
               </v-btn>
             </div>
             <div class="em-selected-list mb-4">
@@ -110,13 +108,13 @@
               >
                 <v-icon class="mr-2 em-drag-handle" :title="$t('epubMerge.orderHint')">mdi-drag</v-icon>
                 <span class="em-order-num mr-2">{{ flatPosition(index) }}</span>
-                <v-list-item-avatar tile size="36" class="mr-2">
-                  <v-img :src="unit.thumb" :alt="unit.title">
+                <v-avatar size="36" class="mr-2">
+                  <v-img :src="unit.thumb" :alt="unit.title" cover>
                     <template #error>
-                      <v-icon color="grey lighten-1">mdi-book-outline</v-icon>
+                      <v-icon color="grey-lighten-1">mdi-book-outline</v-icon>
                     </template>
                   </v-img>
-                </v-list-item-avatar>
+                </v-avatar>
                 <div class="em-selected-main">
                   <div v-if="unit.kind === 'group'" class="em-selected-title">
                     {{ $t('epubMerge.groupSummary', { title: unit.title, count: unit.partCount }) }}
@@ -124,8 +122,7 @@
                   <div v-else class="em-selected-title">
                     {{ unit.title }}
                     <v-icon
-                      v-if="unit.kind === 'book' && (previewPending || previewLoading)"
-                      x-small
+                      v-if="unit.kind === 'book' && (previewPending || previewLoading)" size="x-small"
                       :title="$t('epubMerge.expanding')"
                     >mdi-loading mdi-spin</v-icon>
                   </div>
@@ -138,42 +135,40 @@
                   </div>
                 </div>
                 <v-btn
-                  v-if="unit.kind === 'part' && showCollapse(index)"
-                  x-small
-                  text
+                  v-if="unit.kind === 'part' && showCollapse(index)" size="x-small"
+                  variant="text"
                   color="primary"
                   class="mr-1"
                   :disabled="!canCollapseRun(index)"
                   :title="canCollapseRun(index) ? $t('epubMerge.collapseGroup') : $t('epubMerge.collapseNeedsContiguous')"
                   @click="collapseRun(index)"
                 >
-                  <v-icon x-small left>mdi-arrow-collapse-vertical</v-icon>{{ $t('epubMerge.collapseGroup') }}
+                  <v-icon size="x-small" start>mdi-arrow-collapse-vertical</v-icon>{{ $t('epubMerge.collapseGroup') }}
                 </v-btn>
                 <v-btn
-                  v-if="unit.kind === 'group'"
-                  x-small
-                  text
+                  v-if="unit.kind === 'group'" size="x-small"
+                  variant="text"
                   color="primary"
                   class="mr-1"
                   :title="$t('epubMerge.expandGroup')"
                   @click="expandGroup(index)"
                 >
-                  <v-icon x-small left>mdi-arrow-expand-vertical</v-icon>{{ $t('epubMerge.expandGroup') }}
+                  <v-icon size="x-small" start>mdi-arrow-expand-vertical</v-icon>{{ $t('epubMerge.expandGroup') }}
                 </v-btn>
-                <v-btn icon x-small :disabled="index === 0" :title="$t('epubMerge.moveTop')" @click="moveTop(index)">
-                  <v-icon x-small>mdi-chevron-double-up</v-icon>
+                <v-btn icon size="x-small" :disabled="index === 0" :title="$t('epubMerge.moveTop')" @click="moveTop(index)" variant="text">
+                  <v-icon size="x-small">mdi-chevron-double-up</v-icon>
                 </v-btn>
-                <v-btn icon x-small :disabled="index === 0" :title="$t('epubMerge.moveUp')" @click="moveUp(index)">
-                  <v-icon x-small>mdi-chevron-up</v-icon>
+                <v-btn icon size="x-small" :disabled="index === 0" :title="$t('epubMerge.moveUp')" @click="moveUp(index)" variant="text">
+                  <v-icon size="x-small">mdi-chevron-up</v-icon>
                 </v-btn>
-                <v-btn icon x-small :disabled="index === selected.length - 1" :title="$t('epubMerge.moveDown')" @click="moveDown(index)">
-                  <v-icon x-small>mdi-chevron-down</v-icon>
+                <v-btn icon size="x-small" :disabled="index === selected.length - 1" :title="$t('epubMerge.moveDown')" @click="moveDown(index)" variant="text">
+                  <v-icon size="x-small">mdi-chevron-down</v-icon>
                 </v-btn>
-                <v-btn icon x-small :disabled="index === selected.length - 1" :title="$t('epubMerge.moveBottom')" @click="moveBottom(index)">
-                  <v-icon x-small>mdi-chevron-double-down</v-icon>
+                <v-btn icon size="x-small" :disabled="index === selected.length - 1" :title="$t('epubMerge.moveBottom')" @click="moveBottom(index)" variant="text">
+                  <v-icon size="x-small">mdi-chevron-double-down</v-icon>
                 </v-btn>
-                <v-btn icon x-small :title="unit.kind === 'group' ? $t('epubMerge.removeGroup') : $t('epubMerge.remove')" @click="removeBook(index)">
-                  <v-icon x-small>mdi-close</v-icon>
+                <v-btn icon size="x-small" :title="unit.kind === 'group' ? $t('epubMerge.removeGroup') : $t('epubMerge.remove')" @click="removeBook(index)" variant="text">
+                  <v-icon size="x-small">mdi-close</v-icon>
                 </v-btn>
               </div>
             </div>
@@ -183,37 +178,37 @@
           <template v-if="flatCount >= 2">
             <div v-if="previewLoading" class="text-center py-6">
               <v-progress-circular indeterminate color="primary" size="32" />
-              <div class="mt-2 grey--text text-caption">{{ $t('epubMerge.previewLoading') }}</div>
+              <div class="mt-2 text-medium-emphasis text-caption">{{ $t('epubMerge.previewLoading') }}</div>
             </div>
             <template v-else-if="preview">
               <v-alert
                 v-if="previewErrors.length > 0"
                 type="error"
-                dense
-                text
+                density="compact"
+               
                 rounded="lg"
                 class="mb-4"
-              >
+               variant="text">
                 <div v-for="e in previewErrors" :key="e.key">{{ e.label }}：{{ e.msg }}</div>
               </v-alert>
               <v-alert
                 v-if="allWarnings.length > 0"
                 type="warning"
-                dense
-                text
+                density="compact"
+               
                 rounded="lg"
                 class="mb-4"
-              >
+               variant="text">
                 <div v-for="(w, i) in allWarnings" :key="i">{{ w }}</div>
               </v-alert>
               <v-alert
                 v-if="preview.expanded_overflow"
                 type="error"
-                dense
-                text
+                density="compact"
+               
                 rounded="lg"
                 class="mb-4"
-              >
+               variant="text">
                 {{ $t('epubMerge.mergedExpandOverflow', {
                   total: preview.expanded_count,
                   max: preview.max_expanded_books }) }}
@@ -222,16 +217,16 @@
               <v-text-field
                 v-model="form.title"
                 :label="$t('epubMerge.titleLabel')"
-                outlined
-                dense
+                variant="outlined"
+                density="compact"
                 maxlength="100"
                 counter="100"
                 class="mb-1"
-                @input="dirty.title = true"
+                @update:model-value="dirty.title = true"
               />
               <div class="mb-3">
-                <div class="text-caption grey--text mb-1">{{ $t('epubMerge.authorsLabel') }}</div>
-                <v-chip v-for="a in form.authors" :key="a" small label class="mr-1 mb-1">{{ a }}</v-chip>
+                <div class="text-caption text-medium-emphasis mb-1">{{ $t('epubMerge.authorsLabel') }}</div>
+                <v-chip v-for="a in form.authors" :key="a" size="small" label class="mr-1 mb-1">{{ a }}</v-chip>
               </div>
 
               <v-combobox
@@ -241,16 +236,15 @@
                 persistent-hint
                 hide-selected
                 multiple
-                small-chips
-                outlined
-                dense
+               
+                variant="outlined"
+                density="compact"
                 class="mb-1"
-                @input="dirty.isbns = true"
-              >
-                <template v-slot:selection="{ attrs, item, parent, selected }">
-                  <v-chip v-bind="attrs" :input-value="selected" label small>
-                    <span class="pr-2">{{ item }}</span>
-                    <v-icon small @click="parent.selectItem(item)">mdi-close</v-icon>
+                @update:model-value="dirty.isbns = true"
+               chips item-title="text" >
+                <template v-slot:chip="{ props, item }">
+                  <v-chip v-bind="props" label size="small">
+                    {{ item }}
                   </v-chip>
                 </template>
               </v-combobox>
@@ -259,65 +253,64 @@
                 v-model="form.tags"
                 :items="tagNames"
                 :label="$t('epubMerge.tagsLabel')"
-                :search-input.sync="tagInput"
+                v-model:search="tagInput"
                 :loading="tagsLoading"
-                :filter="tagFilter"
+                :custom-filter="tagFilter"
                 hide-selected
                 multiple
-                small-chips
-                outlined
-                dense
+               
+                variant="outlined"
+                density="compact"
                 class="mb-1"
-                @input="dirty.tags = true"
-              >
+                @update:model-value="dirty.tags = true"
+               chips item-title="text" >
                 <template v-slot:no-data>
                   <v-list-item v-if="tagInput">
-                    <span class="subheading mr-2">{{ $t('epubMerge.addNew') }}</span>
-                    <v-chip color="green lighten-3" label small rounded>{{ tagInput }}</v-chip>
+                    <span class="text-body-1 mr-2">{{ $t('epubMerge.addNew') }}</span>
+                    <v-chip color="green-lighten-3" label size="small" rounded>{{ tagInput }}</v-chip>
                   </v-list-item>
                 </template>
-                <template v-slot:selection="{ attrs, item, parent, selected }">
-                  <v-chip v-bind="attrs" color="green lighten-3" :input-value="selected" label small>
-                    <span class="pr-2">{{ item }}</span>
-                    <v-icon small @click="parent.selectItem(item)">mdi-close</v-icon>
+                <template v-slot:chip="{ props, item }">
+                  <v-chip v-bind="props" color="green-lighten-3" label size="small">
+                    {{ item }}
                   </v-chip>
                 </template>
               </v-combobox>
 
-              <v-row dense>
+              <v-row density="compact">
                 <v-col cols="12" sm="6">
                   <v-combobox
                     v-model="form.publisher"
                     :items="publisherNames"
                     :label="$t('epubMerge.publisherLabel')"
-                    :search-input.sync="publisherInput"
+                    v-model:search="publisherInput"
                     :loading="publishersLoading"
-                    :filter="tagFilter"
+                    :custom-filter="tagFilter"
                     clearable
                     hide-no-data
-                    outlined
-                    dense
-                    @input="dirty.publisher = true"
-                  />
+                    variant="outlined"
+                    density="compact"
+                    @update:model-value="dirty.publisher = true"
+                  item-title="text" />
                 </v-col>
                 <v-col cols="12" sm="6">
                   <v-select
                     v-model="form.language"
                     :items="languageOptions"
-                    item-text="name"
+                    item-title="name"
                     item-value="code"
                     :label="$t('epubMerge.languageLabel')"
                     :menu-props="{ maxHeight: '300px' }"
                     clearable
-                    outlined
-                    dense
-                    @change="dirty.language = true"
+                    variant="outlined"
+                    density="compact"
+                    @update:model-value="dirty.language = true"
                   />
                 </v-col>
               </v-row>
 
-              <div class="text-caption grey--text mb-1">{{ $t('epubMerge.coverLabel') }}</div>
-              <v-radio-group v-model="coverType" dense class="mt-0 mb-1">
+              <div class="text-caption text-medium-emphasis mb-1">{{ $t('epubMerge.coverLabel') }}</div>
+              <v-radio-group v-model="coverType" density="compact" class="mt-0 mb-1">
                 <v-radio value="first" :label="$t('epubMerge.coverFirst')" />
                 <v-radio value="grid" :label="$t('epubMerge.coverGrid')" />
                 <v-radio
@@ -339,80 +332,80 @@
                   :disabled="!coverToken"
                 />
               </v-radio-group>
-              <v-row dense align="center" class="mb-3">
+              <v-row density="compact" align="center" class="mb-3">
                 <v-col cols="12" sm="8">
                   <v-file-input
                     v-model="coverFile"
                     accept="image/jpeg,image/png,image/webp"
                     :label="$t('epubMerge.coverUpload')"
-                    outlined
-                    dense
+                    variant="outlined"
+                    density="compact"
                     hide-details
-                    prepend-icon=""
+                   
                     prepend-inner-icon="mdi-image"
                   />
                 </v-col>
                 <v-col cols="12" sm="4">
-                  <v-btn small color="primary" :loading="coverUploading" :disabled="!coverFile" block @click="uploadCover">
+                  <v-btn size="small" color="primary" :loading="coverUploading" :disabled="!coverFile" block @click="uploadCover">
                     {{ $t('epubMerge.coverUploadBtn') }}
                   </v-btn>
                 </v-col>
               </v-row>
               <div v-if="coverPreviewUrl" class="mb-3 text-center">
                 <img :src="coverPreviewUrl" alt="cover" style="max-height: 160px; border-radius: 8px;" />
-                <div class="text-caption grey--text">{{ $t('epubMerge.coverUploaded') }}</div>
+                <div class="text-caption text-medium-emphasis">{{ $t('epubMerge.coverUploaded') }}</div>
               </div>
 
-              <v-row dense class="mb-1">
+              <v-row density="compact" class="mb-1">
                 <v-col cols="12" sm="6">
                   <v-checkbox
                     v-model="form.divider"
                     :label="$t('epubMerge.dividerLabel')"
-                    dense
+                    density="compact"
                     hide-details
                   />
                 </v-col>
                 <v-col cols="12" sm="6">
                   <v-checkbox
-                    :input-value="form.deleteSource"
+                    :model-value="form.deleteSource"
                     :label="$t('epubMerge.deleteSourceLabel')"
                     :disabled="partialSources.length > 0"
                     :hint="partialSources.length > 0 ? $t('epubMerge.partialDeleteBlocked') : $t('epubMerge.deleteSourceHint')"
                     persistent-hint
-                    dense
-                    @change="onDeleteSourceChange"
-                  />
+                   
+                    @update:model-value="onDeleteSourceChange"
+                   density="compact"/>
                 </v-col>
               </v-row>
 
               <v-textarea
                 v-model="form.description"
                 :label="$t('epubMerge.descriptionLabel')"
-                outlined
-                dense
+                variant="outlined"
+                density="compact"
                 rows="8"
                 counter="50000"
                 class="mt-2 mb-1"
-                @input="dirty.description = true"
+                @update:model-value="dirty.description = true"
               />
               <v-alert
                 v-if="preview && preview.truncated"
                 type="warning"
-                dense
-                text
+                density="compact"
+               
                 rounded="lg"
                 class="mb-2"
-              >
+               variant="text">
                 {{ $t('epubMerge.descTruncated') }}
               </v-alert>
               <div class="d-flex justify-end mb-4">
-                <v-btn x-small text color="primary" @click="restoreDescription">
-                  <v-icon x-small left>mdi-restore</v-icon>{{ $t('epubMerge.restoreDefault') }}
+                <v-btn size="x-small" variant="text" color="primary" @click="restoreDescription">
+                  <v-icon size="x-small" start>mdi-restore</v-icon>{{ $t('epubMerge.restoreDefault') }}
                 </v-btn>
               </div>
 
               <transition name="em-fade">
-                <v-alert v-if="errorMsg" type="error" dense text rounded="lg" class="mb-4">{{ errorMsg }}</v-alert>
+                <v-alert v-if="errorMsg" type="error" density="compact" rounded="lg" class="mb-4" variant="text">{{ errorMsg }}</v-alert>
               </transition>
 
               <div v-if="merging" class="mb-4">
@@ -422,9 +415,8 @@
                 </div>
                 <v-progress-linear v-model="progress" height="10" rounded />
                 <div class="text-right mt-1">
-                  <v-btn
-                    x-small
-                    text
+                  <v-btn size="x-small"
+                    variant="text"
                     color="error"
                     :disabled="cancelRequested"
                     @click="cancelMerge"
@@ -433,20 +425,19 @@
               </div>
 
               <v-btn
-                block
-                large
+                block size="large"
                 color="primary"
                 :loading="merging"
                 :disabled="!canMerge || merging"
                 @click="startMerge"
               >
-                <v-icon left>mdi-book-plus-multiple</v-icon>
+                <v-icon start>mdi-book-plus-multiple</v-icon>
                 {{ $t('epubMerge.mergeBtn') }}
               </v-btn>
 
               <transition name="em-fade">
                 <div v-if="resultBook" class="text-center mt-4">
-                  <v-alert type="success" dense text rounded="lg">
+                  <v-alert type="success" density="compact" rounded="lg" variant="text">
                     {{ $t('epubMerge.mergeSuccess') }}
                     <a v-if="resultBook.book_id" :href="'/book/' + resultBook.book_id" target="_blank" class="font-weight-bold">{{ resultBook.title }}</a>
                     <span v-else class="font-weight-bold">{{ resultBook.title }}</span>
@@ -457,13 +448,13 @@
             <v-alert
               v-else-if="previewError"
               type="error"
-              dense
-              text
+              density="compact"
+             
               rounded="lg"
               class="mb-4"
-            >{{ previewError }}</v-alert>
+             variant="text">{{ previewError }}</v-alert>
           </template>
-          <div v-else-if="selected.length > 0" class="text-center py-4 grey--text text-caption">
+          <div v-else-if="selected.length > 0" class="text-center py-4 text-medium-emphasis text-caption">
             {{ $t('epubMerge.needTwoBooks') }}
           </div>
         </v-card>
@@ -634,7 +625,7 @@ export default {
     this.$store.commit('navbar', true);
     this.loadCandidates();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     if (this.pollInterval) { clearInterval(this.pollInterval); this.pollInterval = null; }
     if (this.previewTimer) { clearTimeout(this.previewTimer); this.previewTimer = null; }
     if (this.coverPreviewUrl) { URL.revokeObjectURL(this.coverPreviewUrl); this.coverPreviewUrl = ''; }

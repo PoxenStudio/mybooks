@@ -7,6 +7,7 @@
 // 模块状态随站点信息下发（sys.modules），与导航、详情页按钮、设置区块读的是
 // 同一份快照，避免「入口没了但页面还能打开」这种错位。
 import { isLoginPublicPath } from "~/utils/loginPublicPaths";
+import { defineNuxtRouteMiddleware, navigateTo, useNuxtApp } from "#app";
 
 const ROUTE_MODULES = [
     {
@@ -58,8 +59,8 @@ const ROUTE_MODULES = [
     },
 ];
 
-export default async function ({ app, route, redirect }) {
-    if (process.server) {
+export default defineNuxtRouteMiddleware(async (route) => {
+    if (import.meta.server) {
         return;
     }
     const hit = ROUTE_MODULES.find((item) => item.test(route.path));
@@ -67,10 +68,10 @@ export default async function ({ app, route, redirect }) {
         return;
     }
 
-    const stored = (app.store.state.sys && app.store.state.sys.modules) || {};
+    const nuxtApp = useNuxtApp();
+    const stored = (nuxtApp.$store.state.sys && nuxtApp.$store.state.sys.modules) || {};
     if (stored[hit.id] === false) {
-        redirect("/");
-        return;
+        return navigateTo("/");
     }
     if (stored[hit.id] === true) {
         return;
@@ -78,7 +79,7 @@ export default async function ({ app, route, redirect }) {
 
     // 首屏 store 里还没有 sys：等一次 /user/info（60s TTL，不会每页都打接口）
     const info =
-        typeof app.$ensureSession === "function" ? await app.$ensureSession() : null;
+        typeof nuxtApp.$ensureSession === "function" ? await nuxtApp.$ensureSession() : null;
     const modules = (info && info.sys && info.sys.modules) || stored;
     if (modules[hit.id] !== false) {
         return;
@@ -87,10 +88,10 @@ export default async function ({ app, route, redirect }) {
     // 它会送去 /login?next=…，我们再跳一次 "/" 会把 next 丢掉。
     // 公开页（如 /signup）在 require_login 里被直接放行，必须由这里兜住，
     // 否则「必须登录 + 关闭多用户支持」时注册页仍会渲染。
-    const user = (info && info.user) || app.store.state.user || {};
+    const user = (info && info.user) || nuxtApp.$store.state.user || {};
     const allow = (info && info.sys && info.sys.allow) || {};
     if (!user.is_login && allow.require_login === true && !isLoginPublicPath(route.path)) {
         return;
     }
-    redirect("/");
-}
+    return navigateTo("/");
+});

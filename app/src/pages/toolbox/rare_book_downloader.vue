@@ -6,8 +6,8 @@
         <span class="text-h5 font-weight-bold">{{ $t('rareBookDownloader.title') }}</span>
       </v-col>
       <v-col cols="auto">
-        <v-btn small color="error" @click="$router.go(-1)">
-          <v-icon small left>mdi-close</v-icon>{{ $t('rareBookDownloader.close') }}
+        <v-btn size="small" color="error" @click="$router.go(-1)">
+          <v-icon size="small" start>mdi-close</v-icon>{{ $t('rareBookDownloader.close') }}
         </v-btn>
       </v-col>
     </v-row>
@@ -15,7 +15,7 @@
     <!-- Search card -->
     <v-row justify="center">
       <v-col cols="12" md="8" lg="6">
-        <v-card rounded="xl" outlined class="rbd-card pa-6">
+        <v-card rounded="xl" variant="outlined" class="rbd-card pa-6">
           <!-- URL input row -->
           <div class="rbd-search-bar mb-4">
             <input
@@ -42,11 +42,11 @@
             <v-alert
               v-if="resultMsg"
               :type="resultType"
-              dense
-              text
+              density="compact"
+             
               rounded="lg"
               class="mb-4"
-            >{{ resultMsg }}</v-alert>
+             variant="text">{{ resultMsg }}</v-alert>
           </transition>
 
           <!-- Description -->
@@ -120,7 +120,7 @@ export default {
   color: #003153;
 }
 
-.theme--dark .rbd-card-title {
+.v-theme--dark .rbd-card-title {
   color: #90caf9;
 }
 
@@ -145,7 +145,7 @@ export default {
   transition: background 0.2s;
 }
 
-.theme--dark .rbd-input {
+.v-theme--dark .rbd-input {
   background: #1e2130;
   color: #e8eaf0;
 }
@@ -211,7 +211,7 @@ export default {
   color: #606880;
 }
 
-.theme--dark .rbd-desc {
+.v-theme--dark .rbd-desc {
   color: #8892a4;
 }
 
@@ -221,7 +221,7 @@ export default {
   color: #003153;
 }
 
-.theme--dark .rbd-link {
+.v-theme--dark .rbd-link {
   color: #90caf9;
 }
 

@@ -7,15 +7,15 @@
         <v-main>
             <v-container fluid>
                 <app-press v-if="$store.state.nav"></app-press>
-                <Nuxt/>
+                <slot />
                 <app-footer v-if="$store.state.nav"></app-footer>
             </v-container>
 
-            <v-dialog v-model="$store.state.alert.show" persistent :width="$vuetify.breakpoint.smAndDown?'80%':'40%'">
+            <v-dialog v-model="$store.state.alert.show" persistent :width="$vuetify.display.smAndDown?'80%':'40%'">
                 <v-card>
-                    <div class="blue" style="height:36px"></div>
+                    <div class="bg-blue" style="height:36px"></div>
                     <v-card-text class="pt-6">
-                        <v-alert outlined v-model="$store.state.alert.show" :type="$store.state.alert.type">
+                        <v-alert variant="outlined" v-model="$store.state.alert.show" :type="$store.state.alert.type">
                             <span style="display: block; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word;">{{ $store.state.alert.msg }}</span>
                         </v-alert>
                     </v-card-text>
@@ -33,14 +33,14 @@
             <!-- 桌面壳注入脚本通过 window 事件请求确认框；AppDialog 由 Vue 应用
                  自己渲染，主题/i18n/overlay 生命周期都走正常组件树。 -->
             <AppDialog
-                :value="desktopDialog.open"
+                :model-value="desktopDialog.open"
                 type="confirm"
                 :title="desktopDialog.title"
                 :confirm-text="desktopDialog.confirmText || $t('common.ok')"
                 :dismiss-label="desktopDialog.cancelText || $t('common.cancel')"
                 :persistent="true"
                 :max-width="480"
-                @input="onDesktopDialogInput"
+                @update:model-value="onDesktopDialogInput"
                 @confirm="onDesktopDialogConfirm"
                 @dismiss="onDesktopDialogDismiss"
             >
@@ -52,6 +52,8 @@
 </template>
 
 <script>
+import { defineAsyncComponent } from "vue";
+import { useHead } from '#app';
 import AppDialog from "~/components/AppDialog.vue"
 import AppHeader from "~/components/AppHeader.vue"
 import Loading from "~/components/Loading.vue"
@@ -63,9 +65,9 @@ export default {
         AppHeader,
         Loading,
         // 首屏不需要，按需加载，避免上传/公告逻辑进入初始 chunk
-        AppFooter: () => import("~/components/AppFooter.vue"),
-        AppPress: () => import("~/components/AppPress.vue"),
-        Upload: () => import("~/components/Upload.vue"),
+        AppFooter: defineAsyncComponent(() => import("~/components/AppFooter.vue")),
+        AppPress: defineAsyncComponent(() => import("~/components/AppPress.vue")),
+        Upload: defineAsyncComponent(() => import("~/components/Upload.vue")),
     },
     data: () => ({
         desktopDialog: {
@@ -76,13 +78,13 @@ export default {
             cancelText: "",
         },
     }),
-    head() {
-        return {
-            title: this.$store.state.site_title,
-            titleTemplate: this.$store.state.site_title_template,
-        }
-    },
     created() {
+      useHead(() => {
+                  return {
+                      title: this.$store.state.site_title,
+                      titleTemplate: this.$store.state.site_title_template,
+                  }
+              });
         this._desktopDialogResolve = null;
         this._onDesktopDialog = null;
     },
@@ -92,7 +94,7 @@ export default {
         window.addEventListener("mybooks:desktop-confirm", this._onDesktopDialog);
         window.__mybooksDesktopDialogHost = this;
     },
-    beforeDestroy() {
+    beforeUnmount() {
         if (this._onDesktopDialog) {
             window.removeEventListener("mybooks:desktop-confirm", this._onDesktopDialog);
             this._onDesktopDialog = null;

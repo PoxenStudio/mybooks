@@ -62,7 +62,7 @@ export const mutations = {
      * 入参是 sys.theme **原文**而不是布尔：判据只在这里有一份（utils/appearance.js 的
      * siteThemeIsDark），与 app.html 的首帧脚本保持一致。
      *
-     * 为什么要走 mutation 而不是像以前那样直接改 $vuetify.theme.dark：
+     * 为什么要走 mutation 而不是直接改 Vuetify theme：
      * 深浅色的运行时真值在 store，只改 Vuetify 会让两者长期不一致 —— 面板的选中态会错位，
      * 而且用户之后动任何一项外观都会触发 applyAppearance()，用 store 里的旧值把整站主题盖回去。
      */

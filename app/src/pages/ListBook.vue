@@ -6,17 +6,17 @@
         <template v-if="isSelectablePage">
           <v-btn icon :color="multiSelectMode ? 'primary' : undefined" class="ml-2"
                  :title="multiSelectMode ? $t('listBook.exitMultiSelect') : $t('listBook.multiSelect')"
-                 @click="toggleMultiSelectMode">
+                 @click="toggleMultiSelectMode" variant="text">
             <v-icon>mdi-checkbox-multiple-marked-outline</v-icon>
           </v-btn>
-          <v-btn v-if="multiSelectMode && selectedIds.length > 0" icon dark color="red" class="ml-1"
+          <v-btn v-if="multiSelectMode && selectedIds.length > 0" icon color="red" class="ml-1 text-white"
                  :title="$t('listBook.deleteSelected', { count: selectedIds.length })"
-                 @click="confirmDialog = true">
+                 @click="confirmDialog = true" variant="text">
             <v-icon>mdi-delete</v-icon>
           </v-btn>
         </template>
         <v-btn v-if="isVisitsPage && books.length > 0" icon class="ml-2"
-               :title="$t('listBook.clearVisits')" @click="clearDialog = true">
+               :title="$t('listBook.clearVisits')" @click="clearDialog = true" variant="text">
           <v-icon>mdi-delete-sweep-outline</v-icon>
         </v-btn>
         <v-divider class="mt-3 mb-0"></v-divider>
@@ -26,8 +26,8 @@
         <book-cards :books="books" :isAudioPage="isAudioPage" :selectable="multiSelectMode"
                     :selectedIds="selectedIds" @toggle-select="toggleSelect">
           <template v-if="isVisitsPage" v-slot:introduce="{ book }">
-            <div v-if="book.visit_time" class="caption grey--text">
-              <v-icon x-small>mdi-clock-outline</v-icon> {{ formatVisitTime(book.visit_time) }}
+            <div v-if="book.visit_time" class="text-caption text-medium-emphasis">
+              <v-icon size="x-small">mdi-clock-outline</v-icon> {{ formatVisitTime(book.visit_time) }}
             </div>
           </template>
         </book-cards>
@@ -35,10 +35,10 @@
 
       <v-col cols=12>
         <v-container class="max-width">
-          <v-pagination v-if="page_cnt > 0" v-model="page" :length="page_cnt" circle
-                        @input="change_page"></v-pagination>
+          <v-pagination v-if="page_cnt > 0" v-model="page" :length="page_cnt"
+                        @update:model-value="change_page" rounded="circle"></v-pagination>
         </v-container>
-        <div class="text-xs-center book-pager">
+        <div class="text-center book-pager">
         </div>
       </v-col>
     </v-row>
@@ -77,6 +77,7 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 import BookCards from "../components/BookCards.vue";
 
 const SELECTABLE_ACTIONS = {
@@ -135,24 +136,19 @@ export default {
     clearDialog: false,
     clearing: false,
   }),
-  async asyncData({route, app, res}) {
-    if (res !== undefined) {
-      res.setHeader('Cache-Control', 'no-cache');
-    }
-    return app.$backend(route.fullPath);
-  },
-  head() {
-    return {
-      title: this.getPageTitle(),
-    }
-  },
   created() {
+    useHead(() => {
+            return {
+              title: this.getPageTitle(),
+            }
+          });
     if (this.$route.query.start != undefined) {
       this.page = 1 + parseInt(this.$route.query.start / this.page_size)
     }
     this.page_cnt = Math.max(1, Math.ceil(this.total / this.page_size))
 
     this.checkIfAudioPage();
+    this.init(this.$route);
   },
 
   beforeRouteUpdate(to, from, next) {

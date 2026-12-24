@@ -1,37 +1,35 @@
 <template>
     <div>
         <div class="d-flex align-center">
-            <template v-for="(part, idx) in parts">
-                <span v-if="idx > 0" :key="'sep' + idx" class="mx-1 text-h6 grey--text">.</span>
+            <template v-for="(part, idx) in parts" :key="'input' + idx">
+                <span v-if="idx > 0" class="mx-1 text-h6 text-medium-emphasis">.</span>
                 <v-text-field
-                    :key="'input' + idx"
                     :ref="'input' + idx"
-                    :value="part"
+                    :model-value="part"
                     :label="$t('folder.level', { n: idx + 1 })"
                     :disabled="disabled"
                     :autofocus="autofocus && idx === parts.length - 1"
-                    :dense="dense"
+                    :density="density"
                     :counter="maxLen"
                     hide-details="auto"
-                    outlined
+                    variant="outlined"
                     @focus="activeLevel = idx"
-                    @input="onInput(idx, $event)"
+                    @update:model-value="onInput(idx, $event)"
                     @keydown="onKeydown(idx, $event)"
                     @paste="onPaste(idx, $event)"
                 ></v-text-field>
             </template>
         </div>
-        <div class="caption grey--text mt-1">{{ $t('folder.editorHint') }}</div>
+        <div class="text-caption text-medium-emphasis mt-1">{{ $t('folder.editorHint') }}</div>
         <div v-if="visibleCandidates.length" class="mt-2">
             <v-chip
                 v-for="item in visibleCandidates"
-                :key="item.name"
-                small
+                :key="item.name" size="small"
                 label
                 class="mr-1 mb-1"
                 @click="pick(item.name)"
             >
-                <v-icon left small>mdi-folder</v-icon>
+                <v-icon start size="small">mdi-folder</v-icon>
                 {{ item.name }}
             </v-chip>
         </div>
@@ -49,8 +47,8 @@ export const cleanSegment = (text) => (text || '').replace(INVALID_CHARS, '').sl
 export default {
     name: 'FolderEditor',
     props: {
-        value: { type: String, default: '' },
-        dense: { type: Boolean, default: false },
+        modelValue: { type: String, default: '' },
+        density: { type: String, default: 'default' },
         disabled: { type: Boolean, default: false },
         autofocus: { type: Boolean, default: false },
     },
@@ -58,7 +56,7 @@ export default {
         return {
             maxLen: MAX_LEN,
             maxDepth: DEFAULT_MAX_DEPTH,
-            parts: this.splitValue(this.value),
+            parts: this.splitValue(this.modelValue),
             activeLevel: 0,
             candidates: [],
             fetchTimer: null,
@@ -77,13 +75,13 @@ export default {
         },
     },
     watch: {
-        value(newValue) {
+        modelValue(newValue) {
             if (newValue !== this.joined) {
                 this.parts = this.splitValue(newValue);
             }
         },
         joined(newValue) {
-            this.$emit('input', newValue);
+            this.$emit('update:modelValue', newValue);
         },
         isValid: {
             immediate: true,
@@ -98,7 +96,7 @@ export default {
     mounted() {
         this.fetchCandidates();
     },
-    beforeDestroy() {
+    beforeUnmount() {
         clearTimeout(this.fetchTimer);
     },
     methods: {
@@ -115,12 +113,7 @@ export default {
             });
         },
         setPart(idx, text) {
-            this.$set(this.parts, idx, text);
-            // v-text-field 内部缓存了原始输入，需要手动回写过滤后的文本
-            const refs = this.$refs['input' + idx];
-            if (refs && refs[0]) {
-                refs[0].lazyValue = text;
-            }
+            this.parts[idx] = text;
         },
         addLevel() {
             if (this.parts.length >= this.maxDepth) {

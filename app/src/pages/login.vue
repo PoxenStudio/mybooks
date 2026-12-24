@@ -1,22 +1,21 @@
 <template>
     <v-row justify="center" class="fill-center">
         <v-col xs="12" sm="8">
-            <v-card v-if="show_login" class="elevation-12 login-card">
-                <!-- dark/light 是三态：只传 :dark 无法在深色主题下强制浅色前景，浅色品牌色必须显式 light（见 AppHeader 的同类说明） -->
-                <v-toolbar :dark="navIsDark" :light="!navIsDark" :color="navBgColor" class="login-toolbar">
+            <v-card v-if="show_login" class="login-card">
+                <v-toolbar :theme="navIsDark ? 'dark' : 'light'" :color="navBgColor" class="login-toolbar">
                     <v-toolbar-title>{{ $t('login.welcome') }}</v-toolbar-title>
                     <v-spacer></v-spacer>
-                    <v-btn v-if="$store.state.sys && $store.state.sys.allow && $store.state.sys.allow.register" rounded color="green" to="/signup">{{ $t('login.register') }}</v-btn>
+                    <v-btn v-if="$store.state.sys && $store.state.sys.allow && $store.state.sys.allow.register" variant="text" color="primary" to="/signup">{{ $t('login.register') }}</v-btn>
                 </v-toolbar>
                 <v-card-text>
                     <v-form @submit.prevent="do_login">
-                        <v-text-field ref="usernameField" prepend-icon="mdi-account" v-model="username" :label="$t('login.username')" type="text"></v-text-field>
-                        <v-text-field prepend-icon="mdi-lock" v-model="password" :label="$t('login.password')" type="password" id="password"></v-text-field>
+                        <v-text-field ref="usernameField" prepend-inner-icon="mdi-account" v-model="username" :label="$t('login.username')" type="text"></v-text-field>
+                        <v-text-field ref="passwordField" prepend-inner-icon="mdi-lock" v-model="password" :label="$t('login.password')" type="password" id="password"></v-text-field>
                         <p class="text-right">
                             <a @click="open_reset_form"> {{ $t('login.forgot_password') }} </a>
                         </p>
                         <div align="center">
-                            <v-btn type="submit" large rounded color="primary">{{ $t('login.login') }}</v-btn>
+                            <v-btn type="submit" size="large" rounded color="primary">{{ $t('login.login') }}</v-btn>
                         </div>
                     </v-form>
                 </v-card-text>
@@ -27,8 +26,8 @@
                         <br />
                         <small>{{ $t('login.social_login') }}</small>
                         <br />
-                        <template v-for="s in socials">
-                            <v-btn small outlined :key="s.text" :href="'/auth/login/' + s.value">{{ s.text }}</v-btn>
+                        <template v-for="s in socials" :key="s.text">
+                            <v-btn size="small" variant="outlined" :href="'/auth/login/' + s.value">{{ s.text }}</v-btn>
                             &nbsp;
                         </template>
                     </div>
@@ -36,22 +35,22 @@
                 <v-alert v-if="alert.msg" :type="alert.type" class="login-alert">{{ alert.msg }}</v-alert>
             </v-card>
 
-            <v-card v-else class="elevation-12 login-card">
-                <v-toolbar :dark="navIsDark" :light="!navIsDark" :color="navBgColor" class="login-toolbar">
+            <v-card v-else class="login-card">
+                <v-toolbar :theme="navIsDark ? 'dark' : 'light'" :color="navBgColor" class="login-toolbar">
                     <v-toolbar-title>{{ resetToken ? $t('login.set_new_password') : $t('login.reset_password') }}</v-toolbar-title>
                 </v-toolbar>
                 <v-card-text>
                     <v-form @submit.prevent="resetToken ? do_reset_confirm() : do_reset()">
                         <template v-if="resetToken">
-                            <v-text-field prepend-icon="mdi-lock" v-model="newPassword" :label="$t('login.new_password')" type="password" autocomplete="new-password"></v-text-field>
-                            <v-text-field prepend-icon="mdi-lock-check" v-model="newPassword2" :label="$t('login.confirm_new_password')" type="password" autocomplete="new-password"></v-text-field>
+                            <v-text-field ref="newPasswordField" prepend-inner-icon="mdi-lock" v-model="newPassword" :label="$t('login.new_password')" type="password" autocomplete="new-password"></v-text-field>
+                            <v-text-field ref="newPassword2Field" prepend-inner-icon="mdi-lock-check" v-model="newPassword2" :label="$t('login.confirm_new_password')" type="password" autocomplete="new-password"></v-text-field>
                         </template>
                         <template v-else>
-                            <v-text-field prepend-icon="mdi-account" v-model="username" :label="$t('login.username')" type="text" autocomplete="username"></v-text-field>
-                            <v-text-field prepend-icon="mdi-email" v-model="email" :label="$t('login.email')" type="email" autocomplete="email"></v-text-field>
+                            <v-text-field ref="resetUsernameField" prepend-inner-icon="mdi-account" v-model="username" :label="$t('login.username')" type="text" autocomplete="username"></v-text-field>
+                            <v-text-field ref="emailField" prepend-inner-icon="mdi-email" v-model="email" :label="$t('login.email')" type="email" autocomplete="email"></v-text-field>
                         </template>
                         <div align="center">
-                            <v-btn rounded text class="mr-5" :to="{ path: '/login' }">{{ $t('login.back') }}</v-btn>
+                            <v-btn rounded variant="text" class="mr-5" :to="{ path: '/login' }">{{ $t('login.back') }}</v-btn>
                             <v-btn type="submit" rounded color="primary" :loading="submitting" :disabled="submitting">
                                 {{ resetToken ? $t('login.save_new_password') : $t('login.reset') }}
                             </v-btn>
@@ -65,6 +64,7 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 import { isLightBackground, resolveBrandColor } from "~/utils/appearance";
 import safeNext from "~/utils/safeNext";
 
@@ -83,13 +83,10 @@ export default {
             msg: "",
         },
     }),
-    asyncData({ store }) {
-        store.commit("navbar", false);
-    },
-    head() {
-        return { title: this.$t('login.login') };
-    },
     created() {
+        useHead(() => ({
+            title: this.$t('login.login'),
+        }));
         // Clear the username and password fields
         this.username = "";
         this.password = "";
@@ -118,7 +115,7 @@ export default {
 
             // 深浅色：外观设置（plugins/appearance.js 已在应用启动时按本地缓存设好）
             // 优先，只有用户从未保存过外观时才退回站点默认 site_theme。
-            // 走 store 的 mutation 而不是直接改 $vuetify.theme.dark：深浅色的真值在 store，
+            // 走 store 的 mutation 而不是直接改 Vuetify theme：深浅色的真值在 store，
             // 直接改 Vuetify 会让两者分裂（面板选中态错位 / 下一次 applyAppearance 又盖回去），
             // 判据也收敛到 utils/appearance.js 的 siteThemeIsDark，与首帧脚本一致。
             if (!localStorage.getItem('appearance_settings')) {
@@ -142,14 +139,27 @@ export default {
             }
             // 更新页面标题模板
             if (rsp.sys && rsp.sys.title) {
-                this.$store.state.site_title_template = "%s | " + rsp.sys.title;
+                this.$store.commit("sync_sys", rsp.sys);
             }
         });
     },
-    beforeDestroy() {
+    mounted() {
+        this.onAutofillEvent = () => this.syncAutofilledFields();
+        this.$el.addEventListener('animationstart', this.onAutofillEvent);
+        this.$el.addEventListener('focusin', this.onAutofillEvent);
+        this.$nextTick(() => {
+            this.syncAutofilledFields();
+            setTimeout(() => this.syncAutofilledFields(), 300);
+        });
+    },
+    beforeUnmount() {
         // 页面销毁时移除login-page类名
         if (process.client) {
             document.body.classList.remove('login-page');
+        }
+        if (this.$el && this.onAutofillEvent) {
+            this.$el.removeEventListener('animationstart', this.onAutofillEvent);
+            this.$el.removeEventListener('focusin', this.onAutofillEvent);
         }
     },
     computed: {
@@ -178,6 +188,30 @@ export default {
         },
     },
     methods: {
+        syncAutofilledFields() {
+            const fields = [
+                ['usernameField', 'username'],
+                ['passwordField', 'password'],
+                ['resetUsernameField', 'username'],
+                ['emailField', 'email'],
+                ['newPasswordField', 'newPassword'],
+                ['newPassword2Field', 'newPassword2'],
+            ];
+            for (const [refName, prop] of fields) {
+                const field = this.$refs[refName];
+                const input = field && field.$el ? field.$el.querySelector('input') : null;
+                if (!input) continue;
+                let autofilled = false;
+                try {
+                    autofilled = input.matches('input:-webkit-autofill, input:autofill');
+                } catch (_e) {
+                    autofilled = false;
+                }
+                if (autofilled && input.value !== this[prop]) {
+                    this[prop] = input.value;
+                }
+            }
+        },
         // 这些是后端路由（阅读器 / 文件 / OPDS 等），前端没有对应页面，
         // 用 router.push 会渲染空白或 404，必须整页跳转交给后端。
         // 注意 /opds 本身（不带子路径）也是后端路由，边界要匹配路径结束。
@@ -313,6 +347,14 @@ export default {
 </script>
 
 <style>
+@keyframes loginAutofillStart {
+    from { opacity: 0.99; }
+    to { opacity: 1; }
+}
+.login-card input:-webkit-autofill {
+    animation-name: loginAutofillStart;
+    animation-duration: 0.001s;
+}
 .fill-center {
     margin-top: 6%;
 }
@@ -320,6 +362,7 @@ export default {
     max-width: 480px;
     width: calc(100% - 32px);
     margin: 0 auto;
+    box-shadow: var(--at-shadow-dialog) !important;
     transition: width 0.3s ease, max-width 0.3s ease;
 }
 @media (max-width: 960px) {
@@ -338,6 +381,8 @@ export default {
 }
 .v-application .v-toolbar.login-toolbar,
 .v-application .v-toolbar.login-toolbar > .v-toolbar__content {
+    border-top-left-radius: var(--at-radius-dialog, 12px) !important;
+    border-top-right-radius: var(--at-radius-dialog, 12px) !important;
     border-bottom-left-radius: 0px !important;
     border-bottom-right-radius: 0px !important;
     overflow: hidden;

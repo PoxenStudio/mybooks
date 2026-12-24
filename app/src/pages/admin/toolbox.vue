@@ -6,23 +6,23 @@
         <div class="text-caption mt-1">{{ $t('toolbox.pageSubtitle') }}</div>
       </v-col>
       <v-col cols="auto">
-        <v-btn text @click="fetchAll" :loading="loading">
-          <v-icon left>mdi-refresh</v-icon>{{ $t('toolbox.refresh') }}
+        <v-btn variant="text" @click="fetchAll" :loading="loading">
+          <v-icon start>mdi-refresh</v-icon>{{ $t('toolbox.refresh') }}
         </v-btn>
         <v-btn v-if="devMode" color="primary" @click="installDialog = true">
-          <v-icon left>mdi-upload</v-icon>{{ $t('toolbox.installFromZip') }}
+          <v-icon start>mdi-upload</v-icon>{{ $t('toolbox.installFromZip') }}
         </v-btn>
       </v-col>
     </v-row>
 
-    <v-alert v-if="error" type="error" dense class="mb-4">{{ error }}</v-alert>
+    <v-alert v-if="error" type="error" density="compact" class="mb-4">{{ error }}</v-alert>
 
     <v-row v-if="loading" justify="center" class="py-10">
       <v-progress-circular indeterminate color="primary" size="48" />
     </v-row>
 
     <v-row v-else-if="visibleTools.length === 0" justify="center" class="py-10">
-      <v-col cols="auto" class="text-center grey--text">{{ $t('toolbox.noTools') }}</v-col>
+      <v-col cols="auto" class="text-center text-medium-emphasis">{{ $t('toolbox.noTools') }}</v-col>
     </v-row>
 
     <v-row v-else>
@@ -34,19 +34,17 @@
       >
         <v-card
           class="tool-card pa-2 d-flex flex-column"
+          :class="{ 'tool-card--error': tool.status === 'error' }"
           rounded="xl"
-          outlined
+          variant="outlined"
           @click="goToTool(tool)"
-          :style="{ cursor: tool.status === 'error' ? 'default' : 'pointer', border: `2px solid ${tool.status === 'error' ? '#EF9A9A' : '#90CAF9'}`, height: '100%', position: 'relative' }"
         >
           <v-btn
-            icon
-            small
+            icon size="small"
             class="pin-badge"
             :title="$t(isPinned(tool) ? 'toolbox.unpin' : 'toolbox.pin')"
-            @click.stop="togglePin(tool)"
-          >
-            <v-icon :color="isPinned(tool) ? 'primary' : 'grey'">
+            @click.stop="togglePin(tool)" variant="text">
+            <v-icon :class="isPinned(tool) ? 'text-primary' : 'text-medium-emphasis'">
               {{ isPinned(tool) ? 'mdi-pin-outline' : 'mdi-pin-off-outline' }}
             </v-icon>
           </v-btn>
@@ -56,7 +54,7 @@
                 <v-img
                   :src="`/get/tool/${tool.id}/icon`"
                   :alt="tool.name"
-                >
+                 cover>
                   <template #error>
                     <v-icon size="36" color="primary">mdi-tools</v-icon>
                   </template>
@@ -64,62 +62,61 @@
               </v-avatar>
               <div class="flex-grow-1">
                 <div class="text-subtitle-1 font-weight-bold">{{ tool.name }}</div>
-                <div class="d-flex align-center flex-wrap" style="gap: 4px;">
-                  <v-chip x-small color="primary" outlined class="mt-1">v{{ tool.revision }}</v-chip>
-                  <v-chip x-small outlined class="mt-1">{{ $t(`toolbox.type.${tool.type}`) }}</v-chip>
-                  <v-chip v-if="tool.type !== 'builtin'" x-small outlined class="mt-1">{{ $t(`toolbox.source.${tool.source}`) }}</v-chip>
-                  <v-chip v-if="tool.status === 'disabled'" x-small color="grey" text-color="white" class="mt-1">
+                <div class="d-flex align-center flex-wrap tool-chips">
+                  <v-chip size="x-small" color="primary" variant="outlined" class="mt-1">v{{ tool.revision }}</v-chip>
+                  <v-chip size="x-small" variant="outlined" class="mt-1">{{ $t(`toolbox.type.${tool.type}`) }}</v-chip>
+                  <v-chip v-if="tool.type !== 'builtin'" size="x-small" variant="outlined" class="mt-1">{{ $t(`toolbox.source.${tool.source}`) }}</v-chip>
+                  <v-chip v-if="tool.status === 'disabled'" size="x-small" class="mt-1 tool-disabled-chip">
                     {{ $t('toolbox.status.disabled') }}
                   </v-chip>
-                  <v-chip v-if="tool.status === 'error'" x-small color="error" text-color="white" class="mt-1">
+                  <v-chip v-if="tool.status === 'error'" size="x-small" color="error" class="mt-1 text-white">
                     {{ $t('toolbox.status.error') }}
                   </v-chip>
-                  <v-chip v-if="tool.pending_restart" x-small color="warning" text-color="white" class="mt-1">
+                  <v-chip v-if="tool.pending_restart" size="x-small" color="warning" class="mt-1 text-white">
                     {{ $t('toolbox.pendingRestart') }}
                   </v-chip>
                 </div>
               </div>
             </div>
-            <div class="tool-desc text-body-2 grey--text text--darken-1 mb-3">
+            <div class="tool-desc text-body-2 text-medium-emphasis mb-3">
               {{ tool.description }}
             </div>
             <div v-if="tool.status === 'error'" class="d-flex align-center justify-space-between mb-3">
-              <span class="text-caption error--text">{{ $t('toolbox.loadError') }}</span>
-              <v-btn x-small text color="error" @click.stop="openErrorDialog(tool)">
+              <span class="text-caption text-error">{{ $t('toolbox.loadError') }}</span>
+              <v-btn size="x-small" variant="text" color="error" @click.stop="openErrorDialog(tool)">
                 {{ $t('toolbox.viewError') }}
               </v-btn>
             </div>
-            <div class="d-flex justify-space-between align-center text-caption grey--text mt-auto mb-2">
-              <span><v-icon x-small>mdi-account-outline</v-icon> {{ tool.author }}</span>
-              <span v-if="tool.publish_date"><v-icon x-small>mdi-calendar-outline</v-icon> {{ tool.publish_date }}</span>
+            <div class="d-flex justify-space-between align-center text-caption text-medium-emphasis mt-auto mb-2">
+              <span><v-icon size="x-small">mdi-account-outline</v-icon> {{ tool.author }}</span>
+              <span v-if="tool.publish_date"><v-icon size="x-small">mdi-calendar-outline</v-icon> {{ tool.publish_date }}</span>
             </div>
 
             <v-divider class="mb-2" />
-            <div class="d-flex align-center" style="gap: 4px;" @click.stop>
+            <div class="d-flex align-center tool-chips" @click.stop>
               <v-switch
                 v-if="tool.type === 'tool' && tool.status !== 'error'"
-                :input-value="tool.status === 'enabled'"
-                dense
+                :model-value="tool.status === 'enabled'"
+                density="compact"
                 hide-details
                 :loading="busyToolId === tool.id"
                 :disabled="busyToolId === tool.id"
-                @change="toggleEnabled(tool)"
+                @update:model-value="toggleEnabled(tool)"
                 class="mt-0 pt-0"
               ></v-switch>
               <v-spacer></v-spacer>
-              <v-btn v-if="devMode && tool.source === 'dev'" x-small text @click="openUpdateDialog(tool)">
-                <v-icon x-small left>mdi-file-upload-outline</v-icon>{{ $t('toolbox.update') }}
+              <v-btn v-if="devMode && tool.source === 'dev'" size="x-small" variant="text" @click="openUpdateDialog(tool)">
+                <v-icon size="x-small" start>mdi-file-upload-outline</v-icon>{{ $t('toolbox.update') }}
               </v-btn>
               <v-btn
-                v-if="tool.type === 'tool'"
-                x-small
-                text
+                v-if="tool.type === 'tool'" size="x-small"
+                variant="text"
                 color="error"
                 :loading="busyToolId === tool.id"
                 :disabled="busyToolId === tool.id"
                 @click="confirmUninstall(tool)"
               >
-                <v-icon x-small left>mdi-delete-outline</v-icon>{{ $t('toolbox.uninstall') }}
+                <v-icon size="x-small" start>mdi-delete-outline</v-icon>{{ $t('toolbox.uninstall') }}
               </v-btn>
             </div>
           </v-card-text>
@@ -132,8 +129,8 @@
     <v-row class="mt-6 mb-2" align="center">
         <v-col>
           <span class="text-h6 font-weight-bold">{{ $t('toolbox.storeTitle') }}</span>
-          <v-btn icon small class="ml-1" :title="$t('toolbox.storeRefresh')" :loading="storeLoading" @click="fetchStore(true)">
-            <v-icon small>mdi-refresh</v-icon>
+          <v-btn icon size="small" class="ml-1" :title="$t('toolbox.storeRefresh')" :loading="storeLoading" @click="fetchStore(true)" variant="text">
+            <v-icon size="small">mdi-refresh</v-icon>
           </v-btn>
           <div class="text-caption mt-1 store-subtitle" v-html="$t('toolbox.storeSubtitle')"></div>
         </v-col>
@@ -142,15 +139,15 @@
         <v-progress-circular indeterminate color="primary" size="32" />
       </v-row>
       <v-row v-else-if="storeTools.length === 0" justify="center" class="py-6">
-        <v-col cols="auto" class="text-center grey--text">{{ $t('toolbox.storeEmpty') }}</v-col>
+        <v-col cols="auto" class="text-center text-medium-emphasis">{{ $t('toolbox.storeEmpty') }}</v-col>
       </v-row>
       <v-row v-else>
         <v-col v-for="entry in storeTools" :key="entry.tool_id" cols="12" md="4">
-          <v-card class="store-card pa-2 fill-height" rounded="xl" outlined style="position: relative;">
+          <v-card class="store-card pa-2 fill-height" rounded="xl" variant="outlined">
             <v-icon
               v-if="entry.favorite"
               class="store-favorite-badge"
-              color="amber darken-2"
+              color="amber-darken-2"
               :title="$t('toolbox.storeFavorite')"
             >
               mdi-star
@@ -158,7 +155,7 @@
             <v-card-text>
               <div class="d-flex align-center mb-2">
                 <v-avatar size="32" class="mr-2" rounded>
-                  <v-img :src="entry.icon_url" :alt="entry.name">
+                  <v-img :src="entry.icon_url" :alt="entry.name" cover>
                     <template v-slot:placeholder>
                       <v-icon>mdi-toolbox-outline</v-icon>
                     </template>
@@ -166,27 +163,24 @@
                 </v-avatar>
                 <div class="text-subtitle-1 font-weight-bold">{{ entry.name }}</div>
               </div>
-              <div class="tool-desc text-body-2 grey--text text--darken-1 mb-2">{{ entry.description }}</div>
+              <div class="tool-desc text-body-2 text-medium-emphasis mb-2">{{ entry.description }}</div>
               <div class="d-flex align-center justify-space-between">
                 <div class="d-flex align-center">
                   <v-btn
                     v-if="entry.repo_url"
-                    icon
-                    x-small
+                    icon size="x-small"
                     class="ml-1"
                     :href="entry.repo_url"
                     target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <v-icon small>mdi-link</v-icon>
+                    rel="noopener noreferrer" variant="text">
+                    <v-icon size="small">mdi-link</v-icon>
                   </v-btn>
-                  <span v-if="entry.author" class="text-caption grey--text mr-2">
-                    <v-icon x-small>mdi-account-outline</v-icon> {{ entry.author }}
+                  <span v-if="entry.author" class="text-caption text-medium-emphasis mr-2">
+                    <v-icon size="x-small">mdi-account-outline</v-icon> {{ entry.author }}
                   </span>
-                  <v-chip x-small outlined>v{{ entry.latest_revision }}</v-chip>
+                  <v-chip size="x-small" variant="outlined">v{{ entry.latest_revision }}</v-chip>
                 </div>
-                <v-btn
-                  x-small
+                <v-btn size="x-small"
                   color="primary"
                   :loading="busyToolId === entry.tool_id"
                   :disabled="busyToolId === entry.tool_id || (entry.installed && entry.installed_revision === entry.latest_revision)"
@@ -277,7 +271,7 @@
       :persistent="false"
       type="confirm"
       :title="$t('toolbox.restartRequiredTitle')"
-      color="orange darken-4"
+      color="orange-darken-4"
       confirm-dark
       max-width="420"
       :dismiss-label="$t('toolbox.restartLater')"
@@ -291,6 +285,7 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 const PINNED_TOOLS_KEY = "toolbox_pinned_tools";
 
 export default {
@@ -336,10 +331,10 @@ export default {
       return [...pinnedTools, ...restTools];
     },
   },
-  head() {
-    return { title: this.$t('toolbox.pageTitle') };
-  },
   created() {
+    useHead(() => {
+            return { title: this.$t('toolbox.pageTitle') };
+          });
     this.$store.commit("navbar", true);
   },
   mounted() {
@@ -560,17 +555,33 @@ export default {
 
 <style scoped>
 .tool-card {
+  position: relative;
+  height: 100%;
+  cursor: pointer;
+  border-color: color-mix(in srgb, var(--at-color-primary) 45%, transparent) !important;
   transition: box-shadow 0.2s, transform 0.2s;
 }
+.tool-card--error {
+  cursor: default;
+  border-color: color-mix(in srgb, var(--at-color-danger) 45%, transparent) !important;
+}
 .tool-card:hover {
-  box-shadow: 0 6px 20px rgba(144, 202, 249, 0.45) !important;
+  box-shadow: var(--at-shadow-panel) !important;
   transform: translateY(-2px);
 }
+.tool-chips {
+  gap: 4px;
+}
+.tool-disabled-chip {
+  background-color: var(--at-bg-subtle-strong);
+  color: var(--at-text-secondary);
+}
 .store-card {
+  position: relative;
   transition: box-shadow 0.2s, transform 0.2s;
 }
 .store-card:hover {
-  box-shadow: 0 6px 20px rgba(224, 49, 49, 0.45) !important;
+  box-shadow: var(--at-shadow-panel) !important;
   transform: translateY(-2px);
 }
 /* 商店卡片右上角的精选星标 */
@@ -586,10 +597,10 @@ export default {
   right: 2px;
   z-index: 1;
 }
-.store-subtitle >>> a {
+.store-subtitle :deep(a) {
   text-decoration: underline;
 }
-.theme--dark .store-subtitle >>> a {
+.v-theme--dark .store-subtitle :deep(a) {
   color: yellow
 }
 .tool-error-detail {

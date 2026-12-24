@@ -1,7 +1,7 @@
 /* 由 scripts/build-mdi-subset.js 自动生成，不要手改；nuxt dev/build 会自动重新生成 */
 @font-face {
   font-family: "Material Design Icons";
-  src: url("~assets/fonts/materialdesignicons-subset.woff2") format("woff2");
+  src: url("../fonts/materialdesignicons-subset.woff2") format("woff2");
   font-weight: normal;
   font-style: normal;
   font-display: block;
@@ -1388,4 +1388,13 @@
 
 .mdi-wrench::before {
   content: "\F05B7";
+}
+
+.mdi-spin::before {
+  animation: mdi-spin 2s infinite linear;
+}
+
+@keyframes mdi-spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(359deg); }
 }

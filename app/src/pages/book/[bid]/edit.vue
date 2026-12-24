@@ -2,11 +2,11 @@
     <v-row align=start>
         <v-col cols=12>
             <v-card>
-                <v-toolbar dark color="primary">
+                <v-toolbar color="primary" theme="dark">
                     <v-toolbar-title align-center>{{ $t('book.edit.title') }}</v-toolbar-title>
                     <v-spacer></v-spacer>
-                    <v-btn class='mr-2' color='red' @click="cancel_edit">{{ $t('book.edit.cancel') }}</v-btn>
-                    <v-btn color='green' @click="save_book">{{ $t('book.edit.save') }}</v-btn>
+                    <v-btn class='mr-2' variant='flat' color='red' @click="cancel_edit">{{ $t('book.edit.cancel') }}</v-btn>
+                    <v-btn variant='flat' color='green' @click="save_book">{{ $t('book.edit.save') }}</v-btn>
                 </v-toolbar>
                 <v-card-text class="pa-0 pa-md-2">
                     <v-form>
@@ -16,20 +16,20 @@
                                     <v-text-field :label="$t('book.edit.fields.title')" v-model="book.title">{{ book.title }}</v-text-field>
                                 </v-col>
                                 <v-col class='py-4' cols=12 sm=6>
-                                    <v-rating :label="$t('book.edit.fields.rating')" v-model="ratingStars" color="yellow accent-4" length="5"
-                                              dense @click.native.capture="onRatingClick"></v-rating>
+                                    <v-rating :label="$t('book.edit.fields.rating')" v-model="ratingStars" color="yellow-accent-4" length="5"
+                                              density="compact" @click.capture="onRatingClick"></v-rating>
                                 </v-col>
                                 <v-col class='py-0' cols=12 sm=6>
                                     <!-- AUTHORS -->
                                     <v-combobox v-model="book.authors" :items="authorNames" :label="$t('book.edit.fields.authors.label')"
-                                                :search-input.sync="author_input" :loading="authors_loading"
-                                                hide-selected multiple small-chips>
+                                                v-model:search="author_input" :loading="authors_loading"
+                                                hide-selected multiple chips item-title="text" >
                                         <template v-slot:no-data>
                                             <v-list-item>
                                                 <span v-if="! author_input">{{ $t('book.edit.fields.authors.noData') }}</span>
                                                 <div v-else>
-                                                    <span class="subheading">{{ $t('book.edit.fields.authors.add') }}</span>
-                                                    <v-chip color="green lighten-3" label small rounded> {{
+                                                    <span class="text-body-1">{{ $t('book.edit.fields.authors.add') }}</span>
+                                                    <v-chip color="green-lighten-3" label size="small" rounded> {{
                                                             author_input
                                                         }}
                                                     </v-chip>
@@ -37,11 +37,9 @@
                                             </v-list-item>
                                         </template>
                                         <!-- author chip & close -->
-                                        <template v-slot:selection="{ attrs, item, parent, selected }">
-                                            <v-chip v-bind="attrs" color="green lighten-3" :input-value="selected" label
-                                                    small>
-                                                <span class="pr-2"> {{ item }} </span>
-                                                <v-icon small @click="parent.selectItem(item)">mdi-close</v-icon>
+                                        <template v-slot:chip="{ props, item }">
+                                            <v-chip v-bind="props" color="green-lighten-3" label size="small">
+                                                {{ item }}
                                             </v-chip>
                                         </template>
                                     </v-combobox>
@@ -49,20 +47,19 @@
                                 <v-col class='py-0' cols=12 sm=6>
                                     <!-- TRANSLATORS -->
                                     <v-combobox v-model="book.translators" :items="book.translators" :label="$t('book.edit.fields.translators')"
-                                                :search-input.sync="translator_input" hide-selected multiple small-chips>
+                                                v-model:search="translator_input" hide-selected multiple chips item-title="text" >
                                         <template v-slot:no-data>
                                             <v-list-item>
                                                 <span v-if="! translator_input">{{ $t('book.edit.fields.authors.noData') }}</span>
                                                 <div v-else>
-                                                    <span class="subheading">{{ $t('book.edit.fields.authors.add') }}</span>
-                                                    <v-chip color="green lighten-3" label small rounded> {{translator_input}}</v-chip>
+                                                    <span class="text-body-1">{{ $t('book.edit.fields.authors.add') }}</span>
+                                                    <v-chip color="green-lighten-3" label size="small" rounded> {{translator_input}}</v-chip>
                                                 </div>
                                             </v-list-item>
                                         </template>
-                                        <template v-slot:selection="{ attrs, item, parent, selected }">
-                                            <v-chip v-bind="attrs" color="green lighten-3" :input-value="selected" label small>
-                                                <span class="pr-2"> {{ item }} </span>
-                                                <v-icon small @click="parent.selectItem(item)">mdi-close</v-icon>
+                                        <template v-slot:chip="{ props, item }">
+                                            <v-chip v-bind="props" color="green-lighten-3" label size="small">
+                                                {{ item }}
                                             </v-chip>
                                         </template>
                                     </v-combobox>
@@ -72,12 +69,12 @@
                                         :label="$t('book.edit.fields.series')"
                                         v-model="book.series"
                                         :items="seriesNames"
-                                        :search-input.sync="series_input"
+                                        v-model:search="series_input"
                                         :loading="series_loading"
                                         clearable
                                         hide-no-data
-                                        :filter="seriesFilter"
-                                    ></v-combobox>
+                                        :custom-filter="seriesFilter"
+                                    item-title="text" ></v-combobox>
                                 </v-col>
                                 <v-col class='py-0' cols=4 sm=2>
                                     <v-text-field
@@ -87,7 +84,7 @@
                                         type="text"
                                         inputmode="decimal"
                                         pattern="^\\d+(\\.\\d{0,2})?$"
-                                        @input="onSeriesIndexInput"
+                                        @update:model-value="onSeriesIndexInput"
                                         @blur="onSeriesIndexBlur"
                                     ></v-text-field>
                                 </v-col>
@@ -96,12 +93,12 @@
                                         :label="$t('book.edit.fields.publisher')"
                                         v-model="book.publisher"
                                         :items="publisherNames"
-                                        :search-input.sync="publisher_input"
+                                        v-model:search="publisher_input"
                                         :loading="publishers_loading"
                                         clearable
                                         hide-no-data
-                                        :filter="publisherFilter"
-                                    ></v-combobox>
+                                        :custom-filter="publisherFilter"
+                                    item-title="text" ></v-combobox>
                                 </v-col>
                                 <v-col class='py-0' cols=12 sm=3>
                                     <v-text-field :label="$t('book.edit.fields.pubdate')" v-model="book.pubdate">{{ book.pubdate }}</v-text-field>
@@ -111,7 +108,7 @@
                                         :label="$t('book.edit.fields.language')"
                                         v-model="book.languages"
                                         :items="languageOptions"
-                                        item-text="name"
+                                        item-title="name"
                                         item-value="code"
                                         :return-object="false"
                                         :menu-props="{ maxHeight: '300px' }"
@@ -133,32 +130,30 @@
                                         type="text"
                                         inputmode="numeric"
                                         pattern="^\\d+$"
-                                        @input="onSeriesIndexInput"
+                                        @update:model-value="onSeriesIndexInput"
                                         @blur="onSeriesIndexBlur"
                                     ></v-text-field>
                                 </v-col>
                                 <v-col class='py-0' cols=12 sm=6>
                                     <!-- TAGS -->
                                     <v-combobox v-model="book.tags" :items="tagNames" :label="$t('book.edit.fields.tags.label')"
-                                                :search-input.sync="tag_input" :loading="tags_loading" :filter="tagFilter"
-                                                hide-selected multiple small-chips>
+                                                v-model:search="tag_input" :loading="tags_loading" :custom-filter="tagFilter"
+                                                hide-selected multiple chips item-title="text" >
                                         <template v-slot:no-data>
                                             <v-list-item>
                                                 <span v-if="!tag_input">{{ $t('book.edit.fields.tags.noData') }}</span>
                                                 <div v-else>
-                                                    <span class="subheading">{{ $t('book.edit.fields.tags.add') }}</span>
-                                                    <v-chip color="green lighten-3" label small rounded>
+                                                    <span class="text-body-1">{{ $t('book.edit.fields.tags.add') }}</span>
+                                                    <v-chip color="green-lighten-3" label size="small" rounded>
                                                         {{tag_input}}
                                                     </v-chip>
                                                 </div>
                                             </v-list-item>
                                         </template>
                                         <!-- tag chip & close -->
-                                        <template v-slot:selection="{ attrs, item, parent, selected }">
-                                            <v-chip v-bind="attrs" color="green lighten-3" :input-value="selected" label
-                                                    small>
-                                                <span class="pr-2"> {{ item }} </span>
-                                                <v-icon small @click="parent.selectItem(item)">mdi-close</v-icon>
+                                        <template v-slot:chip="{ props, item }">
+                                            <v-chip v-bind="props" color="green-lighten-3" label size="small">
+                                                {{ item }}
                                             </v-chip>
                                         </template>
                                     </v-combobox>
@@ -171,12 +166,12 @@
                                     >{{ book.ext_link }}</v-text-field>
                                 </v-col>
                                 <v-col class='py-0' cols="12">
-                                    <v-textarea small outlined rows="15" :label="$t('book.edit.fields.comments')" v-model="book.comments"
-                                                :value="book.comments"></v-textarea>
+                                    <v-textarea density="compact" variant="outlined" rows="15" :label="$t('book.edit.fields.comments')" v-model="book.comments"
+                                               ></v-textarea>
                                 </v-col>
                                 <v-divider></v-divider>
                                 <v-col align=center cols="12">
-                                    <v-btn dark color='green' @click='save_book'>{{ $t('book.edit.save') }}</v-btn>
+                                    <v-btn color='green' @click='save_book' class="text-white">{{ $t('book.edit.save') }}</v-btn>
                                 </v-col>
                             </v-row>
                         </v-container>
@@ -189,10 +184,18 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 import { languageOptions } from "~/utils/languageCodes";
 import { toStars, fromStars } from "~/utils/rating";
 
 export default {
+    created() {
+    useHead(() => {
+                return {
+                    title: "编辑 " + this.book.title,
+                }
+            });
+    },
     components: {},
     data: () => ({
         bookid: 0,
@@ -262,6 +265,7 @@ export default {
     },
     async mounted() {
         this.cameFromBookDetail = sessionStorage.getItem('edit_cameFromDetail') === '1';
+        this.init();
         this.publishers_loading = true;
         this.series_loading = true;
         this.tags_loading = true;
@@ -287,17 +291,6 @@ export default {
             this.publishers_loading = false;
             this.series_loading = false;
             this.tags_loading = false;
-        }
-    },
-    async asyncData({params, app, res}) {
-        if (res !== undefined) {
-            res.setHeader('Cache-Control', 'no-cache');
-        }
-        return app.$backend("/book/" + params.bid);
-    },
-    head() {
-        return {
-            title: "编辑 " + this.book.title,
         }
     },
     beforeRouteEnter(to, _from, next) {

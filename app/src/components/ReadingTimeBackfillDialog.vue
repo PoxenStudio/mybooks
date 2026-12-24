@@ -10,21 +10,20 @@
         :confirm-disabled="loadingEntry"
         @confirm="onSave"
     >
-        <v-menu v-model="dateMenu" :close-on-content-click="false" offset-y min-width="auto">
-            <template v-slot:activator="{ on, attrs }">
+        <v-menu v-model="dateMenu" :close-on-content-click="false" min-width="auto">
+            <template v-slot:activator="{ props }">
                 <v-text-field
-                    :value="date"
+                    :model-value="date"
                     :label="$t('book.readingTimeDate')"
-                    prepend-icon="mdi-calendar"
+                    prepend-inner-icon="mdi-calendar"
                     readonly
-                    v-bind="attrs"
-                    v-on="on"
+                    v-bind="props"
                 ></v-text-field>
             </template>
-            <v-date-picker v-model="date" :max="today" @input="onDatePicked"></v-date-picker>
+            <v-date-picker v-model="date" :max="today" @update:model-value="onDatePicked"></v-date-picker>
         </v-menu>
 
-        <div class="grey--text text-body-2 mb-2">
+        <div class="text-medium-emphasis text-body-2 mb-2">
             {{ $t('book.readingTimeDateRecorded', { minutes: dateRecordedMinutes }) }}
             &nbsp;·&nbsp;
             {{ $t('book.readingTimeManualRecorded', { minutes: manualRecordedMinutes }) }}
@@ -47,7 +46,7 @@
             min="0"
             :max="MAX_MINUTES"
             :label="$t('book.readingTimeDurationMinutes')"
-            @change="onDurationChange"
+            @update:model-value="onDurationChange"
         ></v-text-field>
     </AppDialog>
 </template>

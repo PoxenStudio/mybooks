@@ -2,7 +2,7 @@
     <div class="text-center share-card-view">
         <div v-if="generating" class="d-flex flex-column align-center">
             <v-progress-circular indeterminate color="primary" size="48"></v-progress-circular>
-            <p class="mt-4 grey--text">{{ $t('book.shareCardGenerating') }}</p>
+            <p class="mt-4 text-medium-emphasis">{{ $t('book.shareCardGenerating') }}</p>
         </div>
         <div v-else-if="imageUrl" class="share-card-frame">
             <img :src="imageUrl" :alt="alt" />

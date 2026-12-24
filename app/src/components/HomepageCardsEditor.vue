@@ -1,7 +1,7 @@
 <template>
   <div class="homepage-cards-editor pl-6">
     <div class="d-flex align-center mb-2">
-      <v-icon small class="mr-2">mdi-view-grid-outline</v-icon>
+      <v-icon size="small" class="mr-2">mdi-view-grid-outline</v-icon>
       <span class="text-body-1">{{ $t("settings.homepage_order_title") }}</span>
     </div>
     <v-list class="homepage-section-list">
@@ -10,82 +10,79 @@
         :key="section"
         class="px-0"
         :class="{ 'homepage-section-drag-over': dragOverSection === section }"
-        @dragover.prevent.native="onSectionDragOver(section)"
-        @dragleave.native="onSectionDragLeave(section)"
-        @drop.prevent.native="onSectionDrop(section)"
+        @dragover.prevent="onSectionDragOver(section)"
+        @dragleave="onSectionDragLeave(section)"
+        @drop.prevent="onSectionDrop(section)"
       >
-        <v-list-item-action class="mr-1">
-          <v-icon
-            small
-            class="homepage-section-handle"
-            draggable="true"
-            @click.stop
-            @dragstart.native="onSectionDragStart(section, $event)"
-            @dragend.native="onSectionDragEnd"
-          >mdi-drag</v-icon>
-        </v-list-item-action>
-        <v-list-item-action class="mr-2">
-          <v-checkbox
-            :input-value="isEnabled(section)"
-            hide-details
-            dense
-            class="mt-0"
-            @change="toggleSection(section)"
-          ></v-checkbox>
-        </v-list-item-action>
-        <v-list-item-icon class="mr-2">
-          <v-icon small>{{ sectionIcon(section) }}</v-icon>
-        </v-list-item-icon>
-        <v-list-item-content>
-          <v-list-item-title class="text--secondary">{{ sectionTitle(section) }}</v-list-item-title>
-        </v-list-item-content>
-        <div class="homepage-section-actions">
-          <v-btn
-            v-if="!isBuiltin(section)"
-            icon
-            x-small
-            color="error"
-            class="homepage-section-delete"
-            :title="$t('settings.homepage_card_delete')"
-            @click.stop="removeCardBySection(section)"
-          >
-            <v-icon small>mdi-delete-outline</v-icon>
-          </v-btn>
-          <v-btn icon x-small :disabled="idx === 0" :title="$t('settings.homepage_move_up')" @click="moveSection(section, -1)">
-            <v-icon small>mdi-chevron-up</v-icon>
-          </v-btn>
-          <v-btn icon x-small :disabled="idx === visibleOrder.length - 1" :title="$t('settings.homepage_move_down')" @click="moveSection(section, 1)">
-            <v-icon small>mdi-chevron-down</v-icon>
-          </v-btn>
+        <template #prepend>
+          <div class="d-flex align-center">
+            <v-icon
+              size="small"
+              class="homepage-section-handle mr-1"
+              draggable="true"
+              @click.stop
+              @dragstart="onSectionDragStart(section, $event)"
+              @dragend="onSectionDragEnd"
+            >mdi-drag</v-icon>
+            <v-checkbox
+              :model-value="isEnabled(section)"
+              hide-details
+              density="compact"
+              class="mt-0 mr-2"
+              @update:model-value="toggleSection(section)"
+            ></v-checkbox>
+            <v-icon size="small" class="mr-2">{{ sectionIcon(section) }}</v-icon>
+          </div>
+        </template>
+        <div class="homepage-section-row">
+          <v-list-item-title class="text-medium-emphasis">{{ sectionTitle(section) }}</v-list-item-title>
+          <div class="homepage-section-actions">
+            <v-btn
+              v-if="!isBuiltin(section)"
+              icon
+              size="x-small"
+              color="error"
+              class="homepage-section-delete"
+              :title="$t('settings.homepage_card_delete')"
+              @click.stop="removeCardBySection(section)" variant="text">
+              <v-icon size="small">mdi-delete-outline</v-icon>
+            </v-btn>
+            <v-btn icon size="x-small" :disabled="idx === 0" :title="$t('settings.homepage_move_up')" @click="moveSection(section, -1)" variant="text">
+              <v-icon size="small">mdi-chevron-up</v-icon>
+            </v-btn>
+            <v-btn icon size="x-small" :disabled="idx === visibleOrder.length - 1" :title="$t('settings.homepage_move_down')" @click="moveSection(section, 1)" variant="text">
+              <v-icon size="small">mdi-chevron-down</v-icon>
+            </v-btn>
+          </div>
         </div>
       </v-list-item>
     </v-list>
 
-    <p class="text-caption grey--text mt-2 mb-0">
+    <p class="text-caption text-medium-emphasis mt-2 mb-0">
       {{ $t("settings.homepage_order_hint") }}
     </p>
 
-    <v-card outlined class="homepage-custom-add mt-6">
+    <v-card variant="outlined" class="homepage-custom-add mt-6">
       <v-card-text class="pb-3">
         <div class="d-flex align-center mb-3">
-          <v-icon small class="mr-2">mdi-plus-circle-outline</v-icon>
+          <v-icon size="small" class="mr-2">mdi-plus-circle-outline</v-icon>
           <span class="text-body-2">{{ $t("settings.homepage_add_card") }}</span>
           <v-spacer></v-spacer>
-          <v-btn small color="primary" :disabled="!canAdd" @click="addCard">
-            <v-icon left small>mdi-plus</v-icon>{{ $t("settings.homepage_add_confirm") }}
+          <v-btn size="small" color="primary" :disabled="!canAdd" @click="addCard">
+            <v-icon start size="small">mdi-plus</v-icon>{{ $t("settings.homepage_add_confirm") }}
           </v-btn>
         </div>
-        <v-row dense>
+        <v-row density="compact">
           <v-col cols="12" sm="2">
             <v-select
               v-model="draft.type"
               :items="typeOptions"
               :label="$t('settings.homepage_card_type')"
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
               hide-details
-              @change="onTypeChange"
-            ></v-select>
+              @update:model-value="onTypeChange"
+            item-title="text" ></v-select>
           </v-col>
           <v-col cols="12" :sm="draft.type === 'keyword' ? 4 : 6">
             <v-combobox
@@ -93,20 +90,20 @@
               v-model="draft.value"
               :items="valueItems"
               :label="$t('settings.homepage_card_value')"
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
               hide-details
               clearable
               @focus="onValueFocus"
-              @update:search-input="onDraftSearch"
-            ></v-combobox>
+              @update:search="onDraftSearch"
+            item-title="text" ></v-combobox>
             <v-text-field
               v-else-if="draft.type === 'keyword'"
               v-model="draft.value"
               :label="$t('settings.homepage_card_value')"
               :placeholder="$t('settings.homepage_card_keyword_placeholder')"
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
               hide-details
               clearable
             ></v-text-field>
@@ -115,52 +112,52 @@
               v-model="draft.value"
               :items="languageItems"
               :label="$t('settings.homepage_card_value')"
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
               hide-details
-            ></v-select>
+            item-title="text" ></v-select>
             <v-select
               v-else
               v-model="draft.value"
               :items="ratingItems"
               :label="$t('settings.homepage_card_value')"
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
               hide-details
-            ></v-select>
+            item-title="text" ></v-select>
           </v-col>
           <v-col v-if="draft.type === 'keyword'" cols="6" sm="2">
             <v-select
               v-model="draft.match"
               :items="matchOptions"
               :label="$t('settings.homepage_card_match')"
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
               hide-details
-            ></v-select>
+            item-title="text" ></v-select>
           </v-col>
           <v-col cols="6" sm="2">
             <v-select
               v-model="draft.sort"
               :items="sortOptions"
               :label="$t('settings.homepage_card_sort')"
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
               hide-details
-            ></v-select>
+            item-title="text" ></v-select>
           </v-col>
           <v-col cols="6" sm="2">
             <v-select
               v-model="draft.limit"
               :items="limitOptions"
               :label="$t('settings.homepage_card_limit')"
-              dense
-              outlined
+              density="compact"
+              variant="outlined"
               hide-details
-            ></v-select>
+            item-title="text" ></v-select>
           </v-col>
         </v-row>
-        <p v-if="draft.type === 'keyword'" class="caption grey--text mt-2 mb-0">
+        <p v-if="draft.type === 'keyword'" class="text-caption text-medium-emphasis mt-2 mb-0">
           {{ $t("settings.homepage_card_keyword_hint") }}
         </p>
       </v-card-text>
@@ -196,7 +193,7 @@ const TYPE_ICONS = {
 export default {
   name: "HomepageCardsEditor",
   props: {
-    value: {
+    modelValue: {
       type: Object,
       default: null,
     },
@@ -209,7 +206,7 @@ export default {
   },
   data() {
     return {
-      local: normalizeHomepageConfig(this.value),
+      local: normalizeHomepageConfig(this.modelValue),
       emitting: false,
       dragSection: null,
       dragOverSection: null,
@@ -276,7 +273,7 @@ export default {
     },
   },
   watch: {
-    value: {
+    modelValue: {
       deep: true,
       handler(val) {
         if (this.emitting) return;
@@ -289,9 +286,9 @@ export default {
     local: {
       deep: true,
       handler(val) {
-        if (JSON.stringify(val) === JSON.stringify(this.value)) return;
+        if (JSON.stringify(val) === JSON.stringify(this.modelValue)) return;
         this.emitting = true;
-        this.$emit("input", JSON.parse(JSON.stringify(val)));
+        this.$emit("update:modelValue", JSON.parse(JSON.stringify(val)));
         this.$nextTick(() => {
           this.emitting = false;
         });
@@ -301,7 +298,7 @@ export default {
   mounted() {
     this.loadLanguages();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     Object.keys(this.searchTimers).forEach((key) => clearTimeout(this.searchTimers[key]));
   },
   methods: {
@@ -508,13 +505,18 @@ export default {
   cursor: grabbing;
 }
 
-/* 顺序列表右侧操作区：删除（仅自定义卡片）+ 上移/下移，统一排成一行 */
+.homepage-section-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
 .homepage-section-actions {
   display: flex;
   flex-direction: row;
   align-items: center;
   flex: 0 0 auto;
-  margin-left: auto;
+  margin-left: 8px;
   white-space: nowrap;
 }
 
@@ -523,7 +525,7 @@ export default {
 }
 
 .homepage-section-drag-over {
-  outline: 2px dashed #1976d2;
+  outline: 2px dashed var(--at-color-primary);
   outline-offset: -2px;
 }
 

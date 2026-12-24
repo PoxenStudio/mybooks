@@ -1,5 +1,5 @@
 <template>
-    <v-card class="admin-book-card" outlined>
+    <v-card class="admin-book-card" variant="outlined">
         <!-- 左侧：封面与 ID -->
         <div class="admin-book-card__cover">
             <a :href="`/book/${book.id}`" target="_blank" class="admin-book-card__cover-link">
@@ -8,7 +8,7 @@
                     height="120"
                     width="90"
                     class="admin-book-card__img"
-                ></v-img>
+                 cover></v-img>
             </a>
             <a :href="`/book/${book.id}`" target="_blank" class="admin-book-card__id">{{ book.id }}</a>
         </div>
@@ -18,13 +18,13 @@
             <div class="admin-book-card__title">{{ book.title || '-' }}</div>
             <div class="admin-book-card__author text-truncate">{{ authorText }}</div>
             <div class="admin-book-card__category">
-                <v-chip x-small label outlined color="primary">
+                <v-chip size="x-small" label variant="outlined" color="primary">
                     {{ book.category || $t('admin.books.uncategorized') }}
                 </v-chip>
             </div>
             <div class="admin-book-card__actions">
-                <v-btn x-small text color="error" class="px-1" @click.stop="$emit('delete', book)">
-                    <v-icon x-small left>mdi-delete</v-icon>
+                <v-btn size="x-small" variant="text" color="error" class="px-1" @click.stop="$emit('delete', book)">
+                    <v-icon size="x-small" start>mdi-delete</v-icon>
                     {{ $t('admin.books.deleteBook') }}
                 </v-btn>
             </div>
@@ -79,7 +79,7 @@ export default {
 .admin-book-card__author {
     margin-top: 2px;
     font-size: 13px;
-    color: var(--v-secondary-base, #757575);
+    color: var(--at-text-secondary, #757575);
 }
 .admin-book-card__category {
     margin-top: 6px;
@@ -99,12 +99,12 @@ export default {
     display: block;
 }
 .admin-book-card__img {
-    border-radius: 4px;
+    border-radius: var(--at-radius-xs);
 }
 .admin-book-card__id {
     margin-top: 4px;
     font-size: 12px;
-    color: var(--v-secondary-base, #757575);
+    color: var(--at-text-secondary, #757575);
     text-decoration: none;
 }
 </style>

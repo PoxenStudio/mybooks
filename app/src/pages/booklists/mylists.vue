@@ -4,13 +4,13 @@
             <h2 class="mb-0">{{ $t('booklist.myBooklistsTitle') }}</h2>
             <v-spacer></v-spacer>
             <v-btn color="primary" @click="openCreate">
-                <v-icon left>mdi-plus</v-icon>
+                <v-icon start>mdi-plus</v-icon>
                 {{ $t('booklist.createNew') }}
             </v-btn>
         </div>
 
         <v-progress-circular v-if="loading" indeterminate color="primary" class="d-block mx-auto my-6"></v-progress-circular>
-        <p v-else-if="booklists.length === 0" class="grey--text text-center my-6">{{ $t('booklist.noBooklistsYet') }}</p>
+        <p v-else-if="booklists.length === 0" class="text-medium-emphasis text-center my-6">{{ $t('booklist.noBooklistsYet') }}</p>
         <v-row v-else>
             <v-col v-for="b in booklists" :key="b.id" cols="12" md="6">
                 <BookListCard
@@ -47,10 +47,16 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 import BookListCard from '~/components/BookListCard.vue';
 import BookListEditDialog from '~/components/BookListEditDialog.vue';
 
 export default {
+    created() {
+    useHead(() => {
+                return { title: this.$t('booklist.myBooklistsTitle') };
+            });
+    },
     components: { BookListCard, BookListEditDialog },
     data() {
         return {
@@ -63,9 +69,6 @@ export default {
             deleting: null,
             deleting_loading: false,
         };
-    },
-    head() {
-        return { title: this.$t('booklist.myBooklistsTitle') };
     },
     computed: {
         isAdmin() {

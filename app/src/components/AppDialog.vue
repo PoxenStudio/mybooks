@@ -7,19 +7,17 @@
         :scrollable="scrollable"
         :transition="transition"
     >
-        <v-card :class="cardClass" style="border-radius: var(--app-dialog-radius, 8px) !important">
+        <v-card :class="['app-dialog-card', cardClass]">
             <template v-if="type !== 'progress'">
-                <!-- Vuetify 的 dark/light 是三态：dark=true 强制白字、light=true 强制深字，都不传才继承根主题。
-                     默认（lightHeader=false）等价于原来的裸 dark 属性，行为不变；传了浅色自定义色（如浅色品牌色）
-                     的调用方需要传 light-header，否则白字会落在浅底上。 -->
-                <v-toolbar flat dense height="42" class="app-dialog-toolbar" :dark="!lightHeader" :light="lightHeader" :color="color" :class="toolbarClass" style="border-radius: var(--app-dialog-radius, 8px) var(--app-dialog-radius, 8px) 0px 0px !important">
+                <!-- 显式设置 toolbar 主题以保证文字对比；浅色自定义品牌色需传 light-header。 -->
+                <v-toolbar flat height="42" class="app-dialog-toolbar" :theme="lightHeader ? 'light' : 'dark'" :color="color" :class="toolbarClass">
                     <v-icon v-if="icon" class="mr-2">{{ icon }}</v-icon>
                     <v-toolbar-title>{{ title }}</v-toolbar-title>
                     <v-spacer></v-spacer>
-                    <v-btn v-if="dismissIcon" icon :aria-label="$t('common.close')" :dark="!lightHeader" :light="lightHeader" :disabled="dismissDisabled" @click="onDismiss">
+                    <v-btn v-if="dismissIcon" icon :aria-label="$t('common.close')" :theme="lightHeader ? 'light' : 'dark'" :disabled="dismissDisabled" @click="onDismiss" variant="text">
                         <v-icon>mdi-close</v-icon>
                     </v-btn>
-                    <v-btn v-else text :disabled="dismissDisabled" @click="onDismiss">
+                    <v-btn v-else variant="text" :theme="lightHeader ? 'light' : 'dark'" :disabled="dismissDisabled" @click="onDismiss">
                         {{ resolvedDismissLabel }}
                     </v-btn>
                 </v-toolbar>
@@ -36,19 +34,19 @@
                 <slot name="actions"></slot>
             </v-card-actions>
             <v-card-actions v-else-if="type === 'progress'" class="justify-center">
-                <v-btn v-if="!hideFooterButton" text @click="onDismiss">
+                <v-btn v-if="!hideFooterButton" variant="text" @click="onDismiss">
                     {{ resolvedDismissLabel }}
                 </v-btn>
             </v-card-actions>
             <v-card-actions v-else-if="!hideFooterButton" class="justify-center">
                 <v-btn
                     :color="confirmColor || color"
-                    :dark="confirmDark"
+                    :theme="confirmDark ? 'dark' : undefined"
                     :loading="confirmLoading"
                     :disabled="confirmDisabled"
                     @click="$emit('confirm')"
                 >
-                    <v-icon v-if="confirmIcon" left>{{ confirmIcon }}</v-icon>
+                    <v-icon v-if="confirmIcon" start>{{ confirmIcon }}</v-icon>
                     {{ confirmText }}
                 </v-btn>
             </v-card-actions>
@@ -65,7 +63,7 @@
 export default {
     name: 'AppDialog',
     props: {
-        value: { type: Boolean, default: false },
+        modelValue: { type: Boolean, default: false },
         title: { type: String, default: '' },
         icon: { type: String, default: '' },
         type: {
@@ -104,8 +102,8 @@ export default {
     },
     computed: {
         internalValue: {
-            get() { return this.value; },
-            set(v) { this.$emit('input', v); },
+            get() { return this.modelValue; },
+            set(v) { this.$emit('update:modelValue', v); },
         },
         resolvedDismissLabel() {
             if (this.dismissLabel) return this.dismissLabel;
@@ -120,3 +118,13 @@ export default {
     },
 };
 </script>
+
+<style scoped>
+.app-dialog-card {
+    border-radius: var(--at-radius-dialog, 12px) !important;
+}
+
+.app-dialog-toolbar {
+    border-radius: var(--at-radius-dialog, 12px) var(--at-radius-dialog, 12px) 0 0 !important;
+}
+</style>

@@ -3,29 +3,27 @@
         <v-navigation-drawer
             v-if="$store.state.nav"
             v-model="sidebar"
-            app
-            fixed
             :width="240"
-            :mini-variant-width="64"
-            :mini-variant="miniVariant"
-            :clipped="$vuetify.breakpoint.lgAndUp"
+            :rail-width="64"
+            :rail="miniVariant"
+            :order="1"
             class="app-navigation-drawer"
         >
             <div class="drawer-click-area">
-                <v-list dense @click.stop>
+                <v-list v-model:opened="openedGroups" density="compact" @click.stop>
                     <template v-for="(item, idx) in items">
-                        <v-subheader v-if="item.heading" :key="'heading-' + idx" v-show="!miniVariant">{{ $t(item.heading) }}</v-subheader>
+                        <v-list-subheader v-if="item.heading" :key="'heading-' + idx" v-show="!miniVariant">{{ $t(item.heading) }}</v-list-subheader>
 
                         <v-list-item
-                            dense
+                            density="compact"
                             v-else-if="item.groups && item.groups.length > 0 && miniVariant"
                             :key="'item-' + idx"
                             :class="{ 'v-list-item--icon-only': miniVariant }"
                             @click="handleMiniVariantGroupClick(idx, item)"
                         >
-                            <v-tooltip bottom>
-                                <template v-slot:activator="{ on, attrs }">
-                                    <v-icon v-bind="attrs" v-on="on" :class="iconClass(item)" :color="iconColor(item)" size="24">{{ item.icon }}</v-icon>
+                            <v-tooltip location="bottom">
+                                <template #activator="{ props }">
+                                    <v-icon v-bind="props" :class="iconClass(item)" :color="iconColor(item)" size="24">{{ item.icon }}</v-icon>
                                 </template>
                                 {{ $t(item.text) }}
                             </v-tooltip>
@@ -33,20 +31,17 @@
 
                         <v-list-group
                             v-else-if="item.groups && item.groups.length > 0"
-                            no-action
-                            :value="isGroupExpanded(idx, item)"
-                            :append-icon="isGroupExpanded(idx, item) ? 'mdi-chevron-down' : 'mdi-chevron-right'"
-                            @input="toggleGroup(idx, item)"
+                            :value="item.text"
+                            :collapse-icon="'mdi-chevron-down'"
+                            :expand-icon="'mdi-chevron-right'"
                             :key="'group-' + idx"
                         >
-                            <template v-slot:activator>
-                                <v-list-item dense>
-                                    <v-list-item-action class="mt-1 mb-1 mr-2" dense>
+                            <template v-slot:activator="{ props }">
+                                <v-list-item v-bind="props" density="compact">
+                                    <template #prepend>
                                         <v-icon class="pa-0 ma-0" :class="iconClass(item)" :color="iconColor(item)">{{ item.icon }}</v-icon>
-                                    </v-list-item-action>
-                                    <v-list-item-content>
-                                        <v-list-item-title>{{ $t(item.text) }}</v-list-item-title>
-                                    </v-list-item-content>
+                                    </template>
+                                    <v-list-item-title>{{ $t(item.text) }}</v-list-item-title>
                                 </v-list-item>
                             </template>
 
@@ -59,27 +54,25 @@
                                 class="v-list-item--group-child"
                                 @click="link.action ? handleLinkAction(link.action) : undefined"
                             >
-                                <v-list-item-action class="mt-1 mb-1 mr-2" dense>
+                                <template #prepend>
                                     <img v-if="link.favicon" :src="link.favicon" alt="" class="friend-favicon" @error="$event.target.style.display='none'" />
                                     <v-icon v-else class="pa-0 ma-0" :class="iconClass(link)" :color="iconColor(link)">{{ link.icon }}</v-icon>
-                                </v-list-item-action>
-                                <v-list-item-content>
-                                    <v-list-item-title>
-                                        {{ $t(link.text) }}
-                                    </v-list-item-title>
-                                </v-list-item-content>
+                                </template>
+                                <v-list-item-title>
+                                    {{ $t(link.text) }}
+                                </v-list-item-title>
                             </v-list-item>
                         </v-list-group>
 
                         <template v-else-if="item.links && !miniVariant">
-                            <v-list-item dense v-for="(links, cidx) in chunk(item.links, 2)" :key="'chunk-' + idx + '-' + cidx">
+                            <v-list-item density="compact" v-for="(links, cidx) in chunk(item.links, 2)" :key="'chunk-' + idx + '-' + cidx">
                                 <v-row>
                                     <v-col class="pa-0" cols="6" v-for="link in links" :key="'btn-' + link.href">
-                                        <v-btn v-if="item.target != ''" text target="_blank" :href="link.href">
-                                            <v-icon v-if="link.icon" :class="iconClass(link)" :color="iconColor(link)" left>{{ link.icon }}</v-icon> {{ $t(link.text) }}
+                                        <v-btn v-if="item.target != ''" variant="text" target="_blank" :href="link.href">
+                                            <v-icon v-if="link.icon" :class="iconClass(link)" :color="iconColor(link)" start>{{ link.icon }}</v-icon> {{ $t(link.text) }}
                                         </v-btn>
-                                        <v-btn v-else text :to="link.href">
-                                            <v-icon v-if="link.icon" left :class="iconClass(link)" :color="iconColor(link)">{{ link.icon }}</v-icon> {{ $t(link.text) }}
+                                        <v-btn v-else variant="text" :to="link.href">
+                                            <v-icon v-if="link.icon" start :class="iconClass(link)" :color="iconColor(link)">{{ link.icon }}</v-icon> {{ $t(link.text) }}
                                         </v-btn>
                                     </v-col>
                                 </v-row>
@@ -87,7 +80,7 @@
                         </template>
 
                         <v-list-item
-                            dense
+                            density="compact"
                             v-else
                             :key="'item-' + idx + '-' + (item.href || item.text)"
                             :to="item.href"
@@ -95,68 +88,64 @@
                             :class="{ 'v-list-item--icon-only': miniVariant, 'login-button': item.text === 'appHeader.please_login' }"
                             @click="item.action ? handleLinkAction(item.action) : undefined"
                         >
-                            <v-list-item-action class="mt-1 mb-1 mr-2" dense v-if="!miniVariant">
-                                <v-icon class="pa-0 ma-0" :class="iconClass(item)" :color="iconColor(item, 'white')">{{ item.icon }}</v-icon>
-                            </v-list-item-action>
-                            <template v-else>
-                                <v-tooltip bottom>
-                                    <template v-slot:activator="{ on, attrs }">
-                                        <v-icon v-bind="attrs" v-on="on" :class="iconClass(item)" :color="iconColor(item)" size="24">{{ item.icon }}</v-icon>
+                            <template #prepend>
+                                <v-icon
+                                    v-if="!miniVariant"
+                                    class="pa-0 ma-0"
+                                    :class="iconClass(item)"
+                                    :color="iconColor(item, 'white')"
+                                >{{ item.icon }}</v-icon>
+                                <v-tooltip v-else location="bottom">
+                                    <template #activator="{ props }">
+                                        <v-icon v-bind="props" :class="iconClass(item)" :color="iconColor(item)" size="24">{{ item.icon }}</v-icon>
                                     </template>
                                     {{ $t(item.text) }}
                                 </v-tooltip>
                             </template>
-                            <v-list-item-content v-if="!miniVariant">
-                                <v-list-item-title>
-                                    {{ $t(item.text) }}
-                                </v-list-item-title>
-                            </v-list-item-content>
-                            <v-list-item-action class="mt-1 mb-1 mr-2" v-if="item.count && !miniVariant">
-                                <v-chip small outlined>{{ item.count }}</v-chip>
-                            </v-list-item-action>
+                            <v-list-item-title v-if="!miniVariant">
+                                {{ $t(item.text) }}
+                            </v-list-item-title>
+                            <template #append v-if="item.count && !miniVariant">
+                                <v-chip size="small" variant="outlined">{{ item.count }}</v-chip>
+                            </template>
                         </v-list-item>
                     </template>
                 </v-list>
             </div>
-            <template v-slot:append v-if="user.is_login">
+            <template v-slot:append-inner v-if="user.is_login">
                 <div @click.stop>
                     <v-divider></v-divider>
-                    <v-list-item dense to="/logout" :class="{ 'v-list-item--icon-only': miniVariant }" :aria-label="$t('appHeader.logout')">
-                        <v-list-item-action v-if="!miniVariant" class="mt-1 mb-1 mr-2" dense>
-                            <v-icon>mdi-logout</v-icon>
-                        </v-list-item-action>
-                        <v-tooltip v-else bottom>
-                            <template v-slot:activator="{ on, attrs }">
-                                <v-icon v-bind="attrs" v-on="on" size="24">mdi-logout</v-icon>
-                            </template>
-                            {{ $t('appHeader.logout') }}
-                        </v-tooltip>
-                        <v-list-item-content v-if="!miniVariant">
-                            <v-list-item-title>{{ $t('appHeader.logout') }}</v-list-item-title>
-                        </v-list-item-content>
+                    <v-list-item density="compact" to="/logout" :class="{ 'v-list-item--icon-only': miniVariant }" :aria-label="$t('appHeader.logout')">
+                        <template #prepend>
+                            <v-icon v-if="!miniVariant">mdi-logout</v-icon>
+                            <v-tooltip v-else location="bottom">
+                                <template #activator="{ props }">
+                                    <v-icon v-bind="props" size="24">mdi-logout</v-icon>
+                                </template>
+                                {{ $t('appHeader.logout') }}
+                            </v-tooltip>
+                        </template>
+                        <v-list-item-title v-if="!miniVariant">{{ $t('appHeader.logout') }}</v-list-item-title>
                     </v-list-item>
                 </div>
             </template>
         </v-navigation-drawer>
 
-        <!-- 顶栏前景色：Vuetify 的 dark/light 是三态（dark=true 强制深色 → 白字；light=true 强制浅色 →
-             深字；两者都不传则继承 v-app 的根主题）。只传 :dark="navIsDark" 是不够的 —— 当品牌色偏亮、
-             navIsDark 为 false 而在深色主题下时，dark 既不是 true 也没有 light 兜底，会回落到根主题的
-             theme--dark，白字落在浅色品牌色上。所以浅色品牌色必须显式 light=true（见 utils/appearance.js
-             的 isLightBackground 与 navForeground）。 -->
-        <v-app-bar v-if="$store.state.nav" class="px-0" :class="navIsDark ? 'app-bar--on-dark' : 'app-bar--on-light'" :color="navBgColor" :dark="navIsDark" :light="!navIsDark" dense app fixed clipped-left extension-height="64">
-            <template v-if="btn_search && $vuetify.breakpoint.xs" #extension>
+        <!-- The explicit theme keeps text contrast correct for custom brand colors. -->
+        <v-app-bar v-if="$store.state.nav" class="px-0" :class="navIsDark ? 'app-bar--on-dark' : 'app-bar--on-light'" :color="navBgColor" :theme="navIsDark ? 'dark' : 'light'" density="compact" extension-height="64">
+            <template v-if="btn_search && $vuetify.display.xs" #extension>
                 <v-container fluid class="py-2">
                     <v-form @submit.prevent="doSearch">
                         <v-text-field
-                            solo-inverted
+                            variant="solo-inverted"
                             hide-details
                             @keyup.enter="doSearch"
                             @focus="isMobileFocused = true"
                             @blur="isMobileFocused = false"
                             ref="mobile_search"
                             v-model="search"
-                            :label="$t('appHeader.search')"
+                            :placeholder="$t('appHeader.search')"
+                            :aria-label="$t('appHeader.search')"
                             :loading="ai_thinking"
                             :disabled="ai_thinking || $store.state.searchLoading"
                             class="mobile-search-field"
@@ -165,18 +154,15 @@
                                 <v-menu
                                     v-model="mobileCategoryMenu"
                                     :close-on-content-click="true"
-                                    :nudge-width="120"
-                                    offset-y
-                                >
-                                    <template #activator="{ on, attrs }">
+
+
+                                 min-width="160">
+                                    <template #activator="{ props }">
                                         <v-btn
-                                            v-bind="attrs"
-                                            v-on="on"
+                                            v-bind="props"
                                             :disabled="$store.state.searchLoading"
+                                            variant="text"
                                             class="category-selector"
-                                            :class="isMobileFocused ? 'black--text' : 'white--text'"
-                                            color="transparent"
-                                            style="border-radius: 14px !important; padding: 3px 8px; margin-right: 8px;"
                                         >
                                             {{ $t(searchCategories.find(c => c.value === searchCategory)?.label || 'appHeader.searchAll') }}
                                         </v-btn>
@@ -193,23 +179,23 @@
                                     </v-list>
                                 </v-menu>
                             </template>
-                            <template #append>
+                            <template #append-inner>
                                 <v-progress-circular
                                     v-if="$store.state.searchLoading"
                                     indeterminate
                                     color="primary"
                                     width="3"
                                 ></v-progress-circular>
-                                <v-btn v-else dark rounded @click="doSearch" color="primary" :disabled="ai_thinking" small>{{ $t('appHeader.search') }}</v-btn>
+                                <v-btn v-else rounded variant="flat" @click="doSearch" color="primary" :disabled="ai_thinking" size="small" class="text-white">{{ $t('appHeader.search') }}</v-btn>
                             </template>
                         </v-text-field>
                     </v-form>
                 </v-container>
             </template>
 
-            <v-tooltip bottom v-if="$store.state.nav">
-                <template v-slot:activator="{ on, attrs }">
-                    <v-btn icon @click="toggleMiniVariant" :aria-label="user.is_login ? user.username : $t('appHeader.not_login')" v-bind="attrs" v-on="on">
+            <v-tooltip location="bottom" v-if="$store.state.nav">
+                <template #activator="{ props }">
+                    <v-btn icon variant="text" class="avatar-toggle" @click="toggleMiniVariant" :aria-label="user.is_login ? user.username : $t('appHeader.not_login')" v-bind="props">
                         <v-avatar color="primary" class="avatar-round" size="36">
                             <img :src="user.is_login ? user.avatar : getGuestAvatar()" :alt="user.is_login ? user.username : $t('appHeader.not_login')" @error="handleAvatarError" class="avatar-img" />
                         </v-avatar>
@@ -224,9 +210,10 @@
             </v-toolbar-title>
 
             <v-spacer></v-spacer>
-            <template v-if="$vuetify.breakpoint.smAndUp">
+            <template v-if="$vuetify.display.smAndUp">
                 <v-text-field
-                    solo-inverted
+                    variant="solo-inverted"
+                    density="compact"
                     hide-details
                     prepend-inner-icon="mdi-magnify"
                     @keyup.enter="doSearch"
@@ -235,28 +222,26 @@
                     ref="search"
                     v-model="search"
                     name="name"
-                    :label="$t('appHeader.search')"
+                    :placeholder="$t('appHeader.search')"
+                    :aria-label="$t('appHeader.search')"
                     :loading="ai_thinking"
                     :disabled="ai_thinking || $store.state.searchLoading"
-                    class="d-none d-sm-flex ml-8 desktop-search-field"
+                    class="ml-8 desktop-search-field"
                 >
                     <template #prepend-inner>
                         <v-menu
                             v-model="categoryMenu"
                             :close-on-content-click="true"
-                            :nudge-width="120"
-                            offset-y
-                        >
-                            <template #activator="{ on, attrs }">
+
+
+                         min-width="160">
+                            <template #activator="{ props }">
                                 <v-btn
-                                    v-bind="attrs"
-                                    v-on="on"
+                                    v-bind="props"
                                     :disabled="$store.state.searchLoading"
                                     rounded
-                                    color="transparent"
+                                    variant="text"
                                     class="category-selector"
-                                    :class="isFocused ? 'black--text' : 'white--text'"
-                                    style="border-radius: 14px !important; padding: 3px 8px; margin-right: 8px;"
                                 >
                                     {{ $t(searchCategories.find(c => c.value === searchCategory)?.label || 'appHeader.searchAll') }}
                                 </v-btn>
@@ -273,7 +258,7 @@
                             </v-list>
                         </v-menu>
                     </template>
-                    <template #append>
+                    <template #append-inner>
                         <v-progress-circular
                             v-if="$store.state.searchLoading"
                             indeterminate
@@ -281,22 +266,22 @@
                             width="3"
                             class="mr-2"
                         ></v-progress-circular>
-                        <v-btn v-if="isAiFeatureEnabled && moduleOn('ai')" :color="isFocused ? (ai_enabled ? 'orange darken-4' : 'grey') : 'transparent'" class="black--text" rounded @click="toggleAi">AI</v-btn>
+                        <v-btn v-if="isAiFeatureEnabled && moduleOn('ai')" variant="text" :class="['ai-toggle', ai_enabled ? 'ai-toggle--active' : 'ai-toggle--muted']" rounded @click="toggleAi">AI</v-btn>
                     </template>
                 </v-text-field>
                 <v-spacer></v-spacer>
             </template>
 
-            <v-btn v-else icon class="d-flex d-sm-none" :aria-label="$t('appHeader.search')" @click="btn_search = !btn_search"> <v-icon>mdi-magnify</v-icon> </v-btn>
+            <v-btn v-else icon class="d-flex d-sm-none" :aria-label="$t('appHeader.search')" @click="btn_search = !btn_search" variant="text"> <v-icon>mdi-magnify</v-icon> </v-btn>
 
-            <v-menu v-model="languageMenu" offset-y bottom left :nudge-bottom="6">
-                <template v-slot:activator="{ on, attrs }">
-                    <v-btn icon class="mx-1" v-bind="attrs" v-on="on" :title="$t('language.menuTitle')">
+            <v-menu v-model="languageMenu" :offset="[0, 6]" location="bottom start">
+                <template #activator="{ props }">
+                    <v-btn icon class="mx-1" v-bind="props" :title="$t('language.menuTitle')" variant="text">
                         <v-icon>mdi-translate</v-icon>
                     </v-btn>
                 </template>
                 <v-sheet class="language-menu">
-                    <v-list dense class="language-menu__list">
+                    <v-list density="compact" class="language-menu__list">
                         <v-list-item
                             v-for="opt in languageOptions"
                             :key="opt.value"
@@ -313,85 +298,83 @@
             <appearance-menu />
 
             <template v-if="err == 'ok' && user.is_login">
-                <v-menu offset-y right :close-on-content-click="false" v-if="runningTasks.length > 0">
-                    <template v-slot:activator="{ on }">
-                        <v-btn v-on="on" icon class="mx-2" width="48px" height="48px" :aria-label="$t('appHeader.backgroundTasks')">
-                            <v-img src="/icons/running.svg" style="margin:8px 8px;" width="32px" height="32px"></v-img>
+                <v-menu :close-on-content-click="false" v-if="runningTasks.length > 0" location="bottom end">
+                    <template #activator="{ props }">
+                        <v-btn v-bind="props" icon class="mx-2" width="48px" height="48px" :aria-label="$t('appHeader.backgroundTasks')" variant="text">
+                            <v-img src="/icons/running.svg" class="running-task-icon" width="32px" height="32px" cover></v-img>
                         </v-btn>
                     </template>
                     <v-card width="380">
                         <v-card-title class="py-2">
                             <span>{{ $t('appHeader.backgroundTasks') }}</span>
                         </v-card-title>
-                        <v-list three-line dense width="380">
+                        <v-list lines="three" density="compact" width="380">
                             <v-list-item v-for="task in runningTasks" :key="task.id">
-                                <v-list-item-content>
-                                    <v-list-item-title class="body-2 font-weight-bold">
-                                        {{ getTaskTypeLabel(task.service_type) }}
-                                    </v-list-item-title>
-                                    <v-list-item-subtitle class="caption mt-1">
-                                        {{ task.service_item }}
-                                    </v-list-item-subtitle>
-                                    <v-list-item-subtitle class="mt-2">
-                                        <v-progress-linear
-                                            :value="getTaskProgress(task)"
-                                            :color="isTaskPaused(task) ? 'orange' : 'primary'"
-                                            height="6"
-                                            rounded
-                                        ></v-progress-linear>
-                                        <span class="caption mt-1">{{ getTaskProgress(task) }}%</span>
-                                    </v-list-item-subtitle>
-                                    <v-list-item-subtitle v-if="isTaskPaused(task)" class="caption mt-1 orange--text">
-                                        <v-icon x-small color="orange">mdi-pause-circle</v-icon>
-                                        {{ $t('appHeader.taskPausedThrottle', { time: pausedResumeTime(task) }) }}
-                                    </v-list-item-subtitle>
-                                </v-list-item-content>
+                                <v-list-item-title class="text-body-2 font-weight-bold">
+                                    {{ getTaskTypeLabel(task.service_type) }}
+                                </v-list-item-title>
+                                <v-list-item-subtitle class="text-caption mt-1">
+                                    {{ task.service_item }}
+                                </v-list-item-subtitle>
+                                <v-list-item-subtitle class="mt-2">
+                                    <v-progress-linear
+                                        :model-value="getTaskProgress(task)"
+                                        :color="isTaskPaused(task) ? 'warning' : 'primary'"
+                                        height="6"
+                                        rounded
+                                    ></v-progress-linear>
+                                    <span class="text-caption mt-1">{{ getTaskProgress(task) }}%</span>
+                                </v-list-item-subtitle>
+                                <v-list-item-subtitle v-if="isTaskPaused(task)" class="text-caption mt-1 text-warning">
+                                    <v-icon size="x-small" color="warning">mdi-pause-circle</v-icon>
+                                    {{ $t('appHeader.taskPausedThrottle', { time: pausedResumeTime(task) }) }}
+                                </v-list-item-subtitle>
                             </v-list-item>
                         </v-list>
                     </v-card>
                 </v-menu>
 
-                <v-menu offset-y right :close-on-content-click="false" v-if="messages.length > 0">
-                    <template v-slot:activator="{ on }">
-                        <v-btn v-on="on" icon color="yellow" class="mx-1" :aria-label="$t('appHeader.message_notification')">
-                            <v-badge color="red" class="blink" :content="unreadCount > 99 ? '...' : String(unreadCount)" overlap>
+                <v-menu :close-on-content-click="false" v-if="messages.length > 0" location="bottom end">
+                    <template #activator="{ props }">
+                        <v-btn v-bind="props" icon color="#FFEB3B" class="mx-1 notification-btn" :aria-label="$t('appHeader.message_notification')" variant="text">
+                            <v-badge color="error" class="blink" :content="unreadCount > 99 ? '...' : String(unreadCount)" overlap>
                                 <v-icon>mdi-bell</v-icon>
                             </v-badge>
                         </v-btn>
                     </template>
-                    <v-card :width="$vuetify.breakpoint.smAndUp ? 400 : 300">
+                    <v-card :width="$vuetify.display.smAndUp ? 400 : 300">
                         <v-card-title class="py-2">
                             <span>{{ $t('appHeader.message_notification') }}</span>
                             <v-spacer></v-spacer>
-                            <v-btn rounded color='error' @click="clearAllMessages" style="color: white;" v-if="messages.length > 3">
-                                <v-icon left>mdi-delete-sweep</v-icon>
+                            <v-btn rounded color='error' class="clear-messages-btn" @click="clearAllMessages" v-if="messages.length > 3">
+                                <v-icon start>mdi-delete-sweep</v-icon>
                                 {{ $t('appHeader.clear_messages') }}
                             </v-btn>
                         </v-card-title>
-                        <v-list three-line dense max-width="400" min-width="300">
+                        <v-list lines="three" density="compact" max-width="400" min-width="300">
                             <v-list-item v-for="(msg, idx) in messages" :key="msg.id">
-                                <v-list-item-avatar>
-                                    <v-icon large color="green" v-if="msg.status == 'success'">mdi-information</v-icon>
-                                    <v-icon large color="red" v-else>mdi-alert</v-icon>
-                                </v-list-item-avatar>
+                                <template #prepend>
+                                    <v-avatar>
+                                        <v-icon size="large" color="success" v-if="msg.status == 'success'">mdi-information</v-icon>
+                                        <v-icon size="large" color="error" v-else>mdi-alert</v-icon>
+                                    </v-avatar>
+                                </template>
 
-                                <v-list-item-content>
-                                    <p class="body-2">
-                                        {{ msg.data.message }}
-                                        <br />
-                                        <span>{{ msg.create_time }}</span>
-                                    </p>
-                                </v-list-item-content>
+                                <p class="text-body-2">
+                                    {{ msg.data.message }}
+                                    <br />
+                                    <span>{{ msg.create_time }}</span>
+                                </p>
 
-                                <v-list-item-action>
+                                <template #append>
                                     <v-btn rounded color='primary' @click.prevent="hideMsg(idx, msg.id)">{{ $t('appHeader.ok') }}</v-btn>
-                                </v-list-item-action>
+                                </template>
                             </v-list-item>
                         </v-list>
                     </v-card>
                 </v-menu>
 
-                <v-btn icon v-if="user.is_login" :to="'/logout'" class="mx-1" :title="$t('appHeader.logout')">
+                <v-btn icon v-if="user.is_login" :to="'/logout'" class="mx-1" :title="$t('appHeader.logout')" variant="text">
                     <v-icon>mdi-logout</v-icon>
                 </v-btn>
 
@@ -410,38 +393,36 @@
             dismiss-icon
         >
             <div class="text-center pt-2 pb-2">
-                <v-row dense>
+                <v-row density="compact">
                     <v-col cols="6">
                         <v-img
                             src="/logo/link_qq_group.jpg"
                             max-width="160"
-                            class="mx-auto rounded elevation-2 mb-3"
-                            contain
-                        ></v-img>
-                        <p class="body-1 font-weight-medium mb-1">{{ $t('appHeader.feedbackScanQrCodeQQ') }}</p>
+                            class="mx-auto rounded qr-image mb-3"
+                         ></v-img>
+                        <p class="text-body-1 font-weight-medium mb-1">{{ $t('appHeader.feedbackScanQrCodeQQ') }}</p>
                     </v-col>
                     <v-col cols="6">
                         <v-img
                             src="/logo/link_gongzhonghao.jpg"
                             max-width="160"
-                            class="mx-auto rounded elevation-2 mb-3"
-                            contain
-                        ></v-img>
-                        <p class="body-1 font-weight-medium mb-1">{{ $t('appHeader.feedbackScanQrCode') }}</p>
+                            class="mx-auto rounded qr-image mb-3"
+                         ></v-img>
+                        <p class="text-body-1 font-weight-medium mb-1">{{ $t('appHeader.feedbackScanQrCode') }}</p>
                     </v-col>
                 </v-row>
-                <p class="body-2 grey--text mt-3 mb-0">{{ $t('appHeader.feedbackOrGithub') }}</p>
+                <p class="text-body-2 text-medium-emphasis mt-3 mb-0">{{ $t('appHeader.feedbackOrGithub') }}</p>
             </div>
             <template v-slot:actions>
                 <v-spacer></v-spacer>
                 <v-btn
-                    outlined
+                    variant="text"
                     color="primary"
                     href="https://github.com/PoxenStudio/mybooks/issues"
                     target="_blank"
                     rel="noopener noreferrer"
                 >
-                    <v-icon left small>mdi-github</v-icon>
+                    <v-icon start size="small">mdi-github</v-icon>
                     {{ $t('appHeader.feedbackGithubIssues') }}
                 </v-btn>
                 <v-spacer></v-spacer>
@@ -472,14 +453,14 @@
                     { text: $t('appHeader.memoTypeHelp'), value: 2 }
                 ]"
                 :label="$t('appHeader.memoTypeLabel')"
-                outlined
-                dense
-            ></v-select>
+                variant="outlined"
+                density="compact"
+            item-title="text" ></v-select>
             <v-textarea
                 v-model="memoContent"
                 :label="$t('appHeader.memoContentLabel')"
                 :placeholder="$t('appHeader.memoContentPlaceholder')"
-                outlined
+                variant="outlined"
                 rows="5"
                 auto-grow
                 hide-details
@@ -491,6 +472,7 @@
 </template>
 
 <script>
+import { defineAsyncComponent } from "vue";
 import AppearanceMenu from "~/components/AppearanceMenu.vue";
 import { isLightBackground, resolveBrandColor, unifiedIconColor } from "~/utils/appearance";
 import {
@@ -506,7 +488,7 @@ export default {
     components: {
         AppearanceMenu,
         // AI 弹窗会带上 markdown 解析器，首次打开时再加载
-        AiChatDialog: () => import("~/components/AiChatDialog.vue"),
+        AiChatDialog: defineAsyncComponent(() => import("~/components/AiChatDialog.vue")),
     },
     data() {
         let sidebar = false;
@@ -534,7 +516,7 @@ export default {
         right: null,
         btn_search: false,
         search: "",
-        searchCategory: 'all',
+        searchCategory: 'title',
         searchCategories: [
             { value: 'title', label: 'appHeader.searchTitle' },
             { value: 'title_sort', label: 'appHeader.searchTitleSort' },
@@ -612,7 +594,24 @@ export default {
         navIsDark() {
             return !isLightBackground(this.navBgColor);
         },
-        /** 侧栏图标是否处于「统一着色」模式（此时颜色由 --app-sidebar-icon 驱动） */
+        openedGroups: {
+            get() {
+                return this.items.reduce((opened, item, idx) => {
+                    if (item.groups && item.groups.length > 0 && this.isGroupExpanded(idx, item)) {
+                        opened.push(item.text);
+                    }
+                    return opened;
+                }, []);
+            },
+            set(opened) {
+                this.items.forEach((item, idx) => {
+                    if (item.groups && item.groups.length > 0) {
+                        this.expandedGroups[idx] = opened.includes(item.text);
+                    }
+                });
+            },
+        },
+        /** 侧栏图标是否处于「统一着色」模式（此时颜色由 --at-sidebar-icon-color 驱动） */
         unifiedIconActive() {
             return Boolean(unifiedIconColor(this.appearanceSettings));
         },
@@ -632,7 +631,7 @@ export default {
         },
         appBarColor() {
             // 对话框/工具条沿用顶栏品牌色；深色主题下保持原来的 'dark'
-            return this.$vuetify.theme.dark ? 'dark' : this.navBgColor;
+            return this.$vuetify.theme.global.current.dark ? 'dark' : this.navBgColor;
         },
         /**
          * AppDialog 外壳 toolbar 是否需要「浅色底 / 深色字」。
@@ -641,7 +640,7 @@ export default {
          * 否则白字落在浅底上（与顶栏 :light="!navIsDark" 是同一件事）。
          */
         dialogHeaderLight() {
-            return !this.$vuetify.theme.dark && !this.navIsDark;
+            return !this.$vuetify.theme.global.current.dark && !this.navIsDark;
         },
         isAiFeatureEnabled() {
             if (process.client) {
@@ -652,16 +651,16 @@ export default {
         items: function () {
             const loginLink = { icon: "mdi-account-circle", href: "/login", text: "appHeader.please_login", color:"white" };
             const homeLinks = [
-                { icon: "mdi-view-dashboard-outline", href: "/", text: "appHeader.home", color:"blue darken-1" },
+                { icon: "mdi-view-dashboard-outline", href: "/", text: "appHeader.home", color:"blue-darken-1" },
             ];
             const userLinks = [
                 {
                     icon: "mdi-account-group",
                     text: "appHeader.user_center",
-                    color: "blue darken-1",
+                    color: "blue-darken-1",
                     expand: this.isPathMatch("/user/"),
                     groups: [
-                        { icon: "mdi-account-cog", href: "/user/usersettings", text: "appHeader.user_setting", color: "blue darken-1" },
+                        { icon: "mdi-account-cog", href: "/user/usersettings", text: "appHeader.user_setting", color: "blue-darken-1" },
                         { icon: "mdi-shield-account", href: "/soledbooks", text: "appHeader.soledBooks", color: "deep-orange"},
                         ...(this.moduleOn("community") ? [
                             { icon: "mdi-notebook", href: "/expected", text: "expected.title", color: "green"},
@@ -676,11 +675,11 @@ export default {
                     expand: this.isPathMatch("/admin/"),
                     color: "deep-orange",
                     groups: [
-                        { icon: "mdi-cog", href: "/admin/settings", text: "appHeader.systemSettings", color: "blue darken-1"},
+                        { icon: "mdi-cog", href: "/admin/settings", text: "appHeader.systemSettings", color: "blue-darken-1"},
                         ...(this.moduleOn("multiuser") ? [{ icon: "mdi-account", href: "/admin/users", text: "appHeader.userManagement", color: "deep-orange"}] : []),
                         { icon: "mdi-import", href: "/admin/imports", text: "appHeader.importBooks", color: "green"},
                         { icon: "mdi-email-search-outline", href: "/admin/email-import", text: "appHeader.emailImportReview", color: "teal"},
-                        { icon: "mdi-library-shelves", href: "/admin/books", text: "appHeader.bookManagement", color: "blue darken-2"},
+                        { icon: "mdi-library-shelves", href: "/admin/books", text: "appHeader.bookManagement", color: "blue-darken-2"},
                         ...(this.sys.allow.share_link ? [{ icon: "mdi-cloud-outline", href: "/admin/shares", text: "appHeader.shareManagement", color: "teal" }] : []),
                         ...(this.moduleOn("community") ? [{ icon: "mdi-notebook", href: "/admin/all-expected", text: "expected.allPageTitle", color: "green"}] : []),
                         ...(this.moduleOn("community") && this.sys.allow.user_memos ? [{ icon: "mdi-message-text-outline", href: "/admin/user-memos", text: "memos.pageTitle", color: "blue" }] : []),
@@ -698,7 +697,7 @@ export default {
                     icon: "mdi-book-open-page-variant-outline",
                     text: "appHeader.readingInfo",
                     expand: this.isPathMatch("/reading/") || this.isPathMatch("/favorites/") || this.isPathMatch("/wants/") || this.isPathMatch("/read-done/") || this.isPathMatch("/visits/"),
-                    color: "blue darken-1",
+                    color: "blue-darken-1",
                     groups: [
                         { icon: "mdi-heart", href: "/favorites", text: "appHeader.favorites", color: "red" },
                         { icon: "mdi-bookmark-plus", href: "/wants", text: "appHeader.wants", color: "orange" },
@@ -716,7 +715,7 @@ export default {
                     expand: this.isPathMatch("/booklists/"),
                     color: "teal",
                     groups: [
-                        { icon: "mdi-account-eye-outline", href: "/booklists/publics", text: "appHeader.publicBooklists", color: "blue darken-1" },
+                        { icon: "mdi-account-eye-outline", href: "/booklists/publics", text: "appHeader.publicBooklists", color: "blue-darken-1" },
                         // 站点未开启「必须登录」时，公开书单对游客开放（/api/booklists/public 无 @auth）；
                         // 收藏/我的书单需要登录，游客只保留公开书单入口，避免点进去被弹回登录页。
                         ...(this.user.is_login ? [
@@ -731,17 +730,17 @@ export default {
             // 仅含 "none" 表示全部隐藏（设置页全不勾选时写入的哨兵值）
             const showItem = (key) => !this.sys.sidebar_items || this.sys.sidebar_items.length === 0 || this.sys.sidebar_items.includes(key);
             const navLinks = [
-                ...(showItem("folders") && this.sys.allow.folder ? [{ icon: "mdi-folder-multiple-outline", href: "/folder", text: "appHeader.folders", count: this.sys.folders, color: "amber darken-2" }] : []),
+                ...(showItem("folders") && this.sys.allow.folder ? [{ icon: "mdi-folder-multiple-outline", href: "/folder", text: "appHeader.folders", count: this.sys.folders, color: "amber-darken-2" }] : []),
                 ...(showItem("audiobooks") && this.moduleOn("audio") ? [{ icon: "mdi-headphones", href: "/audiobooks", text: "appHeader.audioBooks", count: this.sys.audiobooks, color: "purple"}] : []),
                 // 实体书入口不参与上面的 SIDEBAR_ITEMS（侧边栏显示项目）：它是功能而非浏览维度，
                 // 由「站点与外观 → 实体书」开关（ENABLE_PHYSICAL_BOOKS / sys.allow.physical_books）
                 // 唯一决定——打开即显示，关闭即隐藏，与侧边栏勾选项无关。
                 ...(this.sys.allow.physical_books ? [{ icon: "mdi-bookshelf", href: "/printbooks", text: "appHeader.physicalBooks", count: this.sys.physicals, color: "orange"}] : []),
-                ...(showItem("authors") ? [{ icon: "mdi-account-group", href: "/author", text: "appHeader.authors", count: this.sys.authors, color: "blue darken-1"}] : []),
+                ...(showItem("authors") ? [{ icon: "mdi-account-group", href: "/author", text: "appHeader.authors", count: this.sys.authors, color: "blue-darken-1"}] : []),
                 ...(showItem("categories") ? [{ icon: "mdi-shape-plus", href: "/categories", text: "appHeader.categoryBrowse", count: this.sys.categories, color: "green" }] : []),
                 ...(showItem("tags") ? [{ icon: "mdi-tag-heart", href: "/tag", text: "appHeader.tags", count: this.sys.tags, color: "deep-orange"}] : []),
-                ...(showItem("publishers") ? [{ icon: "mdi-home-group", href: "/publisher", text: "appHeader.publishers", count: this.sys.publishers, color: "blue darken-2"}] : []),
-                ...(showItem("series") ? [{ icon: "mdi-library-shelves", href: "/series", text: "appHeader.series", count: this.sys.series, color: "blue darken-2"}] : []),
+                ...(showItem("publishers") ? [{ icon: "mdi-home-group", href: "/publisher", text: "appHeader.publishers", count: this.sys.publishers, color: "blue-darken-2"}] : []),
+                ...(showItem("series") ? [{ icon: "mdi-library-shelves", href: "/series", text: "appHeader.series", count: this.sys.series, color: "blue-darken-2"}] : []),
                 ...(showItem("languages") ? [{ icon: "mdi-translate", href: "/language", text: "appHeader.languages", color: "purple"}] : []),
                 ...(showItem("rating") ? [{ icon: "mdi-star-shooting", href: "/rating", text: "appHeader.rating", color: "deep-orange"}] : []),
                 { icon: "mdi-check-all", href: "/all", text: "appHeader.allBooks", color: "blue"},
@@ -808,8 +807,7 @@ export default {
             } else {
                 this.user = storeUser;
             }
-            this.$store.commit("set_title", rsp.sys.title);
-            // 这五个字段必须走 mutation：dev 模式 store.strict=true，直接赋值会抛错
+            // 这些字段必须走 mutation：dev 模式 store.strict=true，直接赋值会抛错
             this.$store.commit("sync_sys", rsp.sys);
             localStorage.setItem('sys_title', rsp.sys.title);
             this.applyLanguage(this.user, this.sys);
@@ -831,7 +829,7 @@ export default {
                 this.$store.commit('appearance/setSiteTheme', rsp.sys.theme);
                 const userAppearanceSettings = localStorage.getItem('appearance_settings');
                 if (!userAppearanceSettings) {
-                    // 站点默认深浅色必须写进 store，不能只改 $vuetify.theme.dark：
+                    // 站点默认深浅色必须写进 store，不能只改 Vuetify theme：
                     // store 才是深浅色的运行时真值，只改 Vuetify 会让两者一直不一致 ——
                     // 面板选中态错位，且用户之后动任何一项外观都会用 store 里的旧值把整站主题盖回去。
                     // adoptSiteTheme 不写 localStorage 缓存，站点默认每次跟随管理员设置。
@@ -854,11 +852,11 @@ export default {
             this.$store.commit("set_hide_project_links", rsp.sys.hide_project_links);
             if (rsp.user.is_login) {
                 if (process.client && localStorage.getItem('drawerSidebar') === null) {
-                    this.sidebar = this.$vuetify.breakpoint.lgAndUp;
+                    this.sidebar = this.$vuetify.display.lgAndUp;
                     localStorage.setItem('drawerSidebar', this.sidebar);
                 }
                 if (process.client && localStorage.getItem('drawerMiniVariant') === null) {
-                    this.miniVariant = this.$vuetify.breakpoint.lgAndUp;
+                    this.miniVariant = this.$vuetify.display.lgAndUp;
                     localStorage.setItem('drawerMiniVariant', this.miniVariant);
                 }
             }
@@ -867,7 +865,7 @@ export default {
         this.loadRunningTasks();
         document.addEventListener("visibilitychange", this.onVisibilityChange);
     },
-    beforeDestroy() {
+    beforeUnmount() {
         this.stopPolling();
         document.removeEventListener("visibilitychange", this.onVisibilityChange);
     },
@@ -1182,12 +1180,9 @@ export default {
             }
             return item.expand || false;
         },
-        toggleGroup(idx, item) {
-            this.$set(this.expandedGroups, idx, !this.isGroupExpanded(idx, item));
-        },
         handleMiniVariantGroupClick(idx, _item) {
             this.miniVariant = false;
-            this.$set(this.expandedGroups, idx, true);
+            this.expandedGroups[idx] = true;
             if (process.client) {
                 localStorage.setItem('drawerMiniVariant', this.miniVariant);
             }
@@ -1239,20 +1234,29 @@ export default {
 </script>
 
 <style>
+.avatar-toggle {
+    position: relative;
+    overflow: visible !important;
+}
+
+.notification-btn {
+    overflow: visible !important;
+}
+
 .avatar-round {
     border-radius: 55% !important;
     overflow: hidden;
     animation: breathing-avatar 3s ease-in-out infinite;
-    box-shadow: 0 0 8px rgba(255, 255, 255, 0.6);
+    box-shadow: 0 0 8px color-mix(in srgb, var(--at-text-inverse) 60%, transparent);
 }
 
 @keyframes breathing-avatar {
     0%, 100% {
-        box-shadow: 0 0 8px rgba(255, 255, 255, 0.3);
+        box-shadow: 0 0 8px color-mix(in srgb, var(--at-text-inverse) 30%, transparent);
         transform: scale(1);
     }
     50% {
-        box-shadow: 0 0 16px rgba(255, 255, 255, 0.9);
+        box-shadow: 0 0 16px color-mix(in srgb, var(--at-text-inverse) 90%, transparent);
         transform: scale(1.05);
     }
 }
@@ -1266,7 +1270,7 @@ export default {
 }
 
 .app-navigation-drawer {
-    border-right: 1px solid var(--ds-hairline, rgba(0, 0, 0, 0.08)) !important;
+    border-right: 1px solid var(--at-border, rgba(0, 0, 0, 0.08)) !important;
     box-shadow: none !important;
     transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease !important;
     top: 56px !important;
@@ -1275,20 +1279,20 @@ export default {
 }
 
 .v-application .v-navigation-drawer.app-navigation-drawer {
-    border-radius: 0 10px 10px 0 !important;
+    border-radius: 0 var(--at-radius-control, 8px) var(--at-radius-control, 8px) 0 !important;
 }
 
 /* 抽屉背景由 <html data-appearance-dark> 驱动（app.html 首帧同步写入，applyAppearance 后续维护），
-   不依赖组件挂载时 $vuetify.theme.dark 的取值时机，刷新后不会停在浅色 */
+   不依赖组件挂载时 Vuetify theme 的取值时机，刷新后不会停在浅色 */
 html[data-appearance-dark="0"] .v-application .v-navigation-drawer.app-navigation-drawer {
-    background-color: var(--ds-surface, #f6f5f4) !important;
+    background-color: var(--at-bg-subtle, #f6f5f4) !important;
 }
 html[data-appearance-dark="1"] .v-application .v-navigation-drawer.app-navigation-drawer {
-    background-color: var(--ds-surface, #202020) !important;
+    background-color: var(--at-bg-subtle, #202020) !important;
 }
 
-.theme--dark .app-navigation-drawer {
-    border-right-color: var(--ds-hairline, rgba(255, 255, 255, 0.08)) !important;
+.v-theme--dark .app-navigation-drawer {
+    border-right-color: var(--at-border, rgba(255, 255, 255, 0.08)) !important;
     box-shadow: none !important;
 }
 
@@ -1324,7 +1328,7 @@ html[data-appearance-dark="1"] .v-application .v-navigation-drawer.app-navigatio
     right: 0;
     width: 1px;
     height: 100%;
-    background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.12), transparent);
+    background: linear-gradient(to bottom, transparent, var(--at-border), transparent);
 }
 
 .app-navigation-drawer .v-list {
@@ -1332,17 +1336,18 @@ html[data-appearance-dark="1"] .v-application .v-navigation-drawer.app-navigatio
 }
 
 .login-button {
-    background-color: var(--primary-color, #1976D2) !important;
-    border-radius: 0 12px 12px 0 !important;
+    background-color: var(--at-color-primary, #1976D2) !important;
+    border-radius: 0 var(--at-radius-control, 8px) var(--at-radius-control, 8px) 0 !important;
     margin: 3px 0 !important;
     padding: 3px !important;
-    color: var(--ds-on-primary, #ffffff) !important;
+    min-height: 46px !important;
+    color: var(--at-color-on-primary, #ffffff) !important;
 }
 
 .login-button .v-list-item-title {
     font-size: 16px !important;
     font-weight: 600 !important;
-    color: var(--ds-on-primary, #ffffff) !important;
+    color: var(--at-color-on-primary, #ffffff) !important;
 }
 
 .login-button .v-icon {
@@ -1351,47 +1356,44 @@ html[data-appearance-dark="1"] .v-application .v-navigation-drawer.app-navigatio
 
 .app-navigation-drawer .v-list-item--icon-only.login-button .v-icon {
     margin-left: 0 !important;
-    color: var(--ds-on-primary, #ffffff) !important;
+    color: var(--at-color-on-primary, #ffffff) !important;
 }
 
-.app-navigation-drawer .v-subheader {
+.app-navigation-drawer .v-list-subheader {
     font-weight: 600 !important;
     letter-spacing: 0.5px !important;
     font-size: 0.75rem !important;
     opacity: 0.8 !important;
 }
 
-.app-navigation-drawer .v-list--dense .v-list-item .v-list-item__title,
-.app-navigation-drawer .v-list-item--dense .v-list-item__title {
+.app-navigation-drawer .v-list--density-compact .v-list-item .v-list-item-title,
+.app-navigation-drawer .v-list-item--density-compact .v-list-item-title {
     font-size: 0.9rem !important; /* 1rem = 16px (默认字体大小) */
     font-weight: 500 !important;
     line-height: 1.25rem !important;
 }
 
-.app-navigation-drawer .v-list-item-action {
+.app-navigation-drawer {
+    --v-list-prepend-gap: 8px;
+}
+
+.app-navigation-drawer .v-list-item__prepend,
+.app-navigation-drawer .v-list-item__append {
     background: transparent;
-    border-radius: var(--ds-radius-sm, 6px);
-    padding: 8px !important;
+    border-radius: 0;
+    padding: 0 !important;
     box-shadow: none;
-    transition: background-color 0.2s ease !important;
-}
-
-.app-navigation-drawer .v-list-item:hover .v-list-item-action {
-    background: color-mix(in srgb, var(--primary-color, #1976D2) 8%, transparent);
-    box-shadow: none;
-    transform: none;
-}
-
-.app-navigation-drawer .v-list-item--active .v-list-item-action {
-    background: color-mix(in srgb, var(--primary-color, #1976D2) 14%, transparent);
-    box-shadow: none;
-    transform: none;
 }
 
 .app-navigation-drawer .v-list-item--icon-only {
+    display: flex;
     justify-content: center;
     padding: 2px 0 !important;
     min-height: 36px !important;
+}
+
+.app-navigation-drawer .v-list-item--icon-only .v-list-item__spacer {
+    display: none;
 }
 
 .app-navigation-drawer .v-list-item--icon-only .v-icon {
@@ -1403,39 +1405,24 @@ html[data-appearance-dark="1"] .v-application .v-navigation-drawer.app-navigatio
 }
 
 .app-navigation-drawer .v-list-group__header {
-    padding-left: 0 !important;
-}
-
-.app-navigation-drawer .v-list-group__header > .v-list-item {
+    position: relative !important;
     padding-left: 16px !important;
     padding-right: 0 !important;
     background: transparent !important;
 }
 
-.app-navigation-drawer .v-list-group__header > .v-list-item > .v-list-item__prepend {
-    margin-right: 16px !important;
+.app-navigation-drawer .v-list-group__header > .v-list-item__prepend {
+    margin-right: 0 !important;
     min-width: auto !important;
 }
 
-.app-navigation-drawer .v-list-group__header > .v-list-item > .v-list-item__content {
+.app-navigation-drawer .v-list-group__header > .v-list-item__content {
     margin-right: 48px !important;
 }
 
-.app-navigation-drawer .v-list-group__header > .v-list-item > .v-list-item__append {
+.app-navigation-drawer .v-list-group__header > .v-list-item__append {
     position: absolute !important;
     right: 0 !important;
-}
-
-.app-navigation-drawer .v-list-group__header > .v-list-item {
-    position: relative !important;
-}
-
-.app-navigation-drawer .v-list-group__header__append-icon {
-    margin-left: 0px !important;
-}
-
-.app-navigation-drawer .v-list-group__header__append-icon .v-icon {
-    transform: none !important;
 }
 
 .app-navigation-drawer .v-list-group__items > .v-list-item {
@@ -1450,8 +1437,8 @@ html[data-appearance-dark="1"] .v-application .v-navigation-drawer.app-navigatio
     opacity: 1 !important;
 }
 
-.app-navigation-drawer .v-list-group__items > .v-list-item--group-child .v-list-item-action {
-    margin-right: 12px !important;
+.app-navigation-drawer .v-list-group__items > .v-list-item--group-child .v-list-item__prepend {
+    margin-right: 0 !important;
 }
 
 .app-navigation-drawer .v-list-group__items {
@@ -1461,23 +1448,23 @@ html[data-appearance-dark="1"] .v-application .v-navigation-drawer.app-navigatio
 }
 
 .app-navigation-drawer .v-list-item:not(.v-list-item--icon-only):hover {
-    background: color-mix(in srgb, var(--primary-color, #1976D2) 7%, transparent);
-    border-radius: 0 12px 12px 0;
+    background: color-mix(in srgb, var(--at-color-primary, #1976D2) 7%, transparent);
+    border-radius: 0 var(--at-radius-control, 8px) var(--at-radius-control, 8px) 0;
 }
 
 .app-navigation-drawer .v-list-item:not(.v-list-item--icon-only):not(.v-list-group__header).v-list-item--active {
-    background: color-mix(in srgb, var(--primary-color, #1976D2) 13%, transparent);
-    border-radius: 0 12px 12px 0;
+    background: color-mix(in srgb, var(--at-color-primary, #1976D2) 13%, transparent);
+    border-radius: 0 var(--at-radius-control, 8px) var(--at-radius-control, 8px) 0;
 }
 
 .app-navigation-drawer .v-list-group__items > .v-list-item--group-child:hover {
-    background: color-mix(in srgb, var(--primary-color, #1976D2) 7%, transparent);
-    border-radius: 0 12px 12px 0;
+    background: color-mix(in srgb, var(--at-color-primary, #1976D2) 7%, transparent);
+    border-radius: 0 var(--at-radius-control, 8px) var(--at-radius-control, 8px) 0;
 }
 
 .app-navigation-drawer .v-list-group__items > .v-list-item--active {
-    background: color-mix(in srgb, var(--primary-color, #1976D2) 13%, transparent);
-    border-radius: 0 12px 12px 0;
+    background: color-mix(in srgb, var(--at-color-primary, #1976D2) 13%, transparent);
+    border-radius: 0 var(--at-radius-control, 8px) var(--at-radius-control, 8px) 0;
 }
 
 .app-navigation-drawer .v-list-item::before {
@@ -1489,14 +1476,14 @@ html[data-appearance-dark="1"] .v-application .v-navigation-drawer.app-navigatio
     opacity: 0.12 !important;
 }
 
-.theme--light .app-navigation-drawer .v-list-group__items > .v-list-item--group-child.v-list-item--active {
-    color: rgba(0, 0, 0, 0.87) !important;
-    caret-color: rgba(0, 0, 0, 0.87) !important;
+.v-theme--light .app-navigation-drawer .v-list-group__items > .v-list-item--group-child.v-list-item--active {
+    color: var(--at-text-primary) !important;
+    caret-color: var(--at-text-primary) !important;
 }
 
-.theme--dark .app-navigation-drawer .v-list-group__items > .v-list-item--group-child.v-list-item--active {
-    color: rgba(255, 255, 255, 0.87) !important;
-    caret-color: rgba(255, 255, 255, 0.87) !important;
+.v-theme--dark .app-navigation-drawer .v-list-group__items > .v-list-item--group-child.v-list-item--active {
+    color: var(--at-text-primary) !important;
+    caret-color: var(--at-text-primary) !important;
 }
 
 .v-list-item--disabled {
@@ -1529,7 +1516,7 @@ html[data-appearance-dark="1"] .v-application .v-navigation-drawer.app-navigatio
     margin: 0 !important;
 }
 
-.v-list-item.justify-center .v-list-item-avatar {
+.v-list-item.justify-center .v-avatar {
     margin: 0 !important;
     transition: none !important;
     transform: none !important;
@@ -1567,7 +1554,7 @@ html[data-appearance-dark="1"] .v-application .v-navigation-drawer.app-navigatio
 
 @media (max-width: 1024px) {
     .v-navigation-drawer--temporary {
-        box-shadow: 2px 0 12px rgba(0, 0, 0, 0.2) !important;
+        box-shadow: var(--at-shadow-panel) !important;
     }
 
     .v-navigation-drawer--temporary .v-navigation-drawer__scrim {
@@ -1576,7 +1563,7 @@ html[data-appearance-dark="1"] .v-application .v-navigation-drawer.app-navigatio
     }
 
     .app-navigation-drawer {
-        box-shadow: 4px 0 20px rgba(0, 0, 0, 0.15) !important;
+        box-shadow: var(--at-shadow-panel) !important;
     }
 }
 
@@ -1585,57 +1572,65 @@ html[data-appearance-dark="1"] .v-application .v-navigation-drawer.app-navigatio
     height: 20px;
     object-fit: contain;
     border-radius: 50%;
-    background-color: #ffffff;
+    background-color: var(--at-bg-surface);
     padding: 2px;
-    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.15));
+    filter: drop-shadow(0 1px 2px color-mix(in srgb, var(--at-text-emphasis) 15%, transparent));
 }
 
-/* 侧栏图标的「统一着色」模式：颜色由 --app-sidebar-icon 驱动
+/* 侧栏图标的「统一着色」模式：颜色由 --at-sidebar-icon-color 驱动
    （见 app/src/utils/appearance.js 的 applyAppearance / unifiedIconColor） */
 .app-navigation-drawer .app-icon-unified {
-    color: var(--app-sidebar-icon, currentColor) !important;
+    color: var(--at-sidebar-icon-color, currentColor) !important;
 }
 </style>
 
 <style scoped>
 .category-selector {
-    border: 1px dashed rgba(255, 255, 255, 0.2) !important;
+    margin-right: 8px;
+    padding: 3px 8px !important;
+    border: 1px dashed color-mix(in srgb, currentColor 30%, transparent) !important;
+    border-radius: var(--at-radius-control, 8px) !important;
+    color: inherit !important;
 }
-/* Search field highlight styles */
-.desktop-search-field :deep(.v-input__slot),
-.mobile-search-field :deep(.v-input__slot) {
-    border: 2px solid rgba(255, 255, 255, 0.55) !important;
-    border-radius: 24px !important;
+
+.ai-toggle--active,
+.ai-toggle--muted {
+    color: var(--at-text-primary) !important;
+}
+
+.desktop-search-field:focus-within .ai-toggle--active {
+    color: var(--at-color-warning) !important;
+}
+
+.desktop-search-field:focus-within .ai-toggle--muted {
+    color: var(--at-text-muted) !important;
+}
+
+.clear-messages-btn {
+    color: var(--at-color-on-primary) !important;
+}
+
+.running-task-icon {
+    margin: 8px;
+}
+
+.qr-image {
+    border: 1px solid var(--at-border);
+    box-shadow: none;
+}
+
+.desktop-search-field :deep(.v-field),
+.mobile-search-field :deep(.v-field) {
+    border: 1px solid color-mix(in srgb, currentColor 35%, transparent) !important;
+    border-radius: var(--at-radius-control, 8px) !important;
     margin-bottom: 2px;
     transition: border-color 0.25s ease, box-shadow 0.25s ease !important;
 }
 
-/* light theme focused: bg turns dark → white border */
-.desktop-search-field.v-input--is-focused :deep(.v-input__slot),
-.mobile-search-field.v-input--is-focused :deep(.v-input__slot) {
-    border-color: rgba(255, 255, 255, 0.95) !important;
-    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.2) !important;
-}
-
-/* dark theme focused: solo-inverted bg turns white/light → dark border */
-.theme--dark .desktop-search-field.v-input--is-focused :deep(.v-input__slot),
-.theme--dark .mobile-search-field.v-input--is-focused :deep(.v-input__slot) {
-    border-color: rgba(0, 0, 0, 0.6) !important;
-    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.15) !important;
-}
-
-/* dark theme default: keep border visible against dark bg */
-.theme--dark .desktop-search-field :deep(.v-input__slot),
-.theme--dark .mobile-search-field :deep(.v-input__slot) {
-    border-color: rgba(255, 255, 255, 0.35) !important;
-}
-
-/* 顶栏品牌色为浅色时（.app-bar--on-light）：solo-inverted 搜索框未聚焦是浅底，
-   原来的白描边在浅底上看不见，改成深描边；聚焦后底色转深，继续沿用上面的白描边。
-   用 :not() 排除聚焦态，否则同为 4 级特异性时会靠源顺序把我的规则错误地套到聚焦态上。 */
-.app-bar--on-light .desktop-search-field:not(.v-input--is-focused) :deep(.v-input__slot),
-.app-bar--on-light .mobile-search-field:not(.v-input--is-focused) :deep(.v-input__slot) {
-    border-color: rgba(0, 0, 0, 0.35) !important;
+.desktop-search-field:focus-within :deep(.v-field),
+.mobile-search-field:focus-within :deep(.v-field) {
+    border-color: var(--at-color-primary) !important;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--at-color-primary) 25%, transparent) !important;
 }
 
 @keyframes blink {
@@ -1662,14 +1657,14 @@ html[data-appearance-dark="1"] .v-application .v-navigation-drawer.app-navigatio
 .breathing-light {
   width: 12px !important;
   height: 12px !important;
-  background-color: #ffffff !important;
+  background-color: var(--at-text-inverse) !important;
   border-radius: 50% !important;
   animation: breathing 3s ease-in-out infinite !important;
   margin-left: 4px !important;
   margin-right: 4px !important;
-  box-shadow: 0 0 6px rgba(255, 255, 255, 0.6) !important;
-  background: #ffffff !important;
-  color: #ffffff !important;
+  box-shadow: 0 0 6px color-mix(in srgb, var(--at-text-inverse) 60%, transparent) !important;
+  background: var(--at-text-inverse) !important;
+  color: var(--at-text-inverse) !important;
   border: none !important;
   outline: none !important;
   filter: none !important;
@@ -1681,8 +1676,8 @@ html[data-appearance-dark="1"] .v-application .v-navigation-drawer.app-navigatio
     width: max-content;
     max-width: 260px;
     padding: 4px;
-    background: var(--ds-canvas) !important;
-    border: 1px solid var(--ds-hairline);
+    background: var(--at-bg-page) !important;
+    border: 1px solid var(--at-border);
 }
 
 .language-menu__list {
@@ -1694,8 +1689,8 @@ html[data-appearance-dark="1"] .v-application .v-navigation-drawer.app-navigatio
     min-height: 34px !important;
     margin-bottom: 2px;
     padding: 0 12px !important;
-    border-radius: calc(var(--app-radius, 8px) - 2px);
-    color: var(--ds-body);
+    border-radius: calc(var(--at-radius-control, 8px) - 2px);
+    color: var(--at-text-body);
 }
 
 .language-menu__item:last-child {
@@ -1703,15 +1698,15 @@ html[data-appearance-dark="1"] .v-application .v-navigation-drawer.app-navigatio
 }
 
 .language-menu__item:hover {
-    background: var(--ds-surface);
+    background: var(--at-bg-subtle);
 }
 
 .language-menu__item--active {
-    background: var(--ds-surface-strong);
+    background: var(--at-bg-subtle-strong);
 }
 
 .language-menu__item--active .language-menu__label {
-    color: var(--ds-primary-text);
+    color: var(--at-color-primary-text);
     font-weight: 500;
 }
 
