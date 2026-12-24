@@ -256,166 +256,11 @@
             $t("user.device_mgt_description")
           }}</v-card-subtitle>
 
-          <template v-for="(device, idx) in userDevices" :key="'udev-' + idx">
-            <div class="device-item mb-3">
-              <v-row>
-                <v-col class="py-1" cols="3">
-                  <v-text-field
-                    variant="outlined"
-                    density="compact"
-                    hide-details="auto"
-                    v-model="device.name"
-                    :label="$t('settings.device_name')"
-                    type="text"
-                    maxlength="64"
-                  ></v-text-field>
-                </v-col>
-                <v-col class="py-1" cols="2">
-                  <v-select
-                    variant="outlined"
-                    density="compact"
-                    hide-details="auto"
-                    v-model="device.type"
-                    :items="deviceTypes"
-                    :label="$t('settings.device_type')"
-                  item-title="text" ></v-select>
-                </v-col>
-                <template v-if="device.type === 'kindle'">
-                  <v-col class="py-1" cols="6">
-                    <v-text-field
-                      variant="outlined"
-                      density="compact"
-                      hide-details="auto"
-                      v-model="device.mailbox"
-                      :label="$t('settings.device_mailbox')"
-                      type="email"
-                      placeholder="user@kindle.com"
-                    ></v-text-field>
-                  </v-col>
-                </template>
-                <template v-else-if="device.type === 'ftp'">
-                  <v-col class="py-1" cols="3">
-                    <v-text-field
-                      variant="outlined"
-                      density="compact"
-                      hide-details="auto"
-                      v-model="device.ip"
-                      :label="$t('settings.device_ip')"
-                      type="text"
-                      placeholder="192.168.1.100"
-                    ></v-text-field>
-                  </v-col>
-                  <v-col class="py-1" cols="2">
-                    <v-text-field
-                      variant="outlined"
-                      density="compact"
-                      hide-details="auto"
-                      v-model.number="device.port"
-                      :label="$t('settings.device_port')"
-                      type="number"
-                      placeholder="21"
-                    ></v-text-field>
-                  </v-col>
-                </template>
-                <template v-else>
-                  <v-col class="py-1" cols="2">
-                    <v-text-field
-                      variant="outlined"
-                      density="compact"
-                      hide-details="auto"
-                      v-model="device.ip"
-                      :label="$t('settings.device_ip')"
-                      type="text"
-                      placeholder="192.168.1.100"
-                    ></v-text-field>
-                  </v-col>
-                  <v-col class="py-1" cols="2">
-                    <v-text-field
-                      variant="outlined"
-                      density="compact"
-                      hide-details="auto"
-                      v-model.number="device.port"
-                      :label="$t('settings.device_port')"
-                      type="number"
-                      placeholder="8080"
-                    ></v-text-field>
-                  </v-col>
-                  <v-col class="py-1" cols="2">
-                    <v-select
-                      variant="outlined"
-                      density="compact"
-                      hide-details="auto"
-                      v-model="device.schema"
-                      :items="deviceSchemas"
-                      :label="$t('settings.device_schema')"
-                    item-title="text" ></v-select>
-                  </v-col>
-                </template>
-                <v-col class="py-1" cols="auto" align-self="center">
-                  <v-btn icon size="small" :aria-label="$t('common.delete')" @click="userDevices.splice(idx, 1)" variant="text">
-                    <v-icon>mdi-delete</v-icon>
-                  </v-btn>
-                </v-col>
-              </v-row>
-              <v-row v-if="device.type === 'ftp'">
-                <v-col class="py-1" cols="3"></v-col>
-                <v-col class="py-1" cols="2">
-                  <v-text-field
-                    variant="outlined"
-                    density="compact"
-                    hide-details="auto"
-                    v-model="device.ftp_username"
-                    :label="$t('settings.device_ftp_username')"
-                    type="text"
-                    autocomplete="off"
-                    :placeholder="$t('book.ftpAnonymousHint')"
-                  ></v-text-field>
-                </v-col>
-                <v-col class="py-1" cols="2">
-                  <v-text-field
-                    variant="outlined"
-                    density="compact"
-                    hide-details="auto"
-                    v-model="device.ftp_password"
-                    :label="$t('settings.device_ftp_password')"
-                    type="password"
-                    autocomplete="new-password"
-                  ></v-text-field>
-                </v-col>
-                <v-col class="py-1" cols="3">
-                  <v-text-field
-                    variant="outlined"
-                    density="compact"
-                    hide-details="auto"
-                    v-model="device.ftp_path"
-                    :label="$t('settings.device_ftp_path')"
-                    type="text"
-                    placeholder="/books"
-                  ></v-text-field>
-                </v-col>
-              </v-row>
-            </div>
-          </template>
-
-          <v-row>
-            <v-col align="center">
-              <v-btn
-                color="primary"
-                @click="
-                  userDevices.push({
-                    name: $t('settings.default_reader_name'),
-                    type: 'duokan',
-                    ip: '',
-                    port: 12121,
-                    schema: 'http',
-                    mailbox: '',
-                  })
-                "
-              >
-                <v-icon>mdi-plus</v-icon>{{ $t("settings.add") }}
-              </v-btn>
-            </v-col>
-          </v-row>
+          <DeviceListEditor
+            v-model="userDevices"
+            :device-types="deviceTypes"
+            :device-schemas="deviceSchemas"
+          />
 
           <v-row class="mt-4">
             <v-col cols="12" class="text-center">
@@ -747,15 +592,6 @@ export default {
 </script>
 
 <style scoped>
-.device-item {
-  border: 1.5px dashed rgba(0, 0, 0, 0.8);
-  border-radius: 6px;
-  padding: 15px 4px 15px;
-}
-.v-theme--dark .device-item {
-  border-color: rgba(255, 255, 255, 0.8);
-}
-
 .cropper-container {
   position: relative;
   min-height: 300px;

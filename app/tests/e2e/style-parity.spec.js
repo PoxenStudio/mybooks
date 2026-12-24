@@ -497,6 +497,68 @@ test("dialog toolbar keeps 42px height and old title metrics", async ({ page }) 
     expect(metrics.dismissMarginRight).toBe("0px");
 });
 
+test("device editors share responsive layout and stack fields on mobile", async ({ page }) => {
+    const devices = [
+        { name: "Kindle", type: "kindle", mailbox: "reader@kindle.com" },
+        { name: "FTP", type: "ftp", ip: "192.168.1.100", port: 21, ftp_username: "reader", ftp_password: "secret", ftp_path: "/books" },
+    ];
+    const session = makeSession({ isAdmin: true });
+    await mockApi(page, session, {
+        "/api/user/info": { ...session, user: { ...session.user, extra: {} } },
+        "/api/user/devices": { err: "ok", devices },
+        "/api/admin/settings": { err: "ok", settings: { BOOK_NAV: "", DEVICES: devices }, sns: [] },
+        "/api/categories": { err: "ok", categories: [] },
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    const measureItem = async (item) => item.evaluate((el) => {
+        const cols = Array.from(el.querySelectorAll(".v-col")).filter((col) => {
+            const rect = col.getBoundingClientRect();
+            return rect.width > 0 && rect.height > 0 && col.querySelector("input");
+        });
+        const itemRect = el.getBoundingClientRect();
+        const deleteBtn = el.querySelector(".device-delete-wrap .v-btn");
+        return {
+            itemRight: itemRect.right,
+            viewportWidth: window.innerWidth,
+            colWidths: cols.map((col) => col.getBoundingClientRect().width),
+            colRights: cols.map((col) => col.getBoundingClientRect().right),
+            fieldLefts: cols.map((col) => col.querySelector(".v-field").getBoundingClientRect().left),
+            fieldRights: cols.map((col) => col.querySelector(".v-field").getBoundingClientRect().right),
+            deleteHeight: deleteBtn.getBoundingClientRect().height,
+            deleteRight: deleteBtn.getBoundingClientRect().right,
+            itemInnerRight: itemRect.right - parseFloat(getComputedStyle(el).paddingRight),
+        };
+    });
+
+    await page.goto("/user/usersettings");
+    await page.locator('[role="tab"]').filter({ hasText: "阅读设备" }).click();
+    const userItem = page.locator(".device-list-editor .device-item").first();
+    await expect(userItem).toBeVisible();
+    await expect.poll(() => userItem.evaluate((el) => el.getBoundingClientRect().right)).toBeLessThanOrEqual(390);
+    const userMetrics = await measureItem(userItem);
+    expect(userMetrics.itemRight).toBeLessThanOrEqual(userMetrics.viewportWidth);
+    expect(new Set(userMetrics.colWidths.map((w) => Math.round(w))).size).toBe(1);
+    expect(Math.min(...userMetrics.fieldLefts)).toBeGreaterThanOrEqual(16);
+    expect(Math.max(...userMetrics.fieldRights)).toBeLessThanOrEqual(userMetrics.itemRight - 12);
+    expect(userMetrics.deleteHeight).toBeGreaterThanOrEqual(43.5);
+    expect(userMetrics.deleteRight).toBeLessThanOrEqual(userMetrics.itemInnerRight + 1);
+
+    await page.goto("/admin/settings");
+    await page.locator('[role="tab"]').filter({ hasText: /推送与邮件/ }).click();
+    const section = page.locator("#sec-push-push-devices");
+    await section.scrollIntoViewIfNeeded();
+    const adminItem = section.locator(".device-list-editor .device-item").first();
+    await expect(adminItem).toBeVisible();
+    await expect.poll(() => adminItem.evaluate((el) => el.getBoundingClientRect().right)).toBeLessThanOrEqual(390);
+    const adminMetrics = await measureItem(adminItem);
+    expect(adminMetrics.itemRight).toBeLessThanOrEqual(adminMetrics.viewportWidth);
+    expect(new Set(adminMetrics.colWidths.map((w) => Math.round(w))).size).toBe(1);
+    expect(Math.min(...adminMetrics.fieldLefts)).toBeGreaterThanOrEqual(12);
+    expect(Math.max(...adminMetrics.fieldRights)).toBeLessThanOrEqual(adminMetrics.itemRight - 12);
+    expect(adminMetrics.deleteHeight).toBeGreaterThanOrEqual(43.5);
+});
+
 test("P-5 stats toggle is transparent 20x20 and toggles detail", async ({ page }) => {
     await mockApi(page, makeSession(), homeResponses());
     await page.setViewportSize({ width: 1440, height: 900 });
