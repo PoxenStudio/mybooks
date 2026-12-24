@@ -115,7 +115,7 @@ export default {
 
             // 深浅色：外观设置（plugins/appearance.js 已在应用启动时按本地缓存设好）
             // 优先，只有用户从未保存过外观时才退回站点默认 site_theme。
-            // 走 store 的 mutation 而不是直接改 $vuetify.theme.dark：深浅色的真值在 store，
+            // 走 store 的 mutation 而不是直接改 Vuetify theme：深浅色的真值在 store，
             // 直接改 Vuetify 会让两者分裂（面板选中态错位 / 下一次 applyAppearance 又盖回去），
             // 判据也收敛到 utils/appearance.js 的 siteThemeIsDark，与首帧脚本一致。
             if (!localStorage.getItem('appearance_settings')) {
@@ -143,7 +143,7 @@ export default {
             }
         });
     },
-    beforeDestroy() {
+    beforeUnmount() {
         // 页面销毁时移除login-page类名
         if (process.client) {
             document.body.classList.remove('login-page');

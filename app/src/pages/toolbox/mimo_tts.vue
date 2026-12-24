@@ -81,7 +81,7 @@
               v-model="apiType"
               :label="$t('mimoTts.apiType')"
               :items="apiTypeOptions"
-              item-text="label"
+              item-title="label"
               item-value="value"
               outlined
               dense
@@ -120,7 +120,7 @@
               v-model="authType"
               :label="$t('mimoTts.authType')"
               :items="authTypeOptions"
-              item-text="label"
+              item-title="label"
               item-value="value"
               outlined
               dense
@@ -153,7 +153,7 @@
                   v-model="presetVoiceId"
                   :label="$t('mimoTts.voicePresetSelect')"
                   :items="presetVoiceOptions"
-                  item-text="name"
+                  item-title="name"
                   item-value="id"
                   outlined
                   dense
@@ -320,7 +320,7 @@
                 v-model="voiceName"
                 :label="$t('mimoTts.voiceName')"
                 :items="speechVoiceOptions"
-                item-text="label"
+                item-title="label"
                 item-value="value"
                 outlined
                 dense
@@ -335,7 +335,7 @@
                 v-model="voiceType"
                 :label="$t('mimoTts.voiceLabel')"
                 :items="voiceOptions"
-                item-text="label"
+                item-title="label"
                 item-value="value"
                 outlined
                 dense
@@ -565,7 +565,7 @@ export default {
     await this.loadClones();
     await this.loadPrompts();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     if (this.pollInterval) {
       clearInterval(this.pollInterval);
       this.pollInterval = null;

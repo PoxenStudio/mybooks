@@ -7,7 +7,7 @@ module.exports = {
     },
     extends: [
         'eslint:recommended',
-        'plugin:vue/essential', // Vue 2 正确性规则集，不含格式化类规则（存量代码格式不统一，先不引入）
+        'plugin:vue/vue3-essential', // Vue 3 正确性规则集，不含格式化类规则（存量代码格式不统一，先不引入）
     ],
     parserOptions: {
         ecmaVersion: 2021,

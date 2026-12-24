@@ -64,7 +64,7 @@ export default {
         }, SPIN_INTERVAL);
         this.poll();
     },
-    beforeDestroy() {
+    beforeUnmount() {
         clearInterval(this.spinTimer);
         clearTimeout(this.pollTimer);
     },

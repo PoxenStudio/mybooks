@@ -209,7 +209,7 @@ export default {
     this.inputCount = this.countText(this.inputText);
     this.processText();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     clearTimeout(this.debounceTimer);
     clearTimeout(this.toastTimer);
     document.removeEventListener('mousemove', this.onResize);

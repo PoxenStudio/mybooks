@@ -130,7 +130,7 @@ export default {
   created() {
     this.$store.commit('navbar', true);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     if (this.pollInterval) clearInterval(this.pollInterval);
   },
   methods: {

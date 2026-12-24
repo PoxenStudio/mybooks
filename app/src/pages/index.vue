@@ -40,10 +40,10 @@
 
         <div v-if="isSectionEnabled('readingStats')" class="home-section-slot" :style="{ order: sectionOrder.indexOf('readingStats') }">
             <div v-if="!lazyHome" class="reading-stats-banner-wrapper" :class="{ 'is-pending': readingStatsPending }" v-show="readingStatsHasData || readingStatsPending">
-                <reading-stats-banner v-if="!$vuetify.breakpoint.xsOnly" home :show-title="false" @has-stats="onReadingStatsHasData"></reading-stats-banner>
+                <reading-stats-banner v-if="!$vuetify.display.xs" home :show-title="false" @has-stats="onReadingStatsHasData"></reading-stats-banner>
             </div>
             <home-section-card
-                v-else-if="isLoggedIn && !$vuetify.breakpoint.xsOnly"
+                v-else-if="isLoggedIn && !$vuetify.display.xs"
                 v-show="readingStatsHasData || readingStatsPending"
                 icon="mdi-chart-box-outline"
                 :title="$t('index.readingStats.title')"
@@ -425,7 +425,7 @@ export default {
             };
         },
         readingStatsPending() {
-            return this.isLoggedIn && !this.$vuetify.breakpoint.xsOnly && !this.readingStatsResolved;
+            return this.isLoggedIn && !this.$vuetify.display.xs && !this.readingStatsResolved;
         },
         sysReady() {
             return !!(this.$store.state.sys && this.$store.state.sys.version);
@@ -490,8 +490,8 @@ export default {
                 const ids = new Set(this.enabledCustomCards.map((card) => card.id));
                 Object.keys(this.customCardBooks).forEach((key) => {
                     if (!ids.has(key)) {
-                        this.$delete(this.customCardBooks, key);
-                        this.$delete(this.customCardLoading, key);
+                        delete this.customCardBooks[key];
+                        delete this.customCardLoading[key];
                     }
                 });
             },
@@ -508,8 +508,8 @@ export default {
             return !this.hiddenSections.has(section);
         },
         onCustomCardState(id, state) {
-            this.$set(this.customCardBooks, id, !!(state && state.hasBooks));
-            this.$set(this.customCardLoading, id, !!(state && state.loading));
+            this.customCardBooks[id] = !!(state && state.hasBooks);
+            this.customCardLoading[id] = !!(state && state.loading);
         },
         async loadLibraryStats() {
             this.statsLoading = true;
@@ -639,16 +639,16 @@ export default {
             // 就能把刚换出来的书也算上。排队态图标也转（模板里认 pendingRefresh），
             // 否则点了没反应，用户会以为点击丢了
             if (this.refreshing.random || this.refreshing.new) {
-                this.$set(this.pendingRefresh, section, true);
+                this.pendingRefresh[section] = true;
                 return;
             }
-            this.$set(this.refreshing, section, true);
+            this.refreshing[section] = true;
             // 作废上一轮尚未落地的 settled 定时器
             clearTimeout(this.refreshSettleTimers[section]);
             this.refreshSettleTimers[section] = null;
             // 旧书先依次抽出（phase=out），数据回来后再依次弹回（phase=in）。
             // 两段都只靠 data-phase 驱动，不依赖 v-if 重挂载，所以书没变时也不会闪
-            this.$set(this.refreshPhase, section, 'out');
+            this.refreshPhase[section] = 'out';
             const shown = this.random_books.concat(this.new_books).map(b => b.id);
             // 退场动画总时长（末张卡片 24ms x 11 + 300ms ≈ 564ms）内不切数据，
             // 否则接口快于动画时卡片会在半途被换掉，退场只播了一半
@@ -669,7 +669,7 @@ export default {
                 // opacity:0，直接撤掉 data-phase 会让它们从 0 硬跳到 1；走一遍回场
                 // 动画才是「把书还回来」该有的观感
                 if (!rsp || rsp.err !== 'ok') {
-                    this.$set(this.refreshPhase, section, 'in');
+                    this.refreshPhase[section] = 'in';
                     this.settleRefreshPhase(section);
                     return;
                 }
@@ -677,13 +677,13 @@ export default {
                 // 换不出书（极小书库全被排除等）：保留旧数组、让卡片回场，
                 // 否则空数组会把整个区块卡的 v-if 打掉，卡片直接消失
                 if (books.length === 0) {
-                    this.$set(this.refreshPhase, section, 'in');
+                    this.refreshPhase[section] = 'in';
                     this.settleRefreshPhase(section);
                     return;
                 }
                 // 切阶段与换数组放在同一 tick：新卡片一挂载就处在入场动画里，
                 // 不会再叠加一次常规进场（home-cover-in）
-                this.$set(this.refreshPhase, section, 'in');
+                this.refreshPhase[section] = 'in';
                 this.settleRefreshPhase(section);
                 if (section === 'new') {
                     this.new_books = books;
@@ -692,20 +692,20 @@ export default {
                 }
             }).catch( error => {
                 console.error('Failed to refresh books:', error);
-                this.$set(this.refreshPhase, section, 'in');
+                this.refreshPhase[section] = 'in';
                 this.settleRefreshPhase(section);
             }).finally( () => {
                 // 结局已定，两个定时器都没用了：不清的话死线会在成功 15s 后
                 // 空 reject 一次（被 race 吞掉，但计时器白挂）
                 clearTimeout(exitTimer);
                 clearTimeout(deadlineTimer);
-                this.$set(this.refreshing, section, false);
+                this.refreshing[section] = false;
                 // 落地后放行排队的下一棒。这里会重新过一遍守卫——目前唯一可能拦住
                 // 它的是 homeBooksLoading（初始加载只在 mounted 跑一次，和刷新起跑
                 // 条件互斥，实际到不了），真发生则这一棒被丢弃，不会卡住队列
                 const next = ['new', 'random'].find(s => this.pendingRefresh[s]);
                 if (next) {
-                    this.$set(this.pendingRefresh, next, false);
+                    this.pendingRefresh[next] = false;
                     this.refreshBooks(next);
                 }
             });
@@ -716,7 +716,7 @@ export default {
             this.refreshSettleTimers[section] = setTimeout(() => {
                 this.refreshSettleTimers[section] = null;
                 if (this.refreshPhase[section] === 'in') {
-                    this.$set(this.refreshPhase, section, 'settled');
+                    this.refreshPhase[section] = 'settled';
                 }
             }, 1300);
         },
@@ -877,7 +877,7 @@ export default {
             window.dispatchEvent(new Event('resize'));
         });
     },
-    beforeDestroy() {
+    beforeUnmount() {
         this.deferTimers.forEach((id) => clearTimeout(id));
         Object.keys(this.refreshSettleTimers).forEach((key) => {
             clearTimeout(this.refreshSettleTimers[key]);

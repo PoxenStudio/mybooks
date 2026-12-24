@@ -88,7 +88,7 @@ export default {
             currentAudioFile: null,
         };
     },
-    beforeDestroy() {
+    beforeUnmount() {
         this.stopAudioFilePlayback();
     },
     methods: {

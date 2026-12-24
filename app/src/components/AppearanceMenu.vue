@@ -1,7 +1,7 @@
 <template>
     <v-menu v-model="menu" :close-on-content-click="false" offset-y bottom left min-width="336" max-width="336">
-        <template v-slot:activator="{ on, attrs }">
-            <v-btn icon class="mx-1" v-bind="attrs" v-on="on" :title="$t('appearance.title')">
+        <template v-slot:activator="{ props }">
+            <v-btn icon class="mx-1" v-bind="props" :title="$t('appearance.title')">
                 <v-icon>mdi-palette-outline</v-icon>
             </v-btn>
         </template>
@@ -267,7 +267,7 @@ export default {
             ];
         },
     },
-    beforeDestroy() {
+    beforeUnmount() {
         // 防抖窗口内被销毁（例如刚改完就跳到 /login、/logout、/welcome：这些页面用的是别的
         // layout，AppHeader 会被卸载）时，直接丢掉定时器会让最后一次改动永远不上传，
         // 而且 syncState 会永远停在 'saving' —— canUpload 恒为 false，「保存到账号」按钮

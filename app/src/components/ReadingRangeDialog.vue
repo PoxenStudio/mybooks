@@ -21,7 +21,7 @@
                     <v-select
                         v-model="range.selectedCategories"
                         :items="allCategories"
-                        item-text="name"
+                        item-title="name"
                         item-value="name"
                         :label="$t('admin.users.reading_range_categories_label')"
                         multiple

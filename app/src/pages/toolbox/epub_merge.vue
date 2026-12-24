@@ -247,10 +247,9 @@
                 class="mb-1"
                 @input="dirty.isbns = true"
               >
-                <template v-slot:selection="{ attrs, item, parent, selected }">
-                  <v-chip v-bind="attrs" :input-value="selected" label small>
-                    <span class="pr-2">{{ item }}</span>
-                    <v-icon small @click="parent.selectItem(item)">mdi-close</v-icon>
+                <template v-slot:chip="{ props, item }">
+                  <v-chip v-bind="props" label size="small">
+                    {{ item }}
                   </v-chip>
                 </template>
               </v-combobox>
@@ -259,7 +258,7 @@
                 v-model="form.tags"
                 :items="tagNames"
                 :label="$t('epubMerge.tagsLabel')"
-                :search-input.sync="tagInput"
+                v-model:search="tagInput"
                 :loading="tagsLoading"
                 :filter="tagFilter"
                 hide-selected
@@ -276,10 +275,9 @@
                     <v-chip color="green lighten-3" label small rounded>{{ tagInput }}</v-chip>
                   </v-list-item>
                 </template>
-                <template v-slot:selection="{ attrs, item, parent, selected }">
-                  <v-chip v-bind="attrs" color="green lighten-3" :input-value="selected" label small>
-                    <span class="pr-2">{{ item }}</span>
-                    <v-icon small @click="parent.selectItem(item)">mdi-close</v-icon>
+                <template v-slot:chip="{ props, item }">
+                  <v-chip v-bind="props" color="green-lighten-3" label size="small">
+                    {{ item }}
                   </v-chip>
                 </template>
               </v-combobox>
@@ -290,7 +288,7 @@
                     v-model="form.publisher"
                     :items="publisherNames"
                     :label="$t('epubMerge.publisherLabel')"
-                    :search-input.sync="publisherInput"
+                    v-model:search="publisherInput"
                     :loading="publishersLoading"
                     :filter="tagFilter"
                     clearable
@@ -304,7 +302,7 @@
                   <v-select
                     v-model="form.language"
                     :items="languageOptions"
-                    item-text="name"
+                    item-title="name"
                     item-value="code"
                     :label="$t('epubMerge.languageLabel')"
                     :menu-props="{ maxHeight: '300px' }"
@@ -634,7 +632,7 @@ export default {
     this.$store.commit('navbar', true);
     this.loadCandidates();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     if (this.pollInterval) { clearInterval(this.pollInterval); this.pollInterval = null; }
     if (this.previewTimer) { clearTimeout(this.previewTimer); this.previewTimer = null; }
     if (this.coverPreviewUrl) { URL.revokeObjectURL(this.coverPreviewUrl); this.coverPreviewUrl = ''; }

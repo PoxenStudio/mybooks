@@ -18,10 +18,9 @@
                 :nudge-width="130"
                 offset-y
             >
-                <template #activator="{ on, attrs }">
+                <template #activator="{ props }">
                     <v-btn
-                        v-bind="attrs"
-                        v-on="on"
+                        v-bind="props"
                         text
                         small
                         class="search-bar__category-btn px-1 mr-1"

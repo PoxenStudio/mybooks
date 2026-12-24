@@ -13,13 +13,13 @@
       ></v-select>
     </v-card-title>
 
-    <v-data-table
+    <v-data-table-server
       :headers="headers"
       :items="items"
       :loading="loading"
-      :server-items-length="total"
-      :options.sync="tableOptions"
-      :footer-props="{ 'items-per-page-options': [20, 50, 100] }"
+      :items-length="total"
+      v-model:options="tableOptions"
+      :items-per-page-options="[20, 50, 100]"
       class="elevation-1"
     >
       <template v-slot:item.status="{ item }">
@@ -52,7 +52,7 @@
           {{ $t('adminBookReviews.actionRestore') }}
         </v-btn>
       </template>
-    </v-data-table>
+    </v-data-table-server>
   </v-card>
 </template>
 
@@ -75,12 +75,12 @@ export default {
   computed: {
     headers() {
       return [
-        { text: this.$t('adminBookReviews.colBook'), value: 'book_title', sortable: false, width: '20%' },
-        { text: this.$t('adminBookReviews.colUser'), value: 'username', sortable: false, width: '12%' },
-        { text: this.$t('adminBookReviews.colRating'), value: 'rating', sortable: false, width: '14%' },
-        { text: this.$t('adminBookReviews.colComment'), value: 'comment', sortable: false, width: '25%' },
-        { text: this.$t('adminBookReviews.colStatus'), value: 'status', sortable: false, width: '10%' },
-        { text: this.$t('adminBookReviews.colActions'), value: 'actions', sortable: false },
+        { title: this.$t('adminBookReviews.colBook'), key: 'book_title', sortable: false, width: '20%' },
+        { title: this.$t('adminBookReviews.colUser'), key: 'username', sortable: false, width: '12%' },
+        { title: this.$t('adminBookReviews.colRating'), key: 'rating', sortable: false, width: '14%' },
+        { title: this.$t('adminBookReviews.colComment'), key: 'comment', sortable: false, width: '25%' },
+        { title: this.$t('adminBookReviews.colStatus'), key: 'status', sortable: false, width: '10%' },
+        { title: this.$t('adminBookReviews.colActions'), key: 'actions', sortable: false },
       ];
     },
     statusOptions() {

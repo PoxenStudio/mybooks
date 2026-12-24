@@ -34,16 +34,16 @@
                 @click:append="applySearch"
             ></v-text-field>
         </v-card-actions>
-        <v-data-table
+        <v-data-table-server
             v-model="selected"
             :headers="headers"
             :items="items"
-            :options.sync="options"
-            :server-items-length="total"
+            v-model:options="options"
+            :items-length="total"
             :loading="loading"
             :items-per-page="10"
-            :footer-props="{ 'items-per-page-options': [10, 50, 100, 500, 1000] }"
-            item-key="id"
+            :items-per-page-options="[10, 50, 100, 500, 1000]"
+            item-value="id"
             show-select
             :expanded="expandedItems"
             class="elevation-1"
@@ -87,8 +87,8 @@
             </template>
             <template v-slot:item.actions="{ item }">
                 <v-menu offset-y right>
-                    <template v-slot:activator="{ on }">
-                        <v-btn color="#1B813E" class="white--text rounded-btn" small v-on="on">{{ $t('admin.users.modify_permissions') }} <v-icon small>mdi-dots-vertical</v-icon></v-btn>
+                    <template v-slot:activator="{ props }">
+                        <v-btn color="#1B813E" class="white--text rounded-btn" small v-bind="props">{{ $t('admin.users.modify_permissions') }} <v-icon small>mdi-dots-vertical</v-icon></v-btn>
                     </template>
                     <v-list dense>
                         <template v-for="perm in permissions">
@@ -164,8 +164,8 @@
                     </v-card>
                 </v-menu>
                 <v-menu offset-y right>
-                    <template v-slot:activator="{ on }">
-                        <v-btn color="primary" class="rounded-btn" small v-on="on">{{ $t('admin.users.account_management') }} <v-icon small>mdi-dots-vertical</v-icon></v-btn>
+                    <template v-slot:activator="{ props }">
+                        <v-btn color="primary" class="rounded-btn" small v-bind="props">{{ $t('admin.users.account_management') }} <v-icon small>mdi-dots-vertical</v-icon></v-btn>
                     </template>
                     <v-list dense>
                         <v-list-item
@@ -229,7 +229,7 @@
                     </v-list>
                 </v-menu>
             </template>
-        </v-data-table>
+        </v-data-table-server>
 
         <!-- Reading Range Dialog -->
         <reading-range-dialog
@@ -421,16 +421,16 @@ export default {
     }),
     created() {
         this.baseHeaders = [
-            { text: this.$t('admin.users.id'), sortable: true, value: "id", width: 80 },
-            { text: this.$t('admin.users.username'), sortable: true, value: "username" },
-            { text: this.$t('admin.users.nickname'), sortable: false, value: "name" },
-            { text: this.$t('admin.users.email'), sortable: true, value: "email" },
-            { text: this.$t('admin.users.total_reading_hours'), sortable: true, value: "total_reading_seconds" },
-            { text: this.$t('admin.users.download_count'), sortable: true, value: "download_count" },
-            { text: this.$t('admin.users.download_quota'), sortable: false, value: "download_quota" },
-            { text: this.$t('admin.users.push_count'), sortable: true, value: "push_count" },
-            { text: this.$t('admin.users.detail'), sortable: false, value: "detail" },
-            { text: this.$t('admin.users.actions'), sortable: false, value: "actions" },
+            { title: this.$t('admin.users.id'), sortable: true, key: "id", width: 80 },
+            { title: this.$t('admin.users.username'), sortable: true, key: "username" },
+            { title: this.$t('admin.users.nickname'), sortable: false, key: "name" },
+            { title: this.$t('admin.users.email'), sortable: true, key: "email" },
+            { title: this.$t('admin.users.total_reading_hours'), sortable: true, key: "total_reading_seconds" },
+            { title: this.$t('admin.users.download_count'), sortable: true, key: "download_count" },
+            { title: this.$t('admin.users.download_quota'), sortable: false, key: "download_quota" },
+            { title: this.$t('admin.users.push_count'), sortable: true, key: "push_count" },
+            { title: this.$t('admin.users.detail'), sortable: false, key: "detail" },
+            { title: this.$t('admin.users.actions'), sortable: false, key: "actions" },
         ];
 
         this.permissions = [
@@ -462,7 +462,7 @@ export default {
             return this.items.filter((i) => i.id === this.expandedUserId);
         },
         headers() {
-            return this.baseHeaders.filter((h) => h.value !== "download_quota" || this.enableDownloadQuota);
+            return this.baseHeaders.filter((h) => h.key !== "download_quota" || this.enableDownloadQuota);
         },
         selectedIds() {
             return this.selected.map((u) => u.id);
@@ -695,18 +695,19 @@ export default {
         getDataFromApi() {
             this.loading = true;
             this.expandedUserId = null;
-            const { sortBy, sortDesc, page, itemsPerPage } = this.options;
+            const { sortBy, page, itemsPerPage } = this.options;
+            const sortItem = Array.isArray(sortBy) ? sortBy[0] : sortBy;
+            const sort = typeof sortItem === "string" ? sortItem : sortItem?.key;
+            const desc = sortItem && typeof sortItem === "object"
+                ? sortItem.order === "desc"
+                : this.options.sortDesc;
 
             var data = new URLSearchParams();
             if (page != undefined) {
                 data.append("page", page);
             }
-            if (sortBy != undefined) {
-                data.append("sort", sortBy);
-            }
-            if (sortDesc != undefined) {
-                data.append("desc", sortDesc);
-            }
+            if (sort != undefined) data.append("sort", sort);
+            if (desc != undefined) data.append("desc", desc);
             if (itemsPerPage != undefined) {
                 data.append("num", itemsPerPage);
             }

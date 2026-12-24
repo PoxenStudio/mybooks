@@ -708,7 +708,7 @@ export default {
       const token = Array.from(array, (byte) =>
         ("0" + (byte & 0xff).toString(16)).slice(-2)
       ).join("");
-      this.$set(this.user, "podcast_token", token);
+      this.user.podcast_token = token;
     },
     sendActiveEmail() {
       this.$backend("/user/active/send").then((rsp) => {

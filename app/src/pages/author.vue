@@ -64,7 +64,7 @@
                       <v-select
                         v-model="targetCategory"
                         :items="categories"
-                        item-text="name"
+                        item-title="name"
                         item-value="name"
                         :label="$t('listBook.selectCategory')"
                         outlined
@@ -423,7 +423,7 @@ export default {
     },
     change_page() {
         this.fetchBooks();
-        this.$vuetify.goTo(0);
+        window.scrollTo({ top: 0, behavior: "smooth" });
     },
     confirmBatchSet() {
         this.dialog = true;

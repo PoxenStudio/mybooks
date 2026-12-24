@@ -1,7 +1,7 @@
 <template>
     <div
         class="heatmap-inner"
-        :class="{ 'is-dark': $vuetify.theme.dark }"
+        :class="{ 'is-dark': $vuetify.theme.global.current.dark }"
         :style="{
             gridTemplateColumns: `repeat(${weeksGrid.length}, 1fr)`,
             gridTemplateRows: `${monthRowSize}px repeat(7, 1fr)`,
@@ -16,7 +16,7 @@
 
         <template v-for="(week, wi) in weeksGrid">
             <v-tooltip v-for="(day, di) in week" :key="`${wi}-${di}`" top :disabled="!day">
-                <template #activator="{ on, attrs }">
+                <template #activator="{ props }">
                     <div
                         class="heatmap-cell"
                         :style="{
@@ -24,8 +24,7 @@
                             gridColumnStart: wi + 1,
                             gridRowStart: di + 2,
                         }"
-                        v-bind="attrs"
-                        v-on="day ? on : {}"
+                        v-bind="props"
                     ></div>
                 </template>
                 <span v-if="day">{{ day.date }} · {{ formatDuration(day.reading_seconds) }}</span>
@@ -55,7 +54,7 @@ export default {
             return this.compact ? '9px' : '11px';
         },
         emptyColor() {
-            return this.$vuetify.theme.dark ? EMPTY_COLOR_DARK : EMPTY_COLOR_LIGHT;
+            return this.$vuetify.theme.global.current.dark ? EMPTY_COLOR_DARK : EMPTY_COLOR_LIGHT;
         },
         // 按周一起点，把逐日数据切成每 7 天一列；最后一周（本周）不足 7 天时用 null 补齐末尾格子。
         weeksGrid() {
@@ -86,7 +85,7 @@ export default {
     methods: {
         levelForSeconds,
         levelColor(level) {
-            return levelColor(level, this.$vuetify.theme.dark);
+            return levelColor(level, this.$vuetify.theme.global.current.dark);
         },
         monthLabel(dateStr) {
             const date = new Date(`${dateStr}T00:00:00`);

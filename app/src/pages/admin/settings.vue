@@ -280,6 +280,7 @@
                 v-else-if="f.type === 'select'"
                 v-model="settings[f.key]"
                 :items="f.items"
+                item-title="text"
                 :key="f.key + '-select'"
                 :label="$t(f.label)"
                 @change="onSelectChange(f, $event)"
@@ -287,14 +288,12 @@
                 <template v-if="f.icon" v-slot:prepend>
                   <v-icon :color="f.color">{{ f.icon }}</v-icon>
                 </template>
-                <template v-slot:item="{ item, attrs, on }">
-                  <v-list-item v-on="on" v-bind="attrs">
-                    <v-list-item-icon v-if="item.icon">
+                <template v-slot:item="{ item, props }">
+                  <v-list-item v-bind="props">
+                    <template v-if="item.icon" v-slot:prepend>
                       <v-icon :color="item.color">{{ item.icon }}</v-icon>
-                    </v-list-item-icon>
-                    <v-list-item-content>
-                      <v-list-item-title>{{ item.text }}</v-list-item-title>
-                    </v-list-item-content>
+                    </template>
+                    <v-list-item-title>{{ item.text }}</v-list-item-title>
                   </v-list-item>
                 </template>
                 <template v-slot:selection="{ item }">
@@ -335,6 +334,7 @@
                   ref="metaSourceSelect"
                   v-model="settings['META_SELECTED_SOURCES']"
                   :items="metaSourceItems"
+                  item-title="text"
                   :label="$t(f.label)"
                   multiple
                   chips
@@ -352,17 +352,16 @@
                       {{ item.text }}
                     </v-chip>
                   </template>
-                  <template v-slot:item="{ item, attrs, on }">
-                    <v-list-item v-on="on" v-bind="attrs">
-                      <v-list-item-action>
-                        <v-checkbox
-                          :input-value="attrs.inputValue"
+                  <template v-slot:item="{ item, props }">
+                    <v-list-item v-bind="props">
+                      <template v-slot:prepend>
+                        <v-checkbox-btn
+                          :model-value="(settings.META_SELECTED_SOURCES || []).includes(item.value)"
                           color="primary"
-                        ></v-checkbox>
-                      </v-list-item-action>
-                      <v-list-item-content>
-                        <v-list-item-title>{{ item.text }}</v-list-item-title>
-                      </v-list-item-content>
+                          tabindex="-1"
+                        ></v-checkbox-btn>
+                      </template>
+                      <v-list-item-title>{{ item.text }}</v-list-item-title>
                     </v-list-item>
                   </template>
                   <template v-if="f.icon" v-slot:prepend>
@@ -471,11 +470,11 @@
               <v-checkbox
                 small
                 hide-details
-                :input-value="isCheckboxInputValue(grp)"
+                :model-value="isCheckboxInputValue(grp)"
                 :disabled="isFieldLockedBy(grp)"
                 :label="$t(grp.label)"
                 :prepend-icon="grp.icon"
-                @change="onCheckboxChange(grp, $event); $delete(forceOpen, grp.key)"
+                @update:model-value="onCheckboxChange(grp, $event); delete forceOpen[grp.key]"
               >
               </v-checkbox>
               </div>
@@ -625,8 +624,8 @@
               <div id="f-READER_MYDICTS">
                 <reader-dict-editor
                   v-model="settings.READER_MYDICTS"
-                  :mybooks-enabled.sync="settings.READER_DICT_MYBOOKS_ENABLED"
-                  :baike-enabled.sync="settings.READER_DICT_BAIKE_ENABLED"
+                  v-model:mybooks-enabled="settings.READER_DICT_MYBOOKS_ENABLED"
+                  v-model:baike-enabled="settings.READER_DICT_BAIKE_ENABLED"
                 ></reader-dict-editor>
               </div>
             </template>
@@ -993,23 +992,20 @@
                 v-model="settings.SOCIALS"
                 :items="sns_items"
                 :label="$t('settings.select_socials')"
+                item-title="text"
                 hide-selected
                 multiple
                 small-chips
-                @change="ensureSettingKeysReactive"
+                @update:model-value="ensureSettingKeysInitialized"
               >
-                <template v-slot:selection="{ attrs, item, parent, selected }">
+                <template v-slot:chip="{ props, item }">
                   <v-chip
-                    v-bind="attrs"
-                    color="green lighten-3"
-                    :input-value="selected"
+                    v-bind="props"
+                    color="green-lighten-3"
                     label
-                    small
+                    size="small"
                   >
                     <span class="pr-2"> {{ item.text }} </span>
-                    <v-icon small @click="parent.selectItem(item)"
-                      >mdi-close</v-icon
-                    >
                   </v-chip>
                 </template>
               </v-combobox>
@@ -1017,7 +1013,7 @@
                 <v-col class="py-0" cols="12" sm="2">
                   <v-subheader
                     class="px-0 pt-4"
-                    :class="$vuetify.breakpoint.smAndUp ? 'float-right' : ''"
+                    :class="$vuetify.display.smAndUp ? 'float-right' : ''"
                   >
                     {{ s2.text }}
                     <template v-if="s2.link">
@@ -2610,7 +2606,7 @@ export default {
                 })),
               },
               // 小标题：把下面的目录监控和上面的单次导入规则分开（subtitle 不是真设置，
-              // 键名带连字符，不会被 ensureSettingKeysReactive 当成可保存项）
+              // 键名带连字符，不会被 ensureSettingKeysInitialized 当成可保存项）
               {
                 icon: "mdi-crosshairs-gps",
                 key: "imp-auto-heading",
@@ -3142,75 +3138,63 @@ export default {
 
       if (this.settings) {
         if (Array.isArray(this.settings["EMAIL_IMPORT_EXT_WHITELIST"])) {
-          this.$set(
-            this.settings,
-            "EMAIL_IMPORT_EXT_WHITELIST",
-            this.settings["EMAIL_IMPORT_EXT_WHITELIST"].join(", ")
-          );
+          this.settings["EMAIL_IMPORT_EXT_WHITELIST"] =
+            this.settings["EMAIL_IMPORT_EXT_WHITELIST"].join(", ");
         }
         if (!Object.prototype.hasOwnProperty.call(this.settings, "AI_FILL_PROMPT")) {
-          this.$set(this.settings, "AI_FILL_PROMPT", "");
+          this.settings["AI_FILL_PROMPT"] = "";
         }
-        this.$set(
-          this.settings,
-          "HOMEPAGE_CONFIG",
-          normalizeHomepageConfig(this.settings["HOMEPAGE_CONFIG"])
+        this.settings["HOMEPAGE_CONFIG"] = normalizeHomepageConfig(
+          this.settings["HOMEPAGE_CONFIG"]
         );
         if (this.settings["site_language"] === "") {
-          this.$set(this.settings, "site_language", "auto");
+          this.settings["site_language"] = "auto";
         }
         // 老 auto.py 里没有这一项：空值等于「跟随站点语言」，落到 select 上会显示空白
         if (!this.settings["site_timezone"]) {
-          this.$set(this.settings, "site_timezone", "auto");
+          this.settings["site_timezone"] = "auto";
         } else if (LEGACY_TIMEZONE_VALUES[this.settings["site_timezone"]]) {
-          this.$set(
-            this.settings,
-            "site_timezone",
-            LEGACY_TIMEZONE_VALUES[this.settings["site_timezone"]]
-          );
+          this.settings["site_timezone"] =
+            LEGACY_TIMEZONE_VALUES[this.settings["site_timezone"]];
         }
         this.ensureTimezoneOptionVisible();
         // 老配置没有 PDF_READER 时按默认 MyReader 补齐，保证 select 有值且可编辑
         if (!this.settings["PDF_READER"]) {
-          this.$set(this.settings, "PDF_READER", "MyReader");
+          this.settings["PDF_READER"] = "MyReader";
         }
         if (
           !("site_icon" in this.settings) ||
           this.settings["site_icon"] === ""
         ) {
-          this.$set(this.settings, "site_icon", "favicon_0");
+          this.settings["site_icon"] = "favicon_0";
         }
         if (!Array.isArray(this.settings["READER_MYDICTS"])) {
-          this.$set(this.settings, "READER_MYDICTS", []);
+          this.settings["READER_MYDICTS"] = [];
         }
         for (const key of ["READER_DICT_MYBOOKS_ENABLED", "READER_DICT_BAIKE_ENABLED"]) {
-          if (typeof this.settings[key] !== "boolean") this.$set(this.settings, key, true);
+          if (typeof this.settings[key] !== "boolean") this.settings[key] = true;
         }
         if (
           !("DEVICES" in this.settings) ||
           !Array.isArray(this.settings["DEVICES"])
         ) {
-          this.$set(this.settings, "DEVICES", []);
+          this.settings["DEVICES"] = [];
         }
         if (
           !("META_SELECTED_SOURCES" in this.settings) ||
           !Array.isArray(this.settings["META_SELECTED_SOURCES"])
         ) {
-          this.$set(
-            this.settings,
-            "META_SELECTED_SOURCES",
-            (
-              this.settings["META_ALL_SOURCES"] || [
-                "douban",
-                "baidu",
-                "google",
-                "amazon",
-                "xinhua",
-                "youshu",
-                "ujxsw"
-              ]
-            ).slice()
-          );
+          this.settings["META_SELECTED_SOURCES"] = (
+            this.settings["META_ALL_SOURCES"] || [
+              "douban",
+              "baidu",
+              "google",
+              "amazon",
+              "xinhua",
+              "youshu",
+              "ujxsw"
+            ]
+          ).slice();
         }
         if (process.client && this.settings["MAX_UPLOAD_SIZE"] !== "") {
           localStorage.setItem(
@@ -3237,7 +3221,7 @@ export default {
           ele.link = m[ele.value] ? m[ele.value].link : "";
         });
 
-        this.ensureSettingKeysReactive();
+        this.ensureSettingKeysInitialized();
         this.bookNavList = this.parseBookNav(this.settings["BOOK_NAV"] || "");
         this.snapshot = JSON.parse(JSON.stringify(this.settings));
         this.bookNavSnapshot = JSON.parse(JSON.stringify(this.bookNavList));
@@ -3563,7 +3547,7 @@ export default {
         return this.settings["THUMB_CACHE"] !== false;
       },
       set(value) {
-        this.$set(this.settings, "THUMB_CACHE", value);
+        this.settings["THUMB_CACHE"] = value;
       },
     },
     cacheMaxMb: {
@@ -3571,7 +3555,7 @@ export default {
         return Number(this.settings["CACHE_MAX_MB"]) || 200;
       },
       set(value) {
-        this.$set(this.settings, "CACHE_MAX_MB", value);
+        this.settings["CACHE_MAX_MB"] = value;
       },
     },
     cacheSizeItems() {
@@ -3582,7 +3566,7 @@ export default {
         return this.settings["PERFORMANCE_MODE"] === "lite";
       },
       set(value) {
-        this.$set(this.settings, "PERFORMANCE_MODE", value ? "lite" : "normal");
+        this.settings["PERFORMANCE_MODE"] = value ? "lite" : "normal";
       },
     },
     urlRule() {
@@ -3719,7 +3703,7 @@ export default {
       this.$nextTick(() => this.scrollToRouteHash());
     }
   },
-  beforeDestroy() {
+  beforeUnmount() {
     // 页面销毁时移除settings-page类名
     if (process.client) {
       document.body.classList.remove("settings-page");
@@ -3779,17 +3763,17 @@ export default {
     },
     onCheckboxChange(f, value) {
       if (this.isFieldDisabled(f)) return;
-      this.$set(this.settings, f.key, value);
+      this.settings[f.key] = value;
     },
     onSelectChange(f, value) {
-      this.$set(this.settings, f.key, value);
+      this.settings[f.key] = value;
       // EPUB 阅读器切到 MyReader 时，PDF 阅读器跟随切换；之后用户仍可单独改回默认
       if (f.key === "EPUB_VIEWER" && value === "MyReader") {
-        this.$set(this.settings, "PDF_READER", "MyReader");
+        this.settings["PDF_READER"] = "MyReader";
       }
     },
     togglePasswordVisible(key) {
-      this.$set(this.passwordVisible, key, !this.passwordVisible[key]);
+      this.passwordVisible[key] = !this.passwordVisible[key];
     },
     // 模块是否开启。未登记 / 未传 id 一律返回 true（与后端 modules.py 兜底一致），
     // 避免把 module 标签写错成未登记 id 时整块设置凭空消失且再也改不回来。
@@ -3836,18 +3820,14 @@ export default {
       const missing = locked.filter((item) => emitted.indexOf(item) < 0);
       let next = emitted.concat(missing);
       if (sentinel && next.length === 0) next = [sentinel];
-      this.$set(this.settings, f.key, next);
+      this.settings[f.key] = next;
     },
-    // rsp.settings 里没有的 key 拿不到响应式 getter（服务端 CONF 没给默认值的项，
-    // 如 ENABLE_BOOKS_TYPE_CONVERT_DIRECT、微信的 SOCIAL_AUTH_*_KEY/_SECRET）。
-    // Vue 2 下 v-model 的普通赋值不走 setter，dirtyCount 不会重算，「保存设置」就一直是
-    // 禁用态、离开守卫也不提示——单改这一项会被静默丢弃。这里按字段类型补默认值并 $set，
-    // 让它与其它项一样可以被单独修改和计数。
-    ensureSettingKeysReactive() {
+    // 服务端 CONF 未提供默认值的字段仍需有明确初始值，避免表单和保存快照比较 undefined。
+    ensureSettingKeysInitialized() {
       const seed = (key, type) => {
         if (!key || key in this.settings) return;
-        if (type === "checkbox") this.$set(this.settings, key, false);
-        else if (SETTING_TEXT_TYPES.indexOf(type) >= 0) this.$set(this.settings, key, "");
+        if (type === "checkbox") this.settings[key] = false;
+        else if (SETTING_TEXT_TYPES.indexOf(type) >= 0) this.settings[key] = "";
       };
       this.groups.forEach((g) => {
         g.sections.forEach((s) => {
@@ -3879,7 +3859,7 @@ export default {
         });
       });
       if (field && !field.items.some((item) => item.value === value)) {
-        this.$set(field, "items", field.items.concat([{ text: value, value }]));
+        field.items = field.items.concat([{ text: value, value }]);
       }
     },
     // 全局 AppHeader 由 store.nav 的 v-if 控制渲染，可能晚于本页 mounted；出现后按其真实高度校准吸顶偏移
@@ -3989,7 +3969,7 @@ export default {
       this.forceCacheSize = r.key === "CACHE_MAX_MB";
       if (r.parentKey) {
         // 只做视图层展开：写真实 settings 会静默开启 INVITE_MODE 等父开关并计入未保存数
-        this.$set(this.forceOpen, r.parentKey, true);
+        this.forceOpen[r.parentKey] = true;
       }
       if (!process.client) return;
       this.$nextTick(() => {
@@ -4054,8 +4034,8 @@ export default {
           this.$alert("error", rsp.msg || this.$t("settings.save_error"));
           return;
         }
-        this.$set(this.settings, "DEFAULT_READ_RANGE", defaultReadRange);
-        this.$set(this.snapshot, "DEFAULT_READ_RANGE", JSON.parse(JSON.stringify(defaultReadRange)));
+        this.settings["DEFAULT_READ_RANGE"] = defaultReadRange;
+        this.snapshot["DEFAULT_READ_RANGE"] = JSON.parse(JSON.stringify(defaultReadRange));
         this.$refs.defaultReadRangeDialog.close();
         this.$alert("success", rsp.msg || this.$t("settings.save_success"));
       }).finally(() => {
@@ -4100,7 +4080,7 @@ export default {
     applyModuleSettings(values) {
       if (!this.settingsLoaded) return;
       Object.keys(MODULE_SETTING_KEYS).forEach((id) => {
-        this.$set(this.settings, MODULE_SETTING_KEYS[id], values[id] !== false);
+        this.settings[MODULE_SETTING_KEYS[id]] = values[id] !== false;
       });
       this.moduleDialog = false;
       this.saveSettings();
@@ -4217,7 +4197,7 @@ export default {
           if (key in serverSettings) {
             // 请求期间被改过的键保留用户新值；快照始终记录服务器确认值。
             if (JSON.stringify(this.settings[key]) === JSON.stringify(payload[key])) {
-              this.$set(this.settings, key, serverSettings[key]);
+              this.settings[key] = serverSettings[key];
             }
             savedSnapshot[key] = serverSettings[key];
           }
@@ -4235,11 +4215,8 @@ export default {
             JSON.stringify(this.settings["HOMEPAGE_BOOKLIST_COUNT"]) ===
             JSON.stringify(countBase)
           ) {
-            this.$set(
-              this.settings,
-              "HOMEPAGE_BOOKLIST_COUNT",
-              serverSettings["HOMEPAGE_BOOKLIST_COUNT"]
-            );
+            this.settings["HOMEPAGE_BOOKLIST_COUNT"] =
+              serverSettings["HOMEPAGE_BOOKLIST_COUNT"];
           }
           savedSnapshot["HOMEPAGE_BOOKLIST_COUNT"] =
             serverSettings["HOMEPAGE_BOOKLIST_COUNT"];
@@ -4316,7 +4293,7 @@ export default {
             pendingWhitelistText !== null &&
             this.settings["EMAIL_IMPORT_EXT_WHITELIST"] === pendingWhitelistText
           ) {
-            this.$set(this.settings, "EMAIL_IMPORT_EXT_WHITELIST", whitelistText);
+            this.settings["EMAIL_IMPORT_EXT_WHITELIST"] = whitelistText;
           }
           savedSnapshot["EMAIL_IMPORT_EXT_WHITELIST"] = whitelistText;
         }
@@ -4652,7 +4629,7 @@ export default {
       }
     },
     resetAIFillPrompt() {
-      this.$set(this.settings, "AI_FILL_PROMPT", "");
+      this.settings["AI_FILL_PROMPT"] = "";
       this.$alert("success", this.$t("settings.ai_fill_prompt_reset_done"));
     },
     testAISettings() {

@@ -8,29 +8,27 @@
                 <v-col cols="12" class="d-flex flex-wrap ga-2 mb-2">
                     <v-btn
                         :disabled="loading"
-                        :outlined="$vuetify.breakpoint.xs"
                         color="primary"
                         @click="getDataFromApi"
                         class="flex-shrink-0"
-                        :icon="$vuetify.breakpoint.xs"
-                        :small="$vuetify.breakpoint.xs"
+                        :icon="$vuetify.display.xs"
+                        :size="$vuetify.display.xs ? 'small' : undefined"
                     >
                         <v-icon>mdi-reload</v-icon>
-                        <span v-if="!$vuetify.breakpoint.xs">{{ $t('admin.books.refresh') }}</span>
+                        <span v-if="!$vuetify.display.xs">{{ $t('admin.books.refresh') }}</span>
                     </v-btn>
                     <v-menu offset-y>
-                        <template v-slot:activator="{ on, attrs }">
+                        <template v-slot:activator="{ props }">
                             <v-btn
                                 :disabled="loading || scraping"
                                 color="#2d6d4b"
                                 class="flex-shrink-0 white--text"
-                                :icon="$vuetify.breakpoint.xs"
-                                :small="$vuetify.breakpoint.xs"
-                                v-bind="attrs"
-                                v-on="on"
+                                :icon="$vuetify.display.xs"
+                                :size="$vuetify.display.xs ? 'small' : undefined"
+                                v-bind="props"
                             >
                                 <v-icon>mdi-dots-vertical</v-icon>
-                                <span v-if="!$vuetify.breakpoint.xs">{{ $t('admin.books.batchProcess') }}</span>
+                                <span v-if="!$vuetify.display.xs">{{ $t('admin.books.batchProcess') }}</span>
                             </v-btn>
                         </template>
                         <v-list>
@@ -119,33 +117,33 @@
                         color="secondary"
                         @click="showDialogAutoFile"
                         class="flex-shrink-0"
-                        :icon="$vuetify.breakpoint.xs"
-                        :small="$vuetify.breakpoint.xs"
+                        :icon="$vuetify.display.xs"
+                        :size="$vuetify.display.xs ? 'small' : undefined"
                     >
                         <v-icon>mdi-book-refresh-outline</v-icon>
-                        <span v-if="!$vuetify.breakpoint.xs">{{ $t(books_selected.length > 0 ? 'admin.books.autoUpdateSelected' : 'admin.books.autoUpdate') }}</span>
+                        <span v-if="!$vuetify.display.xs">{{ $t(books_selected.length > 0 ? 'admin.books.autoUpdateSelected' : 'admin.books.autoUpdate') }}</span>
                     </v-btn>
                     <v-btn
                         v-if="!loading && books_selected.length > 0"
                         color="#9f353a"
                         @click="showDeleteSelectedBooksDialog"
                         class="flex-shrink-0 white--text"
-                        :icon="$vuetify.breakpoint.xs"
-                        :small="$vuetify.breakpoint.xs"
+                        :icon="$vuetify.display.xs"
+                        :size="$vuetify.display.xs ? 'small' : undefined"
                     >
                         <v-icon>mdi-delete</v-icon>
-                        <span v-if="!$vuetify.breakpoint.xs">{{ $t('admin.books.deleteSelected') }}</span>
+                        <span v-if="!$vuetify.display.xs">{{ $t('admin.books.deleteSelected') }}</span>
                     </v-btn>
                     <v-btn
                         v-if="anyTaskRunning"
                         color="orange darken-4"
                         @click="cancel_dialog = true"
                         class="flex-shrink-0 white--text"
-                        :icon="$vuetify.breakpoint.xs"
-                        :small="$vuetify.breakpoint.xs"
+                        :icon="$vuetify.display.xs"
+                        :size="$vuetify.display.xs ? 'small' : undefined"
                     >
                         <v-icon>mdi-stop-circle-outline</v-icon>
-                        <span v-if="!$vuetify.breakpoint.xs">{{ $t('admin.books.cancelTask') }}</span>
+                        <span v-if="!$vuetify.display.xs">{{ $t('admin.books.cancelTask') }}</span>
                     </v-btn>
                     <v-select
                         v-if="allowPhysicalBooks"
@@ -195,36 +193,31 @@
         >
             <strong class="white--text">{{ $t('admin.books.aiUpdate') }} {{ ai_progress.count_processed }} / {{ ai_progress.count_total }} ({{ $t('admin.books.failed') }}: {{ ai_progress.count_failed }}, {{ $t('admin.books.skipped') }}: {{ ai_progress.count_skipped }}) ({{ aiProgressPercent }}%)</strong>
         </v-progress-linear>
-        <v-data-table
+        <v-data-table-server
             dense
             class="elevation-1 text-body-2 admin-books-table"
             show-select
             v-model="books_selected"
-            item-key="id"
+            item-value="id"
             :search="search"
             :headers="responsiveHeaders"
             :items="items"
-            :options.sync="options"
-            :server-items-length="total"
+            v-model:options="options"
+            :items-length="total"
             :loading="loading"
             :items-per-page="100"
-            :footer-props="{ 'items-per-page-options': [10, 50, 100, 200, 500, 1000] }"
+            :items-per-page-options="[10, 50, 100, 200, 500, 1000]"
             :mobile-breakpoint="600"
         >
             <template v-slot:top>
-                <v-data-footer
+                <v-data-table-footer
                     class="admin-books-top-footer"
-                    :options.sync="options"
-                    :pagination="topPagination"
                     :items-per-page-options="[10, 50, 100, 200, 500, 1000]"
-                    @update:options="options = $event"
                 >
                     <template v-slot:prepend>
-                        <span v-if="books_selected.length > 0 && !$vuetify.breakpoint.xs" class="caption grey--text mx-2">
+                        <span v-if="books_selected.length > 0 && !$vuetify.display.xs" class="caption grey--text mx-2">
                             {{ $t('admin.books.selectedCount', { count: books_selected.length }) }}
                         </span>
-                    </template>
-                    <template v-slot:page-text>
                         <div class="d-flex align-center" style="gap: 4px;">
                             <v-text-field
                                 v-model.number="jumpPage"
@@ -241,11 +234,11 @@
                             <span class="text-body-2">/ {{ totalPages }}</span>
                         </div>
                     </template>
-                </v-data-footer>
+                </v-data-table-footer>
             </template>
             <!-- 移动端：用卡片列表替代表格行 -->
             <template v-slot:body.append>
-                <tr v-if="$vuetify.breakpoint.xs && items.length" class="admin-books-mobile-cards-row">
+                <tr v-if="$vuetify.display.xs && items.length" class="admin-books-mobile-cards-row">
                     <td class="admin-books-mobile-cards-cell" :colspan="responsiveHeaders.length + 1">
                         <admin-book-card
                             v-for="item in items"
@@ -280,19 +273,20 @@
                 </v-chip>
             </template>
             <template v-slot:item.book_count="{ item }">
-                <v-edit-dialog
+                <InlineEditDialog
+                    v-model="item.book_count"
                     v-if="item.book_type === 1"
-                    large
-                    :return-value.sync="item.book_count"
+                    :title="$t('admin.books.editCount')"
+                    :confirm-text="$t('admin.books.save')"
+                    :dismiss-label="$t('admin.books.cancel')"
                     @save="save(item, 'book_count')"
-                    :save-text="$t('admin.books.save')"
-                    :cancel-text="$t('admin.books.cancel')"
                 >
                     <span>{{ item.book_count || 0 }}</span>
-                    <template v-slot:input>
+                    <template v-slot:input="{ value, updateValue }">
                         <div class="mt-4 text-h6">{{ $t('admin.books.editCount') }}</div>
                         <v-text-field
-                            v-model.number="item.book_count"
+                            :model-value="value"
+                            @update:model-value="updateValue($event === '' ? '' : Number($event))"
                             :label="$t('admin.books.bookCount')"
                             type="number"
                             min="0"
@@ -301,31 +295,32 @@
                             counter
                         ></v-text-field>
                     </template>
-                </v-edit-dialog>
+                </InlineEditDialog>
                 <span v-else>-</span>
             </template>
             <template v-slot:item.title="{ item }">
-                <v-edit-dialog large :return-value.sync="item.title" @save="save(item, 'title')" :save-text="$t('admin.books.save')" :cancel-text="$t('admin.books.cancel')">
+                <InlineEditDialog v-model="item.title" :title="$t('admin.books.header.title')" :confirm-text="$t('admin.books.save')" :dismiss-label="$t('admin.books.cancel')" @save="save(item, 'title')">
                     <span class="three-lines" style="max-width: 200px; min-width: 120px; ">{{ item.title }}</span>
-                    <template v-slot:input>
+                    <template v-slot:input="{ value, updateValue }">
                         <div class="mt-4 text-h6">{{ $t('admin.books.editField') }}</div>
-                        <v-textarea v-model="item.title" :label="$t('admin.books.header.title')" style="min-width: 400px" counter></v-textarea>
+                        <v-textarea :model-value="value" @update:model-value="updateValue" :label="$t('admin.books.header.title')" style="min-width: 400px" counter></v-textarea>
                     </template>
-                </v-edit-dialog>
+                </InlineEditDialog>
             </template>
 
             <template v-slot:item.author="{ item }">
-                <v-edit-dialog large :return-value.sync="item.author" @save="save(item, 'authors')" :save-text="$t('admin.books.save')" :cancel-text="$t('admin.books.cancel')">
+                <InlineEditDialog v-model="item.authors" :title="$t('admin.books.header.author')" :confirm-text="$t('admin.books.save')" :dismiss-label="$t('admin.books.cancel')" @save="save(item, 'authors')">
                     <span class="three-lines" style="max-width: 200px" v-if="item.authors">{{ item.authors.join("/") }}</span>
                     <span v-else> - </span>
-                    <template v-slot:input>
+                    <template v-slot:input="{ value, updateValue }">
                         <!-- AUTHORS -->
                         <div class="mt-4 text-h6">{{ $t('admin.books.editField') }}</div>
                         <v-combobox
-                            v-model="item.authors"
-                            :items="item.authors"
+                            :model-value="value"
+                            @update:model-value="updateValue"
+                            :items="value"
                             :label="$t('admin.books.header.author')"
-                            :search-input.sync="tag_input"
+                            v-model:search="tag_input"
                             hide-selected
                             multiple
                             small-chips
@@ -340,108 +335,108 @@
                                 </v-list-item>
                             </template>
                             <!-- tag chip & close -->
-                            <template v-slot:selection="{ attrs, item, parent, selected }">
-                                <v-chip v-bind="attrs" color="green lighten-3" :input-value="selected" label small>
-                                    <span class="pr-2"> {{ item }} </span>
-                                    <v-icon small @click="parent.selectItem(item)">mdi-close</v-icon>
+                            <template v-slot:chip="{ props, item }">
+                                <v-chip v-bind="props" color="green-lighten-3" label size="small">
+                                    {{ item }}
                                 </v-chip>
                             </template>
                         </v-combobox>
                     </template>
-                </v-edit-dialog>
+                </InlineEditDialog>
             </template>
 
             <template v-slot:item.rating="{ item }">
-                <v-edit-dialog large :return-value.sync="item.rating" @save="save(item, 'rating')" :save-text="$t('admin.books.save')" :cancel-text="$t('admin.books.cancel')">
+                <InlineEditDialog v-model="item.rating" :title="$t('admin.books.editRating')" :confirm-text="$t('admin.books.save')" :dismiss-label="$t('admin.books.cancel')" @save="save(item, 'rating')">
                     <span v-if="item.rating">{{ toStars(item.rating) }} {{ $t('admin.books.ratingStarSuffix') }}</span>
                     <span v-else> - </span>
-                    <template v-slot:input>
+                    <template v-slot:input="{ value, updateValue }">
                         <div class="mt-4 text-h6">{{ $t('admin.books.editRating') }}</div>
-                        <v-rating :label="$t('admin.books.header.rating')" :value="toStars(item.rating)" @input="item.rating = fromStars($event)"
-                                  color="yellow accent-4" length="5" dense @click.native.capture="onRatingClick($event, item)"></v-rating>
+                        <v-rating :label="$t('admin.books.header.rating')" :model-value="toStars(value)" @update:model-value="updateValue(fromStars($event))"
+                                  color="yellow-accent-4" length="5" density="compact" @click.capture="onRatingClick($event, item)"></v-rating>
                     </template>
-                </v-edit-dialog>
+                </InlineEditDialog>
             </template>
 
             <template v-slot:item.category="{ item }">
-                <v-edit-dialog large :return-value.sync="item.category" @save="save(item, 'category')" :save-text="$t('admin.books.save')" :cancel-text="$t('admin.books.cancel')">
+                <InlineEditDialog v-model="item.category" :title="$t('admin.books.editCategory')" :confirm-text="$t('admin.books.save')" :dismiss-label="$t('admin.books.cancel')" @save="save(item, 'category')">
                     <span v-if="item.category != null">{{ item.category || $t('admin.books.uncategorized') }}</span>
                     <span v-else> - </span>
-                    <template v-slot:input>
+                    <template v-slot:input="{ value, updateValue }">
                         <div class="mt-4 text-h6">{{ $t('admin.books.editCategory') }}</div>
-                        <v-select :items="categories" v-model="item.category" color="yellow accent-4" dense></v-select>
+                        <v-select :items="categories" :model-value="value" @update:model-value="updateValue" color="yellow-accent-4" density="compact"></v-select>
                     </template>
-                </v-edit-dialog>
+                </InlineEditDialog>
             </template>
 
             <template v-slot:item.folder="{ item }">
-                <v-edit-dialog large :return-value.sync="item.folder" @save="saveFolder(item)" :save-text="$t('admin.books.save')" :cancel-text="$t('admin.books.cancel')">
+                <InlineEditDialog v-model="item.folder" :title="$t('folder.edit')" :confirm-text="$t('admin.books.save')" :dismiss-label="$t('admin.books.cancel')" @save="saveFolder(item)">
                     <span v-if="item.folder != null">{{ item.folder || '-' }}</span>
                     <span v-else> - </span>
-                    <template v-slot:input>
+                    <template v-slot:input="{ value, updateValue }">
                         <div class="mt-4 text-h6">{{ $t('folder.edit') }}</div>
-                        <FolderEditor v-model="item.folder" dense autofocus style="min-width: 280px;" />
+                        <FolderEditor :model-value="value" @update:model-value="updateValue" density="compact" autofocus style="min-width: 280px;" />
                     </template>
-                </v-edit-dialog>
+                </InlineEditDialog>
             </template>
 
             <template v-slot:item.language="{ item }">
-                <v-edit-dialog large :return-value.sync="item.languages" @save="save(item, 'languages')" :save-text="$t('admin.books.save')" :cancel-text="$t('admin.books.cancel')">
+                <InlineEditDialog v-model="item.languages" :title="$t('admin.books.editLanguage')" :confirm-text="$t('admin.books.save')" :dismiss-label="$t('admin.books.cancel')" @save="save(item, 'languages')">
                     <span v-if="item.languages != null">{{ languageOptions.find(l => l.code === item.languages)?.name || item.languages }}</span>
                     <span v-else> - </span>
-                    <template v-slot:input>
+                    <template v-slot:input="{ value, updateValue }">
                         <div class="mt-4 text-h6">{{ $t('admin.books.editLanguage') }}</div>
-                        <v-select :items="languageOptions" item-text="name" item-value="code" v-model="item.languages" color="yellow accent-4" dense></v-select>
+                        <v-select :items="languageOptions" item-title="name" item-value="code" :model-value="value" @update:model-value="updateValue" color="yellow-accent-4" density="compact"></v-select>
                     </template>
-                </v-edit-dialog>
+                </InlineEditDialog>
             </template>
 
             <template v-slot:item.series="{ item }">
-                <v-edit-dialog
-                    large
-                    :return-value.sync="item.series"
+                <InlineEditDialog
+                    v-model="item.series"
+                    :title="$t('admin.books.header.series')"
+                    :confirm-text="$t('admin.books.save')"
+                    :dismiss-label="$t('admin.books.cancel')"
                     @save="save(item, 'series')"
-                    :save-text="$t('admin.books.save')"
-                    :cancel-text="$t('admin.books.cancel')"
                 >
                     <span v-if="item.series != null" class="three-lines" style="max-width: 110px; min-width: 60px; ">{{ item.series }}</span>
                     <span v-else> - </span>
-                    <template v-slot:input>
+                    <template v-slot:input="{ value, updateValue }">
                         <div class="mt-4 text-h6">{{ $t('admin.books.editField') }}</div>
-                        <v-text-field v-model="item.series" :label="$t('admin.books.header.series')" counter></v-text-field>
+                        <v-text-field :model-value="value" @update:model-value="updateValue" :label="$t('admin.books.header.series')" counter></v-text-field>
                     </template>
-                </v-edit-dialog>
+                </InlineEditDialog>
             </template>
 
             <template v-slot:item.publisher="{ item }">
-                <v-edit-dialog
-                    large
-                    :return-value.sync="item.publisher"
+                <InlineEditDialog
+                    v-model="item.publisher"
+                    :title="$t('admin.books.header.publisher')"
+                    :confirm-text="$t('admin.books.save')"
+                    :dismiss-label="$t('admin.books.cancel')"
                     @save="save(item, 'publisher')"
-                    :save-text="$t('admin.books.save')"
-                    :cancel-text="$t('admin.books.cancel')"
                 >
                     <span v-if="item.publisher != null" class="three-lines" style="max-width: 110px; min-width: 60px; ">{{ item.publisher }}</span>
                     <span v-else> - </span>
-                    <template v-slot:input>
+                    <template v-slot:input="{ value, updateValue }">
                         <div class="mt-4 text-h6">{{ $t('admin.books.editField') }}</div>
-                        <v-text-field v-model="item.publisher" :label="$t('admin.books.header.publisher')" counter></v-text-field>
+                        <v-text-field :model-value="value" @update:model-value="updateValue" :label="$t('admin.books.header.publisher')" counter></v-text-field>
                     </template>
-                </v-edit-dialog>
+                </InlineEditDialog>
             </template>
 
             <template v-slot:item.tags="{ item }">
-                <v-edit-dialog large :return-value.sync="item.tags" @save="save(item, 'tags')" :save-text="$t('admin.books.save')" :cancel-text="$t('admin.books.cancel')">
+                <InlineEditDialog v-model="item.tags" :title="$t('admin.books.tagsLabel')" :confirm-text="$t('admin.books.save')" :dismiss-label="$t('admin.books.cancel')" @save="save(item, 'tags')">
                     <span style="width: 200px" class="three-lines" v-if="item.tags">{{ item.tags.join("/") }}</span>
                     <span v-else> - </span>
-                    <template v-slot:input>
+                    <template v-slot:input="{ value, updateValue }">
                         <!-- TAGS -->
                         <div class="mt-4 text-h6">{{ $t('admin.books.editField') }}</div>
                         <v-combobox
-                            v-model="item.tags"
-                            :items="item.tags"
+                            :model-value="value"
+                            @update:model-value="updateValue"
+                            :items="value"
                             :label="$t('admin.books.tagsLabel')"
-                            :search-input.sync="tag_input"
+                            v-model:search="tag_input"
                             hide-selected
                             multiple
                             small-chips
@@ -456,39 +451,38 @@
                                 </v-list-item>
                             </template>
                             <!-- tag chip & close -->
-                            <template v-slot:selection="{ attrs, item, parent, selected }">
-                                <v-chip v-bind="attrs" color="green lighten-3" :input-value="selected" label small>
-                                    <span class="pr-2"> {{ item }} </span>
-                                    <v-icon small @click="parent.selectItem(item)">mdi-close</v-icon>
+                            <template v-slot:chip="{ props, item }">
+                                <v-chip v-bind="props" color="green-lighten-3" label size="small">
+                                    {{ item }}
                                 </v-chip>
                             </template>
                         </v-combobox>
                     </template>
-                </v-edit-dialog>
+                </InlineEditDialog>
             </template>
 
             <template v-slot:item.comments="{ item }">
-                <v-edit-dialog large :return-value.sync="item.comments" @save="save(item, 'comments')" :save-text="$t('admin.books.save')" :cancel-text="$t('admin.books.cancel')">
+                <InlineEditDialog v-model="item.comments" :title="$t('admin.books.header.comments')" :confirm-text="$t('admin.books.save')" :dismiss-label="$t('admin.books.cancel')" @save="save(item, 'comments')">
                     <span :title="item.comments" style="width: 300px" class="three-lines">{{ item.comments.substr(0, 80) }}</span>
-                    <template v-slot:input>
+                    <template v-slot:input="{ value, updateValue }">
                         <div class="mt-4 text-h6">{{ $t('admin.books.editField') }}</div>
-                        <v-textarea v-model="item.comments" :label="$t('admin.books.header.comments')"></v-textarea>
+                        <v-textarea :model-value="value" @update:model-value="updateValue" :label="$t('admin.books.header.comments')"></v-textarea>
                     </template>
-                </v-edit-dialog>
+                </InlineEditDialog>
             </template>
 
             <template v-slot:item.actions="{ item }">
                 <v-btn
                     color="#9f353a"
                     class="white--text"
-                    :small="!$vuetify.breakpoint.xs"
+                    :size="!$vuetify.display.xs ? 'small' : undefined"
                     @click="showDeleteBookDialog(item)"
                 >
-                    <v-icon :small="!$vuetify.breakpoint.xs">mdi-delete</v-icon>
+                    <v-icon :size="!$vuetify.display.xs ? 'small' : undefined">mdi-delete</v-icon>
                     <span >{{ $t('admin.books.deleteBook') }}</span>
                 </v-btn>
             </template>
-            <template v-slot:footer.page-text>
+            <template v-slot:footer.prepend>
                 <div class="d-flex align-center" style="gap: 4px;">
                     <v-text-field
                         v-model.number="jumpPage"
@@ -505,14 +499,14 @@
                     <span class="text-body-2">/ {{ totalPages }}</span>
                 </div>
             </template>
-        </v-data-table>
+        </v-data-table-server>
 
         <!-- 小浮窗提醒 -->
         <v-snackbar v-model="snack" top :timeout="3000" :color="snackColor">
             {{ snackText }}
 
-            <template v-slot:action="{ attrs }">
-                <v-btn v-bind="attrs" text @click="snack = false"> {{ $t('admin.books.close') }} </v-btn>
+            <template v-slot:actions="{ props }">
+                <v-btn v-bind="props" variant="text" @click="snack = false"> {{ $t('admin.books.close') }} </v-btn>
             </template>
         </v-snackbar>
 
@@ -783,13 +777,12 @@ export default {
             { value: 'series',     label: 'appHeader.searchSeries' },
         ],
         book_type_filter: -1,
-        page: 1,
         items: [],
         total: 0,
         loading: false,
         scraping: false,
         ai_scraping: false,
-        options: { sortBy: ["id"], sortDesc: [true] },
+        options: { sortBy: [{ key: "id", order: "desc" }] },
         use_dynamic_cover: false,
         progress: {
             count_total: 0,
@@ -876,40 +869,28 @@ export default {
         anyTaskRunning() {
             return this.scraping || this.ai_scraping;
         },
-        topPagination() {
-            const { page = 1, itemsPerPage = 100 } = this.options;
-            const pageCount = itemsPerPage <= 0 ? 1 : Math.ceil(this.total / itemsPerPage);
-            return {
-                page,
-                itemsPerPage,
-                pageStart: (page - 1) * itemsPerPage,
-                pageStop: Math.min(page * itemsPerPage, this.total),
-                pageCount,
-                itemsLength: this.total,
-            };
-        },
         responsiveHeaders: function() {
             // 根据屏幕宽度返回不同的headers配置
-            if (this.$vuetify.breakpoint.xs) {
+            if (this.$vuetify.display.xs) {
                 // 超小屏幕（手机）：显示封面、ID、书名、作者、分类和操作
                 return [
-                    { text: this.$t('admin.books.header.cover'), sortable: false, value: "img", width: "40px" },
-                    { text: this.$t('admin.books.header.id'), sortable: true, value: "id", width: "50px" },
-                    { text: this.$t('admin.books.header.title'), sortable: true, value: "title" },
-                    { text: this.$t('admin.books.header.author'), sortable: true, value: "author", width: "80px" },
-                    { text: this.$t('admin.books.header.category'), sortable: false, value: "category", width: "70px" },
-                    { text: this.$t('admin.books.header.actions'), sortable: false, value: "actions", width: "60px" },
+                    { title: this.$t('admin.books.header.cover'), sortable: false, key: "img", width: "40px" },
+                    { title: this.$t('admin.books.header.id'), sortable: true, key: "id", width: "50px" },
+                    { title: this.$t('admin.books.header.title'), sortable: true, key: "title" },
+                    { title: this.$t('admin.books.header.author'), sortable: true, key: "author", width: "80px" },
+                    { title: this.$t('admin.books.header.category'), sortable: false, key: "category", width: "70px" },
+                    { title: this.$t('admin.books.header.actions'), sortable: false, key: "actions", width: "60px" },
                 ];
-            } else if (this.$vuetify.breakpoint.sm) {
+            } else if (this.$vuetify.display.sm) {
                 // 小屏幕（平板）：显示核心信息（含分类）
                 return [
-                    { text: this.$t('admin.books.header.cover'), sortable: false, value: "img", width: "70px" },
-                    { text: this.$t('admin.books.header.id'), sortable: true, value: "id", width: "60px" },
-                    ...(this.allowPhysicalBooks ? [{ text: this.$t('admin.books.header.type'), sortable: false, value: "book_type", width: "70px" }] : []),
-                    { text: this.$t('admin.books.header.title'), sortable: true, value: "title" },
-                    { text: this.$t('admin.books.header.author'), sortable: true, value: "author", width: "100px" },
-                    { text: this.$t('admin.books.header.category'), sortable: false, value: "category", width: "80px" },
-                    { text: this.$t('admin.books.header.actions'), sortable: false, value: "actions", width: "80px" },
+                    { title: this.$t('admin.books.header.cover'), sortable: false, key: "img", width: "70px" },
+                    { title: this.$t('admin.books.header.id'), sortable: true, key: "id", width: "60px" },
+                    ...(this.allowPhysicalBooks ? [{ title: this.$t('admin.books.header.type'), sortable: false, key: "book_type", width: "70px" }] : []),
+                    { title: this.$t('admin.books.header.title'), sortable: true, key: "title" },
+                    { title: this.$t('admin.books.header.author'), sortable: true, key: "author", width: "100px" },
+                    { title: this.$t('admin.books.header.category'), sortable: false, key: "category", width: "80px" },
+                    { title: this.$t('admin.books.header.actions'), sortable: false, key: "actions", width: "80px" },
                 ];
             } else {
                 // 中等屏幕及以上：显示所有列
@@ -918,21 +899,21 @@ export default {
         },
         headers: function() {
             return [
-                { text: this.$t('admin.books.header.cover'), sortable: false, value: "img", width: "80px" },
-                { text: this.$t('admin.books.header.id'), sortable: true, value: "id", width: "80px" },
-                ...(this.allowPhysicalBooks ? [{ text: this.$t('admin.books.header.type'), sortable: false, value: "book_type", width: "80px" }] : []),
-                ...(this.allowPhysicalBooks ? [{ text: this.$t('admin.books.header.count'), sortable: false, value: "book_count", width: "70px" }] : []),
-                { text: this.$t('admin.books.header.title'), sortable: true, value: "title" },
-                { text: this.$t('admin.books.header.author'), sortable: true, value: "author", width: "100px" },
-                { text: this.$t('admin.books.header.category'), sortable: false, value: "category", width: "80px" },
-                ...(this.allowFolder ? [{ text: this.$t('folder.header'), sortable: false, value: "folder", width: "100px" }] : []),
-                { text: this.$t('admin.books.header.language'), sortable: false, value: "language", width: "60px" },
-                { text: this.$t('admin.books.header.series'), sortable: false, value: "series", width: "80px" },
-                { text: this.$t('admin.books.header.rating'), sortable: false, value: "rating", width: "60px" },
-                { text: this.$t('admin.books.header.publisher'), sortable: false, value: "publisher" },
-                { text: this.$t('admin.books.header.tags'), sortable: true, value: "tags", width: "100px" },
-                { text: this.$t('admin.books.header.comments'), sortable: true, value: "comments" },
-                { text: this.$t('admin.books.header.actions'), sortable: false, value: "actions" },
+                { title: this.$t('admin.books.header.cover'), sortable: false, key: "img", width: "80px" },
+                { title: this.$t('admin.books.header.id'), sortable: true, key: "id", width: "80px" },
+                ...(this.allowPhysicalBooks ? [{ title: this.$t('admin.books.header.type'), sortable: false, key: "book_type", width: "80px" }] : []),
+                ...(this.allowPhysicalBooks ? [{ title: this.$t('admin.books.header.count'), sortable: false, key: "book_count", width: "70px" }] : []),
+                { title: this.$t('admin.books.header.title'), sortable: true, key: "title" },
+                { title: this.$t('admin.books.header.author'), sortable: true, key: "author", width: "100px" },
+                { title: this.$t('admin.books.header.category'), sortable: false, key: "category", width: "80px" },
+                ...(this.allowFolder ? [{ title: this.$t('folder.header'), sortable: false, key: "folder", width: "100px" }] : []),
+                { title: this.$t('admin.books.header.language'), sortable: false, key: "language", width: "60px" },
+                { title: this.$t('admin.books.header.series'), sortable: false, key: "series", width: "80px" },
+                { title: this.$t('admin.books.header.rating'), sortable: false, key: "rating", width: "60px" },
+                { title: this.$t('admin.books.header.publisher'), sortable: false, key: "publisher" },
+                { title: this.$t('admin.books.header.tags'), sortable: true, key: "tags", width: "100px" },
+                { title: this.$t('admin.books.header.comments'), sortable: true, key: "comments" },
+                { title: this.$t('admin.books.header.actions'), sortable: false, key: "actions" },
             ];
         }
     },
@@ -949,18 +930,19 @@ export default {
         },
         getDataFromApi() {
             this.loading = true;
-            const { sortBy, sortDesc, page, itemsPerPage } = this.options;
+            const { sortBy, page, itemsPerPage } = this.options;
+            const sortItem = Array.isArray(sortBy) ? sortBy[0] : sortBy;
+            const sort = typeof sortItem === "string" ? sortItem : sortItem?.key;
+            const desc = sortItem && typeof sortItem === "object"
+                ? sortItem.order === "desc"
+                : this.options.sortDesc;
 
             var data = new URLSearchParams();
             if (page != undefined) {
                 data.append("page", page);
             }
-            if (sortBy != undefined) {
-                data.append("sort", sortBy);
-            }
-            if (sortDesc != undefined) {
-                data.append("desc", sortDesc);
-            }
+            if (sort != undefined) data.append("sort", sort);
+            if (desc != undefined) data.append("desc", desc);
             if (itemsPerPage != undefined) {
                 data.append("num", itemsPerPage);
             }
@@ -1667,18 +1649,18 @@ export default {
     }
 
     /* 分页栏紧凑化：每页数量、页码、翻页按钮保持在一行 */
-    .admin-books-table .v-data-footer {
+    .admin-books-table .v-data-table-footer {
         flex-wrap: nowrap !important;
         padding: 0 2px !important;
     }
 
-    .admin-books-table .v-data-footer__select {
+    .admin-books-table .v-data-table-footer__items-per-page {
         flex: 0 0 auto !important;
         margin: 0 !important;
         font-size: 0 !important;
     }
 
-    .admin-books-table .v-data-footer__select .v-select {
+    .admin-books-table .v-data-table-footer__items-per-page .v-select {
         flex: 0 0 62px !important;
         width: 62px !important;
         min-width: 62px !important;
@@ -1686,26 +1668,18 @@ export default {
         margin: 4px 2px !important;
     }
 
-    .admin-books-table .v-data-footer__pagination {
+    .admin-books-table .v-data-table-footer__pagination {
         flex: 0 1 auto !important;
         min-width: 0 !important;
         margin: 0 2px !important;
     }
 
-    .admin-books-table .v-data-footer__icons-before .v-btn:last-child {
-        margin-right: 0 !important;
-    }
-
-    .admin-books-table .v-data-footer__icons-after .v-btn:first-child {
-        margin-left: 0 !important;
-    }
-
-    .admin-books-table .v-data-footer .v-btn--icon {
+    .admin-books-table .v-data-table-footer .v-btn--icon {
         width: 30px !important;
         height: 30px !important;
     }
 
-    .admin-books-table .v-data-footer .page-jump-input {
+    .admin-books-table .v-data-table-footer .page-jump-input {
         width: 44px !important;
     }
 

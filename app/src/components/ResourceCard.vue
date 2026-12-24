@@ -1,7 +1,7 @@
 <template>
     <v-card
         class="resource-card"
-        :class="{ 'resource-card--dark': $vuetify.theme.dark }"
+        :class="{ 'resource-card--dark': $vuetify.theme.global.current.dark }"
         @click="openLink"
         role="button"
         tabindex="0"
@@ -18,7 +18,7 @@
                     :alt="title"
                     class="resource-card__image"
                 >
-                <v-icon v-else size="40" :color="$vuetify.theme.dark ? 'white' : 'black'">
+                <v-icon v-else size="40" :color="$vuetify.theme.global.current.dark ? 'white' : 'black'">
                     {{ 'mdi-open-in-new' }}
                 </v-icon>
             </div>
@@ -34,12 +34,12 @@
                 <div
                     v-if="description"
                     class="resource-card__description text-body-2 mt-1"
-                    :class="$vuetify.theme.dark ? 'grey--text text--lighten-1' : 'grey--text text--darken-1'"
+                    :class="$vuetify.theme.global.current.dark ? 'grey--text text--lighten-1' : 'grey--text text--darken-1'"
                 >
                     {{ description }}
                 </div>
             </div>
-            <v-icon class="ml-2 resource-card__arrow" :color="$vuetify.theme.dark ? 'grey lighten-1' : 'grey darken-1'" size="20">
+            <v-icon class="ml-2 resource-card__arrow" :color="$vuetify.theme.global.current.dark ? 'grey lighten-1' : 'grey darken-1'" size="20">
                 mdi-chevron-right
             </v-icon>
         </v-card-text>

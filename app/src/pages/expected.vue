@@ -12,9 +12,8 @@
       :headers="headers"
       :items="items"
       :loading="loading"
-      :sort-by.sync="sortBy"
-      :sort-desc.sync="sortDesc"
-      :footer-props="{ 'items-per-page-options': [10, 50, 100] }"
+      v-model:sort-by="sortBy"
+      :items-per-page-options="[10, 50, 100]"
       class="elevation-1"
     >
       <template v-slot:item.actions="{ item }">
@@ -80,8 +79,7 @@ export default {
     return {
       items: [],
       loading: false,
-      sortBy: 'create_time',
-      sortDesc: true,
+      sortBy: [{ key: 'create_time', order: 'desc' }],
       showAddDialog: false,
       adding: false,
       showDeleteDialog: false,
@@ -100,11 +98,11 @@ export default {
   computed: {
     headers() {
       return [
-        { text: this.$t('expected.colTitle'), value: 'title', sortable: true, width: '25%' },
-        { text: this.$t('expected.colAuthor'), value: 'author', sortable: true },
-        { text: this.$t('expected.colPublisher'), value: 'publisher', sortable: true },
-        { text: this.$t('expected.colCreateTime'), value: 'create_time', sortable: true },
-        { text: this.$t('expected.colActions'), value: 'actions', sortable: false },
+        { title: this.$t('expected.colTitle'), key: 'title', sortable: true, width: '25%' },
+        { title: this.$t('expected.colAuthor'), key: 'author', sortable: true },
+        { title: this.$t('expected.colPublisher'), key: 'publisher', sortable: true },
+        { title: this.$t('expected.colCreateTime'), key: 'create_time', sortable: true },
+        { title: this.$t('expected.colActions'), key: 'actions', sortable: false },
       ];
     },
   },

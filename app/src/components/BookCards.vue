@@ -220,10 +220,6 @@ export default {
             if (el) el.style.display = 'none';
         },
     },
-    beforeDestroy() {
-        this.hideTooltip();
-    },
-    // vue3 compatible alias
     beforeUnmount() {
         this.hideTooltip();
     },
@@ -231,9 +227,6 @@ export default {
     mounted() {
         this._scrollHide = () => this.hideTooltip();
         window.addEventListener('scroll', this._scrollHide, true);
-    },
-    destroyed() {
-        window.removeEventListener('scroll', this._scrollHide, true);
     },
     unmounted() {
         window.removeEventListener('scroll', this._scrollHide, true);

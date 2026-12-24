@@ -191,12 +191,11 @@
 
           <!-- 倍速控制 -->
           <v-menu offset-y>
-            <template v-slot:activator="{ on, attrs }">
+            <template v-slot:activator="{ props }">
               <v-btn
                 icon
                 large
-                v-bind="attrs"
-                v-on="on"
+                v-bind="props"
                 class="speed-btn"
               >
                 <v-icon>mdi-speedometer</v-icon>
@@ -216,12 +215,11 @@
 
           <!-- 定时关闭 -->
           <v-menu offset-y>
-            <template v-slot:activator="{ on, attrs }">
+            <template v-slot:activator="{ props }">
               <v-btn
                 icon
                 large
-                v-bind="attrs"
-                v-on="on"
+                v-bind="props"
                 class="timer-btn"
                 :color="sleepTimer ? 'primary' : ''"
               >
@@ -451,7 +449,7 @@ export default {
     window.addEventListener('keyup', this.escKeyListener);
   },
 
-  beforeDestroy() {
+  beforeUnmount() {
     this.savePlaybackPosition();
     this.clearSleepTimer();
     this.stopProgressSaving();

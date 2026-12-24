@@ -96,7 +96,7 @@ export default {
             return { position: 'relative', width: '100%', height: '100%' };
         },
         isDark() {
-            return this.$vuetify.theme.dark;
+            return this.$vuetify.theme.global.current.dark;
         },
         chartTickColor() {
             return this.isDark ? '#eee' : '#333';

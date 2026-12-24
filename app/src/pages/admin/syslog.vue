@@ -49,7 +49,7 @@ export default {
       return this.lines.length ? this.lines.join("\n") : this.$t('syslog.empty');
     },
     isDark() {
-      return this.$vuetify.theme.dark;
+      return this.$vuetify.theme.global.current.dark;
     },
     containerStyle() {
       return {

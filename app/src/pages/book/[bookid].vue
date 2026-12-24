@@ -147,8 +147,8 @@
                                     >
                                     <v-spacer></v-spacer>
                                     <v-menu offset-y right :disabled="book.title === 'BLOCKED' || !!referSettingId">
-                                        <template v-slot:activator="{ on }">
-                                            <v-btn color="primary" small rounded v-on="on"
+                                        <template v-slot:activator="{ props }">
+                                            <v-btn color="primary" small rounded v-bind="props"
                                                    :disabled="book.title === 'BLOCKED' || (!!referSettingId && referSettingId !== referBookId(book))"
                                                    :loading="referSettingId === referBookId(book)">
                                                 <v-icon small>mdi-check</v-icon>
@@ -228,10 +228,10 @@
                             <span v-if="!tiny">{{ $t('book.read') }}</span>
                         </v-btn>
                         <v-menu v-if="needsReadFormatChoice" offset-y left>
-                            <template v-slot:activator="{ on, attrs }">
+                            <template v-slot:activator="{ props }">
                                 <v-btn :small="tiny" dark color="primary" min-width="0" class="read-format-btn" :disabled="readBlocked"
                                        :style="tiny ? { padding: '0px', margin: '0px !important' } : { padding: '0 6px', margin: '0px' }"
-                                       v-bind="attrs" v-on="on">
+                                       v-bind="props">
                                     <v-icon small>mdi-dots-vertical</v-icon>
                                 </v-btn>
                             </template>
@@ -244,8 +244,8 @@
                     </div>
                     <template v-if="book.is_owner || canInlineEpub">
                         <v-menu offset-y>
-                            <template v-slot:activator="{ on }">
-                                <v-btn v-on="on" dark color="primary" class="mx-2 ml-2" :small="tiny" :style="tiny ? { padding: '0px',  margin: '0px 1px !important' } : {}">
+                            <template v-slot:activator="{ props }">
+                                <v-btn v-bind="props" dark color="primary" class="mx-2 ml-2" :small="tiny" :style="tiny ? { padding: '0px',  margin: '0px 1px !important' } : {}">
                                     {{ $t('book.process') }}
                                     <v-icon small>mdi-dots-vertical</v-icon>
                                 </v-btn>
@@ -306,8 +306,8 @@
                     </template>
                     <template v-if="book.is_owner">
                         <v-menu offset-y>
-                            <template v-slot:activator="{ on }">
-                                <v-btn v-on="on" dark color="primary" class="mx-2 ml-2" :small="tiny" :style="tiny ? { padding: '0px', margin: '0px 1px !important' } : {}">
+                            <template v-slot:activator="{ props }">
+                                <v-btn v-bind="props" dark color="primary" class="mx-2 ml-2" :small="tiny" :style="tiny ? { padding: '0px', margin: '0px 1px !important' } : {}">
                                     {{ $t('book.manage') }}
                                     <v-icon small>mdi-dots-vertical</v-icon>
                                 </v-btn>
@@ -429,7 +429,7 @@
                                         mdi-cloud
                                     </v-icon>
                                     <v-tooltip bottom>
-                                        <template v-slot:activator="{ on, attrs }">
+                                        <template v-slot:activator="{ props }">
                                             <v-btn
                                                 icon
                                                 small
@@ -437,8 +437,7 @@
                                                 @click="toggleFavorite"
                                                 :loading="favoriteLoading"
                                                 :color="isFavorite ? 'red' : 'grey'"
-                                                v-bind="attrs"
-                                                v-on="on"
+                                                v-bind="props"
                                             >
                                                 <v-icon>
                                                     {{ isFavorite ? 'mdi-heart' : 'mdi-heart-outline' }}
@@ -448,15 +447,14 @@
                                         <span>{{ $t('readingState.favoriteHint') }}</span>
                                     </v-tooltip>
                                     <v-tooltip v-if="canSubmitReview" bottom>
-                                        <template v-slot:activator="{ on, attrs }">
+                                        <template v-slot:activator="{ props }">
                                             <v-btn
                                                 icon
                                                 small
                                                 class="ml-1"
                                                 @click="openReviewDialog"
                                                 :color="hasOwnReview ? 'primary' : 'grey'"
-                                                v-bind="attrs"
-                                                v-on="on"
+                                                v-bind="props"
                                             >
                                                 <v-icon>
                                                     {{ hasOwnReview ? 'mdi-thumb-up' : 'mdi-thumb-up-outline' }}
@@ -466,7 +464,7 @@
                                         <span>{{ $t('book.reviewHint') }}</span>
                                     </v-tooltip>
                                     <v-tooltip bottom>
-                                        <template v-slot:activator="{ on, attrs }">
+                                        <template v-slot:activator="{ props }">
                                             <v-btn
                                                 icon
                                                 small
@@ -474,8 +472,7 @@
                                                 @click="toggleWants"
                                                 :loading="wantsLoading"
                                                 :color="isWants ? 'orange' : 'grey'"
-                                                v-bind="attrs"
-                                                v-on="on"
+                                                v-bind="props"
                                             >
                                                 <v-icon>
                                                     {{ isWants ? 'mdi-bookmark-plus' : 'mdi-bookmark-plus-outline' }}
@@ -500,8 +497,8 @@
                                         </template>
                                     </BookListQuickAddMenu>
                                     <v-tooltip bottom v-if="book.sole">
-                                        <template v-slot:activator="{ on, attrs }">
-                                            <v-btn icon small class="ml-1" :aria-label="$t('book.soledBooks')" v-bind="attrs" v-on="on">
+                                        <template v-slot:activator="{ props }">
+                                            <v-btn icon small class="ml-1" :aria-label="$t('book.soledBooks')" v-bind="props">
                                                 <v-icon :color="book.sole ? 'red' : 'green'" class="mr-2">
                                                     {{ book.sole ? 'mdi-earth-off' : 'mdi-earth' }}
                                                 </v-icon>
@@ -518,8 +515,8 @@
                                                         class="author-avatar"></v-img>
                                             </nuxt-link>
                                             <v-tooltip bottom>
-                                                <template v-slot:activator="{ on, attrs }">
-                                                    <v-chip v-bind="attrs" v-on="on" rounded small dark color="#006400" :to="{ path: '/author', query: { name: author } }">
+                                                <template v-slot:activator="{ props }">
+                                                    <v-chip v-bind="props" rounded small dark color="#006400" :to="{ path: '/author', query: { name: author } }">
                                                         <v-icon v-if="!showUserInfo">mdi-account-badge-outline</v-icon>
                                                         {{ author }}
                                                     </v-chip>
@@ -535,8 +532,8 @@
                                                         class="author-avatar"></v-img>
                                             </nuxt-link>
                                             <v-tooltip bottom>
-                                                <template v-slot:activator="{ on, attrs }">
-                                                    <v-chip v-bind="attrs" v-on="on" rounded small dark color="indigo" :to="{ path: '/author', query: { name: translator } }">
+                                                <template v-slot:activator="{ props }">
+                                                    <v-chip v-bind="props" rounded small dark color="indigo" :to="{ path: '/author', query: { name: translator } }">
                                                         {{ translator }}
                                                     </v-chip>
                                                 </template>
@@ -643,8 +640,8 @@
                                 </v-chip>
                                 <br/>
                                 <v-menu offset-y :close-on-content-click="false" v-model="categoryMenu" content-class="mt-category-menu">
-                                    <template v-slot:activator="{ on, attrs }">
-                                        <v-chip rounded color="green" class="white--text" v-bind="attrs" v-on="on" :disabled="categories.length === 0">
+                                    <template v-slot:activator="{ props }">
+                                        <v-chip rounded color="green" class="white--text" v-bind="props" :disabled="categories.length === 0">
                                             <v-icon>mdi-shape</v-icon>
                                             {{ $t('book.category') }} : {{ book.category || $t('message.unclassified') }}
                                             <v-icon color="white" class="ml-1">mdi-pencil</v-icon>
@@ -669,8 +666,8 @@
                                     </v-card>
                                 </v-menu>
                                 <v-menu v-if="folderEnabled" offset-y :close-on-content-click="false" v-model="folderMenu" @input="onFolderMenuToggle">
-                                    <template v-slot:activator="{ on, attrs }">
-                                        <v-chip rounded color="amber darken-3" class="black--text" v-bind="attrs" v-on="on">
+                                    <template v-slot:activator="{ props }">
+                                        <v-chip rounded color="amber darken-3" class="black--text" v-bind="props">
                                             <v-icon>mdi-folder-outline</v-icon>
                                             {{ $t('folder.label') }} : {{ book.folder || $t('folder.unset') }}
                                             <v-icon color="white" class="ml-1">mdi-pencil</v-icon>
@@ -683,8 +680,8 @@
                                         </div>
                                     </v-card>
                                 </v-menu><v-menu offset-y>
-                                    <template v-slot:activator="{ on, attrs }">
-                                        <v-chip rounded color="#006400" class="white--text" v-bind="attrs" v-on="on" :disabled="categories.length === 0">
+                                    <template v-slot:activator="{ props }">
+                                        <v-chip rounded color="#006400" class="white--text" v-bind="props" :disabled="categories.length === 0">
                                             <v-icon>mdi-web</v-icon>
                                             {{ $t('book.languages') }} : {{ languageName(book.languages)}}
                                             <v-icon color="white" class="ml-1">mdi-pencil</v-icon>
@@ -986,7 +983,7 @@
                     </template>
                     <template v-slot:append>
                         <v-tooltip bottom>
-                            <template v-slot:activator="{ on, attrs }">
+                            <template v-slot:activator="{ props }">
                                 <v-btn
                                     icon
                                     small
@@ -994,8 +991,7 @@
                                     :loading="recognizing_barcode"
                                     :disabled="recognizing_barcode"
                                     color="primary"
-                                    v-bind="attrs"
-                                    v-on="on"
+                                    v-bind="props"
                                 >
                                     <v-icon>mdi-camera</v-icon>
                                 </v-btn>
@@ -2038,7 +2034,7 @@ export default {
         next(error);
     });
     },
-    beforeDestroy() {
+    beforeUnmount() {
         // 清理音频资源
         this.stopCurrentAudio();
         this.stopAudioProgressPolling();
@@ -2055,14 +2051,14 @@ export default {
             try {
                 const response = await this.$backend(`/book/${this.book.id}/mynexus/analysis`);
                 if (response.err !== "ok") {
-                    this.$set(this.book, "mynexus_error", response.msg || this.$t("book.mynexusAnalysisFailed"));
+                    this.book.mynexus_error = response.msg || this.$t("book.mynexusAnalysisFailed");
                     return;
                 }
-                this.$set(this.book, "mynexus_error", "");
-                this.$set(this.book, "mynexus_analysis", response.analysis);
+                this.book.mynexus_error = "";
+                this.book.mynexus_analysis = response.analysis;
                 if (response.analysis.status === "completed") {
-                    this.$set(this.book, "ai_companion_available", true);
-                    this.$set(this.book, "ai_reading_guide", response.analysis.reading_guide || "");
+                    this.book.ai_companion_available = true;
+                    this.book.ai_reading_guide = response.analysis.reading_guide || "";
                 }
                 if (["pending", "processing", "submitting"].includes(response.analysis.status)) {
                     if (!this.mynexusPollTimer) {
@@ -2073,7 +2069,7 @@ export default {
                     this.mynexusPollTimer = null;
                 }
             } catch (error) {
-                this.$set(this.book, "mynexus_error", error.message || this.$t("book.mynexusChatFailed"));
+                this.book.mynexus_error = error.message || this.$t("book.mynexusChatFailed");
             }
         },
         async loadMyNexusAvailability() {
@@ -2081,8 +2077,8 @@ export default {
             try {
                 const response = await this.$backend(`/book/${this.book.id}/mynexus/availability`);
                 if (response.err === "ok" && response.available) {
-                    this.$set(this.book, "ai_companion_available", true);
-                    this.$set(this.book, "ai_reading_guide", response.reading_guide || "");
+                    this.book.ai_companion_available = true;
+                    this.book.ai_reading_guide = response.reading_guide || "";
                 }
             } catch (error) {
                 console.error("Failed to refresh MyNexus availability:", error);
@@ -2111,8 +2107,8 @@ export default {
             }
         },
         onMyNexusUnavailable() {
-            this.$set(this.book, "ai_companion_available", false);
-            this.$set(this.book, "ai_reading_guide", "");
+            this.book.ai_companion_available = false;
+            this.book.ai_reading_guide = "";
             this.dialog_mynexus_reanalyze = true;
         },
         confirmMyNexusReanalyze() {
@@ -2136,14 +2132,14 @@ export default {
                     this.$alert("error", response.msg || this.$t("book.mynexusAnalysisFailed"));
                     this.loadMyNexusAnalysis();
                 } else {
-                    this.$set(this.book, "mynexus_analysis", response.analysis);
+                    this.book.mynexus_analysis = response.analysis;
                     if (["pending", "processing", "submitting"].includes(response.analysis.status)) {
                         if (!this.mynexusPollTimer) {
                             this.mynexusPollTimer = setInterval(this.loadMyNexusAnalysis, 5000);
                         }
                     } else if (response.analysis.status === "completed") {
-                        this.$set(this.book, "ai_companion_available", true);
-                        this.$set(this.book, "ai_reading_guide", response.analysis.reading_guide || "");
+                        this.book.ai_companion_available = true;
+                        this.book.ai_reading_guide = response.analysis.reading_guide || "";
                     }
                 }
             } catch (error) {
@@ -2371,7 +2367,7 @@ export default {
             if (next) next();
         },
         onShareChanged(shared) {
-            this.$set(this.book, "shared", shared);
+            this.book.shared = shared;
         },
         switchToAudioPlayer() {
             if (this.audios.status === this.AUDIO_STATUS.CONVERTED && this.audios.count > 0) {
@@ -2641,7 +2637,7 @@ export default {
                 method: "POST",
             }).then((rsp) => {
                 if (rsp.err === "ok") {
-                    this.$set(this.book, "word_count", rsp.word_count || 0);
+                    this.book.word_count = rsp.word_count || 0;
                     this.$alert("success", rsp.msg || this.$t('book.extractWordCountSuccess'));
                 } else {
                     this.$alert("error", rsp.msg || this.$t('book.extractWordCountFailed'));

@@ -299,7 +299,7 @@
               <v-select
                 v-model="noteMark"
                 :items="noteMarkItems"
-                item-text="label"
+                item-title="label"
                 item-value="value"
                 dense hide-details
                 style="max-width:210px"
@@ -317,7 +317,7 @@
                   <v-select
                     v-model="tocDepth"
                     :items="depthItems"
-                    item-text="label"
+                    item-title="label"
                     item-value="value"
                     dense hide-details
                     style="max-width:160px"
@@ -918,7 +918,7 @@ export default {
     this.$store.commit('navbar', true);
     this.loadBgMeta();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.stopPolling();
     clearTimeout(this.searchDebounce);
     if (this.bgObjectUrl) URL.revokeObjectURL(this.bgObjectUrl);

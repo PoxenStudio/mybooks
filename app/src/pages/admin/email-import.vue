@@ -90,15 +90,15 @@
         </v-btn>
       </div>
 
-      <v-data-table
+      <v-data-table-server
         v-model="selected"
         :headers="headers"
         :items="items"
         :loading="loading"
-        :options.sync="tableOptions"
-        :server-items-length="total"
-        :footer-props="{ 'items-per-page-options': [20, 50, 100] }"
-        item-key="id"
+        v-model:options="tableOptions"
+        :items-length="total"
+        :items-per-page-options="[20, 50, 100]"
+        item-value="id"
         show-select
         class="elevation-1"
       >
@@ -161,7 +161,7 @@
             {{ $t('emailImport.openBook') }}
           </v-btn>
         </template>
-      </v-data-table>
+      </v-data-table-server>
     </v-card-text>
 
     <AppDialog
@@ -231,13 +231,13 @@ export default {
   computed: {
     headers() {
       return [
-        { text: this.$t('emailImport.colAttachment'), value: 'attachment_name', sortable: false, width: '30%' },
-        { text: this.$t('emailImport.colSender'), value: 'sender', sortable: false, width: '18%' },
-        { text: this.$t('emailImport.colFormat'), value: 'format', sortable: false, width: '8%' },
-        { text: this.$t('emailImport.colSize'), value: 'size', sortable: false, width: '8%' },
-        { text: this.$t('emailImport.colReceived'), value: 'received_at', sortable: false, width: '14%' },
-        { text: this.$t('emailImport.colStatus'), value: 'status', sortable: false, width: '14%' },
-        { text: this.$t('emailImport.colActions'), value: 'actions', sortable: false },
+        { title: this.$t('emailImport.colAttachment'), key: 'attachment_name', sortable: false, width: '30%' },
+        { title: this.$t('emailImport.colSender'), key: 'sender', sortable: false, width: '18%' },
+        { title: this.$t('emailImport.colFormat'), key: 'format', sortable: false, width: '8%' },
+        { title: this.$t('emailImport.colSize'), key: 'size', sortable: false, width: '8%' },
+        { title: this.$t('emailImport.colReceived'), key: 'received_at', sortable: false, width: '14%' },
+        { title: this.$t('emailImport.colStatus'), key: 'status', sortable: false, width: '14%' },
+        { title: this.$t('emailImport.colActions'), key: 'actions', sortable: false },
       ];
     },
     statusOptions() {
@@ -292,7 +292,7 @@ export default {
       this.fetchItems();
     }, 10000);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     if (this.refreshTimer) {
       clearInterval(this.refreshTimer);
       this.refreshTimer = null;

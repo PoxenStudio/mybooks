@@ -390,7 +390,7 @@ export default {
             return !!(this.user.allow_user_disable_statistic || this.user.is_admin);
         },
         isDark() {
-            return this.$vuetify.theme.dark;
+            return this.$vuetify.theme.global.current.dark;
         },
         // ---------- 仪表盘头部 ----------
         totalDurationText() {

@@ -3,13 +3,14 @@ const { test, expect } = require("@playwright/test");
 function makeSession({
     isLogin = false,
     isGuest = false,
+    isAdmin = false,
     requireLogin = true,
     modules = {},
 } = {}) {
     return {
         err: "ok",
         user: {
-            is_admin: false,
+            is_admin: isAdmin,
             is_login: isLogin,
             is_guest: isGuest,
             nickname: "Test",
@@ -121,6 +122,58 @@ test("book list loads its initial route data", async ({ page }) => {
     await page.goto("/all");
 
     await expect(page.getByText("Loaded Route Book")).toBeVisible();
+});
+
+test("admin book edits keep drafts until saved", async ({ page }) => {
+    const savedEdits = [];
+    page.on("request", (request) => {
+        if (request.url().includes("/api/book/12/edit")) {
+            savedEdits.push(JSON.parse(request.postData() || "{}"));
+        }
+    });
+    await mockApi(page, makeSession({ isLogin: true, isAdmin: true }), {
+        "/api/admin/book/list": {
+            err: "ok",
+            items: [{
+                id: 12,
+                title: "Original title",
+                authors: ["Test Author"],
+                category: "",
+                comments: "",
+                folder: "",
+                languages: "",
+                publisher: "",
+                rating: 0,
+                series: "",
+                tags: [],
+                book_type: 0,
+            }],
+            total: 1,
+        },
+        "/api/admin/book/fill": { err: "ok", status: { running: false } },
+        "/api/admin/book/aifill": { err: "ok", status: { running: false } },
+        "/api/admin/settings": { err: "ok", settings: {} },
+        "/api/categories": { err: "ok", categories: [] },
+    });
+
+    await page.goto("/admin/books");
+    const titleCell = page.getByRole("button", { name: "Original title" });
+    await expect(titleCell).toBeVisible();
+
+    await titleCell.click();
+    const editDialog = page.getByRole("dialog");
+    await expect(editDialog).toBeVisible();
+    await editDialog.locator("textarea").fill("Discarded title");
+    await editDialog.locator(".v-toolbar button").last().click();
+    await expect(page.getByRole("button", { name: "Original title" })).toBeVisible();
+    expect(savedEdits).toHaveLength(0);
+
+    await page.getByRole("button", { name: "Original title" }).click();
+    const confirmDialog = page.getByRole("dialog");
+    await confirmDialog.locator("textarea").fill("Saved title");
+    await confirmDialog.locator(".v-card-actions button").click();
+    await expect(page.getByRole("button", { name: "Saved title" })).toBeVisible();
+    await expect.poll(() => savedEdits).toEqual([{ title: "Saved title" }]);
 });
 
 test("protected deep links preserve next when login is required", async ({ page }) => {

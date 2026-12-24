@@ -221,7 +221,7 @@ export default {
         this.bindObservers();
         this.updateMarquee();
     },
-    beforeDestroy() {
+    beforeUnmount() {
         if (this.resizeObserver) {
             this.resizeObserver.disconnect();
             this.resizeObserver = null;

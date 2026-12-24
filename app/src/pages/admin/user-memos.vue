@@ -8,9 +8,8 @@
       :headers="headers"
       :items="items"
       :loading="loading"
-      :sort-by.sync="sortBy"
-      :sort-desc.sync="sortDesc"
-      :footer-props="{ 'items-per-page-options': [100, 500, 1000] }"
+      v-model:sort-by="sortBy"
+      :items-per-page-options="[100, 500, 1000]"
       class="elevation-1"
     >
       <template v-slot:item.memo_type="{ item }">
@@ -80,8 +79,7 @@ export default {
     return {
       items: [],
       loading: false,
-      sortBy: 'create_date',
-      sortDesc: true,
+      sortBy: [{ key: 'create_date', order: 'desc' }],
       showReplyDialog: false,
       replySubmitting: false,
       replyContent: '',
@@ -96,13 +94,13 @@ export default {
   computed: {
     headers() {
       return [
-        { text: this.$t('memos.colId'), value: 'id', sortable: true, width: '80px' },
-        { text: this.$t('memos.colReaderName'), value: 'reader_name', sortable: true, width: '15%' },
-        { text: this.$t('memos.colType'), value: 'memo_type', sortable: true, width: '10%' },
-        { text: this.$t('memos.colContent'), value: 'memo', sortable: false, width: '35%' },
-        { text: this.$t('memos.colStage'), value: 'stage', sortable: true, width: '10%' },
-        { text: this.$t('memos.colDate'), value: 'create_date', sortable: true, width: '15%' },
-        { text: this.$t('memos.colActions'), value: 'actions', sortable: false },
+        { title: this.$t('memos.colId'), key: 'id', sortable: true, width: '80px' },
+        { title: this.$t('memos.colReaderName'), key: 'reader_name', sortable: true, width: '15%' },
+        { title: this.$t('memos.colType'), key: 'memo_type', sortable: true, width: '10%' },
+        { title: this.$t('memos.colContent'), key: 'memo', sortable: false, width: '35%' },
+        { title: this.$t('memos.colStage'), key: 'stage', sortable: true, width: '10%' },
+        { title: this.$t('memos.colDate'), key: 'create_date', sortable: true, width: '15%' },
+        { title: this.$t('memos.colActions'), key: 'actions', sortable: false },
       ];
     },
   },

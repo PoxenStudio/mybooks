@@ -87,7 +87,7 @@
               v-model="direction"
               :label="$t('chineseConverter.direction')"
               :items="directionOptions"
-              item-text="label"
+              item-title="label"
               item-value="value"
               outlined
               dense
@@ -229,7 +229,7 @@ export default {
   created() {
     this.$store.commit('navbar', true);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.stopPolling();
   },
   methods: {

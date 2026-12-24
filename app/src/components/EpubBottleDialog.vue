@@ -98,7 +98,7 @@ export default {
             return !this.loading && !this.submitting && !this.running && this.pending.length > 0;
         },
     },
-    beforeDestroy() {
+    beforeUnmount() {
         this.stopPolling();
     },
     methods: {

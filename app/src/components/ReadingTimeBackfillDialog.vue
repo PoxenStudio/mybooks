@@ -11,14 +11,13 @@
         @confirm="onSave"
     >
         <v-menu v-model="dateMenu" :close-on-content-click="false" offset-y min-width="auto">
-            <template v-slot:activator="{ on, attrs }">
+            <template v-slot:activator="{ props }">
                 <v-text-field
                     :value="date"
                     :label="$t('book.readingTimeDate')"
                     prepend-icon="mdi-calendar"
                     readonly
-                    v-bind="attrs"
-                    v-on="on"
+                    v-bind="props"
                 ></v-text-field>
             </template>
             <v-date-picker v-model="date" :max="today" @input="onDatePicked"></v-date-picker>

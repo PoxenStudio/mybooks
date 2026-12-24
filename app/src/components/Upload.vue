@@ -3,7 +3,7 @@
         <input ref="ebookInput" type="file" multiple style="display: none" @change="onFilesSelected" />
 
         <v-menu v-if="hasServerImport" top left offset-y>
-            <template v-slot:activator="{ on, attrs }">
+            <template v-slot:activator="{ props }">
                 <v-btn
                     v-show="showUploadButtons && ($store.state.sys.allow.upload || $store.state.user.is_login)"
                     bottom
@@ -13,8 +13,7 @@
                     fixed
                     right
                     :loading="loading"
-                    v-bind="attrs"
-                    v-on="on"
+                    v-bind="props"
                     style="z-index: 10; margin-bottom: 80px;"
                 >
                     <v-icon>mdi-upload</v-icon>
@@ -129,7 +128,7 @@
                         </template>
                         <template v-slot:append>
                             <v-tooltip bottom>
-                                <template v-slot:activator="{ on, attrs }">
+                                <template v-slot:activator="{ props }">
                                     <v-btn
                                         icon
                                         small
@@ -137,8 +136,7 @@
                                         :loading="recognizing_barcode"
                                         :disabled="recognizing_barcode"
                                         color="primary"
-                                        v-bind="attrs"
-                                        v-on="on"
+                                        v-bind="props"
                                     >
                                         <v-icon>mdi-camera</v-icon>
                                     </v-btn>

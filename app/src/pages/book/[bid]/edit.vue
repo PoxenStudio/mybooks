@@ -17,12 +17,12 @@
                                 </v-col>
                                 <v-col class='py-4' cols=12 sm=6>
                                     <v-rating :label="$t('book.edit.fields.rating')" v-model="ratingStars" color="yellow accent-4" length="5"
-                                              dense @click.native.capture="onRatingClick"></v-rating>
+                                              dense @click.capture="onRatingClick"></v-rating>
                                 </v-col>
                                 <v-col class='py-0' cols=12 sm=6>
                                     <!-- AUTHORS -->
                                     <v-combobox v-model="book.authors" :items="authorNames" :label="$t('book.edit.fields.authors.label')"
-                                                :search-input.sync="author_input" :loading="authors_loading"
+                                                v-model:search="author_input" :loading="authors_loading"
                                                 hide-selected multiple small-chips>
                                         <template v-slot:no-data>
                                             <v-list-item>
@@ -37,11 +37,9 @@
                                             </v-list-item>
                                         </template>
                                         <!-- author chip & close -->
-                                        <template v-slot:selection="{ attrs, item, parent, selected }">
-                                            <v-chip v-bind="attrs" color="green lighten-3" :input-value="selected" label
-                                                    small>
-                                                <span class="pr-2"> {{ item }} </span>
-                                                <v-icon small @click="parent.selectItem(item)">mdi-close</v-icon>
+                                        <template v-slot:chip="{ props, item }">
+                                            <v-chip v-bind="props" color="green-lighten-3" label size="small">
+                                                {{ item }}
                                             </v-chip>
                                         </template>
                                     </v-combobox>
@@ -49,7 +47,7 @@
                                 <v-col class='py-0' cols=12 sm=6>
                                     <!-- TRANSLATORS -->
                                     <v-combobox v-model="book.translators" :items="book.translators" :label="$t('book.edit.fields.translators')"
-                                                :search-input.sync="translator_input" hide-selected multiple small-chips>
+                                                v-model:search="translator_input" hide-selected multiple small-chips>
                                         <template v-slot:no-data>
                                             <v-list-item>
                                                 <span v-if="! translator_input">{{ $t('book.edit.fields.authors.noData') }}</span>
@@ -59,10 +57,9 @@
                                                 </div>
                                             </v-list-item>
                                         </template>
-                                        <template v-slot:selection="{ attrs, item, parent, selected }">
-                                            <v-chip v-bind="attrs" color="green lighten-3" :input-value="selected" label small>
-                                                <span class="pr-2"> {{ item }} </span>
-                                                <v-icon small @click="parent.selectItem(item)">mdi-close</v-icon>
+                                        <template v-slot:chip="{ props, item }">
+                                            <v-chip v-bind="props" color="green-lighten-3" label size="small">
+                                                {{ item }}
                                             </v-chip>
                                         </template>
                                     </v-combobox>
@@ -72,7 +69,7 @@
                                         :label="$t('book.edit.fields.series')"
                                         v-model="book.series"
                                         :items="seriesNames"
-                                        :search-input.sync="series_input"
+                                        v-model:search="series_input"
                                         :loading="series_loading"
                                         clearable
                                         hide-no-data
@@ -96,7 +93,7 @@
                                         :label="$t('book.edit.fields.publisher')"
                                         v-model="book.publisher"
                                         :items="publisherNames"
-                                        :search-input.sync="publisher_input"
+                                        v-model:search="publisher_input"
                                         :loading="publishers_loading"
                                         clearable
                                         hide-no-data
@@ -111,7 +108,7 @@
                                         :label="$t('book.edit.fields.language')"
                                         v-model="book.languages"
                                         :items="languageOptions"
-                                        item-text="name"
+                                        item-title="name"
                                         item-value="code"
                                         :return-object="false"
                                         :menu-props="{ maxHeight: '300px' }"
@@ -140,7 +137,7 @@
                                 <v-col class='py-0' cols=12 sm=6>
                                     <!-- TAGS -->
                                     <v-combobox v-model="book.tags" :items="tagNames" :label="$t('book.edit.fields.tags.label')"
-                                                :search-input.sync="tag_input" :loading="tags_loading" :filter="tagFilter"
+                                                v-model:search="tag_input" :loading="tags_loading" :filter="tagFilter"
                                                 hide-selected multiple small-chips>
                                         <template v-slot:no-data>
                                             <v-list-item>
@@ -154,11 +151,9 @@
                                             </v-list-item>
                                         </template>
                                         <!-- tag chip & close -->
-                                        <template v-slot:selection="{ attrs, item, parent, selected }">
-                                            <v-chip v-bind="attrs" color="green lighten-3" :input-value="selected" label
-                                                    small>
-                                                <span class="pr-2"> {{ item }} </span>
-                                                <v-icon small @click="parent.selectItem(item)">mdi-close</v-icon>
+                                        <template v-slot:chip="{ props, item }">
+                                            <v-chip v-bind="props" color="green-lighten-3" label size="small">
+                                                {{ item }}
                                             </v-chip>
                                         </template>
                                     </v-combobox>

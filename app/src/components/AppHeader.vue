@@ -39,8 +39,8 @@
                             @input="toggleGroup(idx, item)"
                             :key="'group-' + idx"
                         >
-                            <template v-slot:activator>
-                                <v-list-item density="compact">
+                            <template v-slot:activator="{ props }">
+                                <v-list-item v-bind="props" density="compact">
                                     <v-list-item-action class="mt-1 mb-1 mr-2">
                                         <v-icon class="pa-0 ma-0" :class="iconClass(item)" :color="iconColor(item)">{{ item.icon }}</v-icon>
                                     </v-list-item-action>
@@ -855,7 +855,7 @@ export default {
         this.loadRunningTasks();
         document.addEventListener("visibilitychange", this.onVisibilityChange);
     },
-    beforeDestroy() {
+    beforeUnmount() {
         this.stopPolling();
         document.removeEventListener("visibilitychange", this.onVisibilityChange);
     },
@@ -1171,11 +1171,11 @@ export default {
             return item.expand || false;
         },
         toggleGroup(idx, item) {
-            this.$set(this.expandedGroups, idx, !this.isGroupExpanded(idx, item));
+            this.expandedGroups[idx] = !this.isGroupExpanded(idx, item);
         },
         handleMiniVariantGroupClick(idx, _item) {
             this.miniVariant = false;
-            this.$set(this.expandedGroups, idx, true);
+            this.expandedGroups[idx] = true;
             if (process.client) {
                 localStorage.setItem('drawerMiniVariant', this.miniVariant);
             }

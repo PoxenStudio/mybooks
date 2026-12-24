@@ -299,7 +299,7 @@ export default {
   mounted() {
     this.loadLanguages();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     Object.keys(this.searchTimers).forEach((key) => clearTimeout(this.searchTimers[key]));
   },
   methods: {

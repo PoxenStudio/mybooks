@@ -9,21 +9,21 @@
     <v-expand-transition>
     <div v-show="expanded" class="pl-8">
       <v-checkbox
-        :input-value="mybooksEnabled"
+        :model-value="mybooksEnabled"
         :label="$t('settings.reader_dict_mybooks')"
         dense
         hide-details
-        @change="$emit('update:mybooksEnabled', !!$event)"
+        @update:model-value="$emit('update:mybooksEnabled', !!$event)"
       ></v-checkbox>
       <v-checkbox
-        :input-value="baikeEnabled"
+        :model-value="baikeEnabled"
         :label="$t('settings.reader_dict_baike')"
         dense
         hide-details
-        @change="$emit('update:baikeEnabled', !!$event)"
+        @update:model-value="$emit('update:baikeEnabled', !!$event)"
       ></v-checkbox>
       <v-row
-        v-for="(dict, idx) in value"
+        v-for="(dict, idx) in modelValue"
         :key="'reader-dict-' + dict.id"
         align="center"
         :class="{ 'mt-2': idx === 0 }"
@@ -86,7 +86,7 @@
             data-1p-ignore
             dense
             hide-details
-            @click:append="$set(dict, 'showToken', !dict.showToken)"
+            @click:append="dict.showToken = !dict.showToken"
             @click:append-outer="removeDict(idx)"
           ></v-text-field>
         </v-col>
@@ -115,11 +115,11 @@
 <script>
 // 阅读器站点词典编辑器（MyReader web 版）。
 // v-model 绑定 READER_MYDICTS 数组 [{ id, name, url, token, enabled, showToken? }]，
-// :mybooks-enabled.sync / :baike-enabled.sync 绑定两个内置词典的默认开关。
+// v-model:mybooks-enabled / v-model:baike-enabled 绑定两个内置词典的默认开关。
 export default {
   name: "ReaderDictEditor",
   props: {
-    value: { type: Array, required: true },
+    modelValue: { type: Array, required: true },
     mybooksEnabled: { type: Boolean, default: true },
     baikeEnabled: { type: Boolean, default: true },
   },
@@ -132,7 +132,7 @@ export default {
   }),
   computed: {
     testableDicts() {
-      return this.value.filter((d) => (d.url || "").trim());
+      return this.modelValue.filter((d) => (d.url || "").trim());
     },
   },
   methods: {
@@ -140,12 +140,12 @@ export default {
       // Stable id for the reader's `server:<id>` provider — renaming or
       // re-pointing a dictionary must not look like a new one to readers.
       const id = Math.random().toString(36).slice(2, 10);
-      this.$emit("input", [...this.value, { id, name: this.$t("settings.reader_dict_default_name"), url: "", token: "", enabled: true }]);
+      this.$emit("update:modelValue", [...this.modelValue, { id, name: this.$t("settings.reader_dict_default_name"), url: "", token: "", enabled: true }]);
     },
     removeDict(idx) {
-      const list = this.value.slice();
+      const list = this.modelValue.slice();
       list.splice(idx, 1);
-      this.$emit("input", list);
+      this.$emit("update:modelValue", list);
     },
     async testOne(dict) {
       try {
@@ -176,9 +176,9 @@ export default {
       this.testing = true;
       const results = await Promise.all(
         dicts.map(async (dict) => {
-          this.$set(this.tests, dict.id, { status: "testing", msg: "" });
+          this.tests[dict.id] = { status: "testing", msg: "" };
           const result = await this.testOne(dict);
-          this.$set(this.tests, dict.id, result);
+          this.tests[dict.id] = result;
           return result.status === "ok";
         })
       );

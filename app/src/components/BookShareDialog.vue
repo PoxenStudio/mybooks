@@ -322,7 +322,7 @@ export default {
             }
         },
     },
-    beforeDestroy() {
+    beforeUnmount() {
         clearTimeout(this.hintTimer);
     },
 };

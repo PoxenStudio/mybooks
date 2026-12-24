@@ -1,18 +1,17 @@
 <template>
-    <div class="month-calendar" :class="{ 'is-dark': $vuetify.theme.dark }">
+    <div class="month-calendar" :class="{ 'is-dark': $vuetify.theme.global.current.dark }">
         <div class="month-weekdays">
             <span v-for="label in weekdayLabels" :key="'wd-' + label" class="month-weekday">{{ label }}</span>
         </div>
         <div class="month-grid">
             <span v-for="n in leadingBlanks" :key="'blank-' + n" class="month-cell is-blank"></span>
-            <v-tooltip v-for="day in fullDays" :key="day.date" top>
-                <template #activator="{ on, attrs }">
+            <v-tooltip v-for="day in fullDays" :key="day.date" top :disabled="!day.reading_seconds">
+                <template #activator="{ props }">
                     <div
                         class="month-cell"
                         :class="{ 'is-today': isToday(day) }"
                         :style="cellStyle(day)"
-                        v-bind="attrs"
-                        v-on="day.reading_seconds ? on : {}"
+                        v-bind="props"
                     >{{ dayNumber(day) }}</div>
                 </template>
                 <span>{{ day.date }} · {{ formatDuration(day.reading_seconds) }}</span>
@@ -39,7 +38,7 @@ export default {
     },
     computed: {
         isDark() {
-            return this.$vuetify.theme.dark;
+            return this.$vuetify.theme.global.current.dark;
         },
         monthStartSafe() {
             if (this.monthStart) return this.monthStart;

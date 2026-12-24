@@ -44,8 +44,8 @@
 
                 <div v-if="booklist.is_owner" class="booklist-header-actions d-flex align-center">
                     <v-menu offset-y>
-                        <template v-slot:activator="{ on, attrs }">
-                            <v-btn icon small v-bind="attrs" v-on="on" :aria-label="$t('common.more')">
+                        <template v-slot:activator="{ props }">
+                            <v-btn icon small v-bind="props" :aria-label="$t('common.more')">
                                 <v-icon small>mdi-dots-vertical</v-icon>
                             </v-btn>
                         </template>
@@ -59,8 +59,8 @@
                                 <v-list-item-title>{{ booklist.is_public ? $t('booklist.makePrivate') : $t('booklist.makePublic') }}</v-list-item-title>
                             </v-list-item>
                             <v-menu offset-x open-on-hover>
-                                <template v-slot:activator="{ on, attrs }">
-                                    <v-list-item v-bind="attrs" v-on="on">
+                                <template v-slot:activator="{ props }">
+                                    <v-list-item v-bind="props">
                                         <v-list-item-icon><v-icon small>mdi-palette-outline</v-icon></v-list-item-icon>
                                         <v-list-item-title>{{ $t('booklist.changeColor') }}</v-list-item-title>
                                     </v-list-item>
@@ -74,7 +74,7 @@
                                         class="ma-1"
                                         :aria-label="$t(c.labelKey)"
                                         :aria-pressed="booklist.color === c.key"
-                                        :style="{ backgroundColor: $vuetify.theme.dark ? c.dark : c.light }"
+                                        :style="{ backgroundColor: $vuetify.theme.global.current.dark ? c.dark : c.light }"
                                         @click="changeColor(c.key)"
                                     >
                                         <v-icon v-if="booklist.color === c.key" small color="white">mdi-check</v-icon>
@@ -89,8 +89,8 @@
                         </v-list>
                     </v-menu>
                     <v-menu offset-y>
-                        <template v-slot:activator="{ on, attrs }">
-                            <v-btn icon small v-bind="attrs" v-on="on" :aria-label="$t('booklist.shareMenu')">
+                        <template v-slot:activator="{ props }">
+                            <v-btn icon small v-bind="props" :aria-label="$t('booklist.shareMenu')">
                                 <v-icon small>mdi-share-variant</v-icon>
                             </v-btn>
                         </template>
@@ -165,7 +165,7 @@
                 <v-select
                     v-model="order"
                     :items="orderOptions"
-                    item-text="text"
+                    item-title="text"
                     item-value="value"
                     dense
                     outlined
@@ -183,8 +183,8 @@
             <v-row v-if="books.length || booklist.is_owner">
                 <v-col v-for="b in books" :key="b.book_id" cols="4" xs="4" sm="3" md="2" lg="2" xl="1">
                     <v-tooltip top>
-                        <template v-slot:activator="{ on, attrs }">
-                            <v-card class="position-relative" v-bind="attrs" v-on="on">
+                        <template v-slot:activator="{ props }">
+                            <v-card class="position-relative" v-bind="props">
                                 <a :href="b.href" target="_blank">
                                     <v-img :src="b.thumb || b.img" :aspect-ratio="11 / 15"></v-img>
                                 </a>
@@ -290,7 +290,7 @@ export default {
         },
         borderColor() {
             const c = BOOKLIST_COLORS.find(item => item.key === (this.booklist && this.booklist.color)) || BOOKLIST_COLORS[0];
-            return this.$vuetify.theme.dark ? c.dark : c.light;
+            return this.$vuetify.theme.global.current.dark ? c.dark : c.light;
         },
         hasMore() {
             return this.books.length < this.booksTotal;

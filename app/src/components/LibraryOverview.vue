@@ -87,7 +87,7 @@ export default {
     }),
     computed: {
         isDark() {
-            return this.$vuetify.theme.dark;
+            return this.$vuetify.theme.global.current.dark;
         },
         tickColor() {
             return this.isDark ? '#eee' : '#333';

@@ -120,7 +120,7 @@ export default {
             }
         },
     },
-    beforeDestroy() {
+    beforeUnmount() {
         this.stopPolling();
     },
     methods: {

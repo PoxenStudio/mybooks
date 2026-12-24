@@ -99,7 +99,7 @@ export default {
   mounted() {
     this.loadBooks();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     // 晚到的响应不要再写进已销毁的实例
     this.loadSeq += 1;
   },

@@ -7,7 +7,7 @@
       <v-select
         v-model="selectedUserId"
         :items="userFilterOptions"
-        item-text="text"
+        item-title="text"
         item-value="value"
         :label="$t('expected.filterByUser')"
         dense
@@ -21,9 +21,8 @@
       :headers="headers"
       :items="filteredItems"
       :loading="loading"
-      :sort-by.sync="sortBy"
-      :sort-desc.sync="sortDesc"
-      :footer-props="{ 'items-per-page-options': [10, 50, 100] }"
+      v-model:sort-by="sortBy"
+      :items-per-page-options="[10, 50, 100]"
       class="elevation-1"
     >
       <template v-slot:item.actions="{ item }">
@@ -88,8 +87,7 @@ export default {
       usersMap: {},
       selectedUserId: 0,
       loading: false,
-      sortBy: 'create_time',
-      sortDesc: true,
+      sortBy: [{ key: 'create_time', order: 'desc' }],
       newItem: {
         title: '',
         author: '',
@@ -141,12 +139,12 @@ export default {
     },
     headers() {
       return [
-        { text: this.$t('expected.colReaderName'), value: 'reader_name', sortable: true, width: '20%' },
-        { text: this.$t('expected.colTitle'), value: 'title', sortable: true, width: '25%' },
-        { text: this.$t('expected.colAuthor'), value: 'author', sortable: true },
-        { text: this.$t('expected.colPublisher'), value: 'publisher', sortable: true },
-        { text: this.$t('expected.colCreateTime'), value: 'create_time', sortable: true },
-        { text: this.$t('expected.colActions'), value: 'actions', sortable: false },
+        { title: this.$t('expected.colReaderName'), key: 'reader_name', sortable: true, width: '20%' },
+        { title: this.$t('expected.colTitle'), key: 'title', sortable: true, width: '25%' },
+        { title: this.$t('expected.colAuthor'), key: 'author', sortable: true },
+        { title: this.$t('expected.colPublisher'), key: 'publisher', sortable: true },
+        { title: this.$t('expected.colCreateTime'), key: 'create_time', sortable: true },
+        { title: this.$t('expected.colActions'), key: 'actions', sortable: false },
       ];
     },
   },

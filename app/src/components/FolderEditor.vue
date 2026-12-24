@@ -97,7 +97,7 @@ export default {
     mounted() {
         this.fetchCandidates();
     },
-    beforeDestroy() {
+    beforeUnmount() {
         clearTimeout(this.fetchTimer);
     },
     methods: {
@@ -114,7 +114,7 @@ export default {
             });
         },
         setPart(idx, text) {
-            this.$set(this.parts, idx, text);
+            this.parts[idx] = text;
             // v-text-field 内部缓存了原始输入，需要手动回写过滤后的文本
             const refs = this.$refs['input' + idx];
             if (refs && refs[0]) {

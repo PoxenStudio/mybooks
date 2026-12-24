@@ -127,6 +127,7 @@ export default {
             connected: false,
             /** 等待连接建立后补发的文本（握手期间发送、或断线后重试） */
             pending: "",
+            copyTimeouts: [],
         };
     },
     computed: {
@@ -136,7 +137,7 @@ export default {
         },
     },
     watch: {
-        value(val) {
+        modelValue(val) {
             if (val) {
                 this.connect();
                 this.$nextTick(() => {
@@ -150,7 +151,8 @@ export default {
             }
         },
     },
-    beforeDestroy() {
+    beforeUnmount() {
+        this.copyTimeouts.forEach(clearTimeout);
         this.disconnect();
     },
     methods: {
@@ -358,10 +360,12 @@ export default {
                 } else {
                     this.legacyCopy(text);
                 }
-                this.$set(message, "copied", true);
-                setTimeout(() => {
-                    if (!this._isDestroyed) this.$set(message, "copied", false);
+                message.copied = true;
+                const timeout = setTimeout(() => {
+                    message.copied = false;
+                    this.copyTimeouts = this.copyTimeouts.filter((timer) => timer !== timeout);
                 }, 1500);
+                this.copyTimeouts.push(timeout);
             } catch (error) {
                 console.error("Copy failed:", error);
                 this.$alert("error", this.$t("message.operationFailed"));

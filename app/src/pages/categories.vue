@@ -153,7 +153,7 @@ export default {
     },
     change_page() {
       this.fetchBooks();
-      this.$vuetify.goTo(0);
+      window.scrollTo({ top: 0, behavior: "smooth" });
     },
   },
 };

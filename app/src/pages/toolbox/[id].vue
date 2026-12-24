@@ -111,13 +111,13 @@ export default {
       this.postToFrame('locale-change', { locale });
     });
     this.unwatchTheme = this.$watch(
-      () => this.$vuetify.theme.dark,
+      () => this.$vuetify.theme.global.current.dark,
       (dark) => {
         this.postToFrame('theme-change', { theme: dark ? 'dark' : 'light' });
       }
     );
   },
-  beforeDestroy() {
+  beforeUnmount() {
     window.removeEventListener('message', this.onBridgeMessage);
     if (this.unwatchLocale) this.unwatchLocale();
     if (this.unwatchTheme) this.unwatchTheme();
@@ -128,7 +128,7 @@ export default {
     },
     initIframeSrc() {
       if (!this.tool) return;
-      const theme = this.$vuetify.theme.dark ? 'dark' : 'light';
+      const theme = this.$vuetify.theme.global.current.dark ? 'dark' : 'light';
       const locale = this.$i18n.locale || 'zh';
       this.iframeSrc = `/get/tool/${this.tool.id}/index.html?theme=${theme}&locale=${encodeURIComponent(locale)}`;
     },

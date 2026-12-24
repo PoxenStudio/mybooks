@@ -157,7 +157,7 @@ export default {
     }),
     computed: {
         isDark() {
-            return this.$vuetify.theme.dark;
+            return this.$vuetify.theme.global.current.dark;
         },
         visible: {
             get() {
@@ -246,13 +246,13 @@ export default {
         },
         loadDetail(bookId) {
             const seq = (this.detailSeq[bookId] || 0) + 1;
-            this.$set(this.detailSeq, bookId, seq);
-            this.$set(this.detailLoading, bookId, true);
+            this.detailSeq[bookId] = seq;
+            this.detailLoading[bookId] = true;
             this.$backend(`/user/history/books/${bookId}`)
                 .then((rsp) => {
                     if (this.detailSeq[bookId] !== seq) return;
                     if (rsp.err === 'ok') {
-                        this.$set(this.detailRows, bookId, rsp.records || []);
+                        this.detailRows[bookId] = rsp.records || [];
                     } else {
                         this.$alert('error', rsp.msg || this.$t('history.manage.detailFailed'));
                     }
@@ -263,13 +263,13 @@ export default {
                 })
                 .finally(() => {
                     if (this.detailSeq[bookId] === seq) {
-                        this.$set(this.detailLoading, bookId, false);
+                        this.detailLoading[bookId] = false;
                     }
                 });
         },
         toggleDetail(book) {
             const bookId = book.book_id;
-            this.$set(this.expanded, bookId, !this.expanded[bookId]);
+            this.expanded[bookId] = !this.expanded[bookId];
             if (this.expanded[bookId] && !this.detailRows[bookId]) {
                 this.loadDetail(bookId);
             }
@@ -352,8 +352,8 @@ export default {
         },
         refreshAfterDelete(bookId) {
             // Invalidate any in-flight detail request for this book before reloading.
-            this.$set(this.detailSeq, bookId, (this.detailSeq[bookId] || 0) + 1);
-            this.$delete(this.detailRows, bookId);
+            this.detailSeq[bookId] = (this.detailSeq[bookId] || 0) + 1;
+            delete this.detailRows[bookId];
             this.load();
             if (this.expanded[bookId]) {
                 this.loadDetail(bookId);

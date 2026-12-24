@@ -13,7 +13,7 @@
                             prepend-icon="mdi-web"
                             v-model="language"
                             :items="languageOptions"
-                            item-text="text"
+                            item-title="text"
                             item-value="value"
                             :label="$t('install.defaultLanguage')"
                         ></v-select>
@@ -92,11 +92,11 @@ export default {
         this.language = this.getDefaultLanguage();
         // 设置默认为dark主题
         if (process.client) {
-            this.$vuetify.theme.dark = true;
+            this.$vuetify.theme.global.name = 'dark';
             document.body.classList.add('install-page');
         }
     },
-    beforeDestroy() {
+    beforeUnmount() {
         // 页面销毁时移除install-page类名
         if (process.client) {
             document.body.classList.remove('install-page');

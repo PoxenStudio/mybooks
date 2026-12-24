@@ -53,7 +53,7 @@ export default {
         if (process.client && !localStorage.getItem('appearance_settings')) {
             // 用户保存过外观时（本地缓存 / 账号下发都会写这个缓存）以它为准，
             // 不能被站点默认顶掉 —— 外观设置是账号级的，优先级更高。
-            // 同样走 store 的 mutation，避免 store 与 $vuetify.theme.dark 两个真值源。
+            // 同样走 store 的 mutation，避免 store 与 Vuetify theme 两个真值源。
             this.$store.commit('appearance/adoptSiteTheme', localStorage.getItem('site_theme'));
         }
         if ( this.err == 'free' ) {

@@ -2,7 +2,7 @@
   <div id="txt-main">
     <v-navigation-drawer v-model="sidebar" app fixed width="240"
                          class="d-flex flex-column" style="height: 100%"
-                         :clipped="$vuetify.breakpoint.lgAndUp">
+                         :clipped="$vuetify.display.lgAndUp">
       <v-list-subheader style="height: 48px">{{ name }}</v-list-subheader>
       <v-virtual-scroll
         style="height: calc(100% - 48px)"
@@ -121,7 +121,7 @@ export default {
       if (this.inited) this.loadToc();
     });
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.stopPolling();
   },
   methods: {

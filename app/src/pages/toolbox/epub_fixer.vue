@@ -111,8 +111,8 @@
               <span v-else-if="totalFindings(r) === 0" class="grey--text ef-finding-detail">{{ $t('epubFixer.findingsNone') }}</span>
               <span v-else class="ef-finding-detail">
                 <v-tooltip bottom max-width="420">
-                  <template #activator="{ on, attrs }">
-                    <span v-bind="attrs" v-on="on" class="primary--text">
+                  <template #activator="{ props }">
+                    <span v-bind="props" class="primary--text">
                       {{ $t('epubFixer.findingsCount', { n: totalFindings(r) }) }}
                     </span>
                   </template>
@@ -348,7 +348,7 @@ export default {
     });
     this.opChecked = checked;
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.stopPolling();
   },
   methods: {

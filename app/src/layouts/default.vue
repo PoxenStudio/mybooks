@@ -11,7 +11,7 @@
                 <app-footer v-if="$store.state.nav"></app-footer>
             </v-container>
 
-            <v-dialog v-model="$store.state.alert.show" persistent :width="$vuetify.breakpoint.smAndDown?'80%':'40%'">
+            <v-dialog v-model="$store.state.alert.show" persistent :width="$vuetify.display.smAndDown?'80%':'40%'">
                 <v-card>
                     <div class="blue" style="height:36px"></div>
                     <v-card-text class="pt-6">
@@ -92,7 +92,7 @@ export default {
         window.addEventListener("mybooks:desktop-confirm", this._onDesktopDialog);
         window.__mybooksDesktopDialogHost = this;
     },
-    beforeDestroy() {
+    beforeUnmount() {
         if (this._onDesktopDialog) {
             window.removeEventListener("mybooks:desktop-confirm", this._onDesktopDialog);
             this._onDesktopDialog = null;

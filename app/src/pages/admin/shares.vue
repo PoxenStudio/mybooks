@@ -2,14 +2,14 @@
   <v-card>
     <v-card-title>{{ $t('share.manage.title') }}</v-card-title>
 
-    <v-data-table
+    <v-data-table-server
       :headers="headers"
       :items="items"
       :loading="loading"
-      :server-items-length="total"
-      :options.sync="tableOptions"
-      :footer-props="{ 'items-per-page-options': [10, 50, 100] }"
-      item-key="id"
+      :items-length="total"
+      v-model:options="tableOptions"
+      :items-per-page-options="[10, 50, 100]"
+      item-value="id"
       class="elevation-1"
     >
       <template v-slot:item.title="{ item }">
@@ -51,7 +51,7 @@
           <v-icon small>mdi-delete-outline</v-icon>
         </v-btn>
       </template>
-    </v-data-table>
+    </v-data-table-server>
 
     <AppDialog
       v-model="cancelDialog"
@@ -106,13 +106,13 @@ export default {
   computed: {
     headers() {
       return [
-        { text: this.$t('share.manage.colBook'), value: 'title', sortable: false },
-        { text: this.$t('share.manage.colPermissions'), value: 'permissions', sortable: true },
-        { text: this.$t('share.manage.colExpire'), value: 'expire_time', sortable: true },
-        { text: this.$t('share.manage.colViews'), value: 'view_count', sortable: false },
-        { text: this.$t('share.manage.colState'), value: 'state', sortable: true },
-        { text: this.$t('share.manage.colUpdated'), value: 'update_time', sortable: true },
-        { text: this.$t('share.manage.colActions'), value: 'actions', sortable: false },
+        { title: this.$t('share.manage.colBook'), key: 'title', sortable: false },
+        { title: this.$t('share.manage.colPermissions'), key: 'permissions', sortable: true },
+        { title: this.$t('share.manage.colExpire'), key: 'expire_time', sortable: true },
+        { title: this.$t('share.manage.colViews'), key: 'view_count', sortable: false },
+        { title: this.$t('share.manage.colState'), key: 'state', sortable: true },
+        { title: this.$t('share.manage.colUpdated'), key: 'update_time', sortable: true },
+        { title: this.$t('share.manage.colActions'), key: 'actions', sortable: false },
       ];
     },
   },
@@ -141,9 +141,11 @@ export default {
       const size = this.tableOptions.itemsPerPage || 10;
       const start = ((this.tableOptions.page || 1) - 1) * size;
       const sortBy = this.tableOptions.sortBy;
-      const sortDesc = this.tableOptions.sortDesc;
-      const sort = Array.isArray(sortBy) ? sortBy[0] : sortBy;
-      const desc = Array.isArray(sortDesc) ? sortDesc[0] : sortDesc;
+      const sortItem = Array.isArray(sortBy) ? sortBy[0] : sortBy;
+      const sort = typeof sortItem === 'string' ? sortItem : sortItem?.key;
+      const desc = sortItem && typeof sortItem === 'object'
+        ? sortItem.order === 'desc'
+        : this.tableOptions.sortDesc;
       const params = new URLSearchParams({ start: String(start), limit: String(size) });
       if (sort) params.append('sort', sort);
       if (desc !== undefined && desc !== null) params.append('desc', desc ? 'true' : 'false');

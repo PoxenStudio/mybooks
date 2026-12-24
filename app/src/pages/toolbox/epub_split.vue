@@ -106,7 +106,7 @@
                   dense
                   hide-details
                   class="es-chapter-item"
-                  @click.native.capture="onChapterClick($event, chapter, index)"
+                  @click.capture="onChapterClick($event, chapter, index)"
                 />
               </div>
             </template>

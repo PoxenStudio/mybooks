@@ -14,119 +14,110 @@
                         color="primary"
                         @click="getDataFromApi"
                         class="flex-shrink-0"
-                        :icon="$vuetify.breakpoint.xs"
+                        :icon="$vuetify.display.xs"
                     >
                         <v-icon>mdi-reload</v-icon>
-                        <span v-if="!$vuetify.breakpoint.xs">{{ $t('imports.refresh') }}</span>
+                        <span v-if="!$vuetify.display.xs">{{ $t('imports.refresh') }}</span>
                     </v-btn>
                     <template v-if="bulkStatus">
                         <v-btn
                             :disabled="loading || bulkDeleting"
-                            :outlined="$vuetify.breakpoint.xs"
                             color="#2d6d4b"
                             @click="importBooks"
                             class="flex-shrink-0"
-                            :icon="$vuetify.breakpoint.xs"
+                            :icon="$vuetify.display.xs"
                         >
                             <v-icon>mdi-import</v-icon>
-                            <span v-if="!$vuetify.breakpoint.xs">{{ $t('imports.import_bulk') }}</span>
+                            <span v-if="!$vuetify.display.xs">{{ $t('imports.import_bulk') }}</span>
                         </v-btn>
                     </template>
                     <template v-else-if="selected.length > 0">
                         <v-btn
                             :disabled="loading || bulkDeleting"
-                            :outlined="$vuetify.breakpoint.xs"
                             color="#2d6d4b"
                             @click="importBooks"
                             class="flex-shrink-0"
-                            :icon="$vuetify.breakpoint.xs"
+                            :icon="$vuetify.display.xs"
                         >
                             <v-icon>mdi-import</v-icon>
-                            <span v-if="!$vuetify.breakpoint.xs">{{ $t('imports.import_selected') }}</span>
+                            <span v-if="!$vuetify.display.xs">{{ $t('imports.import_selected') }}</span>
                         </v-btn>
                     </template>
                     <template v-else>
                         <v-btn
                             :disabled="loading || bulkDeleting"
-                            :outlined="$vuetify.breakpoint.xs"
                             color="#2d6d4b"
                             @click="importBooks"
                             class="flex-shrink-0"
-                            :icon="$vuetify.breakpoint.xs"
+                            :icon="$vuetify.display.xs"
                         >
                             <v-icon>mdi-import</v-icon>
-                            <span v-if="!$vuetify.breakpoint.xs">{{ $t('imports.import_all') }}</span>
+                            <span v-if="!$vuetify.display.xs">{{ $t('imports.import_all') }}</span>
                         </v-btn>
                     </template>
                     <v-btn
                         v-if="audioModuleOn"
                         :disabled="loading || bulkDeleting"
-                        :outlined="$vuetify.breakpoint.xs"
                         color="purple darken-1"
                         @click="importAudiobooks"
                         class="flex-shrink-0"
-                        :icon="$vuetify.breakpoint.xs"
+                        :icon="$vuetify.display.xs"
                     >
                         <v-icon>mdi-headphones</v-icon>
-                        <span v-if="!$vuetify.breakpoint.xs">{{ $t('imports.import_audiobooks') }}</span>
+                        <span v-if="!$vuetify.display.xs">{{ $t('imports.import_audiobooks') }}</span>
                     </v-btn>
                     <v-btn
                         v-if="baiduPanEnabled && !baiduPanImporting"
                         :disabled="loading || bulkDeleting"
-                        :outlined="$vuetify.breakpoint.xs"
                         color="blue darken-2"
                         @click="openBaiduPanDialog"
                         class="flex-shrink-0"
-                        :icon="$vuetify.breakpoint.xs"
+                        :icon="$vuetify.display.xs"
                     >
                         <v-icon>mdi-cloud-download</v-icon>
-                        <span v-if="!$vuetify.breakpoint.xs">{{ $t('imports.baidu_pan_import') }}</span>
+                        <span v-if="!$vuetify.display.xs">{{ $t('imports.baidu_pan_import') }}</span>
                     </v-btn>
                     <v-btn
                         v-if="baiduPanEnabled && baiduPanImporting"
-                        :outlined="$vuetify.breakpoint.xs"
                         color="blue darken-2"
                         @click="baiduPanProgressDialog = true"
                         class="flex-shrink-0"
-                        :icon="$vuetify.breakpoint.xs"
+                        :icon="$vuetify.display.xs"
                     >
                         <v-icon>mdi-cloud-sync</v-icon>
-                        <span v-if="!$vuetify.breakpoint.xs">{{ $t('imports.baidu_pan_status') }}</span>
+                        <span v-if="!$vuetify.display.xs">{{ $t('imports.baidu_pan_status') }}</span>
                     </v-btn>
                     <v-btn
                         v-if="allowPhysicalBooks"
                         :disabled="loading || bulkDeleting"
-                        :outlined="$vuetify.breakpoint.xs"
                         color="secondary"
                         @click="showBatchAddDialog"
                         class="flex-shrink-0"
-                        :icon="$vuetify.breakpoint.xs"
+                        :icon="$vuetify.display.xs"
                     >
                         <v-icon>mdi-book-plus-multiple</v-icon>
-                        <span v-if="!$vuetify.breakpoint.xs">{{ $t('imports.batch_add_books') }}</span>
+                        <span v-if="!$vuetify.display.xs">{{ $t('imports.batch_add_books') }}</span>
                     </v-btn>
                     <v-btn
                         v-if="importing || bulkDeleting"
-                        :outlined="$vuetify.breakpoint.xs"
                         color="error"
                         @click="cancelImport"
                         class="flex-shrink-0"
-                        :icon="$vuetify.breakpoint.xs"
+                        :icon="$vuetify.display.xs"
                     >
                         <v-icon>mdi-cancel</v-icon>
-                        <span v-if="!$vuetify.breakpoint.xs">{{ bulkDeleting ? $t('imports.cancel_bulk_delete') : $t('imports.cancel_import') }}</span>
+                        <span v-if="!$vuetify.display.xs">{{ bulkDeleting ? $t('imports.cancel_bulk_delete') : $t('imports.cancel_import') }}</span>
                     </v-btn>
                     <template v-if="selected.length > 0">
                         <v-btn
                             :disabled="loading || bulkDeleting"
-                            :outlined="$vuetify.breakpoint.xs"
                             color="primary"
                             @click="deleteRecord"
                             class="flex-shrink-0"
-                            :icon="$vuetify.breakpoint.xs"
+                            :icon="$vuetify.display.xs"
                         >
                             <v-icon>mdi-delete</v-icon>
-                            <span v-if="!$vuetify.breakpoint.xs">{{ $t('imports.delete') }}</span>
+                            <span v-if="!$vuetify.display.xs">{{ $t('imports.delete') }}</span>
                         </v-btn>
                     </template>
                     <spacer></spacer>
@@ -138,7 +129,7 @@
                         v-model="skip_last_dirs"
                         :items="scanScopeOptionsLocalized"
                         :label="$t('imports.scan_scope')"
-                        item-text="text"
+                        item-title="text"
                         item-value="value"
                         dense
                         outlined
@@ -190,32 +181,26 @@
             <v-tab href="#todo">{{ $t('imports.todo', { count: count_todo }) }}</v-tab>
             <v-tab href="#done">{{ $t('imports.done', { count: count_done }) }}</v-tab>
         </v-tabs>
-        <v-data-table
+        <v-data-table-server
             dense
             class="elevation-1 text-body-2"
             show-select
             v-model="selected"
-            item-key="hash"
+            item-value="hash"
             :search="search"
             :headers="headers"
             :items="items"
-            :options.sync="options"
-            :server-items-length="total"
-            sort-by="create_time"
-            sort-desc="true"
+            v-model:options="options"
+            :items-length="total"
             :loading="loading"
-            :page.sync="page"
             :items-per-page="100"
-            :footer-props="{ 'items-per-page-options': [10, 50, 100, 1000, 5000, 10000] }"
+            :items-per-page-options="[10, 50, 100, 1000, 5000, 10000]"
             @item-selected="onUserSelect"
             @toggle-select-all="onUserSelect"
         >
             <template v-slot:top>
-                <v-data-footer
-                    :options.sync="options"
-                    :pagination="topPagination"
+                <v-data-table-footer
                     :items-per-page-options="[10, 50, 100, 1000, 5000, 10000]"
-                    @update:options="options = $event"
                 />
             </template>
             <template v-slot:item.status="{ item }">
@@ -240,7 +225,7 @@
                 <a v-else target="_blank" :href="`/book/${item.book_id}`">{{ item.title }}</a> <br />
                 {{ $t('imports.book_author') }}{{ item.author }}
             </template>
-        </v-data-table>
+        </v-data-table-server>
 
         <!-- Ignored Errors from scan -->
         <v-card-text v-if="ignored_errors.length > 0">
@@ -405,7 +390,6 @@ export default {
         selected: [],
         scan_dir: "/data/books/imports/",
         search: "",
-        page: 1,
         items: [],
         total: 0,
         loading: false,
@@ -437,17 +421,17 @@ export default {
             { text: "imports.scan_scope_full_noskip", value: 4 },
             { text: "imports.scope_by_dirs", value: 3 },
         ],
-        options: {},
+        options: { sortBy: [{ key: "create_time", order: "desc" }] },
         count_todo: 0,
         count_done: 0,
         count_total: 0,
         count_processed: 0,
         ignored_errors: [],
         headers: [
-            { text: "状态", sortable: true, value: "status" },
-            { text: "路径", sortable: true, value: "path" },
-            { text: "扫描信息", sortable: false, value: "title" },
-            { text: "时间", sortable: true, value: "create_time", width: "200px" },
+            { title: "状态", sortable: true, key: "status" },
+            { title: "路径", sortable: true, key: "path" },
+            { title: "扫描信息", sortable: false, key: "title" },
+            { title: "时间", sortable: true, key: "create_time", width: "200px" },
         ],
     }),
     watch: {
@@ -520,18 +504,6 @@ export default {
             if (pct < 0) return 0;
             if (pct > 100) return 100;
             return pct;
-        },
-        topPagination() {
-            const { page = 1, itemsPerPage = 100 } = this.options;
-            const pageCount = itemsPerPage <= 0 ? 1 : Math.ceil(this.total / itemsPerPage);
-            return {
-                page,
-                itemsPerPage,
-                pageStart: (page - 1) * itemsPerPage,
-                pageStop: Math.min(page * itemsPerPage, this.total),
-                pageCount,
-                itemsLength: this.total,
-            };
         },
         progressPrefix() {
             if (this.importing) return this.$t('imports.progressImporting');
@@ -661,19 +633,20 @@ export default {
             }, 2000);
         },
         getDataFromApi() {
-            const { sortBy, sortDesc, page, itemsPerPage } = this.options;
+            const { sortBy, page, itemsPerPage } = this.options;
+            const sortItem = Array.isArray(sortBy) ? sortBy[0] : sortBy;
+            const sort = typeof sortItem === "string" ? sortItem : sortItem?.key;
+            const desc = sortItem && typeof sortItem === "object"
+                ? sortItem.order === "desc"
+                : this.options.sortDesc;
 
             var data = new URLSearchParams();
             data.append("filter", this.filter_type);
             if (page != undefined) {
                 data.append("page", page);
             }
-            if (sortBy != undefined) {
-                data.append("sort", sortBy);
-            }
-            if (sortDesc != undefined) {
-                data.append("desc", sortDesc);
-            }
+            if (sort != undefined) data.append("sort", sort);
+            if (desc != undefined) data.append("desc", desc);
             if (itemsPerPage != undefined) {
                 data.append("num", itemsPerPage);
             }

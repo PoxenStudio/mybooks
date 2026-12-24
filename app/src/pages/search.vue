@@ -98,7 +98,7 @@ export default {
   mounted() {
     this.init();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.abortSearch();
     this.$store.commit('search_loading', false);
   },

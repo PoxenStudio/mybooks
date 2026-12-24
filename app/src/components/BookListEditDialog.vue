@@ -84,7 +84,7 @@ export default {
             set(v) { this.$emit('input', v); },
         },
         dark() {
-            return this.$vuetify.theme.dark;
+            return this.$vuetify.theme.global.current.dark;
         },
         canSetGuestRead() {
             return this.$store.state.user?.is_admin === true && !this.$store.state.sys.allow.read;
