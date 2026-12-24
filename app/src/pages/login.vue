@@ -10,7 +10,7 @@
                 <v-card-text>
                     <v-form @submit.prevent="do_login">
                         <v-text-field ref="usernameField" prepend-inner-icon="mdi-account" v-model="username" :label="$t('login.username')" type="text"></v-text-field>
-                        <v-text-field prepend-inner-icon="mdi-lock" v-model="password" :label="$t('login.password')" type="password" id="password"></v-text-field>
+                        <v-text-field ref="passwordField" prepend-inner-icon="mdi-lock" v-model="password" :label="$t('login.password')" type="password" id="password"></v-text-field>
                         <p class="text-right">
                             <a @click="open_reset_form"> {{ $t('login.forgot_password') }} </a>
                         </p>
@@ -42,12 +42,12 @@
                 <v-card-text>
                     <v-form @submit.prevent="resetToken ? do_reset_confirm() : do_reset()">
                         <template v-if="resetToken">
-                            <v-text-field prepend-inner-icon="mdi-lock" v-model="newPassword" :label="$t('login.new_password')" type="password" autocomplete="new-password"></v-text-field>
-                            <v-text-field prepend-inner-icon="mdi-lock-check" v-model="newPassword2" :label="$t('login.confirm_new_password')" type="password" autocomplete="new-password"></v-text-field>
+                            <v-text-field ref="newPasswordField" prepend-inner-icon="mdi-lock" v-model="newPassword" :label="$t('login.new_password')" type="password" autocomplete="new-password"></v-text-field>
+                            <v-text-field ref="newPassword2Field" prepend-inner-icon="mdi-lock-check" v-model="newPassword2" :label="$t('login.confirm_new_password')" type="password" autocomplete="new-password"></v-text-field>
                         </template>
                         <template v-else>
-                            <v-text-field prepend-inner-icon="mdi-account" v-model="username" :label="$t('login.username')" type="text" autocomplete="username"></v-text-field>
-                            <v-text-field prepend-inner-icon="mdi-email" v-model="email" :label="$t('login.email')" type="email" autocomplete="email"></v-text-field>
+                            <v-text-field ref="resetUsernameField" prepend-inner-icon="mdi-account" v-model="username" :label="$t('login.username')" type="text" autocomplete="username"></v-text-field>
+                            <v-text-field ref="emailField" prepend-inner-icon="mdi-email" v-model="email" :label="$t('login.email')" type="email" autocomplete="email"></v-text-field>
                         </template>
                         <div align="center">
                             <v-btn rounded variant="text" class="mr-5" :to="{ path: '/login' }">{{ $t('login.back') }}</v-btn>
@@ -143,10 +143,23 @@ export default {
             }
         });
     },
+    mounted() {
+        this.onAutofillEvent = () => this.syncAutofilledFields();
+        this.$el.addEventListener('animationstart', this.onAutofillEvent);
+        this.$el.addEventListener('focusin', this.onAutofillEvent);
+        this.$nextTick(() => {
+            this.syncAutofilledFields();
+            setTimeout(() => this.syncAutofilledFields(), 300);
+        });
+    },
     beforeUnmount() {
         // 页面销毁时移除login-page类名
         if (process.client) {
             document.body.classList.remove('login-page');
+        }
+        if (this.$el && this.onAutofillEvent) {
+            this.$el.removeEventListener('animationstart', this.onAutofillEvent);
+            this.$el.removeEventListener('focusin', this.onAutofillEvent);
         }
     },
     computed: {
@@ -175,6 +188,30 @@ export default {
         },
     },
     methods: {
+        syncAutofilledFields() {
+            const fields = [
+                ['usernameField', 'username'],
+                ['passwordField', 'password'],
+                ['resetUsernameField', 'username'],
+                ['emailField', 'email'],
+                ['newPasswordField', 'newPassword'],
+                ['newPassword2Field', 'newPassword2'],
+            ];
+            for (const [refName, prop] of fields) {
+                const field = this.$refs[refName];
+                const input = field && field.$el ? field.$el.querySelector('input') : null;
+                if (!input) continue;
+                let autofilled = false;
+                try {
+                    autofilled = input.matches('input:-webkit-autofill, input:autofill');
+                } catch (_e) {
+                    autofilled = false;
+                }
+                if (autofilled && input.value !== this[prop]) {
+                    this[prop] = input.value;
+                }
+            }
+        },
         // 这些是后端路由（阅读器 / 文件 / OPDS 等），前端没有对应页面，
         // 用 router.push 会渲染空白或 404，必须整页跳转交给后端。
         // 注意 /opds 本身（不带子路径）也是后端路由，边界要匹配路径结束。
@@ -310,6 +347,14 @@ export default {
 </script>
 
 <style>
+@keyframes loginAutofillStart {
+    from { opacity: 0.99; }
+    to { opacity: 1; }
+}
+.login-card input:-webkit-autofill {
+    animation-name: loginAutofillStart;
+    animation-duration: 0.001s;
+}
 .fill-center {
     margin-top: 6%;
 }

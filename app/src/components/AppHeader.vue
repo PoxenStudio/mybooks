@@ -336,7 +336,7 @@
 
                 <v-menu :close-on-content-click="false" v-if="messages.length > 0" location="bottom end">
                     <template #activator="{ props }">
-                        <v-btn v-bind="props" icon color="warning" class="mx-1" :aria-label="$t('appHeader.message_notification')" variant="text">
+                        <v-btn v-bind="props" icon color="warning" class="mx-1 notification-btn" :aria-label="$t('appHeader.message_notification')" variant="text">
                             <v-badge color="error" class="blink" :content="unreadCount > 99 ? '...' : String(unreadCount)" overlap>
                                 <v-icon>mdi-bell</v-icon>
                             </v-badge>
@@ -1236,6 +1236,10 @@ export default {
 <style>
 .avatar-toggle {
     position: relative;
+    overflow: visible !important;
+}
+
+.notification-btn {
     overflow: visible !important;
 }
 

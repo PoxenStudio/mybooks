@@ -34,24 +34,26 @@
             <v-icon size="small" class="mr-2">{{ sectionIcon(section) }}</v-icon>
           </div>
         </template>
-        <v-list-item-title class="text-medium-emphasis">{{ sectionTitle(section) }}</v-list-item-title>
-        <div class="homepage-section-actions">
-          <v-btn
-            v-if="!isBuiltin(section)"
-            icon
-            size="x-small"
-            color="error"
-            class="homepage-section-delete"
-            :title="$t('settings.homepage_card_delete')"
-            @click.stop="removeCardBySection(section)" variant="text">
-            <v-icon size="small">mdi-delete-outline</v-icon>
-          </v-btn>
-          <v-btn icon size="x-small" :disabled="idx === 0" :title="$t('settings.homepage_move_up')" @click="moveSection(section, -1)" variant="text">
-            <v-icon size="small">mdi-chevron-up</v-icon>
-          </v-btn>
-          <v-btn icon size="x-small" :disabled="idx === visibleOrder.length - 1" :title="$t('settings.homepage_move_down')" @click="moveSection(section, 1)" variant="text">
-            <v-icon size="small">mdi-chevron-down</v-icon>
-          </v-btn>
+        <div class="homepage-section-row">
+          <v-list-item-title class="text-medium-emphasis">{{ sectionTitle(section) }}</v-list-item-title>
+          <div class="homepage-section-actions">
+            <v-btn
+              v-if="!isBuiltin(section)"
+              icon
+              size="x-small"
+              color="error"
+              class="homepage-section-delete"
+              :title="$t('settings.homepage_card_delete')"
+              @click.stop="removeCardBySection(section)" variant="text">
+              <v-icon size="small">mdi-delete-outline</v-icon>
+            </v-btn>
+            <v-btn icon size="x-small" :disabled="idx === 0" :title="$t('settings.homepage_move_up')" @click="moveSection(section, -1)" variant="text">
+              <v-icon size="small">mdi-chevron-up</v-icon>
+            </v-btn>
+            <v-btn icon size="x-small" :disabled="idx === visibleOrder.length - 1" :title="$t('settings.homepage_move_down')" @click="moveSection(section, 1)" variant="text">
+              <v-icon size="small">mdi-chevron-down</v-icon>
+            </v-btn>
+          </div>
         </div>
       </v-list-item>
     </v-list>
@@ -503,13 +505,18 @@ export default {
   cursor: grabbing;
 }
 
-/* 顺序列表右侧操作区：删除（仅自定义卡片）+ 上移/下移，统一排成一行 */
+.homepage-section-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
 .homepage-section-actions {
   display: flex;
   flex-direction: row;
   align-items: center;
   flex: 0 0 auto;
-  margin-left: auto;
+  margin-left: 8px;
   white-space: nowrap;
 }
 

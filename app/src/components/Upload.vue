@@ -8,10 +8,10 @@
                     v-show="showUploadButtons && ($store.state.sys.allow.upload || $store.state.user.is_login)"
                     icon
                     color="pink"
-                    class="position-fixed bottom-0 right-0 text-white mr-4"
+                    class="position-fixed bottom-0 right-0 upload-fab mr-4"
                     :loading="loading"
                     v-bind="props"
-                    style="z-index: 10; margin-bottom: 80px;" variant="text">
+                    style="z-index: 10; margin-bottom: 80px;" variant="flat">
                     <v-icon>mdi-upload</v-icon>
                 </v-btn>
             </template>
@@ -29,10 +29,10 @@
             v-show="showUploadButtons && ($store.state.sys.allow.upload || $store.state.user.is_login)"
             icon
             color="pink"
-            class="position-fixed bottom-0 right-0 text-white mr-4"
+            class="position-fixed bottom-0 right-0 upload-fab mr-4"
             :loading="loading"
             @click="pickFiles"
-            style="z-index: 10; margin-bottom: 80px;" variant="text">
+            style="z-index: 10; margin-bottom: 80px;" variant="flat">
             <v-icon>mdi-upload</v-icon>
         </v-btn>
 
@@ -41,9 +41,9 @@
             v-show="showUploadButtons && ($store.state.sys.allow.upload || $store.state.user.is_login) && $store.state.sys.allow.physical_books"
             icon
             color="green"
-            class="position-fixed bottom-0 right-0 text-white mb-4 mr-4"
+            class="position-fixed bottom-0 right-0 add-book-fab mb-4 mr-4"
             @click="isbn_dialog = !isbn_dialog"
-            style="z-index: 10;" variant="text">
+            style="z-index: 10;" variant="flat">
             <v-icon>mdi-book-plus</v-icon>
         </v-btn>
 
@@ -725,6 +725,20 @@ export default {
 </script>
 
 <style scoped>
+.upload-fab,
+.add-book-fab {
+    width: 56px !important;
+    height: 56px !important;
+    border-radius: 50% !important;
+    color: var(--at-color-on-primary) !important;
+    box-shadow: 0 3px 5px -1px rgba(0, 0, 0, 0.2), 0 6px 10px 0 rgba(0, 0, 0, 0.14), 0 1px 18px 0 rgba(0, 0, 0, 0.12) !important;
+}
+
+.upload-fab .v-icon,
+.add-book-fab .v-icon {
+    font-size: 24px !important;
+}
+
 /* Vuetify 的 outlined text-field 在聚焦时会给 fieldset > legend 设置 width
    来制造"缺口"效果，浮动标签就放在缺口里。这个 width 由 setLabelWidth() 计算，
    如果在 dialog 过渡期间测量（element 尚未稳定），结果会是 0，缺口就消失了。

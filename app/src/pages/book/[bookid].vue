@@ -3880,6 +3880,7 @@ h1.book-detail-title {
     align-items: center;
 }
 .author-avatar {
+    width: 48px;
     max-width: 48px;
     aspect-ratio: 1;
     border-radius: 50%;

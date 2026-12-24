@@ -462,6 +462,14 @@ html[data-appearance-dark="1"],
     background-color: var(--at-bg-subtle-soft) !important;
 }
 
+:is(.v-application, .v-overlay-container) .v-field--variant-filled .v-field__outline {
+    display: none;
+}
+
+:is(.v-application, .v-overlay-container) .v-field--variant-filled.v-field--focused {
+    box-shadow: inset 0 0 0 2px var(--at-color-primary) !important;
+}
+
 .v-theme--dark:is(.v-application, .v-overlay-container) .v-field--variant-filled {
     background-color: var(--at-bg-subtle-strong) !important;
 }

@@ -581,6 +581,7 @@ export default {
 
 <style>
 .author_avatar {
+    width: 107px;
     max-width: 107px;
     aspect-ratio: 3 / 4;
     border-radius: 4px;
@@ -593,6 +594,8 @@ export default {
     position: relative;
     cursor: pointer;
     display: inline-block;
+    width: 107px;
+    max-width: 100%;
     border-radius: var(--at-radius-xs);
     background-color: var(--at-bg-subtle-strong);
 }
