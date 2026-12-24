@@ -8,6 +8,8 @@ TAG1 := poxenstudio/mybooks:server-side-render
 TAG2 := poxenstudio/mybooks:server-side-render-$(VER)
 BASE_IMAGE := poxenstudio/mybooks_base:$(VER_TAG)
 BASE_REPO1 := poxenstudio/mybooks_base:latest
+# Override with DOCKER_REGISTRY=docker.io to bypass the local pull-through mirror.
+DOCKER_REGISTRY ?= docker.1ms.run
 BUILDER := shukubuilder
 ARCH := $(shell uname -m)
 PLATFORM ?= linux/$(shell if [ "$(ARCH)" = "x86_64" ]; then echo "amd64"; elif [ "$(ARCH)" = "aarch64" ] || [ "$(ARCH)" = "arm64" ]; then echo "arm64"; else echo "amd64"; fi)
@@ -21,13 +23,13 @@ $(info Building tag2: $(TAG2))
 all: build up
 
 build:
-	docker build --pull --platform=$(PLATFORM) --no-cache=false --build-arg BUILD_COUNTRY=CN --build-arg GIT_VERSION=$(VER) \
+	docker build --pull --platform=$(PLATFORM) --no-cache=false --build-arg DOCKER_REGISTRY=$(DOCKER_REGISTRY) --build-arg BUILD_COUNTRY=CN --build-arg GIT_VERSION=$(VER) \
 		-f Dockerfile -t $(IMAGE) -t $(REPO1) --target production --load .
 
 # 本地构建：不拉取远端 base，直接使用本地的 poxenstudio/mybooks_base:latest
 build-local:
 	docker build --platform=$(PLATFORM) \
-		--build-arg BUILD_COUNTRY=CN --build-arg GIT_VERSION=$(VER) \
+		--build-arg DOCKER_REGISTRY=$(DOCKER_REGISTRY) --build-arg BUILD_COUNTRY=CN --build-arg GIT_VERSION=$(VER) \
 		--build-arg BASE_IMAGE=$(BASE_REPO1) \
 		-f Dockerfile -t $(IMAGE) -t $(REPO1) --target production .
 
@@ -45,7 +47,7 @@ setup-multiarch:
 # 使用当前系统架构构建基础镜像
 build-base:
 	docker buildx build --pull --platform=$(PLATFORM) \
-		--build-arg BUILD_COUNTRY=CN \
+		--build-arg DOCKER_REGISTRY=$(DOCKER_REGISTRY) --build-arg BUILD_COUNTRY=CN \
 		-f Dockerfile.base -t $(BASE_IMAGE) -t $(BASE_REPO1) \
 		--load .
 
@@ -54,7 +56,7 @@ build-base:
 build-base-multiarch:
 	docker buildx build --pull --platform=linux/amd64,linux/arm64 \
 		--builder $(BUILDER) \
-		--build-arg BUILD_COUNTRY=CN \
+		--build-arg DOCKER_REGISTRY=$(DOCKER_REGISTRY) --build-arg BUILD_COUNTRY=CN \
 		-f Dockerfile.base -t $(BASE_IMAGE) -t $(BASE_REPO1) \
 		--load .
 
@@ -62,7 +64,7 @@ build-base-multiarch:
 build-multiarch:
 	docker buildx build --pull --platform=linux/amd64,linux/arm64 \
 		--builder $(BUILDER) \
-		--build-arg BUILD_COUNTRY=CN --build-arg GIT_VERSION=$(VER) \
+		--build-arg DOCKER_REGISTRY=$(DOCKER_REGISTRY) --build-arg BUILD_COUNTRY=CN --build-arg GIT_VERSION=$(VER) \
 		-f Dockerfile -t $(IMAGE) -t $(REPO1) \
 		--target production --push .
 
@@ -70,7 +72,7 @@ build-multiarch:
 build-multiarch-local:
 	docker buildx build --pull --platform=linux/amd64,linux/arm64 \
 		--builder $(BUILDER) \
-		--build-arg BUILD_COUNTRY=CN --build-arg GIT_VERSION=$(VER) \
+		--build-arg DOCKER_REGISTRY=$(DOCKER_REGISTRY) --build-arg BUILD_COUNTRY=CN --build-arg GIT_VERSION=$(VER) \
 		-f Dockerfile -t $(IMAGE) -t $(REPO1) \
 		--target production --load .
 

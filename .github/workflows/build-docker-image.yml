@@ -19,6 +19,8 @@ concurrency:
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ghcr.io/poxenstudio/mybooks
+  # Optional repository variable; unset defaults to Docker Hub in the build step.
+  DOCKER_REGISTRY: ${{ vars.DOCKER_REGISTRY }}
 
 jobs:
   build:
@@ -140,6 +142,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          docker_registry="${DOCKER_REGISTRY:-docker.io}"
           ref_tag="${GITHUB_REF_NAME,,}"
           ref_tag="${ref_tag//\//-}"
           ref_tag=$(printf '%s' "$ref_tag" | sed -E 's/[^a-z0-9_.-]/-/g')
@@ -160,7 +163,8 @@ jobs:
             --target production \
             --platform linux/amd64,linux/arm64 \
             --push \
-            --build-arg BASE_IMAGE=poxenstudio/mybooks_base:latest \
+            --build-arg "DOCKER_REGISTRY=$docker_registry" \
+            --build-arg BASE_IMAGE=ghcr.io/poxenstudio/mybooks_base:latest \
             --build-arg BUILD_COUNTRY=CN \
             --build-arg "GIT_VERSION=$GITHUB_REF_NAME" \
             --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
