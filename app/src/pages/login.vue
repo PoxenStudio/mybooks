@@ -9,8 +9,8 @@
                 </v-toolbar>
                 <v-card-text>
                     <v-form @submit.prevent="do_login">
-                        <v-text-field ref="usernameField" prepend-inner-icon="mdi-account" v-model="username" :label="$t('login.username')" type="text"></v-text-field>
-                        <v-text-field ref="passwordField" prepend-inner-icon="mdi-lock" v-model="password" :label="$t('login.password')" type="password" id="password"></v-text-field>
+                        <v-text-field ref="usernameField" prepend-inner-icon="mdi-account" v-model="username" :label="$t('login.username')" type="text" autocomplete="username"></v-text-field>
+                        <v-text-field ref="passwordField" prepend-inner-icon="mdi-lock" v-model="password" :label="$t('login.password')" type="password" id="password" autocomplete="current-password"></v-text-field>
                         <p class="text-right">
                             <a @click="open_reset_form"> {{ $t('login.forgot_password') }} </a>
                         </p>
@@ -144,13 +144,17 @@ export default {
         });
     },
     mounted() {
-        this.onAutofillEvent = () => this.syncAutofilledFields();
-        this.$el.addEventListener('animationstart', this.onAutofillEvent);
-        this.$el.addEventListener('focusin', this.onAutofillEvent);
-        this.$nextTick(() => {
+        this.onAutofillEvent = () => {
             this.syncAutofilledFields();
-            setTimeout(() => this.syncAutofilledFields(), 300);
+            clearTimeout(this._autofillSyncTimer);
+            this._autofillSyncTimer = setTimeout(() => this.syncAutofilledFields(), 80);
+        };
+        this._autofillEvents = ['animationstart', 'focusin', 'input', 'change', 'pointerdown', 'click', 'keydown'];
+        this._autofillEvents.forEach((event) => {
+            this.$el.addEventListener(event, this.onAutofillEvent);
         });
+        this.$nextTick(() => this.syncAutofilledFields());
+        this._autofillInterval = setInterval(() => this.syncAutofilledFields(), 250);
     },
     beforeUnmount() {
         // 页面销毁时移除login-page类名
@@ -158,9 +162,12 @@ export default {
             document.body.classList.remove('login-page');
         }
         if (this.$el && this.onAutofillEvent) {
-            this.$el.removeEventListener('animationstart', this.onAutofillEvent);
-            this.$el.removeEventListener('focusin', this.onAutofillEvent);
+            (this._autofillEvents || []).forEach((event) => {
+                this.$el.removeEventListener(event, this.onAutofillEvent);
+            });
         }
+        clearTimeout(this._autofillSyncTimer);
+        clearInterval(this._autofillInterval);
     },
     computed: {
         socials: function () {
@@ -201,13 +208,7 @@ export default {
                 const field = this.$refs[refName];
                 const input = field && field.$el ? field.$el.querySelector('input') : null;
                 if (!input) continue;
-                let autofilled = false;
-                try {
-                    autofilled = input.matches('input:-webkit-autofill, input:autofill');
-                } catch (_e) {
-                    autofilled = false;
-                }
-                if (autofilled && input.value !== this[prop]) {
+                if (input.value && input.value !== this[prop]) {
                     this[prop] = input.value;
                 }
             }
@@ -219,6 +220,7 @@ export default {
             return /^\/(read|get|opds|books|podcast)(\/|$|\?)/.test(target);
         },
         do_login: function () {
+            this.syncAutofilledFields();
             // 防双击：两次 sign_in 会连着触发 resetSession/ensureSession/导航
             if (this.submitting) {
                 return;
@@ -289,6 +291,7 @@ export default {
             });
         },
         do_reset: function () {
+            this.syncAutofilledFields();
             if (this.submitting) {
                 return;
             }
@@ -311,6 +314,7 @@ export default {
             });
         },
         do_reset_confirm: function () {
+            this.syncAutofilledFields();
             if (this.submitting) {
                 return;
             }
@@ -354,6 +358,10 @@ export default {
 .login-card input:-webkit-autofill {
     animation-name: loginAutofillStart;
     animation-duration: 0.001s;
+}
+.login-card .v-field:has(input:-webkit-autofill) .v-field-label,
+.login-card .v-field:has(input:autofill) .v-field-label {
+    visibility: hidden;
 }
 .fill-center {
     margin-top: 6%;
