@@ -1,0 +1,82 @@
+name: Build and Push Docker Base Image
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: build-docker-base-image
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ghcr.io/poxenstudio/mybooks_base
+  # Optional repository variable; unset defaults to Docker Hub in the build step.
+  DOCKER_REGISTRY: ${{ vars.DOCKER_REGISTRY }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out MyBooks
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth_header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git -c "http.https://github.com/.extraheader=$auth_header" fetch --depth 1 origin "$GITHUB_REF"
+          git checkout -q --detach FETCH_HEAD
+
+      - name: Set up QEMU
+        run: docker run --privileged --rm tonistiigi/binfmt:latest --install arm64
+
+      - name: Set up Docker Buildx
+        run: |
+          docker buildx create --name mybooks-base-builder --driver docker-container --use
+          docker buildx inspect --bootstrap
+
+      - name: Log in to GitHub Container Registry
+        shell: bash
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$TOKEN" | docker login "$REGISTRY" --username "$GITHUB_ACTOR" --password-stdin
+
+      - name: Build and push
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker_registry="${DOCKER_REGISTRY:-docker.io}"
+          ref_tag="${GITHUB_REF_NAME,,}"
+          ref_tag="${ref_tag//\//-}"
+          ref_tag=$(printf '%s' "$ref_tag" | sed -E 's/[^a-z0-9_.-]/-/g')
+          ref_tag="${ref_tag:0:128}"
+          if [[ ! "$ref_tag" =~ ^[a-z0-9_] ]]; then
+            ref_tag="ref-$ref_tag"
+          fi
+          tags=(--tag "$IMAGE_NAME:latest" --tag "$IMAGE_NAME:sha-${GITHUB_SHA:0:7}")
+          if [ "$ref_tag" != "latest" ] && [ "$ref_tag" != "sha-${GITHUB_SHA:0:7}" ]; then
+            tags+=(--tag "$IMAGE_NAME:$ref_tag")
+          fi
+          printf 'Publishing tags:\n'
+          for ((i = 1; i < ${#tags[@]}; i += 2)); do
+            printf '  %s\n' "${tags[$i]}"
+          done
+          docker buildx build \
+            --file Dockerfile.base \
+            --platform linux/amd64,linux/arm64 \
+            --push \
+            --build-arg "DOCKER_REGISTRY=$docker_registry" \
+            --build-arg BUILD_COUNTRY=CN \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=$GITHUB_REF_NAME" \
+            "${tags[@]}" \
+            --cache-from "type=registry,ref=$IMAGE_NAME:buildcache" \
+            --cache-to "type=registry,ref=$IMAGE_NAME:buildcache,mode=max" \
+            .
