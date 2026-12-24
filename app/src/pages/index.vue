@@ -2,10 +2,10 @@
     <div>
     <div class="home-sections-container" :class="{ 'home-motion-reduced': !homeMotionEnabled }">
         <div v-if="isSectionEnabled('libraryStats')" class="home-section-slot" :style="{ order: sectionOrder.indexOf('libraryStats') }">
-            <v-row class="library-stats-bar">
+            <v-row class="library-stats-bar" @click="showDetail = !showDetail">
                 <v-col cols="12">
                     <div class="stats-container">
-                        <v-btn icon variant="text" size="x-small" class="stats-toggle text-white" :title="showDetail ? $t('index.detailHideDetail') : $t('index.detailShowDetail')" @click="showDetail = !showDetail">
+                        <v-btn icon variant="text" size="x-small" class="stats-toggle text-white" :title="showDetail ? $t('index.detailHideDetail') : $t('index.detailShowDetail')" @click.stop="showDetail = !showDetail">
                             <v-icon>{{ showDetail ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
                         </v-btn>
                         <div class="stats-content">
@@ -953,6 +953,7 @@ export default {
     margin: 0;
     border-radius: var(--at-radius-sm);
     box-shadow: var(--at-shadow-subtle);
+    cursor: pointer;
 }
 
 .library-stats-bar > .v-col--cols-12 {

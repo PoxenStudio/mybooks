@@ -319,49 +319,66 @@ test("P-4 book card comments show two complete lines without clipping", async ({
     expect(metrics[1].scrollHeight).toBeGreaterThan(metrics[1].clientHeight);
 });
 
-test("P-4 book card cover fills the full card height", async ({ page }) => {
+test("P-4 book card cover keeps 3:4 aspect ratio and legacy column breakpoints", async ({ page }) => {
     const longComment = [
         "<p>这是一段非常长的简介，用来测试右侧内容高于封面默认比例时，左侧封面是否还能拉伸到卡片底部对齐。</p>",
         "<p>第二段同样很长，继续测试封面高度是否占满整张卡片。</p>",
     ].join("");
-    const book = makeBook(31, {
-        title: "这是一个非常非常长的书名用于测试两行标题高度 Book 31",
-        comments: longComment,
-        location: "Shelf",
-        book_type: 1,
-        files: [{ format: "EPUB", size: 2048 }, { format: "MOBI", size: 2048 }, { format: "AZW3", size: 2048 }],
-    });
+    const books = [
+        makeBook(31, {
+            title: "这是一个非常非常长的书名用于测试两行标题高度 Book 31",
+            comments: longComment,
+            location: "Shelf",
+            book_type: 1,
+            files: [{ format: "EPUB", size: 2048 }, { format: "MOBI", size: 2048 }, { format: "AZW3", size: 2048 }],
+        }),
+        makeBook(32),
+        makeBook(33),
+        makeBook(34),
+    ];
     await mockApi(page, makeSession(), {
-        "/api/all": { err: "ok", title: "全部图书", books: [book], total: 1 },
+        "/api/all": { err: "ok", title: "全部图书", books, total: books.length },
         "/api/categories": { err: "ok", categories: [] },
         "/api/admin/settings": { err: "ok", settings: { BOOK_NAV: "", DEVICES: [] }, sns: [] },
     });
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/all");
-    await expect(page.locator(".book-list-card")).toHaveCount(1);
 
-    const metrics = await page.locator(".book-list-card").first().evaluate((card) => {
-        const cardEl = card.querySelector(".v-card");
-        const row = cardEl.querySelector(".v-row");
-        const colImg = card.querySelector(".col-book-img");
-        const container = card.querySelector(".book-img-container");
-        const cardRect = cardEl.getBoundingClientRect();
-        const rowRect = row.getBoundingClientRect();
-        const colRect = colImg.getBoundingClientRect();
-        const containerRect = container.getBoundingClientRect();
-        return {
-            cardBottom: cardRect.bottom,
-            containerBottom: containerRect.bottom,
-            rowWidth: rowRect.width,
-            colWidth: colRect.width,
-            columnGap: getComputedStyle(row).columnGap,
-        };
-    });
-    expect(metrics.cardBottom - metrics.containerBottom).toBeGreaterThanOrEqual(0);
-    expect(metrics.cardBottom - metrics.containerBottom).toBeLessThanOrEqual(2);
-    expect(metrics.columnGap).toBe("0px");
-    expect(metrics.colWidth).toBeGreaterThanOrEqual(metrics.rowWidth / 3 - 1);
-    expect(metrics.colWidth).toBeLessThanOrEqual(metrics.rowWidth / 3 + 1);
+    for (const { width, columns } of [{ width: 900, columns: 2 }, { width: 1240, columns: 3 }, { width: 1440, columns: 4 }, { width: 1700, columns: 4 }]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto("/all");
+        await expect(page.locator(".book-list-card")).toHaveCount(4);
+
+        const metrics = await page.locator(".book-list-card").evaluateAll((cards) => {
+            const first = cards[0];
+            const cardEl = first.querySelector(".v-card");
+            const row = cardEl.querySelector(".v-row");
+            const colImg = first.querySelector(".col-book-img");
+            const container = first.querySelector(".book-img-container");
+            const image = first.querySelector(".book-img-container .v-img");
+            const rowRect = row.getBoundingClientRect();
+            const colRect = colImg.getBoundingClientRect();
+            const containerRect = container.getBoundingClientRect();
+            const imageRect = image.getBoundingClientRect();
+            const firstTop = first.getBoundingClientRect().top;
+            return {
+                firstRowCount: cards.filter((card) => Math.abs(card.getBoundingClientRect().top - firstTop) < 1).length,
+                rowWidth: rowRect.width,
+                colWidth: colRect.width,
+                columnGap: getComputedStyle(row).columnGap,
+                containerWidth: containerRect.width,
+                containerHeight: containerRect.height,
+                imageWidth: imageRect.width,
+                imageHeight: imageRect.height,
+            };
+        });
+        expect(metrics.firstRowCount).toBe(columns);
+        expect(metrics.columnGap).toBe("0px");
+        expect(metrics.colWidth).toBeGreaterThanOrEqual(metrics.rowWidth / 3 - 1);
+        expect(metrics.colWidth).toBeLessThanOrEqual(metrics.rowWidth / 3 + 1);
+        expect(metrics.containerHeight / metrics.containerWidth).toBeGreaterThan(1.3);
+        expect(metrics.containerHeight / metrics.containerWidth).toBeLessThan(1.36);
+        expect(metrics.imageHeight / metrics.imageWidth).toBeGreaterThan(1.3);
+        expect(metrics.imageHeight / metrics.imageWidth).toBeLessThan(1.36);
+    }
 });
 
 test("ListBook heading stays on one line beside the divider", async ({ page }) => {

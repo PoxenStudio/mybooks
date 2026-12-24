@@ -159,7 +159,7 @@ html[data-appearance-dark="1"],
 
 :is(.v-application, .v-overlay-container) h2,
 :is(.v-application, .v-overlay-container) .text-h2 {
-    font-size: var(--at-font-4xl);
+    font-size: var(--at-font-3xl);
     font-weight: 600 !important;
     line-height: 1.2 !important;
     letter-spacing: var(--at-letter-tight) !important;

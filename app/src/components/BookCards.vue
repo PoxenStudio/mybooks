@@ -362,6 +362,21 @@ export default {
     --v-col-gap-x: 0px;
     --v-col-gap-y: 0px;
 }
+@media (min-width: 840px) and (max-width: 959.98px) {
+    .book-list-card {
+        --v-col-size: 6;
+    }
+}
+@media (min-width: 1145px) and (max-width: 1263.98px) {
+    .book-list-card {
+        --v-col-size: 4;
+    }
+}
+@media (min-width: 1545px) and (max-width: 1903.98px) {
+    .book-list-card {
+        --v-col-size: 3;
+    }
+}
 .page-title {
     font-weight: bold;
     text-align: left;
@@ -374,7 +389,6 @@ export default {
 .book-img-container {
     position: relative;
     display: flex;
-    flex: 1 1 auto;
     width: 100%;
     aspect-ratio: 3/4;
     /* 半径跟随 --at-radius-control：容器写死更大会成为封面的最小圆角 */
