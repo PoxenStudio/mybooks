@@ -51,7 +51,7 @@
         </v-row>
         <v-row>
           <v-col align="center">
-            <v-btn text color="primary" size="small" @click="add">
+            <v-btn variant="text" color="primary" size="small" @click="add">
               <v-icon size="small" class="mr-1">mdi-plus</v-icon>
               {{ $t("settings.scan_ignore_dirs_add") }}
             </v-btn>

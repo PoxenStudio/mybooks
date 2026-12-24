@@ -49,7 +49,7 @@
                         </span>
 
                         <div v-if="message.retry" class="ai-chat-error-actions">
-                            <v-btn text size="x-small" color="primary" :disabled="thinking" @click="retryMessage(message)">
+                            <v-btn variant="text" size="x-small" color="primary" :disabled="thinking" @click="retryMessage(message)">
                                 {{ $t("common.retry") }}
                             </v-btn>
                         </div>

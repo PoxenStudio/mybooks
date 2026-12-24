@@ -4,7 +4,7 @@
 
     <div class="d-flex align-center flex-wrap mb-3">
       <v-btn size="small" color="primary" :loading="uploading" :disabled="!canUpload" @click="pickFile">
-        <v-icon size="small" left>mdi-upload</v-icon>
+        <v-icon size="small" start>mdi-upload</v-icon>
         {{ $t("settings.cover_background_upload") }}
       </v-btn>
       <input
@@ -93,8 +93,8 @@
         :label="$t('settings.cover_background_preview_title')"
         @keyup.enter="refreshPreview"
       ></v-text-field>
-      <v-btn size="small" text color="primary" @click="refreshPreview">
-        <v-icon size="small" left>mdi-image-sync-outline</v-icon>
+      <v-btn size="small" variant="text" color="primary" @click="refreshPreview">
+        <v-icon size="small" start>mdi-image-sync-outline</v-icon>
         {{ $t("settings.cover_background_preview") }}
       </v-btn>
     </div>

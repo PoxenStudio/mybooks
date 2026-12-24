@@ -3,7 +3,7 @@
         <v-card-title>
             {{ $t('admin.users.title') }}
             <v-btn color="primary" @click="showAddUserDialog = true" class="ml-4">
-                <v-icon left>mdi-account-plus</v-icon>
+                <v-icon start>mdi-account-plus</v-icon>
                 {{ $t('admin.users.add_user') }}
             </v-btn>
         </v-card-title>
@@ -14,7 +14,7 @@
                 :disabled="selected.length === 0"
                 @click="openBatchPermissionDialog"
             >
-                <v-icon left size="small">mdi-shield-account</v-icon>
+                <v-icon start size="small">mdi-shield-account</v-icon>
                 {{ $t('admin.users.batch_set_permissions') }}
             </v-btn>
             <span v-if="selected.length" class="batch-selected-count mx-2">
@@ -98,7 +98,7 @@
                                 </v-list-item-title>
                                 <template #append>
                                     <v-btn
-                                        text size="small"
+                                        variant="text" size="small"
                                         color="error"
                                         @click="
                                             setuser(item.id, { permission: perm.code.toUpperCase() });
@@ -115,7 +115,7 @@
                                 </v-list-item-title>
                                 <template #append>
                                     <v-btn
-                                        text size="small"
+                                        variant="text" size="small"
                                         color="primary"
                                         @click="
                                             setuser(item.id, { permission: perm.code.toLowerCase() });
@@ -156,7 +156,7 @@
                         </v-card-text>
                         <v-card-actions>
                             <v-spacer></v-spacer>
-                            <v-btn text @click="item._quotaMenuOpen = false">{{ $t('admin.users.cancel') }}</v-btn>
+                            <v-btn variant="text" @click="item._quotaMenuOpen = false">{{ $t('admin.users.cancel') }}</v-btn>
                             <v-btn color="primary" @click="saveDownloadQuota(item)" :loading="savingDownloadQuota">{{ $t('admin.users.save') }}</v-btn>
                         </v-card-actions>
                     </v-card>

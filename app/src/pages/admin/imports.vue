@@ -368,14 +368,14 @@
             <template #actions>
                 <v-btn
                     v-if="baiduPanImporting"
-                    text
+                    variant="text"
                     color="error"
                     :loading="baiduPanCancelling"
                     @click="cancelBaiduPan"
                 >
                     {{ $t('imports.baidu_pan_cancel') }}
                 </v-btn>
-                <v-btn text @click="baiduPanProgressDialog = false">
+                <v-btn variant="text" @click="baiduPanProgressDialog = false">
                     {{ $t('imports.baidu_pan_close') }}
                 </v-btn>
             </template>

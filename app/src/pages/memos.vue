@@ -4,7 +4,7 @@
       {{ $t('memos.pageTitle') }}
       <v-spacer></v-spacer>
       <v-btn color="primary" @click="openMemoDialog">
-        <v-icon left>mdi-plus</v-icon>
+        <v-icon start>mdi-plus</v-icon>
         {{ $t('memos.actionNew') }}
       </v-btn>
     </v-card-title>

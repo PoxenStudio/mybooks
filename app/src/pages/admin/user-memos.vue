@@ -26,11 +26,11 @@
 
       <template v-slot:item.actions="{ item }">
         <v-btn size="small" color="success" class="white--text mr-2 mb-1" v-if="item.stage !== 'done'" @click="openReplyDialog(item)">
-          <v-icon size="small" left>mdi-check</v-icon>
+          <v-icon size="small" start>mdi-check</v-icon>
           {{ $t('memos.actionComplete') }}
         </v-btn>
         <v-btn size="small" color="error" class="white--text mb-1" @click="deleteItem(item)">
-          <v-icon size="small" left>mdi-delete</v-icon>
+          <v-icon size="small" start>mdi-delete</v-icon>
           {{ $t('memos.actionDelete') }}
         </v-btn>
       </template>

@@ -13,10 +13,10 @@
                     <div class="caption text--secondary mb-2">{{ $t('appearance.theme') }}</div>
                     <v-btn-toggle v-model="darkMode" mandatory density="compact" class="w-100 d-flex">
                         <v-btn :value="false" class="flex-grow-1" size="small">
-                            <v-icon left size="small">mdi-white-balance-sunny</v-icon> {{ $t('appearance.light') }}
+                            <v-icon start size="small">mdi-white-balance-sunny</v-icon> {{ $t('appearance.light') }}
                         </v-btn>
                         <v-btn :value="true" class="flex-grow-1" size="small">
-                            <v-icon left size="small">mdi-weather-night</v-icon> {{ $t('appearance.dark') }}
+                            <v-icon start size="small">mdi-weather-night</v-icon> {{ $t('appearance.dark') }}
                         </v-btn>
                     </v-btn-toggle>
                 </div>
@@ -47,7 +47,7 @@
                             <input type="color" :value="settings.accent" @input="update({ accent: $event.target.value })" />
                             <span>{{ $t('appearance.custom') }}</span>
                         </label>
-                        <v-btn size="x-small" text @click="restoreAccent">{{ $t('appearance.restore') }}</v-btn>
+                        <v-btn size="x-small" variant="text" @click="restoreAccent">{{ $t('appearance.restore') }}</v-btn>
                     </div>
                 </div>
 
@@ -78,7 +78,7 @@
                             <input type="color" :value="currentBrandColor" @input="update({ brandColor: $event.target.value })" />
                             <span>{{ $t('appearance.custom') }}</span>
                         </label>
-                        <v-btn size="x-small" text @click="update({ brandColor: null })">{{ $t('appearance.restore') }}</v-btn>
+                        <v-btn size="x-small" variant="text" @click="update({ brandColor: null })">{{ $t('appearance.restore') }}</v-btn>
                     </div>
                     <div v-if="brandIsLight" class="caption text--secondary mt-1">{{ $t('appearance.contrastHint') }}</div>
                 </div>
@@ -127,8 +127,8 @@
                 <!-- Sync actions -->
                 <div class="sync-block mt-3 pt-3">
                     <div class="d-flex align-center justify-end" style="gap: 4px;">
-                        <v-btn v-if="canUpload" size="x-small" text color="primary" @click="pushToServer">{{ $t('appearance.sync.upload') }}</v-btn>
-                        <v-btn size="x-small" text @click="resetAll">{{ $t('appearance.reset') }}</v-btn>
+                        <v-btn v-if="canUpload" size="x-small" variant="text" color="primary" @click="pushToServer">{{ $t('appearance.sync.upload') }}</v-btn>
+                        <v-btn size="x-small" variant="text" @click="resetAll">{{ $t('appearance.reset') }}</v-btn>
                     </div>
                 </div>
             </v-card-text>

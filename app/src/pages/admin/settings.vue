@@ -7,7 +7,7 @@
         target="_blank"
         rel="noopener"
       >
-        <v-icon left>mdi-forum-outline</v-icon>
+        <v-icon start>mdi-forum-outline</v-icon>
         {{ $t('settings.community') }}
       </v-btn>
       <v-btn
@@ -16,7 +16,7 @@
         target="_blank"
         rel="noopener"
       >
-        <v-icon left>mdi-lightbulb-question-outline</v-icon>
+        <v-icon start>mdi-lightbulb-question-outline</v-icon>
         {{ $t('settings.hint') }}
       </v-btn>
     </div>
@@ -117,7 +117,7 @@
           <div class="text-caption grey--text">{{ $t("settings.module_entry_desc") }}</div>
         </div>
         <v-btn color="primary" @click="moduleDialog = true">
-          <v-icon left>mdi-cog-outline</v-icon>{{ $t("settings.module_entry_button") }}
+          <v-icon start>mdi-cog-outline</v-icon>{{ $t("settings.module_entry_button") }}
         </v-btn>
       </v-card-text>
     </v-card>
@@ -251,7 +251,7 @@
                 :disabled="f.action === 'testMailService' && mailTestLoading"
                 @click="run(f.action)"
               >
-                <v-icon left>{{ f.icon }}</v-icon>{{ $t(f.label) }}
+                <v-icon start>{{ f.icon }}</v-icon>{{ $t(f.label) }}
               </v-btn>
               <div
                 v-else-if="f.type === 'subtitle'"
@@ -294,7 +294,7 @@
                   </v-list-item>
                 </template>
                 <template v-slot:selection="{ item }">
-                  <v-icon v-if="item.icon" :color="item.color" left>{{ item.icon }}</v-icon>
+                  <v-icon v-if="item.icon" :color="item.color" start>{{ item.icon }}</v-icon>
                   {{ item.text }}
                 </template>
               </v-select>
@@ -501,7 +501,7 @@
                       color="primary"
                       @click="openDefaultReadRangeDialog"
                     >
-                      <v-icon left>mdi-book-cog-outline</v-icon>
+                      <v-icon start>mdi-book-cog-outline</v-icon>
                       {{ $t(f.label) }}
                     </v-btn>
                   </div>
@@ -535,7 +535,7 @@
                     :disabled="isActionLoading(f.action)"
                     @click="run(f.action)"
                   >
-                    <v-icon left>{{ f.icon }}</v-icon>{{ $t(f.label) }}
+                    <v-icon start>{{ f.icon }}</v-icon>{{ $t(f.label) }}
                   </v-btn>
                   <v-select density="compact"
                     v-else-if="f.type === 'select'"
@@ -912,12 +912,12 @@
               ></v-textarea>
               <div class="d-flex align-center mt-2">
                 <v-btn size="small"
-                  text
+                  variant="text"
                   color="primary"
                   :disabled="!settings['AI_ENABLED']"
                   @click="resetAIFillPrompt"
                 >
-                  <v-icon left>mdi-refresh</v-icon>{{ $t("settings.ai_fill_prompt_reset") }}
+                  <v-icon start>mdi-refresh</v-icon>{{ $t("settings.ai_fill_prompt_reset") }}
                 </v-btn>
                 <span class="text-caption grey--text ml-3">
                   {{ settings['AI_FILL_PROMPT'] ? $t("settings.ai_fill_prompt_custom") : $t("settings.ai_fill_prompt_effective") }}
@@ -1306,10 +1306,10 @@
           :disabled="dirtyCount === 0 || saving"
           @click="saveSettings"
         >
-          <v-icon left>mdi-content-save</v-icon>{{ $t("settings.save") }}
+          <v-icon start>mdi-content-save</v-icon>{{ $t("settings.save") }}
         </v-btn>
         <v-btn color="orange darken-4" dark @click="restartConfirmDialog = true" class="ml-8">
-          <v-icon left>mdi-restart</v-icon>{{ $t("settings.restart_server") }}
+          <v-icon start>mdi-restart</v-icon>{{ $t("settings.restart_server") }}
         </v-btn>
       </div>
     </div>

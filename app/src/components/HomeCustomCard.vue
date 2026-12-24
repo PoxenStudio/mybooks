@@ -5,7 +5,7 @@
     :storage-key="'custom:' + card.id"
   >
     <template #header-extra>
-      <v-btn size="x-small" text color="primary" :to="viewAllLink" @click.stop>
+      <v-btn size="x-small" variant="text" color="primary" :to="viewAllLink" @click.stop>
         {{ $t("common.viewAll") }}
       </v-btn>
     </template>

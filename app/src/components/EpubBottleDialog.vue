@@ -13,8 +13,8 @@
         @confirm="onConfirm"
     >
         <div class="d-flex align-center mb-3">
-            <v-btn text color="primary" :disabled="loading || submitting || running" @click="openAdd">
-                <v-icon left>mdi-plus</v-icon>
+            <v-btn variant="text" color="primary" :disabled="loading || submitting || running" @click="openAdd">
+                <v-icon start>mdi-plus</v-icon>
                 {{ $t("book.epubBottleAdd") }}
             </v-btn>
             <v-spacer></v-spacer>

@@ -6,7 +6,7 @@
       </v-col>
       <v-col cols="auto">
         <v-btn size="small" color="error" @click="$router.go(-1)">
-          <v-icon size="small" left>mdi-close</v-icon>{{ $t('mimoTts.close') }}
+          <v-icon size="small" start>mdi-close</v-icon>{{ $t('mimoTts.close') }}
         </v-btn>
       </v-col>
     </v-row>
@@ -167,7 +167,7 @@
                     :disabled="!presetVoiceId"
                     @click="togglePresetSample"
                   >
-                    <v-icon size="small" left>{{ playingSample === presetVoiceId ? 'mdi-stop' : 'mdi-play' }}</v-icon>
+                    <v-icon size="small" start>{{ playingSample === presetVoiceId ? 'mdi-stop' : 'mdi-play' }}</v-icon>
                     {{ playingSample === presetVoiceId ? $t('mimoTts.voiceStopSample') : $t('mimoTts.voicePlaySample') }}
                   </v-btn>
                   <span class="text-caption grey--text ml-2">{{ presetVoiceLang }}</span>
@@ -205,7 +205,7 @@
                     :disabled="!promptNameInput.trim() || !customVoice.trim()"
                     @click="savePrompt"
                   >
-                    <v-icon left size="small">mdi-content-save</v-icon>{{ $t('mimoTts.promptSave') }}
+                    <v-icon start size="small">mdi-content-save</v-icon>{{ $t('mimoTts.promptSave') }}
                   </v-btn>
                 </div>
                 <div class="text-subtitle-2 mb-1 mt-3">{{ $t('mimoTts.promptList') }}</div>
@@ -250,7 +250,7 @@
                     @change="onCloneFileChange"
                   />
                   <v-btn color="secondary" variant="outlined" @click="$refs.cloneFileInput.click()">
-                    <v-icon left size="small">mdi-paperclip</v-icon>{{ $t('mimoTts.cloneChooseBtn') }}
+                    <v-icon start size="small">mdi-paperclip</v-icon>{{ $t('mimoTts.cloneChooseBtn') }}
                   </v-btn>
                 </div>
                 <div class="text-caption grey--text mb-2">
@@ -263,7 +263,7 @@
                   :disabled="!cloneNameInput.trim() || !selectedCloneFile"
                   @click="uploadClone"
                 >
-                  <v-icon left>mdi-upload</v-icon>{{ $t('mimoTts.cloneUpload') }}
+                  <v-icon start>mdi-upload</v-icon>{{ $t('mimoTts.cloneUpload') }}
                 </v-btn>
 
                 <v-divider class="my-3" />
@@ -371,7 +371,7 @@
                 :disabled="!apiKey.trim() || !apiUrl.trim() || !modelName.trim()"
                 @click="testConnection"
               >
-                <v-icon left>mdi-connection</v-icon>
+                <v-icon start>mdi-connection</v-icon>
                 {{ testing ? $t('mimoTts.testTesting') : $t('mimoTts.testBtn') }}
               </v-btn>
 
@@ -382,7 +382,7 @@
                 :disabled="processing || !canConvert"
                 @click="startConvert"
               >
-                <v-icon left>mdi-headphones</v-icon>
+                <v-icon start>mdi-headphones</v-icon>
                 {{ $t('mimoTts.startBtn') }}
               </v-btn>
             </div>
@@ -401,7 +401,7 @@
                 variant="outlined"
                 @click="$router.push('/audio/' + selected.id)"
               >
-                <v-icon left>mdi-headphones</v-icon>
+                <v-icon start>mdi-headphones</v-icon>
                 {{ $t('mimoTts.audioOpen') }}
               </v-btn>
             </div>

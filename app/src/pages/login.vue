@@ -51,7 +51,7 @@
                             <v-text-field prepend-icon="mdi-email" v-model="email" :label="$t('login.email')" type="email" autocomplete="email"></v-text-field>
                         </template>
                         <div align="center">
-                            <v-btn rounded text class="mr-5" :to="{ path: '/login' }">{{ $t('login.back') }}</v-btn>
+                            <v-btn rounded variant="text" class="mr-5" :to="{ path: '/login' }">{{ $t('login.back') }}</v-btn>
                             <v-btn type="submit" rounded color="primary" :loading="submitting" :disabled="submitting">
                                 {{ resetToken ? $t('login.save_new_password') : $t('login.reset') }}
                             </v-btn>

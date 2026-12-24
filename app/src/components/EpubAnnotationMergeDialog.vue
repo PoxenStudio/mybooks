@@ -32,7 +32,7 @@
                 <v-btn color="primary" :loading="confirming" :disabled="discarding" @click="confirmVariant">
                     {{ $t("book.epubMergeConfirmGenerate") }}
                 </v-btn>
-                <v-btn text class="ml-2" :disabled="confirming" :loading="discarding" @click="discardVariant">
+                <v-btn variant="text" class="ml-2" :disabled="confirming" :loading="discarding" @click="discardVariant">
                     {{ $t("book.epubMergeDiscard") }}
                 </v-btn>
             </div>
@@ -43,7 +43,7 @@
             <div class="caption text--secondary mb-3">{{ $t("book.epubMergeDownloadHint") }}</div>
             <div class="d-flex justify-center">
                 <v-btn color="primary" depressed :href="downloadUrl" target="_blank" rel="noopener">
-                    <v-icon left>mdi-download</v-icon>
+                    <v-icon start>mdi-download</v-icon>
                     {{ $t("book.epubMergeDownload") }}
                 </v-btn>
             </div>

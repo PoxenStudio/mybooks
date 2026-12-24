@@ -262,7 +262,7 @@
     <div v-if="showEmptyState" class="home-empty-state text-center pa-8">
         <v-icon size="48" color="grey lighten-1">mdi-view-dashboard-outline</v-icon>
         <p class="mt-3 mb-2">{{ $t("index.homeEmpty") }}</p>
-        <v-btn v-if="isAdmin" color="primary" text :to="{ path: '/admin/settings', hash: '#sec-site-site-home-cards' }">
+        <v-btn v-if="isAdmin" color="primary" variant="text" :to="{ path: '/admin/settings', hash: '#sec-site-site-home-cards' }">
             {{ $t("index.homeConfigure") }}
         </v-btn>
     </div>

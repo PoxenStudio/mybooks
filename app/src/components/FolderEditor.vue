@@ -29,7 +29,7 @@
                 class="mr-1 mb-1"
                 @click="pick(item.name)"
             >
-                <v-icon left size="small">mdi-folder</v-icon>
+                <v-icon start size="small">mdi-folder</v-icon>
                 {{ item.name }}
             </v-chip>
         </div>

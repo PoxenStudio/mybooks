@@ -4,16 +4,16 @@
       {{ $t('emailImport.title') }}
       <v-spacer></v-spacer>
       <v-btn size="small"
-        text
+        variant="text"
         class="mr-2"
         :loading="checking"
         :disabled="!statusInfo.enabled || checking"
         @click="checkNow"
       >
-        <v-icon left>mdi-email-search</v-icon>{{ $t('emailImport.checkNow') }}
+        <v-icon start>mdi-email-search</v-icon>{{ $t('emailImport.checkNow') }}
       </v-btn>
-      <v-btn size="small" text :loading="loading" @click="fetchAll">
-        <v-icon left>mdi-refresh</v-icon>{{ $t('emailImport.refresh') }}
+      <v-btn size="small" variant="text" :loading="loading" @click="fetchAll">
+        <v-icon start>mdi-refresh</v-icon>{{ $t('emailImport.refresh') }}
       </v-btn>
     </v-card-title>
 
@@ -64,7 +64,7 @@
           :disabled="approvableSelected.length === 0 || actionLoading"
           @click="approveSelected"
         >
-          <v-icon left>mdi-check</v-icon>{{ $t('emailImport.approveSelected') }}
+          <v-icon start>mdi-check</v-icon>{{ $t('emailImport.approveSelected') }}
         </v-btn>
         <v-btn size="small"
           color="error"
@@ -72,7 +72,7 @@
           :disabled="rejectableSelected.length === 0 || actionLoading"
           @click="rejectSelected"
         >
-          <v-icon left>mdi-close</v-icon>{{ $t('emailImport.rejectSelected') }}
+          <v-icon start>mdi-close</v-icon>{{ $t('emailImport.rejectSelected') }}
         </v-btn>
         <v-btn size="small"
           variant="outlined"
@@ -81,7 +81,7 @@
           :disabled="deletableSelected.length === 0 || actionLoading"
           @click="deleteSelected"
         >
-          <v-icon left>mdi-delete</v-icon>{{ $t('emailImport.deleteSelected') }}
+          <v-icon start>mdi-delete</v-icon>{{ $t('emailImport.deleteSelected') }}
         </v-btn>
       </div>
 
@@ -118,7 +118,7 @@
         <template v-slot:item.actions="{ item }">
           <v-btn
             v-if="item.status === 'pending'" size="small"
-            text
+            variant="text"
             color="success"
             :disabled="actionLoading"
             @click="approve([item.id])"
@@ -127,7 +127,7 @@
           </v-btn>
           <v-btn
             v-if="item.status === 'error' && item.attachment_name" size="small"
-            text
+            variant="text"
             color="warning"
             :disabled="actionLoading"
             @click="approve([item.id])"
@@ -136,7 +136,7 @@
           </v-btn>
           <v-btn
             v-if="canReject(item.status)" size="small"
-            text
+            variant="text"
             color="error"
             :disabled="actionLoading"
             @click="reject([item.id])"
@@ -145,7 +145,7 @@
           </v-btn>
           <v-btn
             v-if="item.book_id" size="small"
-            text
+            variant="text"
             color="primary"
             @click="openBook(item.book_id)"
           >

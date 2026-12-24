@@ -175,7 +175,7 @@
                             class="ma-1"
                             @click="addCard(def.id)"
                         >
-                            <v-icon size="small" left>{{ def.icon }}</v-icon>{{ $t('history.dashboard.card_' + def.id) }}
+                            <v-icon size="small" start>{{ def.icon }}</v-icon>{{ $t('history.dashboard.card_' + def.id) }}
                         </v-chip>
                     </template>
                     <span v-else class="dash-add-label">{{ $t('history.dashboard.allCardsShown') }}</span>
@@ -272,12 +272,12 @@
                                 <legend>{{ $t(`history.${item.name}`) }}</legend>
                                 <v-btn
                                     v-if="item.name === 'onlineReading' && canClearHistory" size="small"
-                                    text
+                                    variant="text"
                                     color="primary"
                                     class="ml-2"
                                     @click="historyManagerOpen = true"
                                 >
-                                    <v-icon size="small" left>mdi-cog-outline</v-icon>
+                                    <v-icon size="small" start>mdi-cog-outline</v-icon>
                                     {{ $t('history.manageHistory') }}
                                 </v-btn>
                             </div>

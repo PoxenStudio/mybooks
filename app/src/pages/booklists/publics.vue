@@ -17,7 +17,7 @@
                 </v-col>
             </v-row>
             <div class="text-center mt-4" v-if="hasMore">
-                <v-btn text :loading="loading" @click="loadMore">{{ $t('common.loadMore') }}</v-btn>
+                <v-btn variant="text" :loading="loading" @click="loadMore">{{ $t('common.loadMore') }}</v-btn>
             </div>
         </template>
     </div>

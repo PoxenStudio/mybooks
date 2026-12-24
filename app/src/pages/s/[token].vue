@@ -6,8 +6,8 @@
                     <v-icon class="mr-2">mdi-cloud-outline</v-icon>
                     <v-toolbar-title>{{ toolbarTitle }}</v-toolbar-title>
                     <v-spacer></v-spacer>
-                    <v-btn text to="/">
-                        <v-icon left>mdi-home-outline</v-icon>{{ $t('appHeader.home') }}
+                    <v-btn variant="text" to="/">
+                        <v-icon start>mdi-home-outline</v-icon>{{ $t('appHeader.home') }}
                     </v-btn>
                 </v-toolbar>
 
@@ -54,11 +54,11 @@
 
                     <v-card-text v-if="granted" class="text-center pb-6">
                         <v-btn v-if="allow_read" color="primary" class="ma-1" :href="'/read/' + book_id" target="_blank">
-                            <v-icon left>mdi-book-open-page-variant</v-icon>{{ $t('share.read') }}
+                            <v-icon start>mdi-book-open-page-variant</v-icon>{{ $t('share.read') }}
                         </v-btn>
                         <template v-if="allow_download">
                             <v-btn v-for="file in files" :key="file.format" color="primary" class="ma-1" :href="file.href">
-                                <v-icon left>mdi-download</v-icon>{{ file.format.toUpperCase() }}
+                                <v-icon start>mdi-download</v-icon>{{ file.format.toUpperCase() }}
                             </v-btn>
                         </template>
                     </v-card-text>

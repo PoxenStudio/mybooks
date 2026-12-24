@@ -7,7 +7,7 @@
       </v-col>
       <v-col cols="auto">
         <v-btn size="small" color="error" @click="$router.go(-1)">
-          <v-icon size="small" left>mdi-close</v-icon>{{ $t('mergeFormats.close') }}
+          <v-icon size="small" start>mdi-close</v-icon>{{ $t('mergeFormats.close') }}
         </v-btn>
       </v-col>
     </v-row>
@@ -182,7 +182,7 @@
           :loading="merging"
           @click="doMerge"
         >
-          <v-icon left>mdi-merge</v-icon>
+          <v-icon start>mdi-merge</v-icon>
           {{ $t('mergeFormats.mergeBtn') }}
         </v-btn>
 

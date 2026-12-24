@@ -6,11 +6,11 @@
         <div class="text-caption mt-1">{{ $t('toolbox.pageSubtitle') }}</div>
       </v-col>
       <v-col cols="auto">
-        <v-btn text @click="fetchAll" :loading="loading">
-          <v-icon left>mdi-refresh</v-icon>{{ $t('toolbox.refresh') }}
+        <v-btn variant="text" @click="fetchAll" :loading="loading">
+          <v-icon start>mdi-refresh</v-icon>{{ $t('toolbox.refresh') }}
         </v-btn>
         <v-btn v-if="devMode" color="primary" @click="installDialog = true">
-          <v-icon left>mdi-upload</v-icon>{{ $t('toolbox.installFromZip') }}
+          <v-icon start>mdi-upload</v-icon>{{ $t('toolbox.installFromZip') }}
         </v-btn>
       </v-col>
     </v-row>
@@ -84,7 +84,7 @@
             </div>
             <div v-if="tool.status === 'error'" class="d-flex align-center justify-space-between mb-3">
               <span class="text-caption error--text">{{ $t('toolbox.loadError') }}</span>
-              <v-btn size="x-small" text color="error" @click.stop="openErrorDialog(tool)">
+              <v-btn size="x-small" variant="text" color="error" @click.stop="openErrorDialog(tool)">
                 {{ $t('toolbox.viewError') }}
               </v-btn>
             </div>
@@ -106,18 +106,18 @@
                 class="mt-0 pt-0"
               ></v-switch>
               <v-spacer></v-spacer>
-              <v-btn v-if="devMode && tool.source === 'dev'" size="x-small" text @click="openUpdateDialog(tool)">
-                <v-icon size="x-small" left>mdi-file-upload-outline</v-icon>{{ $t('toolbox.update') }}
+              <v-btn v-if="devMode && tool.source === 'dev'" size="x-small" variant="text" @click="openUpdateDialog(tool)">
+                <v-icon size="x-small" start>mdi-file-upload-outline</v-icon>{{ $t('toolbox.update') }}
               </v-btn>
               <v-btn
                 v-if="tool.type === 'tool'" size="x-small"
-                text
+                variant="text"
                 color="error"
                 :loading="busyToolId === tool.id"
                 :disabled="busyToolId === tool.id"
                 @click="confirmUninstall(tool)"
               >
-                <v-icon size="x-small" left>mdi-delete-outline</v-icon>{{ $t('toolbox.uninstall') }}
+                <v-icon size="x-small" start>mdi-delete-outline</v-icon>{{ $t('toolbox.uninstall') }}
               </v-btn>
             </div>
           </v-card-text>

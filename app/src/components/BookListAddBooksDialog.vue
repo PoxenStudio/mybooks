@@ -55,7 +55,7 @@
                                     :loading="pending === b.id"
                                     @click="removeBook(b)"
                                 >
-                                    <v-icon size="small" left>mdi-check</v-icon>{{ $t('booklist.added') }}
+                                    <v-icon size="small" start>mdi-check</v-icon>{{ $t('booklist.added') }}
                                 </v-btn>
                             </div>
                         </div>

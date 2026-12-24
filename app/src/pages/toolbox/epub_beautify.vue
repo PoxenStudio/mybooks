@@ -8,7 +8,7 @@
       </v-col>
       <v-col cols="auto" class="py-0">
         <v-btn size="small" color="error" @click="$router.go(-1)">
-          <v-icon size="small" left>mdi-close</v-icon>{{ $t('epubBeautify.close') }}
+          <v-icon size="small" start>mdi-close</v-icon>{{ $t('epubBeautify.close') }}
         </v-btn>
       </v-col>
     </v-row>
@@ -377,7 +377,7 @@
                 <div class="grp-t">{{ $t('epubBeautify.bgTitle') }}</div>
                 <div class="d-flex align-center flex-wrap">
                   <v-btn size="small" variant="outlined" :loading="bgLoading" @click="triggerBgUpload">
-                    <v-icon size="small" left>mdi-image-plus</v-icon>{{ $t('epubBeautify.bgUpload') }}
+                    <v-icon size="small" start>mdi-image-plus</v-icon>{{ $t('epubBeautify.bgUpload') }}
                   </v-btn>
                   <input ref="bgFile" type="file" accept=".jpg,.jpeg,.png,.webp,image/*" style="display:none" @change="onBgFile">
                   <span class="caption grey--text mx-2">{{ $t('epubBeautify.bgTexture') }}</span>
@@ -391,7 +391,7 @@
                   ></span>
                   <template v-if="bgHas && bgObjectUrl">
                     <img :src="bgObjectUrl" class="eb-bgpick" alt="">
-                    <v-btn size="small" text color="error" class="ml-1" @click="delBg">{{ $t('epubBeautify.bgDelete') }}</v-btn>
+                    <v-btn size="small" variant="text" color="error" class="ml-1" @click="delBg">{{ $t('epubBeautify.bgDelete') }}</v-btn>
                   </template>
                   <span v-else-if="!bgHas" class="caption grey--text ml-2">{{ $t('epubBeautify.bgNone') }}</span>
                 </div>
@@ -558,7 +558,7 @@
             color="primary"
             @click="$router.push('/book/' + newBookId)"
           >
-            <v-icon size="small" left>mdi-book-open-page-variant</v-icon>{{ $t('epubBeautify.viewBook') }}
+            <v-icon size="small" start>mdi-book-open-page-variant</v-icon>{{ $t('epubBeautify.viewBook') }}
           </v-btn>
         </template>
         <template v-else>
@@ -577,7 +577,7 @@
           :disabled="((!selected || analysisError !== '') && !batchIds.length)"
           @click="startRun"
         >
-          <v-icon left>mdi-play</v-icon>{{ runBtnLabel }}
+          <v-icon start>mdi-play</v-icon>{{ runBtnLabel }}
         </v-btn>
       </div>
     </div>

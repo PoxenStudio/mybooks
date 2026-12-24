@@ -34,7 +34,7 @@
               class="purchase-btn"
               :loading="purchaseLoading"
             >
-              <v-icon size="small" left>mdi-cart</v-icon>
+              <v-icon size="small" start>mdi-cart</v-icon>
               {{ $t('audio.purchase') }}
             </v-btn>
             <v-btn size="small"
@@ -44,7 +44,7 @@
               :disabled="audioFiles.length === 0 || !isPaid"
               :loading="downloadLoading"
             >
-              <v-icon size="small" left>mdi-download</v-icon>
+              <v-icon size="small" start>mdi-download</v-icon>
               {{ $t('audio.downloadCollection') }}
             </v-btn>
             <v-btn size="small"
@@ -52,7 +52,7 @@
               @click="closePlayer"
               class="close-btn"
             >
-              <v-icon size="small" left>mdi-close</v-icon>
+              <v-icon size="small" start>mdi-close</v-icon>
               {{ $t('common.close') }}
             </v-btn>
           </div>

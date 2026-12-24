@@ -30,7 +30,7 @@
           class="mr-2 mb-2"
           @click="goTo(childPath(item.name))"
         >
-          <v-icon left color="amber darken-3">mdi-folder</v-icon>
+          <v-icon start color="amber darken-3">mdi-folder</v-icon>
           {{ item.name }}
           <span class="ml-2 grey--text">{{ item.count }}</span>
         </v-chip>

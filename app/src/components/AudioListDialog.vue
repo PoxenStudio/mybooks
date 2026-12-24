@@ -8,7 +8,7 @@
                     ({{ audios.progress.converted_chapters }}/{{ audios.progress.total_chapters }})
                 </span>
                 <v-spacer></v-spacer>
-                <v-btn color="" text @click="$emit('update:open', false)">{{ $t('common.close') }}</v-btn>
+                <v-btn color="" variant="text" @click="$emit('update:open', false)">{{ $t('common.close') }}</v-btn>
             </v-toolbar>
             <div style="height: 16px;"></div>
             <v-card-text v-if="audios.status === audioStatus.PROCESSING">

@@ -11,7 +11,7 @@
                                 <span class="booklist-header-name">{{ booklist.name }}</span>
                                 <v-icon v-if="!booklist.is_public" size="small" class="ml-2" color="grey">mdi-lock-outline</v-icon>
                                 <v-chip v-if="booklist.guest_read && !$store.state.sys.allow.read" size="x-small" color="teal" text-color="white" class="ml-2">
-                                    <v-icon size="x-small" left>mdi-lock-open-variant-outline</v-icon>{{ $t('booklist.guestReadBadge') }}
+                                    <v-icon size="x-small" start>mdi-lock-open-variant-outline</v-icon>{{ $t('booklist.guestReadBadge') }}
                                 </v-chip>
                             </div>
                             <p class="mt-2 mb-2">{{ booklist.description }}</p>
@@ -174,7 +174,7 @@
                 ></v-select>
                 <v-spacer></v-spacer>
                 <v-btn v-if="booklist.is_owner" color="primary" @click="addDialog = true">
-                    <v-icon left>mdi-book-plus-outline</v-icon>
+                    <v-icon start>mdi-book-plus-outline</v-icon>
                     {{ $t('booklist.addBooksTitle') }}
                 </v-btn>
             </div>
@@ -213,7 +213,7 @@
             <p v-else class="grey--text text-center my-6">{{ $t('booklist.noBooks') }}</p>
 
             <div class="text-center mt-4" v-if="hasMore">
-                <v-btn text :loading="loading" @click="loadMore">{{ $t('common.loadMore') }}</v-btn>
+                <v-btn variant="text" :loading="loading" @click="loadMore">{{ $t('common.loadMore') }}</v-btn>
             </div>
 
             <BookListAddBooksDialog

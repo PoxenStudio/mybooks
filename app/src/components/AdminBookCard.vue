@@ -23,8 +23,8 @@
                 </v-chip>
             </div>
             <div class="admin-book-card__actions">
-                <v-btn size="x-small" text color="error" class="px-1" @click.stop="$emit('delete', book)">
-                    <v-icon size="x-small" left>mdi-delete</v-icon>
+                <v-btn size="x-small" variant="text" color="error" class="px-1" @click.stop="$emit('delete', book)">
+                    <v-icon size="x-small" start>mdi-delete</v-icon>
                     {{ $t('admin.books.deleteBook') }}
                 </v-btn>
             </div>

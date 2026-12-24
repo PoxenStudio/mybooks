@@ -3,7 +3,7 @@
     <v-card-title>
       {{ $t('expected.title') }}
       <v-btn color="primary" @click="showAddDialog = true" class="ml-4">
-        <v-icon left>mdi-plus</v-icon>
+        <v-icon start>mdi-plus</v-icon>
         {{ $t('expected.add') }}
       </v-btn>
     </v-card-title>
@@ -18,7 +18,7 @@
     >
       <template v-slot:item.actions="{ item }">
         <v-btn size="small" color="error" class="white--text" @click="deleteItem(item)">
-          <v-icon size="small" left>mdi-delete</v-icon>
+          <v-icon size="small" start>mdi-delete</v-icon>
           {{ $t('expected.delete') }}
         </v-btn>
       </template>

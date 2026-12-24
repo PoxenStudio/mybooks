@@ -11,7 +11,7 @@
                         <span>{{ $t(converting_format === 'txt' ? 'book.parseringPleaseWait' : 'book.convertingPleaseWait') }}</span>
                     </v-card-text>
                     <v-card-actions class="justify-center">
-                        <v-btn color="" text @click="cancelConvertingDialog()">{{ $t('common.cancel') }}</v-btn>
+                        <v-btn color="" variant="text" @click="cancelConvertingDialog()">{{ $t('common.cancel') }}</v-btn>
                     </v-card-actions>
                 </v-card>
             </v-dialog>
@@ -112,7 +112,7 @@
                            style="border-radius: var(--app-radius, 4px) var(--app-radius, 4px) 0 0 !important">
                     <v-toolbar-title>{{ $t('book.syncBookInfo') }}</v-toolbar-title>
                     <v-spacer></v-spacer>
-                    <v-btn text :disabled="!!referSettingId" @click="dialog_refer = false">{{ $t('common.cancel') }}</v-btn>
+                    <v-btn variant="text" :disabled="!!referSettingId" @click="dialog_refer = false">{{ $t('common.cancel') }}</v-btn>
                 </v-toolbar>
                 <v-card-text class="pt-4">
                     <p class="py-6 text-center" v-if="refer_books_loading">
@@ -583,30 +583,30 @@
                                 <v-chip rounded color="primary" class="white--text chip-my-2px"
                                         :disabled="!hasCompatibleFormats"
                                         @click="dialog_send_to_device = true">
-                                    <v-icon left>mdi-devices</v-icon>
+                                    <v-icon start>mdi-devices</v-icon>
                                     {{ $t('book.sendToDevice') }}
                                 </v-chip>
                                 <v-chip v-if="audioModuleOn" rounded color="blue darken-2" class="white--text chip-my-2px"
                                         :disabled="!hasEBooks"
                                         @click="switchAudioDialog">
-                                    <v-icon left>mdi-playlist-music</v-icon>
+                                    <v-icon start>mdi-playlist-music</v-icon>
                                     {{ $t('book.audioBookConversion') }}
                                 </v-chip>
                                 <v-chip rounded color="primary" class="white--text chip-my-2px"
                                         @click="handleReadingStateChange" :disabled="readingStateLoading">
                                     <v-progress-circular v-if="readingStateLoading" indeterminate size="14" width="2" class="mr-1"></v-progress-circular>
-                                    <v-icon v-else left>mdi-rotate-orbit</v-icon>
+                                    <v-icon v-else start>mdi-rotate-orbit</v-icon>
                                     {{ readingStateButtonText }}
                                 </v-chip>
                                 <v-chip v-if="isAdmin && shareLinkEnabled && book.shared" rounded color="#006400" class="white--text chip-my-2px"
                                         @click="dialog_book_share = true">
-                                    <v-icon left>mdi-cloud-outline</v-icon>
+                                    <v-icon start>mdi-cloud-outline</v-icon>
                                     {{ $t('share.manageShare') }}
                                 </v-chip>
                                 <br/>
                                 <v-chip v-if="aiModuleOn" rounded color="indigo" class="white--text chip-my-2px"
                                         @click="aiFillBook" :loading="ai_filling">
-                                    <v-icon left>mdi-robot</v-icon>
+                                    <v-icon start>mdi-robot</v-icon>
                                     {{ $t('book.aiUpdate') }}
                                 </v-chip>
                                 <v-chip
@@ -619,7 +619,7 @@
                                     @click="startMyNexusAnalysis"
                                 >
                                     <v-progress-circular v-if="mynexusRequesting" indeterminate size="16" width="2" class="mr-1"></v-progress-circular>
-                                    <v-icon v-else left>mdi-book-search</v-icon>
+                                    <v-icon v-else start>mdi-book-search</v-icon>
                                     {{ $t('book.mynexusAnalyze') }}
                                 </v-chip>
                                 <v-chip
@@ -631,7 +631,7 @@
                                     @click="openMyNexusChat"
                                 >
                                     <v-progress-circular v-if="mynexusChecking" indeterminate size="16" width="2" class="mr-1"></v-progress-circular>
-                                    <v-icon v-else left>mdi-forum-outline</v-icon>
+                                    <v-icon v-else start>mdi-forum-outline</v-icon>
                                     {{ $t('book.mynexusCompanion') }}
                                 </v-chip>
                                 <br/>
@@ -691,7 +691,7 @@
                                 </v-menu>
                                 <br />
                                 <v-chip v-if="book.ext_link" dark size="small" color="indigo" :href="book.ext_link" target="_blank" rel="noopener noreferrer">
-                                    <v-icon left>mdi-link-variant</v-icon>
+                                    <v-icon start>mdi-link-variant</v-icon>
                                     {{ $t('book.ext_link')}}
                                 </v-chip>
                                 <v-chip rounded dark size="small" color="indigo"
@@ -819,7 +819,7 @@
         <v-col cols="12">
             <v-card>
                 <v-card-title class="subtitle-1">
-                    <v-icon left>mdi-book-multiple</v-icon>
+                    <v-icon start>mdi-book-multiple</v-icon>
                     {{ $t('book.association.title') }}
                 </v-card-title>
                 <v-card-text>
@@ -853,7 +853,7 @@
         <v-col cols="12">
             <v-card>
                 <v-card-title class="subtitle-1">
-                    <v-icon left>mdi-book-multiple</v-icon>
+                    <v-icon start>mdi-book-multiple</v-icon>
                     {{ $t('book.recommendedBooks') }}
                 </v-card-title>
                 <v-card-subtitle>
@@ -894,7 +894,7 @@
         <v-col cols="12">
             <v-card>
                 <v-card-title class="subtitle-1">
-                    <v-icon left>mdi-book-multiple</v-icon>
+                    <v-icon start>mdi-book-multiple</v-icon>
                     {{ $t('book.sameNameBooks') }}
                 </v-card-title>
                 <v-card-text>

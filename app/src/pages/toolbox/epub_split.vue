@@ -7,7 +7,7 @@
       </v-col>
       <v-col cols="auto">
         <v-btn size="small" color="error" @click="$router.go(-1)">
-          <v-icon size="small" left>mdi-close</v-icon>{{ $t('epubSplit.close') }}
+          <v-icon size="small" start>mdi-close</v-icon>{{ $t('epubSplit.close') }}
         </v-btn>
       </v-col>
     </v-row>
@@ -90,8 +90,8 @@
                   </span>
                 </v-col>
                 <v-col cols="auto">
-                  <v-btn size="x-small" text color="primary" :disabled="selectedChapters.length === 0" @click="clearChapterSelection">
-                    <v-icon size="x-small" left>mdi-broom</v-icon>{{ $t('epubSplit.clearSelection') }}
+                  <v-btn size="x-small" variant="text" color="primary" :disabled="selectedChapters.length === 0" @click="clearChapterSelection">
+                    <v-icon size="x-small" start>mdi-broom</v-icon>{{ $t('epubSplit.clearSelection') }}
                   </v-btn>
                 </v-col>
               </v-row>
@@ -138,7 +138,7 @@
               :disabled="processing || selectedChapters.length === 0"
               @click="generateBook"
             >
-              <v-icon left>mdi-content-cut</v-icon>
+              <v-icon start>mdi-content-cut</v-icon>
               {{ $t('epubSplit.generateBtn') }}
             </v-btn>
           </div>

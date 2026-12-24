@@ -7,7 +7,7 @@
       </v-col>
       <v-col cols="auto">
         <v-btn size="small" color="error" @click="$router.go(-1)">
-          <v-icon size="small" left>mdi-close</v-icon>{{ $t('bookbarnAcceptor.close') }}
+          <v-icon size="small" start>mdi-close</v-icon>{{ $t('bookbarnAcceptor.close') }}
         </v-btn>
       </v-col>
     </v-row>
@@ -64,7 +64,7 @@
               @click="applyToken"
             >
               <span v-if="applying" class="rcb-spinner" />
-              <span v-else><v-icon size="small" left color="#fff">mdi-key</v-icon>{{ $t('bookbarnAcceptor.applyToken') }}</span>
+              <span v-else><v-icon size="small" start color="#fff">mdi-key</v-icon>{{ $t('bookbarnAcceptor.applyToken') }}</span>
             </button>
           </div>
 

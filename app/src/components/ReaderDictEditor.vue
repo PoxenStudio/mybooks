@@ -103,7 +103,7 @@
             :loading="testing"
             :disabled="!testableDicts.length"
             @click="testDicts"
-            ><v-icon left>mdi-connection</v-icon>{{ $t("settings.reader_dict_test") }}</v-btn
+            ><v-icon start>mdi-connection</v-icon>{{ $t("settings.reader_dict_test") }}</v-btn
           >
         </v-col>
       </v-row>

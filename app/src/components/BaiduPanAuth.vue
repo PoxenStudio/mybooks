@@ -12,9 +12,9 @@
     </div>
     <div class="mt-2 ml-1">
       <v-btn color="primary" :loading="loading" @click="authorize">
-        <v-icon left size="small">mdi-open-in-new</v-icon>{{ auth.authorized ? $t('settings.baidu_pan_reauth') : $t('settings.baidu_pan_authorize') }}
+        <v-icon start size="small">mdi-open-in-new</v-icon>{{ auth.authorized ? $t('settings.baidu_pan_reauth') : $t('settings.baidu_pan_authorize') }}
       </v-btn>
-      <v-btn v-if="auth.authorized" text color="error" class="ml-2" @click="revokeDialog = true">{{ $t('settings.baidu_pan_revoke') }}</v-btn>
+      <v-btn v-if="auth.authorized" variant="text" color="error" class="ml-2" @click="revokeDialog = true">{{ $t('settings.baidu_pan_revoke') }}</v-btn>
     </div>
     <div class="d-flex align-center mt-3">
       <v-text-field v-model="bindCode" :label="$t('settings.baidu_pan_bind_code')" density="compact" variant="outlined" hide-details class="mr-2"></v-text-field>

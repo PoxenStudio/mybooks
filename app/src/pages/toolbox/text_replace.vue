@@ -7,7 +7,7 @@
       </v-col>
       <v-col cols="auto">
         <v-btn size="small" color="error" @click="$router.go(-1)">
-          <v-icon size="small" left>mdi-close</v-icon>{{ $t('textReplace.close') }}
+          <v-icon size="small" start>mdi-close</v-icon>{{ $t('textReplace.close') }}
         </v-btn>
       </v-col>
     </v-row>
@@ -164,7 +164,7 @@
               :disabled="!pattern || processing"
               @click="startPreview"
             >
-              <v-icon left>mdi-eye-outline</v-icon>{{ $t('textReplace.previewBtn') }}
+              <v-icon start>mdi-eye-outline</v-icon>{{ $t('textReplace.previewBtn') }}
             </v-btn>
 
             <!-- Preview result -->
@@ -179,7 +179,7 @@
               >{{ previewError }}</v-alert>
               <v-card v-else variant="outlined" rounded="lg" class="tr-preview mt-3 mb-2">
                 <v-card-title class="py-2 text-subtitle-1">
-                  <v-icon size="small" left color="primary">mdi-format-list-bulleted</v-icon>
+                  <v-icon size="small" start color="primary">mdi-format-list-bulleted</v-icon>
                   {{ $t('textReplace.previewTitle', { format: previewResult.format, count: previewResult.matches }) }}
                 </v-card-title>
                 <v-card-text class="pt-0">
@@ -219,7 +219,7 @@
               :disabled="!pattern || previewing"
               @click="startRun"
             >
-              <v-icon left>mdi-play</v-icon>{{ $t('textReplace.runBtn') }}
+              <v-icon start>mdi-play</v-icon>{{ $t('textReplace.runBtn') }}
             </v-btn>
 
             <!-- Progress -->

@@ -7,7 +7,7 @@
       </v-col>
       <v-col cols="auto">
         <v-btn size="small" color="error" @click="$router.go(-1)">
-          <v-icon size="small" left>mdi-close</v-icon>{{ $t('chineseConverter.close') }}
+          <v-icon size="small" start>mdi-close</v-icon>{{ $t('chineseConverter.close') }}
         </v-btn>
       </v-col>
     </v-row>
@@ -141,7 +141,7 @@
               :disabled="!canConvert"
               @click="startConvert"
             >
-              <v-icon left>mdi-translate</v-icon>{{ $t('chineseConverter.startBtn') }}
+              <v-icon start>mdi-translate</v-icon>{{ $t('chineseConverter.startBtn') }}
             </v-btn>
 
             <!-- Progress -->

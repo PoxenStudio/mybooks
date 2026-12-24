@@ -15,8 +15,8 @@
                 <v-col cols="12" md="5">
                     <ShareCardView :image-url="cardImageUrl" :generating="cardGenerating" :alt="book.title" />
                     <div v-if="cardImageUrl && !cardGenerating" class="text-center mt-3">
-                        <v-btn text color="primary" @click="downloadCard">
-                            <v-icon left>mdi-download</v-icon>{{ $t('book.downloadShareCard') }}
+                        <v-btn variant="text" color="primary" @click="downloadCard">
+                            <v-icon start>mdi-download</v-icon>{{ $t('book.downloadShareCard') }}
                         </v-btn>
                     </div>
                 </v-col>
@@ -36,8 +36,8 @@
                                 @focus="$event.target.select()"
                             >
                                 <template v-slot:append-outer>
-                                    <v-btn size="small" text color="primary" class="mt-1" @click="copy(shareUrl)">
-                                        <v-icon left size="small">mdi-content-copy</v-icon>{{ $t('share.copyLink') }}
+                                    <v-btn size="small" variant="text" color="primary" class="mt-1" @click="copy(shareUrl)">
+                                        <v-icon start size="small">mdi-content-copy</v-icon>{{ $t('share.copyLink') }}
                                     </v-btn>
                                 </template>
                             </v-text-field>
@@ -68,8 +68,8 @@
                         ></v-text-field>
 
                         <div v-if="isActive" class="text-center mt-2">
-                            <v-btn text color="deep-orange" @click="cancelDialog = true">
-                                <v-icon left>mdi-link-off</v-icon>{{ $t('share.cancelShare') }}
+                            <v-btn variant="text" color="deep-orange" @click="cancelDialog = true">
+                                <v-icon start>mdi-link-off</v-icon>{{ $t('share.cancelShare') }}
                             </v-btn>
                         </div>
                     </template>

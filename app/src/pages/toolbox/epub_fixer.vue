@@ -7,7 +7,7 @@
       </v-col>
       <v-col cols="auto">
         <v-btn size="small" color="error" @click="$router.go(-1)">
-          <v-icon size="small" left>mdi-close</v-icon>{{ $t('epubFixer.close') }}
+          <v-icon size="small" start>mdi-close</v-icon>{{ $t('epubFixer.close') }}
         </v-btn>
       </v-col>
     </v-row>
@@ -89,7 +89,7 @@
               :disabled="running || analyzing || pickedEpubCount === 0"
               @click="analyze"
             >
-              <v-icon size="small" left>mdi-stethoscope</v-icon>
+              <v-icon size="small" start>mdi-stethoscope</v-icon>
               {{ $t('epubFixer.detectBtn') }}
             </v-btn>
             <span v-if="analyzed && !analyzing" class="ml-3 ef-detect-hint">
@@ -128,10 +128,10 @@
             <div class="d-flex align-center mb-1">
               <span class="subtitle-2 font-weight-bold">{{ $t('epubFixer.opsTitle') }}</span>
               <v-spacer />
-              <v-btn size="x-small" text color="primary" class="mr-1" @click="setAllOps(true)">
+              <v-btn size="x-small" variant="text" color="primary" class="mr-1" @click="setAllOps(true)">
                 {{ $t('epubFixer.opsSelectAll') }}
               </v-btn>
-              <v-btn size="x-small" text color="primary" @click="setAllOps(false)">
+              <v-btn size="x-small" variant="text" color="primary" @click="setAllOps(false)">
                 {{ $t('epubFixer.opsSelectNone') }}
               </v-btn>
             </div>
@@ -243,7 +243,7 @@
               :disabled="running || starting || analyzing || pickedEpubCount === 0"
               @click="startRepair"
             >
-              <v-icon left>mdi-wrench</v-icon>
+              <v-icon start>mdi-wrench</v-icon>
               {{ $t('epubFixer.startBtn') }}
             </v-btn>
           </div>

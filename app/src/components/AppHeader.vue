@@ -67,10 +67,10 @@
                             <v-list-item density="compact" v-for="(links, cidx) in chunk(item.links, 2)" :key="'chunk-' + idx + '-' + cidx">
                                 <v-row>
                                     <v-col class="pa-0" cols="6" v-for="link in links" :key="'btn-' + link.href">
-                                        <v-btn v-if="item.target != ''" text target="_blank" :href="link.href">
+                                        <v-btn v-if="item.target != ''" variant="text" target="_blank" :href="link.href">
                                             <v-icon v-if="link.icon" :class="iconClass(link)" :color="iconColor(link)" start>{{ link.icon }}</v-icon> {{ $t(link.text) }}
                                         </v-btn>
-                                        <v-btn v-else text :to="link.href">
+                                        <v-btn v-else variant="text" :to="link.href">
                                             <v-icon v-if="link.icon" start :class="iconClass(link)" :color="iconColor(link)">{{ link.icon }}</v-icon> {{ $t(link.text) }}
                                         </v-btn>
                                     </v-col>

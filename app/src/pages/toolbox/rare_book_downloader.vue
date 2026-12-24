@@ -7,7 +7,7 @@
       </v-col>
       <v-col cols="auto">
         <v-btn size="small" color="error" @click="$router.go(-1)">
-          <v-icon size="small" left>mdi-close</v-icon>{{ $t('rareBookDownloader.close') }}
+          <v-icon size="small" start>mdi-close</v-icon>{{ $t('rareBookDownloader.close') }}
         </v-btn>
       </v-col>
     </v-row>

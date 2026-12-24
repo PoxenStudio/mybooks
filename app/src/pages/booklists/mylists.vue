@@ -4,7 +4,7 @@
             <h2 class="mb-0">{{ $t('booklist.myBooklistsTitle') }}</h2>
             <v-spacer></v-spacer>
             <v-btn color="primary" @click="openCreate">
-                <v-icon left>mdi-plus</v-icon>
+                <v-icon start>mdi-plus</v-icon>
                 {{ $t('booklist.createNew') }}
             </v-btn>
         </div>

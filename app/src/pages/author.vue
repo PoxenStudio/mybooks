@@ -122,7 +122,7 @@
               <span>&nbsp;({{ pin.count }})</span>
               <v-icon
                 v-if="isLoggedIn"
-                right
+                end
                 @click.stop="unpinAuthor(pin.name)"
                 class="ml-1"
               >
@@ -144,7 +144,7 @@
             <span v-if="item.count">&nbsp;({{ item.count }})</span>
             <v-icon
               v-if="isLoggedIn"
-              right
+              end
               @click.stop="pinAuthor(item.name)"
               class="ml-1"
             >

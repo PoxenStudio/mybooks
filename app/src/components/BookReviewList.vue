@@ -3,7 +3,7 @@
         <v-col cols="12">
             <v-card>
                 <v-card-title class="subtitle-1 d-flex align-center flex-wrap">
-                    <v-icon left>mdi-comment-text-multiple-outline</v-icon>
+                    <v-icon start>mdi-comment-text-multiple-outline</v-icon>
                     {{ $t('book.reviewsTitle') }}
                     <v-spacer></v-spacer>
                     <v-tooltip bottom v-if="!loading && !hasOwnReview && canSubmit">
