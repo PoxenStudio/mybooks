@@ -3,8 +3,8 @@
     <p class="text-caption grey--text mb-3">{{ $t("settings.cover_background_hint") }}</p>
 
     <div class="d-flex align-center flex-wrap mb-3">
-      <v-btn small color="primary" :loading="uploading" :disabled="!canUpload" @click="pickFile">
-        <v-icon small left>mdi-upload</v-icon>
+      <v-btn size="small" color="primary" :loading="uploading" :disabled="!canUpload" @click="pickFile">
+        <v-icon size="small" left>mdi-upload</v-icon>
         {{ $t("settings.cover_background_upload") }}
       </v-btn>
       <input
@@ -65,13 +65,12 @@
               @update:model-value="toggleItem(item, $event)"
             ></v-checkbox>
             <v-btn
-              icon
-              x-small
+              icon size="x-small"
               color="error"
               :disabled="selecting"
               @click.stop="askDelete(item)"
             >
-              <v-icon small>mdi-delete</v-icon>
+              <v-icon size="small">mdi-delete</v-icon>
             </v-btn>
           </div>
         </v-card>
@@ -94,8 +93,8 @@
         :label="$t('settings.cover_background_preview_title')"
         @keyup.enter="refreshPreview"
       ></v-text-field>
-      <v-btn small text color="primary" @click="refreshPreview">
-        <v-icon small left>mdi-image-sync-outline</v-icon>
+      <v-btn size="small" text color="primary" @click="refreshPreview">
+        <v-icon size="small" left>mdi-image-sync-outline</v-icon>
         {{ $t("settings.cover_background_preview") }}
       </v-btn>
     </div>

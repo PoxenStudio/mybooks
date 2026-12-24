@@ -26,12 +26,12 @@
       class="elevation-1"
     >
       <template v-slot:item.actions="{ item }">
-        <v-btn small color="primary" class="white--text mr-1" @click="openUploadDialog(item)">
-          <v-icon small left>mdi-upload</v-icon>
+        <v-btn size="small" color="primary" class="white--text mr-1" @click="openUploadDialog(item)">
+          <v-icon size="small" left>mdi-upload</v-icon>
           {{ $t('expected.upload') }}
         </v-btn>
-        <v-btn small color="error" class="white--text" @click="deleteItem(item)">
-          <v-icon small left>mdi-delete</v-icon>
+        <v-btn size="small" color="error" class="white--text" @click="deleteItem(item)">
+          <v-icon size="small" left>mdi-delete</v-icon>
           {{ $t('expected.delete') }}
         </v-btn>
       </template>

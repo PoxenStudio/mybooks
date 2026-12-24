@@ -49,7 +49,7 @@
                         </span>
 
                         <div v-if="message.retry" class="ai-chat-error-actions">
-                            <v-btn text x-small color="primary" :disabled="thinking" @click="retryMessage(message)">
+                            <v-btn text size="x-small" color="primary" :disabled="thinking" @click="retryMessage(message)">
                                 {{ $t("common.retry") }}
                             </v-btn>
                         </div>
@@ -58,8 +58,7 @@
                     <v-btn
                         v-if="canCopy(message)"
                         class="ai-chat-copy"
-                        icon
-                        x-small
+                        icon size="x-small"
                         :aria-label="message.copied ? $t('common.copied') : $t('common.copy')"
                         @click="copyMessage(message)"
                     >

@@ -250,11 +250,11 @@
                 </tr>
             </template>
             <template v-slot:item.status="{ item }">
-                <v-chip small v-if="item.status == 'ready'" class="success">{{ $t('admin.books.status.ready') }}</v-chip>
-                <v-chip small v-else-if="item.status == 'exist'" class="lighten-4">{{ $t('admin.books.status.exist') }}</v-chip>
-                <v-chip small v-else-if="item.status == 'imported'" class="primary">{{ $t('admin.books.status.imported') }}</v-chip>
-                <v-chip small v-else-if="item.status == 'new'" class="grey">{{ $t('admin.books.status.new') }}</v-chip>
-                <v-chip small v-else class="info">{{ item.status }}</v-chip>
+                <v-chip size="small" v-if="item.status == 'ready'" class="success">{{ $t('admin.books.status.ready') }}</v-chip>
+                <v-chip size="small" v-else-if="item.status == 'exist'" class="lighten-4">{{ $t('admin.books.status.exist') }}</v-chip>
+                <v-chip size="small" v-else-if="item.status == 'imported'" class="primary">{{ $t('admin.books.status.imported') }}</v-chip>
+                <v-chip size="small" v-else-if="item.status == 'new'" class="grey">{{ $t('admin.books.status.new') }}</v-chip>
+                <v-chip size="small" v-else class="info">{{ item.status }}</v-chip>
             </template>
             <template v-slot:item.img="{ item }">
                 <a target="_blank" :href="item.img">
@@ -268,7 +268,7 @@
                 <a target="_blank" :href="`/book/${item.id}`">{{ item.id }}</a>
             </template>
             <template v-slot:item.book_type="{ item }">
-                <v-chip small :color="item.book_type === 1 ? 'success' : 'primary'">
+                <v-chip size="small" :color="item.book_type === 1 ? 'success' : 'primary'">
                     {{ item.book_type === 1 ? $t('admin.books.bookPhysical') : $t('admin.books.bookEBook') }}
                 </v-chip>
             </template>
@@ -330,7 +330,7 @@
                                     <span v-if="!tag_input">{{ $t('admin.books.authorInputHint') }}</span>
                                     <div v-else>
                                         <span class="subheading">{{ $t('admin.books.addAuthor') }}</span>
-                                        <v-chip color="green lighten-3" label small rounded> {{ tag_input }} </v-chip>
+                                        <v-chip color="green lighten-3" label size="small" rounded> {{ tag_input }} </v-chip>
                                     </div>
                                 </v-list-item>
                             </template>
@@ -446,7 +446,7 @@
                                     <span v-if="!tag_input">{{ $t('admin.books.tagInputHint') }}</span>
                                     <div v-else>
                                         <span class="subheading">{{ $t('admin.books.addTag') }}</span>
-                                        <v-chip color="green lighten-3" label small rounded> {{ tag_input }} </v-chip>
+                                        <v-chip color="green lighten-3" label size="small" rounded> {{ tag_input }} </v-chip>
                                     </div>
                                 </v-list-item>
                             </template>

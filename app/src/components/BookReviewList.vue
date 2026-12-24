@@ -34,21 +34,20 @@
                             >
                                 <v-avatar size="40" class="mr-3">
                                     <v-img v-if="r.avatar" :src="r.avatar"></v-img>
-                                    <v-icon v-else large>mdi-account-circle</v-icon>
+                                    <v-icon v-else size="large">mdi-account-circle</v-icon>
                                 </v-avatar>
                                 <div class="flex-grow-1" style="min-width: 0">
                                     <div class="d-flex align-center flex-wrap">
                                         <span class="font-weight-bold">{{ r.nickname || r.reader_id }}</span>
                                         <v-chip
-                                            v-if="r.status === 'pending'"
-                                            x-small
+                                            v-if="r.status === 'pending'" size="x-small"
                                             color="orange darken-4"
                                             text-color="white"
                                             class="ml-2"
                                         >{{ $t('book.reviewPending') }}</v-chip>
                                         <v-spacer></v-spacer>
-                                        <v-icon v-if="r.is_own && canSubmit" small class="ml-1" @click="$emit('edit')">mdi-pencil</v-icon>
-                                        <v-icon v-if="isAdmin" small class="ml-1" color="red" @click="remove(r)">
+                                        <v-icon v-if="r.is_own && canSubmit" size="small" class="ml-1" @click="$emit('edit')">mdi-pencil</v-icon>
+                                        <v-icon v-if="isAdmin" size="small" class="ml-1" color="red" @click="remove(r)">
                                             mdi-delete-outline
                                         </v-icon>
                                     </div>
@@ -57,8 +56,7 @@
                                         color="yellow accent-4"
                                         length="5"
                                         readonly
-                                        density="compact"
-                                        small
+                                        density="compact" size="small"
                                     ></v-rating>
                                     <p v-if="r.comment" class="mb-0 mt-1 text-left" style="white-space: pre-wrap; word-break: break-word">{{ r.comment }}</p>
                                 </div>

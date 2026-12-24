@@ -6,8 +6,8 @@
         <span class="text-h5 font-weight-bold">{{ $t('mergeFormats.title') }}</span>
       </v-col>
       <v-col cols="auto">
-        <v-btn small color="error" @click="$router.go(-1)">
-          <v-icon small left>mdi-close</v-icon>{{ $t('mergeFormats.close') }}
+        <v-btn size="small" color="error" @click="$router.go(-1)">
+          <v-icon size="small" left>mdi-close</v-icon>{{ $t('mergeFormats.close') }}
         </v-btn>
       </v-col>
     </v-row>
@@ -62,8 +62,7 @@
                   <div class="mt-1">
                     <v-chip
                       v-for="file in (book.files || [])"
-                      :key="file.format"
-                      x-small
+                      :key="file.format" size="x-small"
                       color="primary"
                       variant="outlined"
                       class="mr-1"
@@ -127,8 +126,7 @@
                   <div class="mt-1">
                     <v-chip
                       v-for="file in (book.files || [])"
-                      :key="file.format"
-                      x-small
+                      :key="file.format" size="x-small"
                       color="success"
                       variant="outlined"
                       class="mr-1"
@@ -152,13 +150,13 @@
         <v-card v-if="leftSelected || rightSelected" rounded="lg" variant="outlined" class="mft-summary pa-3 mb-3">
           <div class="d-flex align-center flex-wrap" style="gap: 8px;">
             <div class="mft-summary-item" :class="leftSelected ? 'mft-summary-active' : 'mft-summary-empty'">
-              <v-icon small class="mr-1">mdi-book-arrow-right-outline</v-icon>
+              <v-icon size="small" class="mr-1">mdi-book-arrow-right-outline</v-icon>
               <span v-if="leftSelected">{{ leftSelected.title }}</span>
               <span v-else class="grey--text">{{ $t('mergeFormats.noSourceSelected') }}</span>
             </div>
             <v-icon color="primary">mdi-arrow-right</v-icon>
             <div class="mft-summary-item" :class="rightSelected ? 'mft-summary-active' : 'mft-summary-empty'">
-              <v-icon small class="mr-1">mdi-book-check-outline</v-icon>
+              <v-icon size="small" class="mr-1">mdi-book-check-outline</v-icon>
               <span v-if="rightSelected">{{ rightSelected.title }}</span>
               <span v-else class="grey--text">{{ $t('mergeFormats.noTargetSelected') }}</span>
             </div>
@@ -178,8 +176,7 @@
         </transition>
 
         <v-btn
-          block
-          large
+          block size="large"
           color="primary"
           :disabled="!canMerge || merging"
           :loading="merging"

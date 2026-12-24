@@ -6,8 +6,8 @@
         <span class="text-h5 font-weight-bold">{{ $t('epubSplit.title') }}</span>
       </v-col>
       <v-col cols="auto">
-        <v-btn small color="error" @click="$router.go(-1)">
-          <v-icon small left>mdi-close</v-icon>{{ $t('epubSplit.close') }}
+        <v-btn size="small" color="error" @click="$router.go(-1)">
+          <v-icon size="small" left>mdi-close</v-icon>{{ $t('epubSplit.close') }}
         </v-btn>
       </v-col>
     </v-row>
@@ -63,8 +63,7 @@
                   <div class="mt-1">
                     <v-chip
                       v-for="file in (book.files || [])"
-                      :key="file.format"
-                      x-small
+                      :key="file.format" size="x-small"
                       :color="file.format === 'EPUB' ? 'primary' : 'default'"
                       variant="outlined"
                       class="mr-1"
@@ -91,8 +90,8 @@
                   </span>
                 </v-col>
                 <v-col cols="auto">
-                  <v-btn x-small text color="primary" :disabled="selectedChapters.length === 0" @click="clearChapterSelection">
-                    <v-icon x-small left>mdi-broom</v-icon>{{ $t('epubSplit.clearSelection') }}
+                  <v-btn size="x-small" text color="primary" :disabled="selectedChapters.length === 0" @click="clearChapterSelection">
+                    <v-icon size="x-small" left>mdi-broom</v-icon>{{ $t('epubSplit.clearSelection') }}
                   </v-btn>
                 </v-col>
               </v-row>

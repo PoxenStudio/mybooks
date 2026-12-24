@@ -16,7 +16,7 @@
                             <a @click="open_reset_form"> {{ $t('login.forgot_password') }} </a>
                         </p>
                         <div align="center">
-                            <v-btn type="submit" large rounded color="primary">{{ $t('login.login') }}</v-btn>
+                            <v-btn type="submit" size="large" rounded color="primary">{{ $t('login.login') }}</v-btn>
                         </div>
                     </v-form>
                 </v-card-text>
@@ -28,7 +28,7 @@
                         <small>{{ $t('login.social_login') }}</small>
                         <br />
                         <template v-for="s in socials" :key="s.text">
-                            <v-btn small variant="outlined" :href="'/auth/login/' + s.value">{{ s.text }}</v-btn>
+                            <v-btn size="small" variant="outlined" :href="'/auth/login/' + s.value">{{ s.text }}</v-btn>
                             &nbsp;
                         </template>
                     </div>

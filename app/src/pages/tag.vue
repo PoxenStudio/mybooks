@@ -99,8 +99,7 @@
             >
               {{ pin.name }}
               <v-icon
-                v-if="isLoggedIn"
-                small
+                v-if="isLoggedIn" size="small"
                 right
                 @click.stop="unpinTag(pin.name)"
                 class="ml-1"
@@ -128,8 +127,7 @@
               {{ item.name }}
               <span v-if="item.count">&nbsp;({{ item.count }})</span>
               <v-icon
-                v-if="isLoggedIn"
-                small
+                v-if="isLoggedIn" size="small"
                 right
                 @click.stop="pinTag(item.name)"
                 class="ml-1"
@@ -169,11 +167,11 @@
       <div v-html="$t('listBook.confirmUpdateTagsContent', { tag: currentTag })"></div>
       <div class="mt-2" v-html="$t('listBook.confirmUpdateTagsCount', { total: total })"></div>
       <div class="mt-2 error--text" v-if="total > 300">
-        <v-icon color="error" small>mdi-alert</v-icon>
+        <v-icon color="error" size="small">mdi-alert</v-icon>
         {{ $t('listBook.confirmUpdateTagsLimit') }}
       </div>
       <div class="mt-2 warning--text">
-        <v-icon color="warning" small>mdi-clock-alert</v-icon>
+        <v-icon color="warning" size="small">mdi-clock-alert</v-icon>
         {{ $t('listBook.confirmUpdateTagsWarning') }}
       </div>
     </AppDialog>

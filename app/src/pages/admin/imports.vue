@@ -204,15 +204,15 @@
                 />
             </template>
             <template v-slot:item.status="{ item }">
-                <v-chip small v-if="item.status == 'ready'" class="success">{{ $t('imports.status.ready') }}</v-chip>
-                <v-chip small v-else-if="item.status == 'exist'" class="lighten-4">{{ $t('imports.status.exist') }}</v-chip>
-                <v-chip small v-else-if="item.status == 'imported'" class="primary">{{ $t('imports.status.imported') }}</v-chip>
-                <v-chip small v-else-if="item.status == 'new'" class="grey">{{ $t('imports.status.new') }}</v-chip>
-                <v-chip small v-else-if="item.status == 'drop'" class="warning" style="color:black;">{{ $t('imports.status.drop') }}</v-chip>
-                <v-chip small v-else-if="item.status == 'invalid'" class="error" style="color:black;">{{ item.path.startsWith('/') ? $t('imports.status.invalid') : $t('imports.status.isbn_invalid') }}</v-chip>
-                <v-chip small v-else-if="item.status == 'missed'" class="error" style="color:black;">{{ $t('imports.status.missed') }}</v-chip>
-                <v-chip small v-else-if="item.status == 'permission'" class="error" style="color:black;">{{ $t('imports.status.permission') }}</v-chip>
-                <v-chip small v-else class="info">{{ item.status }}</v-chip>
+                <v-chip size="small" v-if="item.status == 'ready'" class="success">{{ $t('imports.status.ready') }}</v-chip>
+                <v-chip size="small" v-else-if="item.status == 'exist'" class="lighten-4">{{ $t('imports.status.exist') }}</v-chip>
+                <v-chip size="small" v-else-if="item.status == 'imported'" class="primary">{{ $t('imports.status.imported') }}</v-chip>
+                <v-chip size="small" v-else-if="item.status == 'new'" class="grey">{{ $t('imports.status.new') }}</v-chip>
+                <v-chip size="small" v-else-if="item.status == 'drop'" class="warning" style="color:black;">{{ $t('imports.status.drop') }}</v-chip>
+                <v-chip size="small" v-else-if="item.status == 'invalid'" class="error" style="color:black;">{{ item.path.startsWith('/') ? $t('imports.status.invalid') : $t('imports.status.isbn_invalid') }}</v-chip>
+                <v-chip size="small" v-else-if="item.status == 'missed'" class="error" style="color:black;">{{ $t('imports.status.missed') }}</v-chip>
+                <v-chip size="small" v-else-if="item.status == 'permission'" class="error" style="color:black;">{{ $t('imports.status.permission') }}</v-chip>
+                <v-chip size="small" v-else class="info">{{ item.status }}</v-chip>
             </template>
             <template v-slot:item.path="{ item }">
                 <v-icon v-if="item.import_type === 2" color="purple">mdi-headphones</v-icon>

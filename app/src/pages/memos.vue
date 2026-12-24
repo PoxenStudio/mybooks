@@ -18,13 +18,13 @@
       class="elevation-1"
     >
       <template v-slot:item.memo_type="{ item }">
-        <v-chip small :color="getTypeColor(item.memo_type)" :text-color="getTypeFontColor(item.memo_type)">
+        <v-chip size="small" :color="getTypeColor(item.memo_type)" :text-color="getTypeFontColor(item.memo_type)">
           {{ getTypeName(item.memo_type) }}
         </v-chip>
       </template>
 
       <template v-slot:item.stage="{ item }">
-        <v-chip small :color="item.stage === 'done' ? 'success' : 'warning'" text-color="black">
+        <v-chip size="small" :color="item.stage === 'done' ? 'success' : 'warning'" text-color="black">
           {{ item.stage === 'done' ? $t('memos.stageDone') : $t('memos.stageNew') }}
         </v-chip>
       </template>

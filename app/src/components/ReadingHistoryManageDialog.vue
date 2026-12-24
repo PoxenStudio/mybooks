@@ -15,7 +15,7 @@
             </div>
             <template v-else>
                 <div v-if="summary.records === 0 && summary.manual_records === 0" class="empty-state">
-                    <v-icon large color="grey">mdi-history</v-icon>
+                    <v-icon size="large" color="grey">mdi-history</v-icon>
                     <p class="mt-2 mb-0">{{ $t('history.manage.empty') }}</p>
                 </div>
                 <template v-else>
@@ -43,7 +43,7 @@
                                     height="48"
                                 ></v-img>
                                 <div v-else class="book-cover book-cover-empty">
-                                    <v-icon small color="grey">mdi-book-open-page-variant-outline</v-icon>
+                                    <v-icon size="small" color="grey">mdi-book-open-page-variant-outline</v-icon>
                                 </div>
                                 <div class="book-meta">
                                     <div class="book-title">{{ bookTitle(book) }}</div>
@@ -52,11 +52,11 @@
                                         · {{ book.first_date }} ~ {{ book.last_date }}
                                     </div>
                                 </div>
-                                <v-btn icon small :title="$t('history.manage.expand')" @click="toggleDetail(book)">
-                                    <v-icon small>{{ expanded[book.book_id] ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
+                                <v-btn icon size="small" :title="$t('history.manage.expand')" @click="toggleDetail(book)">
+                                    <v-icon size="small">{{ expanded[book.book_id] ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
                                 </v-btn>
-                                <v-btn icon small color="error" :title="$t('history.manage.deleteBook')" @click="askDeleteBook(book)">
-                                    <v-icon small>mdi-delete-outline</v-icon>
+                                <v-btn icon size="small" color="error" :title="$t('history.manage.deleteBook')" @click="askDeleteBook(book)">
+                                    <v-icon size="small">mdi-delete-outline</v-icon>
                                 </v-btn>
                             </div>
                             <div v-if="expanded[book.book_id]" class="detail-box">
@@ -79,8 +79,8 @@
                                             <td>{{ row.date }}</td>
                                             <td>{{ formatDuration(row.duration) }}</td>
                                             <td class="text-right">
-                                                <v-btn icon small color="error" :title="$t('history.manage.deleteDay')" @click="askDeleteDay(book, row)">
-                                                    <v-icon small>mdi-delete-outline</v-icon>
+                                                <v-btn icon size="small" color="error" :title="$t('history.manage.deleteDay')" @click="askDeleteDay(book, row)">
+                                                    <v-icon size="small">mdi-delete-outline</v-icon>
                                                 </v-btn>
                                             </td>
                                         </tr>
@@ -94,8 +94,8 @@
                     <div class="danger-zone">
                         <div class="danger-title">{{ $t('history.manage.dangerTitle') }}</div>
                         <div class="danger-hint">{{ $t('history.manage.dangerHint') }}</div>
-                        <v-btn variant="outlined" small color="error" @click="askClearAll">
-                            <v-icon small left>mdi-delete-outline</v-icon>
+                        <v-btn variant="outlined" size="small" color="error" @click="askClearAll">
+                            <v-icon size="small" left>mdi-delete-outline</v-icon>
                             {{ $t('history.manage.clearAll') }}
                         </v-btn>
                     </div>

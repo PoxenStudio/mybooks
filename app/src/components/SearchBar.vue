@@ -21,13 +21,12 @@
                 <template #activator="{ props }">
                     <v-btn
                         v-bind="props"
-                        text
-                        small
+                        text size="small"
                         class="search-bar__category-btn px-1 mr-1"
                         style="min-width: unset; height: 28px;"
                     >
                         {{ $t(currentCategoryLabel) }}
-                        <v-icon small right>mdi-chevron-down</v-icon>
+                        <v-icon size="small" right>mdi-chevron-down</v-icon>
                     </v-btn>
                 </template>
                 <v-list density="compact">

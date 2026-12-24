@@ -29,7 +29,7 @@
                                                 <span v-if="! author_input">{{ $t('book.edit.fields.authors.noData') }}</span>
                                                 <div v-else>
                                                     <span class="subheading">{{ $t('book.edit.fields.authors.add') }}</span>
-                                                    <v-chip color="green lighten-3" label small rounded> {{
+                                                    <v-chip color="green lighten-3" label size="small" rounded> {{
                                                             author_input
                                                         }}
                                                     </v-chip>
@@ -53,7 +53,7 @@
                                                 <span v-if="! translator_input">{{ $t('book.edit.fields.authors.noData') }}</span>
                                                 <div v-else>
                                                     <span class="subheading">{{ $t('book.edit.fields.authors.add') }}</span>
-                                                    <v-chip color="green lighten-3" label small rounded> {{translator_input}}</v-chip>
+                                                    <v-chip color="green lighten-3" label size="small" rounded> {{translator_input}}</v-chip>
                                                 </div>
                                             </v-list-item>
                                         </template>
@@ -144,7 +144,7 @@
                                                 <span v-if="!tag_input">{{ $t('book.edit.fields.tags.noData') }}</span>
                                                 <div v-else>
                                                     <span class="subheading">{{ $t('book.edit.fields.tags.add') }}</span>
-                                                    <v-chip color="green lighten-3" label small rounded>
+                                                    <v-chip color="green lighten-3" label size="small" rounded>
                                                         {{tag_input}}
                                                     </v-chip>
                                                 </div>
@@ -166,7 +166,7 @@
                                     >{{ book.ext_link }}</v-text-field>
                                 </v-col>
                                 <v-col class='py-0' cols="12">
-                                    <v-textarea small variant="outlined" rows="15" :label="$t('book.edit.fields.comments')" v-model="book.comments"
+                                    <v-textarea density="compact" variant="outlined" rows="15" :label="$t('book.edit.fields.comments')" v-model="book.comments"
                                                 :value="book.comments"></v-textarea>
                                 </v-col>
                                 <v-divider></v-divider>

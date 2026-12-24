@@ -6,8 +6,8 @@
         <span class="text-h5 font-weight-bold">{{ $t('epubFixer.title') }}</span>
       </v-col>
       <v-col cols="auto">
-        <v-btn small color="error" @click="$router.go(-1)">
-          <v-icon small left>mdi-close</v-icon>{{ $t('epubFixer.close') }}
+        <v-btn size="small" color="error" @click="$router.go(-1)">
+          <v-icon size="small" left>mdi-close</v-icon>{{ $t('epubFixer.close') }}
         </v-btn>
       </v-col>
     </v-row>
@@ -63,8 +63,7 @@
                   <div class="mt-1">
                     <v-chip
                       v-for="file in (book.files || [])"
-                      :key="file.format"
-                      x-small
+                      :key="file.format" size="x-small"
                       :color="file.format === 'EPUB' ? 'primary' : 'default'"
                       variant="outlined"
                       class="mr-1"
@@ -83,15 +82,14 @@
 
           <!-- Detect button -->
           <div class="d-flex align-center mb-3">
-            <v-btn
-              small
+            <v-btn size="small"
               variant="outlined"
               color="primary"
               :loading="analyzing"
               :disabled="running || analyzing || pickedEpubCount === 0"
               @click="analyze"
             >
-              <v-icon small left>mdi-stethoscope</v-icon>
+              <v-icon size="small" left>mdi-stethoscope</v-icon>
               {{ $t('epubFixer.detectBtn') }}
             </v-btn>
             <span v-if="analyzed && !analyzing" class="ml-3 ef-detect-hint">
@@ -102,7 +100,7 @@
           <!-- Detect result per book -->
           <div v-if="analyzed" class="ef-findings mb-4">
             <div v-for="r in analyzeResults" :key="r.book_id" class="ef-finding-row">
-              <v-icon small :color="r.error ? 'error' : (r.drm ? 'warning' : 'success')" class="mr-1">
+              <v-icon size="small" :color="r.error ? 'error' : (r.drm ? 'warning' : 'success')" class="mr-1">
                 {{ r.error ? 'mdi-alert-circle' : (r.drm ? 'mdi-lock' : 'mdi-check-circle-outline') }}
               </v-icon>
               <span class="ef-finding-title">{{ r.title || ('ID ' + r.book_id) }}</span>
@@ -130,10 +128,10 @@
             <div class="d-flex align-center mb-1">
               <span class="subtitle-2 font-weight-bold">{{ $t('epubFixer.opsTitle') }}</span>
               <v-spacer />
-              <v-btn x-small text color="primary" class="mr-1" @click="setAllOps(true)">
+              <v-btn size="x-small" text color="primary" class="mr-1" @click="setAllOps(true)">
                 {{ $t('epubFixer.opsSelectAll') }}
               </v-btn>
-              <v-btn x-small text color="primary" @click="setAllOps(false)">
+              <v-btn size="x-small" text color="primary" @click="setAllOps(false)">
                 {{ $t('epubFixer.opsSelectNone') }}
               </v-btn>
             </div>
@@ -213,7 +211,7 @@
             </div>
             <v-progress-linear :value="progress.progress || 0" rounded height="8" />
             <div v-for="(r, i) in (progress.results || [])" :key="i" class="ef-result-row">
-              <v-icon x-small :color="r.ok ? 'success' : 'error'" class="mr-1">
+              <v-icon size="x-small" :color="r.ok ? 'success' : 'error'" class="mr-1">
                 {{ r.ok ? 'mdi-check' : 'mdi-close' }}
               </v-icon>
               <span class="ef-result-title">{{ r.title }}</span>

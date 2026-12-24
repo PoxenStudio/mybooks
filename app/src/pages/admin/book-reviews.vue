@@ -23,13 +23,13 @@
       class="elevation-1"
     >
       <template v-slot:item.status="{ item }">
-        <v-chip small :color="statusColor(item.status)" text-color="white">
+        <v-chip size="small" :color="statusColor(item.status)" text-color="white">
           {{ statusText(item.status) }}
         </v-chip>
       </template>
 
       <template v-slot:item.rating="{ item }">
-        <v-rating :value="toStars(item.rating)" length="5" readonly density="compact" small color="yellow accent-4"></v-rating>
+        <v-rating :value="toStars(item.rating)" length="5" readonly density="compact" size="small" color="yellow accent-4"></v-rating>
       </template>
 
       <template v-slot:item.comment="{ item }">
@@ -38,17 +38,17 @@
 
       <template v-slot:item.actions="{ item }">
         <template v-if="item.status === 'pending'">
-          <v-btn small color="success" class="white--text mr-2 mb-1" @click="moderate(item, 'approve')">
+          <v-btn size="small" color="success" class="white--text mr-2 mb-1" @click="moderate(item, 'approve')">
             {{ $t('adminBookReviews.actionApprove') }}
           </v-btn>
-          <v-btn small color="error" class="white--text mb-1" @click="moderate(item, 'hide')">
+          <v-btn size="small" color="error" class="white--text mb-1" @click="moderate(item, 'hide')">
             {{ $t('adminBookReviews.actionHide') }}
           </v-btn>
         </template>
-        <v-btn v-else-if="item.status === 'approved'" small color="error" class="white--text mb-1" @click="moderate(item, 'hide')">
+        <v-btn v-else-if="item.status === 'approved'" size="small" color="error" class="white--text mb-1" @click="moderate(item, 'hide')">
           {{ $t('adminBookReviews.actionHide') }}
         </v-btn>
-        <v-btn v-else small color="primary" class="white--text mb-1" @click="moderate(item, 'restore')">
+        <v-btn v-else size="small" color="primary" class="white--text mb-1" @click="moderate(item, 'restore')">
           {{ $t('adminBookReviews.actionRestore') }}
         </v-btn>
       </template>

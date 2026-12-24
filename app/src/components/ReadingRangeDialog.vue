@@ -38,8 +38,7 @@
                         <v-chip
                             v-for="tag in range.selectedTags"
                             :key="tag"
-                            close
-                            small
+                            close size="small"
                             @click:close="removeTag(tag)"
                         >{{ tag }}
                         </v-chip>
@@ -65,7 +64,7 @@
                         >
                             <v-list-item-title>{{ tag.name }} <span class="grey--text caption">({{ tag.count }})</span></v-list-item-title>
                             <template #append>
-                                <v-icon small color="primary">mdi-plus</v-icon>
+                                <v-icon size="small" color="primary">mdi-plus</v-icon>
                             </template>
                         </v-list-item>
                         <v-list-item v-if="tagSuggestions.length === 0 && tagSearchInput">

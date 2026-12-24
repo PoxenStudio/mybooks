@@ -24,13 +24,12 @@
         <div v-if="visibleCandidates.length" class="mt-2">
             <v-chip
                 v-for="item in visibleCandidates"
-                :key="item.name"
-                small
+                :key="item.name" size="small"
                 label
                 class="mr-1 mb-1"
                 @click="pick(item.name)"
             >
-                <v-icon left small>mdi-folder</v-icon>
+                <v-icon left size="small">mdi-folder</v-icon>
                 {{ item.name }}
             </v-chip>
         </div>

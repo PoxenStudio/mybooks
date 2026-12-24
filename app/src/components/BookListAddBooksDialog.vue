@@ -37,27 +37,25 @@
                                     <span v-if="b.pubdate">{{ b.pubdate }}</span>
                                     <span v-if="b.languages"> · {{ b.languages }}</span>
                                     <template v-for="(f, idx) in (b.files || []).slice(0, 3)" :key="idx">
-                                        <v-chip x-small class="ml-1" color="cyan" text-color="white">{{ f.format }}</v-chip>
+                                        <v-chip size="x-small" class="ml-1" color="cyan" text-color="white">{{ f.format }}</v-chip>
                                     </template>
                                 </div>
                             </div>
                             <div class="flex-grow-0 align-self-center">
                                 <v-btn
-                                    v-if="!isAdded(b.id)"
-                                    small
+                                    v-if="!isAdded(b.id)" size="small"
                                     color="primary"
                                     :loading="pending === b.id"
                                     @click="addBook(b)"
                                 >{{ $t('booklist.addToBooklist') }}</v-btn>
                                 <v-btn
-                                    v-else
-                                    small
+                                    v-else size="small"
                                     variant="outlined"
                                     color="green"
                                     :loading="pending === b.id"
                                     @click="removeBook(b)"
                                 >
-                                    <v-icon small left>mdi-check</v-icon>{{ $t('booklist.added') }}
+                                    <v-icon size="small" left>mdi-check</v-icon>{{ $t('booklist.added') }}
                                 </v-btn>
                             </div>
                         </div>

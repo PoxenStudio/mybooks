@@ -5,8 +5,8 @@
         <span class="text-h5 font-weight-bold">{{ $t('mimoTts.title') }}</span>
       </v-col>
       <v-col cols="auto">
-        <v-btn small color="error" @click="$router.go(-1)">
-          <v-icon small left>mdi-close</v-icon>{{ $t('mimoTts.close') }}
+        <v-btn size="small" color="error" @click="$router.go(-1)">
+          <v-icon size="small" left>mdi-close</v-icon>{{ $t('mimoTts.close') }}
         </v-btn>
       </v-col>
     </v-row>
@@ -59,8 +59,7 @@
                   <div class="mt-1">
                     <v-chip
                       v-for="file in (book.files || [])"
-                      :key="file.format"
-                      x-small
+                      :key="file.format" size="x-small"
                       :color="['EPUB', 'TXT'].includes(file.format) ? 'primary' : 'default'"
                       variant="outlined"
                       class="mr-1"
@@ -162,14 +161,13 @@
                   prepend-inner-icon="mdi-account-voice"
                 />
                 <div class="d-flex align-center">
-                  <v-btn
-                    small
+                  <v-btn size="small"
                     color="primary"
                     variant="outlined"
                     :disabled="!presetVoiceId"
                     @click="togglePresetSample"
                   >
-                    <v-icon small left>{{ playingSample === presetVoiceId ? 'mdi-stop' : 'mdi-play' }}</v-icon>
+                    <v-icon size="small" left>{{ playingSample === presetVoiceId ? 'mdi-stop' : 'mdi-play' }}</v-icon>
                     {{ playingSample === presetVoiceId ? $t('mimoTts.voiceStopSample') : $t('mimoTts.voicePlaySample') }}
                   </v-btn>
                   <span class="text-caption grey--text ml-2">{{ presetVoiceLang }}</span>
@@ -200,15 +198,14 @@
                     hide-details
                     class="mr-2"
                   />
-                  <v-btn
-                    small
+                  <v-btn size="small"
                     color="secondary"
                     variant="outlined"
                     :loading="promptSaving"
                     :disabled="!promptNameInput.trim() || !customVoice.trim()"
                     @click="savePrompt"
                   >
-                    <v-icon left small>mdi-content-save</v-icon>{{ $t('mimoTts.promptSave') }}
+                    <v-icon left size="small">mdi-content-save</v-icon>{{ $t('mimoTts.promptSave') }}
                   </v-btn>
                 </div>
                 <div class="text-subtitle-2 mb-1 mt-3">{{ $t('mimoTts.promptList') }}</div>
@@ -227,8 +224,8 @@
                       <v-list-item-subtitle class="text-caption grey--text text-truncate">{{ p.desc }}</v-list-item-subtitle>
 
                     <template #append>
-                      <v-icon small class="mr-2" @click.stop="deletePrompt(p.name)">mdi-delete</v-icon>
-                      <v-icon small color="primary" @click.stop="applyPrompt(p)">mdi-application</v-icon>
+                      <v-icon size="small" class="mr-2" @click.stop="deletePrompt(p.name)">mdi-delete</v-icon>
+                      <v-icon size="small" color="primary" @click.stop="applyPrompt(p)">mdi-application</v-icon>
                     </template>
                   </v-list-item>
                 </v-list>
@@ -253,15 +250,14 @@
                     @change="onCloneFileChange"
                   />
                   <v-btn color="secondary" variant="outlined" @click="$refs.cloneFileInput.click()">
-                    <v-icon left small>mdi-paperclip</v-icon>{{ $t('mimoTts.cloneChooseBtn') }}
+                    <v-icon left size="small">mdi-paperclip</v-icon>{{ $t('mimoTts.cloneChooseBtn') }}
                   </v-btn>
                 </div>
                 <div class="text-caption grey--text mb-2">
                   {{ selectedCloneFile ? selectedCloneFile.name : $t('mimoTts.cloneChooseFile') }}
                 </div>
                 <v-btn
-                  block
-                  small
+                  block size="small"
                   color="primary"
                   :loading="cloneUploading"
                   :disabled="!cloneNameInput.trim() || !selectedCloneFile"
@@ -290,17 +286,15 @@
                       </v-list-item-title>
 
                     <template #append>
-                      <v-icon
-                        small
+                      <v-icon size="small"
                         :color="playingClone === c.name ? 'primary' : ''"
                         class="mr-2"
                         @click.stop="toggleCloneSample(c.name)"
                       >
                         {{ playingClone === c.name ? 'mdi-stop' : 'mdi-play' }}
                       </v-icon>
-                      <v-icon small class="mr-2" @click.stop="deleteClone(c.name)">mdi-delete</v-icon>
-                      <v-icon
-                        small
+                      <v-icon size="small" class="mr-2" @click.stop="deleteClone(c.name)">mdi-delete</v-icon>
+                      <v-icon size="small"
                         :color="cloneVoice === c.name ? 'primary' : 'grey lighten-1'"
                         @click.stop="selectClone(c.name)"
                       >
@@ -309,7 +303,7 @@
                     </template>
                   </v-list-item>
                 </v-list>
-                <v-chip v-if="cloneVoice" small color="primary" class="mt-2">
+                <v-chip v-if="cloneVoice" size="small" color="primary" class="mt-2">
                   {{ $t('mimoTts.cloneSelected') }}：{{ cloneVoice }}
                 </v-chip>
               </div>

@@ -5,7 +5,7 @@
             <v-row class="library-stats-bar">
                 <v-col cols="12">
                     <div class="stats-container">
-                        <v-btn icon x-small dark class="stats-toggle" :title="showDetail ? $t('index.detailHideDetail') : $t('index.detailShowDetail')" @click="showDetail = !showDetail">
+                        <v-btn icon size="x-small" dark class="stats-toggle" :title="showDetail ? $t('index.detailHideDetail') : $t('index.detailShowDetail')" @click="showDetail = !showDetail">
                             <v-icon>{{ showDetail ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
                         </v-btn>
                         <div class="stats-content">
@@ -128,7 +128,7 @@
                                     class="cover-fill-img book-img-hover"
                                 ></v-img>
                                 <div v-if="physicalModuleOn && book.book_type === 1" class="physical-book-badge">
-                                    <v-icon small color="white">mdi-bookshelf</v-icon>
+                                    <v-icon size="small" color="white">mdi-bookshelf</v-icon>
                                 </div>
                                 <div
                                     v-if="book.recommender && book.recommender.avatar"
@@ -196,7 +196,7 @@
                                 ></v-img>
                                 <!-- 实体书角标（模块关闭时隐藏） -->
                                 <div v-if="physicalModuleOn && book.book_type === 1" class="physical-book-badge">
-                                    <v-icon small color="white">mdi-bookshelf</v-icon>
+                                    <v-icon size="small" color="white">mdi-bookshelf</v-icon>
                                 </div>
                                 <div v-if="reasonText(book)" class="reason-badge">{{ reasonText(book) }}</div>
                             </div>
@@ -280,7 +280,7 @@
                 <div v-html="releaseNotesContent" style="max-height: 440px; overflow-y: auto;"></div>
             </v-card-text>
             <v-card-actions class="justify-center">
-                <v-btn rounded large color="primary" dark elevation="2" @click="closeReleaseNotesDialog">
+                <v-btn rounded size="large" color="primary" dark elevation="2" @click="closeReleaseNotesDialog">
                     {{ $t('common.close') }}
                 </v-btn>
             </v-card-actions>

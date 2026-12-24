@@ -124,20 +124,19 @@
                         <book-cards :books="refer_books">
                             <template #actions="{ book }">
                                 <v-card-actions>
-                                    <v-chip class="mr-1 chip-ellipsis" small v-if="book.author_sort" :title="book.author_sort">
+                                    <v-chip class="mr-1 chip-ellipsis" size="small" v-if="book.author_sort" :title="book.author_sort">
                                         {{ truncateText(book.author_sort, 14) }}
                                     </v-chip>
-                                    <v-chip class="mr-1 chip-ellipsis" small v-if="book.publisher" :title="book.publisher">
+                                    <v-chip class="mr-1 chip-ellipsis" size="small" v-if="book.publisher" :title="book.publisher">
                                         {{ truncateText(book.publisher, 14) }}
                                     </v-chip>
-                                    <v-chip class="chip-ellipsis" small v-if="book.pubyear" :title="String(book.pubyear)">
+                                    <v-chip class="chip-ellipsis" size="small" v-if="book.pubyear" :title="String(book.pubyear)">
                                         {{ truncateText(String(book.pubyear), 8) }}
                                     </v-chip>
                                 </v-card-actions>
                                 <v-divider></v-divider>
                                 <v-card-actions>
-                                    <v-chip
-                                        small
+                                    <v-chip size="small"
                                         dark
                                         :href="book.website"
                                         target="__blank"
@@ -148,10 +147,10 @@
                                     <v-spacer></v-spacer>
                                     <v-menu offset-y right :disabled="book.title === 'BLOCKED' || !!referSettingId">
                                         <template v-slot:activator="{ props }">
-                                            <v-btn color="primary" small rounded v-bind="props"
+                                            <v-btn color="primary" size="small" rounded v-bind="props"
                                                    :disabled="book.title === 'BLOCKED' || (!!referSettingId && referSettingId !== referBookId(book))"
                                                    :loading="referSettingId === referBookId(book)">
-                                                <v-icon small>mdi-check</v-icon>
+                                                <v-icon size="small">mdi-check</v-icon>
                                                 {{ $t('common.set') }}
                                             </v-btn>
                                         </template>
@@ -183,15 +182,15 @@
             <v-card v-if="!dialog_refer">
                 <v-toolbar flat density="compact">
                     <!-- back -->
-                    <v-btn v-if="!tiny && canGoBack" icon small fab :aria-label="$t('common.back')" @click="$router.back()">
+                    <v-btn v-if="!tiny && canGoBack" icon size="small" fab :aria-label="$t('common.back')" @click="$router.back()">
                         <v-icon>mdi-arrow-left-circle</v-icon>
                     </v-btn>
                     <!-- download -->
                     <div class="book-action-btns">
-                        <v-btn icon small fab :aria-label="$t('book.downloadBook')" @click="downloadBook" :disabled="!hasDownloadableFiles">
+                        <v-btn icon size="small" fab :aria-label="$t('book.downloadBook')" @click="downloadBook" :disabled="!hasDownloadableFiles">
                             <v-icon>mdi-download</v-icon>
                         </v-btn>
-                        <v-btn icon small fab :to="'/book/' + book.id + '/edit'" :aria-label="$t('common.edit')">
+                        <v-btn icon size="small" fab :to="'/book/' + book.id + '/edit'" :aria-label="$t('common.edit')">
                             <v-icon>mdi-pencil-circle-outline</v-icon>
                         </v-btn>
                     </div>
@@ -232,7 +231,7 @@
                                 <v-btn :small="tiny" dark color="primary" min-width="0" class="read-format-btn" :disabled="readBlocked"
                                        :style="tiny ? { padding: '0px', margin: '0px !important' } : { padding: '0 6px', margin: '0px' }"
                                        v-bind="props">
-                                    <v-icon small>mdi-dots-vertical</v-icon>
+                                    <v-icon size="small">mdi-dots-vertical</v-icon>
                                 </v-btn>
                             </template>
                             <v-list density="compact">
@@ -247,7 +246,7 @@
                             <template v-slot:activator="{ props }">
                                 <v-btn v-bind="props" dark color="primary" class="mx-2 ml-2" :small="tiny" :style="tiny ? { padding: '0px',  margin: '0px 1px !important' } : {}">
                                     {{ $t('book.process') }}
-                                    <v-icon small>mdi-dots-vertical</v-icon>
+                                    <v-icon size="small">mdi-dots-vertical</v-icon>
                                 </v-btn>
                             </template>
                             <v-list min-width="200">
@@ -309,7 +308,7 @@
                             <template v-slot:activator="{ props }">
                                 <v-btn v-bind="props" dark color="primary" class="mx-2 ml-2" :small="tiny" :style="tiny ? { padding: '0px', margin: '0px 1px !important' } : {}">
                                     {{ $t('book.manage') }}
-                                    <v-icon small>mdi-dots-vertical</v-icon>
+                                    <v-icon size="small">mdi-dots-vertical</v-icon>
                                 </v-btn>
                             </template>
                             <v-list min-width="200">
@@ -393,23 +392,23 @@
                         <div v-if="book.reading_stats && book.reading_stats.length" class="reading-stats-block">
                             <div v-for="stat in book.reading_stats" :key="stat.format" class="reading-stats-row">
                                 <span class="reading-stats-item">
-                                    <v-icon x-small>mdi-book-open-page-variant-outline</v-icon>
+                                    <v-icon size="x-small">mdi-book-open-page-variant-outline</v-icon>
                                     {{ stat.format.toUpperCase() }}
                                 </span>
                                 <span v-if="book.state && book.state.read_state === 0" class="reading-stats-item">
-                                    <v-icon x-small>mdi-chart-donut</v-icon>
+                                    <v-icon size="x-small">mdi-chart-donut</v-icon>
                                     {{ formatReadingProgress(stat) }}
                                 </span>
                                 <span class="reading-stats-item">
-                                    <v-icon x-small>mdi-clock-outline</v-icon>
+                                    <v-icon size="x-small">mdi-clock-outline</v-icon>
                                     {{ formatReadingDuration(stat.total_seconds) }}
                                 </span>
                                 <span v-if="stat.state === 1 && stat.finish_time" class="reading-stats-item">
-                                    <v-icon x-small>mdi-check-circle-outline</v-icon>
+                                    <v-icon size="x-small">mdi-check-circle-outline</v-icon>
                                     {{ formatReadingDate(stat.finish_time) }}
                                 </span>
                                 <span v-else-if="stat.start_time" class="reading-stats-item">
-                                    <v-icon x-small>mdi-flag-outline</v-icon>
+                                    <v-icon size="x-small">mdi-flag-outline</v-icon>
                                     {{ formatReadingDate(stat.start_time) }}
                                 </span>
                             </div>
@@ -431,8 +430,7 @@
                                     <v-tooltip bottom>
                                         <template v-slot:activator="{ props }">
                                             <v-btn
-                                                icon
-                                                small
+                                                icon size="small"
                                                 class="ml-2"
                                                 @click="toggleFavorite"
                                                 :loading="favoriteLoading"
@@ -449,8 +447,7 @@
                                     <v-tooltip v-if="canSubmitReview" bottom>
                                         <template v-slot:activator="{ props }">
                                             <v-btn
-                                                icon
-                                                small
+                                                icon size="small"
                                                 class="ml-1"
                                                 @click="openReviewDialog"
                                                 :color="hasOwnReview ? 'primary' : 'grey'"
@@ -466,8 +463,7 @@
                                     <v-tooltip bottom>
                                         <template v-slot:activator="{ props }">
                                             <v-btn
-                                                icon
-                                                small
+                                                icon size="small"
                                                 class="ml-1"
                                                 @click="toggleWants"
                                                 :loading="wantsLoading"
@@ -498,7 +494,7 @@
                                     </BookListQuickAddMenu>
                                     <v-tooltip bottom v-if="book.sole">
                                         <template v-slot:activator="{ props }">
-                                            <v-btn icon small class="ml-1" :aria-label="$t('book.soledBooks')" v-bind="props">
+                                            <v-btn icon size="small" class="ml-1" :aria-label="$t('book.soledBooks')" v-bind="props">
                                                 <v-icon :color="book.sole ? 'red' : 'green'" class="mr-2">
                                                     {{ book.sole ? 'mdi-earth-off' : 'mdi-earth' }}
                                                 </v-icon>
@@ -516,7 +512,7 @@
                                             </nuxt-link>
                                             <v-tooltip bottom>
                                                 <template v-slot:activator="{ props }">
-                                                    <v-chip v-bind="props" rounded small dark color="#006400" :to="{ path: '/author', query: { name: author } }">
+                                                    <v-chip v-bind="props" rounded size="small" dark color="#006400" :to="{ path: '/author', query: { name: author } }">
                                                         <v-icon v-if="!showUserInfo">mdi-account-badge-outline</v-icon>
                                                         {{ author }}
                                                     </v-chip>
@@ -533,7 +529,7 @@
                                             </nuxt-link>
                                             <v-tooltip bottom>
                                                 <template v-slot:activator="{ props }">
-                                                    <v-chip v-bind="props" rounded small dark color="indigo" :to="{ path: '/author', query: { name: translator } }">
+                                                    <v-chip v-bind="props" rounded size="small" dark color="indigo" :to="{ path: '/author', query: { name: translator } }">
                                                         {{ translator }}
                                                     </v-chip>
                                                 </template>
@@ -542,9 +538,9 @@
                                         </div>
                                     </template>
                                 </div>
-                                <v-rating v-if="book.rating"  :value="toStars(book.rating)" color="yellow accent-4" length="5" readonly density="compact" small></v-rating>
+                                <v-rating v-if="book.rating"  :value="toStars(book.rating)" color="yellow accent-4" length="5" readonly density="compact" size="small"></v-rating>
                                 <span v-if="physicalModuleOn && book.book_type==this.BOOK_TYPE.PHYSICAL">
-                                    <v-chip rounded small dark color="indigo">
+                                    <v-chip rounded size="small" dark color="indigo">
                                         <v-icon>mdi-bookshelf</v-icon>{{ $t('book.bookPhysical') }}
                                     </v-chip>
                                 </span>
@@ -553,7 +549,7 @@
                                     , {{ $t('book.location') }}:
                                     <span v-if="!editing_location">
                                         {{book.location || "*" }}
-                                        <v-icon small @click="startEditLocation">mdi-pencil</v-icon>
+                                        <v-icon size="small" @click="startEditLocation">mdi-pencil</v-icon>
                                     </span>
                                     <v-text-field
                                         v-else
@@ -676,7 +672,7 @@
                                     <v-card class="pa-3" style="min-width: 300px; max-width: 420px;">
                                         <FolderEditor v-if="folderMenu" v-model="folderDraft" density="compact" autofocus @valid-change="folderValid = $event" />
                                         <div class="d-flex justify-center mt-3">
-                                            <v-btn color="primary" small :disabled="!folderValid" :loading="folderSaving" @click="saveFolder">{{ $t('folder.save') }}</v-btn>
+                                            <v-btn color="primary" size="small" :disabled="!folderValid" :loading="folderSaving" @click="saveFolder">{{ $t('folder.save') }}</v-btn>
                                         </div>
                                     </v-card>
                                 </v-menu><v-menu offset-y>
@@ -694,19 +690,18 @@
                                     </v-list>
                                 </v-menu>
                                 <br />
-                                <v-chip v-if="book.ext_link" dark small color="indigo" :href="book.ext_link" target="_blank" rel="noopener noreferrer">
+                                <v-chip v-if="book.ext_link" dark size="small" color="indigo" :href="book.ext_link" target="_blank" rel="noopener noreferrer">
                                     <v-icon left>mdi-link-variant</v-icon>
                                     {{ $t('book.ext_link')}}
                                 </v-chip>
-                                <v-chip rounded dark small color="indigo"
+                                <v-chip rounded dark size="small" color="indigo"
                                         :to="'/publisher/' + encodeURIComponent(book.publisher)">
                                     <v-icon>mdi-account-group</v-icon>
                                     {{ $t('book.publisher') }}：{{ book.publisher }}({{ pub_year }})
                                 </v-chip>
                                 <v-chip
                                     rounded
-                                    dark
-                                    small
+                                    dark size="small"
                                     color="indigo"
                                     v-if="book.series"
                                     :to="{ path: '/series', query: { name: encodeURIComponent(book.series) } }"
@@ -714,18 +709,17 @@
                                     <v-icon>mdi-compass</v-icon>
                                     {{ $t('book.series') }}: {{ book.series }} {{ book.series_index ? '(#' + book.series_index + ')' : '' }}
                                 </v-chip>
-                                <v-chip rounded dark small color="grey darken-2" v-if="book.isbn">
+                                <v-chip rounded dark size="small" color="grey darken-2" v-if="book.isbn">
                                     <v-icon>mdi-compass</v-icon>
                                     ISBN：{{ book.isbn }}
                                 </v-chip>
-                                <v-chip rounded dark small color="blue-grey darken-3" v-if="book.word_count > 0">
+                                <v-chip rounded dark size="small" color="blue-grey darken-3" v-if="book.word_count > 0">
                                     <word-count-icon />
                                     {{ $t('book.wordCount') }}：{{ formatWordCount(book.word_count) }}
                                 </v-chip>
                                 <template v-for="tag in book.tags" :key="'tag-' + tag">
                                     <v-chip
-                                        rounded
-                                        small
+                                        rounded size="small"
                                         dark
                                         color="grey darken-2"
                                         v-if="tag"
@@ -742,7 +736,7 @@
                         </v-card-text>
                         <v-card-text v-if="isAdmin && mynexusEnabled && (mynexusIsActive || mynexusStatus === 'failed')" class="pt-0">
                             <div class="d-flex align-center mb-2">
-                                <v-icon small class="mr-2" :color="mynexusStatus === 'failed' ? 'error' : 'primary'">mdi-book-search</v-icon>
+                                <v-icon size="small" class="mr-2" :color="mynexusStatus === 'failed' ? 'error' : 'primary'">mdi-book-search</v-icon>
                                 <span>{{ mynexusStatusLabel }}</span>
                             </div>
                             <v-progress-linear
@@ -783,7 +777,7 @@
                         </v-card-text>
                         <v-card-text v-if="book.catalog" class="pt-0">
                             <div class="catalog-toggle" @click="catalogExpanded = !catalogExpanded">
-                                <v-icon small>{{ catalogExpanded ? 'mdi-chevron-down' : 'mdi-chevron-right' }}</v-icon>
+                                <v-icon size="small">{{ catalogExpanded ? 'mdi-chevron-down' : 'mdi-chevron-right' }}</v-icon>
                                 <span class="ml-1">{{ $t('book.catalogInfo') }}</span>
                             </div>
                             <v-expand-transition>
@@ -985,8 +979,7 @@
                         <v-tooltip bottom>
                             <template v-slot:activator="{ props }">
                                 <v-btn
-                                    icon
-                                    small
+                                    icon size="small"
                                     @click="triggerImageUpload"
                                     :loading="recognizing_barcode"
                                     :disabled="recognizing_barcode"
@@ -1238,12 +1231,11 @@
                         v-for="pos in stampPositions"
                         :key="pos.value"
                         :color="stamp_selected_position === pos.value ? 'primary' : ''"
-                        @click="stamp_selected_position = pos.value"
-                        small
+                        @click="stamp_selected_position = pos.value" size="small"
                         variant="outlined"
                         style="min-width: 60px; height: 60px;"
                     >
-                        <v-icon small>{{ pos.icon }}</v-icon>
+                        <v-icon size="small">{{ pos.icon }}</v-icon>
                     </v-btn>
                 </div>
             </v-col>

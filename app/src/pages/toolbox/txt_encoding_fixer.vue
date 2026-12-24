@@ -6,8 +6,8 @@
         <span class="text-h5 font-weight-bold">{{ $t('txtEncodingFixer.title') }}</span>
       </v-col>
       <v-col cols="auto">
-        <v-btn small color="error" @click="$router.go(-1)">
-          <v-icon small left>mdi-close</v-icon>{{ $t('txtEncodingFixer.close') }}
+        <v-btn size="small" color="error" @click="$router.go(-1)">
+          <v-icon size="small" left>mdi-close</v-icon>{{ $t('txtEncodingFixer.close') }}
         </v-btn>
       </v-col>
     </v-row>
@@ -64,8 +64,7 @@
                   <div class="mt-1">
                     <v-chip
                       v-for="file in (book.files || [])"
-                      :key="file.format"
-                      x-small
+                      :key="file.format" size="x-small"
                       :color="file.format === 'TXT' ? 'primary' : 'default'"
                       variant="outlined"
                       class="mr-1"
@@ -99,24 +98,23 @@
             <template v-if="report">
               <v-card variant="outlined" rounded="lg" class="tef-report mb-4">
                 <v-card-title class="py-2 text-subtitle-1">
-                  <v-icon small left color="primary">mdi-file-document-outline</v-icon>
+                  <v-icon size="small" left color="primary">mdi-file-document-outline</v-icon>
                   {{ $t('txtEncodingFixer.reportTitle') }}
                 </v-card-title>
                 <v-card-text class="pt-0">
                   <div class="d-flex flex-wrap mb-2">
-                    <v-chip small variant="outlined" class="mr-2 mb-1">
-                      <v-icon small left>mdi-file-code-outline</v-icon>{{ report.encoding }}
+                    <v-chip size="small" variant="outlined" class="mr-2 mb-1">
+                      <v-icon size="small" left>mdi-file-code-outline</v-icon>{{ report.encoding }}
                     </v-chip>
-                    <v-chip small variant="outlined" class="mr-2 mb-1">
-                      <v-icon small left>mdi-percent-outline</v-icon>{{ $t('txtEncodingFixer.confidence') }}：{{ Math.round(report.confidence * 100) }}%
+                    <v-chip size="small" variant="outlined" class="mr-2 mb-1">
+                      <v-icon size="small" left>mdi-percent-outline</v-icon>{{ $t('txtEncodingFixer.confidence') }}：{{ Math.round(report.confidence * 100) }}%
                     </v-chip>
-                    <v-chip
-                      small
+                    <v-chip size="small"
                       :color="report.mojibake ? 'warning' : 'success'"
                       variant="outlined"
                       class="mr-2 mb-1"
                     >
-                      <v-icon small left>{{ report.mojibake ? 'mdi-alert-circle-outline' : 'mdi-check-circle-outline' }}</v-icon>
+                      <v-icon size="small" left>{{ report.mojibake ? 'mdi-alert-circle-outline' : 'mdi-check-circle-outline' }}</v-icon>
                       {{ report.mojibake ? $t('txtEncodingFixer.mojibakeYes') : $t('txtEncodingFixer.mojibakeNo') }}
                     </v-chip>
                   </div>
@@ -158,8 +156,7 @@
 
             <!-- Fix -->
             <v-btn
-              block
-              large
+              block size="large"
               color="primary"
               class="mt-2"
               :loading="processing"

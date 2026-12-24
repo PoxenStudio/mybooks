@@ -24,38 +24,35 @@
         <div class="playlist-header">
           <h3>{{ $t('audio.playlist') }}</h3>
           <div class="playlist-controls">
-            <v-chip v-if="audioFiles.length > 0" small variant="outlined" class="chapter-info">
+            <v-chip v-if="audioFiles.length > 0" size="small" variant="outlined" class="chapter-info">
               {{ currentTrackIndex + 1 }}/{{ audioFiles.length }}
             </v-chip>
             <v-btn
-              v-if="!isPaid && audioFiles.length > 0"
-              small
+              v-if="!isPaid && audioFiles.length > 0" size="small"
               color="orange darken-4"
               @click="showPurchaseDialogWithVipInfo"
               class="purchase-btn"
               :loading="purchaseLoading"
             >
-              <v-icon small left>mdi-cart</v-icon>
+              <v-icon size="small" left>mdi-cart</v-icon>
               {{ $t('audio.purchase') }}
             </v-btn>
-            <v-btn
-              small
+            <v-btn size="small"
               variant="outlined"
               @click="downloadCollection"
               class="download-btn"
               :disabled="audioFiles.length === 0 || !isPaid"
               :loading="downloadLoading"
             >
-              <v-icon small left>mdi-download</v-icon>
+              <v-icon size="small" left>mdi-download</v-icon>
               {{ $t('audio.downloadCollection') }}
             </v-btn>
-            <v-btn
-              small
+            <v-btn size="small"
               variant="outlined"
               @click="closePlayer"
               class="close-btn"
             >
-              <v-icon small left>mdi-close</v-icon>
+              <v-icon size="small" left>mdi-close</v-icon>
               {{ $t('common.close') }}
             </v-btn>
           </div>
@@ -78,8 +75,7 @@
               <div class="track-duration">{{ formatFileSize(audio.size) }}</div>
             </div>
             <v-chip
-              v-if="!isPaid && index >= 5"
-              x-small
+              v-if="!isPaid && index >= 5" size="x-small"
               color="blue darken-2"
               text-color="yellow"
               class="vip-badge"
@@ -105,7 +101,7 @@
         </div>
 
         <div  v-if="audioFiles.length == 0" class="no-audio-message">
-          <v-icon large color="grey">mdi-headphones-off</v-icon>
+          <v-icon size="large" color="grey">mdi-headphones-off</v-icon>
           <p>{{ $t('audio.noAudioFiles') }}</p>
         </div>
       </div>
@@ -144,8 +140,7 @@
         <div class="main-controls">
           <!-- 上一首 -->
           <v-btn
-            icon
-            large
+            icon size="large"
             @click="previousTrack"
             :disabled="currentTrackIndex <= 0"
             class="control-btn nav-btn"
@@ -155,8 +150,7 @@
 
           <!-- 播放/暂停 -->
           <v-btn
-            icon
-            x-large
+            icon size="x-large"
             @click="togglePlay"
             :disabled="!currentAudio"
             class="play-btn"
@@ -166,8 +160,7 @@
 
           <!-- 下一首 -->
           <v-btn
-            icon
-            large
+            icon size="large"
             @click="nextTrack"
             :disabled="currentTrackIndex >= audioFiles.length - 1"
             class="control-btn nav-btn"
@@ -180,8 +173,7 @@
           <!-- 字幕开关 -->
           <v-btn
             v-if="subtitleCues.length > 0"
-            icon
-            large
+            icon size="large"
             @click="toggleSubtitle"
             class="subtitle-btn"
             :color="showSubtitle ? 'primary' : ''"
@@ -193,8 +185,7 @@
           <v-menu offset-y>
             <template v-slot:activator="{ props }">
               <v-btn
-                icon
-                large
+                icon size="large"
                 v-bind="props"
                 class="speed-btn"
               >
@@ -217,8 +208,7 @@
           <v-menu offset-y>
             <template v-slot:activator="{ props }">
               <v-btn
-                icon
-                large
+                icon size="large"
                 v-bind="props"
                 class="timer-btn"
                 :color="sleepTimer ? 'primary' : ''"

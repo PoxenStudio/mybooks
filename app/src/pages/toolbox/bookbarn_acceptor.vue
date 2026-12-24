@@ -6,8 +6,8 @@
         <span class="text-h5 font-weight-bold">{{ $t('bookbarnAcceptor.title') }}</span>
       </v-col>
       <v-col cols="auto">
-        <v-btn small color="error" @click="$router.go(-1)">
-          <v-icon small left>mdi-close</v-icon>{{ $t('bookbarnAcceptor.close') }}
+        <v-btn size="small" color="error" @click="$router.go(-1)">
+          <v-icon size="small" left>mdi-close</v-icon>{{ $t('bookbarnAcceptor.close') }}
         </v-btn>
       </v-col>
     </v-row>
@@ -22,14 +22,13 @@
           <!-- BookBarn service status -->
           <div class="d-flex align-center mb-4">
             <span class="rcb-status-label">{{ $t('bookbarnAcceptor.serviceStatus') }}</span>
-            <v-chip small :color="status.enable_bookbarn ? 'success' : 'default'" text-color="white">
+            <v-chip size="small" :color="status.enable_bookbarn ? 'success' : 'default'" text-color="white">
               {{ status.enable_bookbarn ? $t('bookbarnAcceptor.enabled') : $t('bookbarnAcceptor.disabled') }}
             </v-chip>
           </div>
 
           <!-- Receiving books toggle -->
-          <v-checkbox
-            small
+          <v-checkbox density="compact"
             hide-details
             v-model="status.enable_receiving_books"
             :disabled="!status.enable_bookbarn || toggling"
@@ -39,8 +38,7 @@
           ></v-checkbox>
 
           <!-- Collection hour -->
-          <v-select
-            small
+          <v-select density="compact"
             prepend-icon="mdi-clock-outline"
             v-model="status.collection_hour"
             :disabled="!status.enable_bookbarn || !status.enable_receiving_books || savingHour"
@@ -52,8 +50,7 @@
 
           <!-- Token -->
           <v-text-field
-            flat
-            small
+            flat density="compact"
             v-model="status.token"
             :label="$t('bookbarnAcceptor.token')"
             type="text"
@@ -67,7 +64,7 @@
               @click="applyToken"
             >
               <span v-if="applying" class="rcb-spinner" />
-              <span v-else><v-icon small left color="#fff">mdi-key</v-icon>{{ $t('bookbarnAcceptor.applyToken') }}</span>
+              <span v-else><v-icon size="small" left color="#fff">mdi-key</v-icon>{{ $t('bookbarnAcceptor.applyToken') }}</span>
             </button>
           </div>
 

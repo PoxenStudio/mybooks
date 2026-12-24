@@ -12,11 +12,11 @@
                 <div class="mb-4">
                     <div class="caption text--secondary mb-2">{{ $t('appearance.theme') }}</div>
                     <v-btn-toggle v-model="darkMode" mandatory density="compact" class="w-100 d-flex">
-                        <v-btn :value="false" class="flex-grow-1" small>
-                            <v-icon left small>mdi-white-balance-sunny</v-icon> {{ $t('appearance.light') }}
+                        <v-btn :value="false" class="flex-grow-1" size="small">
+                            <v-icon left size="small">mdi-white-balance-sunny</v-icon> {{ $t('appearance.light') }}
                         </v-btn>
-                        <v-btn :value="true" class="flex-grow-1" small>
-                            <v-icon left small>mdi-weather-night</v-icon> {{ $t('appearance.dark') }}
+                        <v-btn :value="true" class="flex-grow-1" size="small">
+                            <v-icon left size="small">mdi-weather-night</v-icon> {{ $t('appearance.dark') }}
                         </v-btn>
                     </v-btn-toggle>
                 </div>
@@ -39,7 +39,7 @@
                             @keydown.enter.prevent="update({ accent: color.value })"
                             @keydown.space.prevent="update({ accent: color.value })"
                         >
-                            <v-icon v-if="isSameColor(settings.accent, color.value)" small color="white" style="text-shadow: 0 1px 2px rgba(0,0,0,0.5);">mdi-check</v-icon>
+                            <v-icon v-if="isSameColor(settings.accent, color.value)" size="small" color="white" style="text-shadow: 0 1px 2px rgba(0,0,0,0.5);">mdi-check</v-icon>
                         </div>
                     </div>
                     <div class="d-flex align-center mt-2" style="gap: 10px;">
@@ -47,7 +47,7 @@
                             <input type="color" :value="settings.accent" @input="update({ accent: $event.target.value })" />
                             <span>{{ $t('appearance.custom') }}</span>
                         </label>
-                        <v-btn x-small text @click="restoreAccent">{{ $t('appearance.restore') }}</v-btn>
+                        <v-btn size="x-small" text @click="restoreAccent">{{ $t('appearance.restore') }}</v-btn>
                     </div>
                 </div>
 
@@ -70,7 +70,7 @@
                             @keydown.enter.prevent="update({ brandColor: color.value })"
                             @keydown.space.prevent="update({ brandColor: color.value })"
                         >
-                            <v-icon v-if="isBrandColorSelected(color.value)" small color="white" style="text-shadow: 0 1px 2px rgba(0,0,0,0.5);">mdi-check</v-icon>
+                            <v-icon v-if="isBrandColorSelected(color.value)" size="small" color="white" style="text-shadow: 0 1px 2px rgba(0,0,0,0.5);">mdi-check</v-icon>
                         </div>
                     </div>
                     <div class="d-flex align-center mt-2" style="gap: 10px;">
@@ -78,7 +78,7 @@
                             <input type="color" :value="currentBrandColor" @input="update({ brandColor: $event.target.value })" />
                             <span>{{ $t('appearance.custom') }}</span>
                         </label>
-                        <v-btn x-small text @click="update({ brandColor: null })">{{ $t('appearance.restore') }}</v-btn>
+                        <v-btn size="x-small" text @click="update({ brandColor: null })">{{ $t('appearance.restore') }}</v-btn>
                     </div>
                     <div v-if="brandIsLight" class="caption text--secondary mt-1">{{ $t('appearance.contrastHint') }}</div>
                 </div>
@@ -87,7 +87,7 @@
                 <div class="mb-4">
                     <div class="caption text--secondary mb-2">{{ $t('appearance.sidebarIcon') }}</div>
                     <v-btn-toggle v-model="iconMode" mandatory density="compact" class="w-100 d-flex">
-                        <v-btn v-for="mode in iconModes" :key="mode.value" :value="mode.value" class="flex-grow-1" small>
+                        <v-btn v-for="mode in iconModes" :key="mode.value" :value="mode.value" class="flex-grow-1" size="small">
                             {{ $t(mode.label) }}
                         </v-btn>
                     </v-btn-toggle>
@@ -103,7 +103,7 @@
                 <div class="mb-4">
                     <div class="caption text--secondary mb-2">{{ $t('appearance.radius') }}</div>
                     <v-btn-toggle v-model="radius" mandatory density="compact" class="w-100 d-flex">
-                        <v-btn v-for="r in radiusOptions" :key="r.value" :value="r.value" class="flex-grow-1" small>
+                        <v-btn v-for="r in radiusOptions" :key="r.value" :value="r.value" class="flex-grow-1" size="small">
                             {{ r.label }}
                         </v-btn>
                     </v-btn-toggle>
@@ -115,8 +115,7 @@
                     <div class="bg-name-grid">
                         <v-btn
                             v-for="bg in bgOptions"
-                            :key="bg.value"
-                            x-small
+                            :key="bg.value" size="x-small"
                             depressed
                             :color="settings.background === bg.value ? 'primary' : ''"
                             :class="settings.background === bg.value ? 'white--text' : 'bg-name-btn'"
@@ -128,8 +127,8 @@
                 <!-- Sync actions -->
                 <div class="sync-block mt-3 pt-3">
                     <div class="d-flex align-center justify-end" style="gap: 4px;">
-                        <v-btn v-if="canUpload" x-small text color="primary" @click="pushToServer">{{ $t('appearance.sync.upload') }}</v-btn>
-                        <v-btn x-small text @click="resetAll">{{ $t('appearance.reset') }}</v-btn>
+                        <v-btn v-if="canUpload" size="x-small" text color="primary" @click="pushToServer">{{ $t('appearance.sync.upload') }}</v-btn>
+                        <v-btn size="x-small" text @click="resetAll">{{ $t('appearance.reset') }}</v-btn>
                     </div>
                 </div>
             </v-card-text>

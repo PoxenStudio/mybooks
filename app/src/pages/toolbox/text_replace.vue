@@ -6,8 +6,8 @@
         <span class="text-h5 font-weight-bold">{{ $t('textReplace.title') }}</span>
       </v-col>
       <v-col cols="auto">
-        <v-btn small color="error" @click="$router.go(-1)">
-          <v-icon small left>mdi-close</v-icon>{{ $t('textReplace.close') }}
+        <v-btn size="small" color="error" @click="$router.go(-1)">
+          <v-icon size="small" left>mdi-close</v-icon>{{ $t('textReplace.close') }}
         </v-btn>
       </v-col>
     </v-row>
@@ -64,8 +64,7 @@
                   <div class="mt-1">
                     <v-chip
                       v-for="file in (book.files || [])"
-                      :key="file.format"
-                      x-small
+                      :key="file.format" size="x-small"
                       :color="['EPUB', 'TXT'].indexOf(file.format) >= 0 ? 'primary' : 'default'"
                       variant="outlined"
                       class="mr-1"
@@ -180,7 +179,7 @@
               >{{ previewError }}</v-alert>
               <v-card v-else variant="outlined" rounded="lg" class="tr-preview mt-3 mb-2">
                 <v-card-title class="py-2 text-subtitle-1">
-                  <v-icon small left color="primary">mdi-format-list-bulleted</v-icon>
+                  <v-icon size="small" left color="primary">mdi-format-list-bulleted</v-icon>
                   {{ $t('textReplace.previewTitle', { format: previewResult.format, count: previewResult.matches }) }}
                 </v-card-title>
                 <v-card-text class="pt-0">
@@ -213,8 +212,7 @@
 
             <!-- Run -->
             <v-btn
-              block
-              large
+              block size="large"
               color="primary"
               class="mt-3"
               :loading="processing"

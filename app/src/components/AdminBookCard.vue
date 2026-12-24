@@ -18,13 +18,13 @@
             <div class="admin-book-card__title">{{ book.title || '-' }}</div>
             <div class="admin-book-card__author text-truncate">{{ authorText }}</div>
             <div class="admin-book-card__category">
-                <v-chip x-small label variant="outlined" color="primary">
+                <v-chip size="x-small" label variant="outlined" color="primary">
                     {{ book.category || $t('admin.books.uncategorized') }}
                 </v-chip>
             </div>
             <div class="admin-book-card__actions">
-                <v-btn x-small text color="error" class="px-1" @click.stop="$emit('delete', book)">
-                    <v-icon x-small left>mdi-delete</v-icon>
+                <v-btn size="x-small" text color="error" class="px-1" @click.stop="$emit('delete', book)">
+                    <v-icon size="x-small" left>mdi-delete</v-icon>
                     {{ $t('admin.books.deleteBook') }}
                 </v-btn>
             </div>

@@ -2,7 +2,7 @@
     <div class="lib-overview" :class="{ 'is-dark': isDark }">
         <!-- 空间占用 -->
         <div class="ov-size">
-            <v-icon small class="mr-1">mdi-database-outline</v-icon>
+            <v-icon size="small" class="mr-1">mdi-database-outline</v-icon>
             <span class="ov-label">{{ $t('index.detailLibSize') }}:</span>
             <v-progress-circular v-if="size.loading" indeterminate size="14" width="2" class="ml-2" />
             <span v-else class="ov-size-value">{{ sizeText }}</span>

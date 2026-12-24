@@ -130,8 +130,7 @@
                             <v-tooltip bottom>
                                 <template v-slot:activator="{ props }">
                                     <v-btn
-                                        icon
-                                        small
+                                        icon size="small"
                                         @click="triggerImageUpload"
                                         :loading="recognizing_barcode"
                                         :disabled="recognizing_barcode"

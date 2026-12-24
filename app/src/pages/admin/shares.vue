@@ -20,8 +20,8 @@
       </template>
 
       <template v-slot:item.permissions="{ item }">
-        <v-chip v-if="item.allow_read" x-small color="primary" text-color="white" class="mr-1">{{ $t('share.manage.read') }}</v-chip>
-        <v-chip v-if="item.allow_download" x-small color="teal" text-color="white">{{ $t('share.manage.download') }}</v-chip>
+        <v-chip v-if="item.allow_read" size="x-small" color="primary" text-color="white" class="mr-1">{{ $t('share.manage.read') }}</v-chip>
+        <v-chip v-if="item.allow_download" size="x-small" color="teal" text-color="white">{{ $t('share.manage.download') }}</v-chip>
       </template>
 
       <template v-slot:item.expire_time="{ item }">
@@ -33,7 +33,7 @@
       </template>
 
       <template v-slot:item.state="{ item }">
-        <v-chip small :color="stateColor(item.state)" text-color="white">{{ $t('share.state.' + item.state) }}</v-chip>
+        <v-chip size="small" :color="stateColor(item.state)" text-color="white">{{ $t('share.state.' + item.state) }}</v-chip>
       </template>
 
       <template v-slot:item.update_time="{ item }">
@@ -41,14 +41,14 @@
       </template>
 
       <template v-slot:item.actions="{ item }">
-        <v-btn icon small :title="$t('share.copyLink')" @click="copyLink(item)">
-          <v-icon small>mdi-content-copy</v-icon>
+        <v-btn icon size="small" :title="$t('share.copyLink')" @click="copyLink(item)">
+          <v-icon size="small">mdi-content-copy</v-icon>
         </v-btn>
-        <v-btn v-if="item.status === 1" icon small :title="$t('share.cancelShare')" @click="askCancel(item)">
-          <v-icon small>mdi-link-off</v-icon>
+        <v-btn v-if="item.status === 1" icon size="small" :title="$t('share.cancelShare')" @click="askCancel(item)">
+          <v-icon size="small">mdi-link-off</v-icon>
         </v-btn>
-        <v-btn icon small :title="$t('common.delete')" @click="askDelete(item)">
-          <v-icon small>mdi-delete-outline</v-icon>
+        <v-btn icon size="small" :title="$t('common.delete')" @click="askDelete(item)">
+          <v-icon size="small">mdi-delete-outline</v-icon>
         </v-btn>
       </template>
     </v-data-table-server>

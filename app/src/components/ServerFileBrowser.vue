@@ -14,16 +14,15 @@
         @confirm="doImport"
     >
         <div class="d-flex align-center flex-wrap mb-2">
-            <v-chip :color="path ? '#003153' : 'amber darken-3'" dark small class="mr-1" @click="goTo('')">
-                <v-icon small>mdi-home</v-icon>
+            <v-chip :color="path ? '#003153' : 'amber darken-3'" dark size="small" class="mr-1" @click="goTo('')">
+                <v-icon size="small">mdi-home</v-icon>
                 <span class="ml-1">/data</span>
             </v-chip>
             <template v-for="(crumb, idx) in crumbs" :key="crumb.path">
-                <v-icon small>mdi-chevron-right</v-icon>
+                <v-icon size="small">mdi-chevron-right</v-icon>
                 <v-chip
                     :color="idx === crumbs.length - 1 ? 'amber darken-3' : '#003153'"
-                    dark
-                    small
+                    dark size="small"
                     class="mx-1"
                     @click="goTo(crumb.path)"
                 >

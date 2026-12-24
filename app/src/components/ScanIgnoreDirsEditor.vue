@@ -11,9 +11,9 @@
     >
       <v-icon class="mr-2">mdi-folder-off-outline</v-icon>
       <span class="subtitle-1">{{ $t("settings.scan_ignore_dirs") }}</span>
-      <v-chip v-if="names.length" x-small class="ml-2">{{ names.length }}</v-chip>
+      <v-chip v-if="names.length" size="x-small" class="ml-2">{{ names.length }}</v-chip>
       <v-spacer></v-spacer>
-      <v-btn icon small aria-hidden="true" tabindex="-1" @click.stop="expanded = !expanded">
+      <v-btn icon size="small" aria-hidden="true" tabindex="-1" @click.stop="expanded = !expanded">
         <v-icon>{{
           expanded ? "mdi-chevron-up" : "mdi-chevron-down"
         }}</v-icon>
@@ -44,15 +44,15 @@
             ></v-text-field>
           </v-col>
           <v-col cols="auto" class="ml-1">
-            <v-btn :aria-label="$t('common.delete')" icon small @click="removeAt(idx)">
-              <v-icon small>mdi-delete</v-icon>
+            <v-btn :aria-label="$t('common.delete')" icon size="small" @click="removeAt(idx)">
+              <v-icon size="small">mdi-delete</v-icon>
             </v-btn>
           </v-col>
         </v-row>
         <v-row>
           <v-col align="center">
-            <v-btn text color="primary" small @click="add">
-              <v-icon small class="mr-1">mdi-plus</v-icon>
+            <v-btn text color="primary" size="small" @click="add">
+              <v-icon size="small" class="mr-1">mdi-plus</v-icon>
               {{ $t("settings.scan_ignore_dirs_add") }}
             </v-btn>
           </v-col>

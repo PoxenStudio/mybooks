@@ -202,8 +202,7 @@
               >
                 <template v-slot:prepend>
                   <v-btn
-                    color="primary"
-                    small
+                    color="primary" size="small"
                     @click="generatePodcastToken"
                     rounded
                     >{{ $t("user.generate_token") || "Generate Token" }}</v-btn
@@ -241,7 +240,7 @@
             <!-- Save Button -->
             <v-col cols="12">
               <div class="text-center">
-                <v-btn dark large rounded color="deep-orange" type="submit">{{
+                <v-btn dark size="large" rounded color="deep-orange" type="submit">{{
                   $t("user.save")
                 }}</v-btn>
               </div>
@@ -353,7 +352,7 @@
                   </v-col>
                 </template>
                 <v-col class="py-1" cols="auto" align-self="center">
-                  <v-btn icon small :aria-label="$t('common.delete')" @click="userDevices.splice(idx, 1)">
+                  <v-btn icon size="small" :aria-label="$t('common.delete')" @click="userDevices.splice(idx, 1)">
                     <v-icon>mdi-delete</v-icon>
                   </v-btn>
                 </v-col>
@@ -421,8 +420,7 @@
           <v-row class="mt-4">
             <v-col cols="12" class="text-center">
               <v-btn
-                dark
-                large
+                dark size="large"
                 rounded
                 color="deep-orange"
                 @click="saveDevices"

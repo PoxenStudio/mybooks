@@ -8,7 +8,7 @@
         <h1 class="error-title">
           {{ message }}
         </h1>
-        <v-btn to="/" color="primary" rounded large class="error-btn">
+        <v-btn to="/" color="primary" rounded size="large" class="error-btn">
           {{ backHome }}
         </v-btn>
       </div>

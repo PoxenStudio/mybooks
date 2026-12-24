@@ -26,7 +26,7 @@
                         <!-- 提示行放在 isActive 判断之外：复制失败的提醒本身就是"链接没能送到手里"，
                              要是它也被 isActive 关着，就变成点了没反应 -->
                         <div v-if="hint" class="text-caption mb-2 d-flex align-center" :class="hintType === 'error' ? 'error--text' : 'success--text'">
-                            <v-icon small class="mr-1" :color="hintType">{{ hintType === 'error' ? 'mdi-alert-circle-outline' : 'mdi-check-circle-outline' }}</v-icon>{{ hint }}
+                            <v-icon size="small" class="mr-1" :color="hintType">{{ hintType === 'error' ? 'mdi-alert-circle-outline' : 'mdi-check-circle-outline' }}</v-icon>{{ hint }}
                         </div>
                         <template v-if="isActive">
                             <v-text-field
@@ -36,14 +36,14 @@
                                 @focus="$event.target.select()"
                             >
                                 <template v-slot:append-outer>
-                                    <v-btn small text color="primary" class="mt-1" @click="copy(shareUrl)">
-                                        <v-icon left small>mdi-content-copy</v-icon>{{ $t('share.copyLink') }}
+                                    <v-btn size="small" text color="primary" class="mt-1" @click="copy(shareUrl)">
+                                        <v-icon left size="small">mdi-content-copy</v-icon>{{ $t('share.copyLink') }}
                                     </v-btn>
                                 </template>
                             </v-text-field>
                             <div class="mb-4 text-caption grey--text">
                                 {{ viewsText }}
-                                <v-chip v-if="share.state !== 'active'" x-small color="orange darken-4" text-color="white" class="ml-2">{{ $t('share.state.' + share.state) }}</v-chip>
+                                <v-chip v-if="share.state !== 'active'" size="x-small" color="orange darken-4" text-color="white" class="ml-2">{{ $t('share.state.' + share.state) }}</v-chip>
                             </div>
                         </template>
 

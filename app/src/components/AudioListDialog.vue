@@ -32,8 +32,7 @@
                     <v-row v-for="(audio_item, idx) in audios.audios" :key="'audio-' + idx" class="mb-2">
                         <v-col class='py-0'>
                             <v-btn
-                                icon
-                                small
+                                icon size="small"
                                 @click="playAudioFile(audio_item, idx)"
                                 :loading="playing_audio_index === idx && audio_loading"
                                 :color="playing_audio_index === idx ? 'primary' : 'default'"

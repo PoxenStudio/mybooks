@@ -6,8 +6,8 @@
         <span class="text-h5 font-weight-bold">{{ $t('reviewBookLanguage.title') }}</span>
       </v-col>
       <v-col cols="auto">
-        <v-btn small color="error" @click="$router.go(-1)">
-          <v-icon small left>mdi-close</v-icon>{{ $t('reviewBookLanguage.close') }}
+        <v-btn size="small" color="error" @click="$router.go(-1)">
+          <v-icon size="small" left>mdi-close</v-icon>{{ $t('reviewBookLanguage.close') }}
         </v-btn>
       </v-col>
     </v-row>

@@ -44,7 +44,7 @@
                     <div class="flex-grow-1 bottle-row__content">
                         <div class="d-flex align-center">
                             <span class="bottle-row__name">{{ entry.nickname }}</span>
-                            <v-chip small class="bottle-row__chip ml-2" color="primary" text-color="white">{{ $t("book.epubBottlePending") }}</v-chip>
+                            <v-chip size="small" class="bottle-row__chip ml-2" color="primary" text-color="white">{{ $t("book.epubBottlePending") }}</v-chip>
                         </div>
                         <div class="bottle-row__text">
                             <span v-if="entry.address" class="bottle-row__address">{{ entry.address }}</span>

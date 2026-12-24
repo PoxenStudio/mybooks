@@ -10,7 +10,7 @@
                     :title="expanded ? $t('common.collapse') : $t('common.expand')"
                     @click="toggle"
                 >
-                    <v-icon small class="mr-1">{{ icon }}</v-icon>
+                    <v-icon size="small" class="mr-1">{{ icon }}</v-icon>
                     <p class="ma-0">{{ title }}</p>
                     <span @click.stop><slot name="header-extra"></slot></span>
                     <v-spacer></v-spacer>

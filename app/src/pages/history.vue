@@ -10,7 +10,7 @@
                             {{ firstReadingDate }} {{ $t('history.dashboard.since') }}
                         </div>
                     </div>
-                    <v-btn icon small class="dash-edit-btn" :color="editMode ? 'primary' : ''" :aria-label="$t('history.dashboard.editLayout')" :aria-pressed="editMode" @click="editMode = !editMode">
+                    <v-btn icon size="small" class="dash-edit-btn" :color="editMode ? 'primary' : ''" :aria-label="$t('history.dashboard.editLayout')" :aria-pressed="editMode" @click="editMode = !editMode">
                         <v-icon>mdi-pencil</v-icon>
                     </v-btn>
                 </div>
@@ -32,17 +32,16 @@
                             >
                             <v-btn
                                 v-if="editMode"
-                                icon
-                                x-small
+                                icon size="x-small"
                                 class="card-remove"
                                 :aria-label="$t('history.dashboard.removeCard')"
                                 @click.stop="removeCard(cardId)"
-                            ><v-icon small>mdi-close-circle</v-icon></v-btn>
+                            ><v-icon size="small">mdi-close-circle</v-icon></v-btn>
 
                             <!-- 阅读天数 -->
                             <template v-if="cardId === 'totalDays'">
                                 <div class="card-label">
-                                    <v-icon small class="mr-1">mdi-calendar-month-outline</v-icon>{{ $t('history.dashboard.card_totalDays') }}
+                                    <v-icon size="small" class="mr-1">mdi-calendar-month-outline</v-icon>{{ $t('history.dashboard.card_totalDays') }}
                                 </div>
                                 <div class="card-number">{{ dashboard.total_days }}</div>
                             </template>
@@ -50,7 +49,7 @@
                             <!-- 阅读书籍 -->
                             <template v-else-if="cardId === 'totalBooks'">
                                 <div class="card-label">
-                                    <v-icon small class="mr-1">mdi-book-multiple-outline</v-icon>{{ $t('history.dashboard.card_totalBooks') }}
+                                    <v-icon size="small" class="mr-1">mdi-book-multiple-outline</v-icon>{{ $t('history.dashboard.card_totalBooks') }}
                                 </div>
                                 <div class="card-number">{{ dashboard.total_books }}</div>
                             </template>
@@ -58,7 +57,7 @@
                             <!-- 本周时长（环比上周） -->
                             <template v-else-if="cardId === 'weekDuration'">
                                 <div class="card-label">
-                                    <v-icon small class="mr-1">mdi-clock-outline</v-icon>{{ $t('history.dashboard.card_weekDuration') }}
+                                    <v-icon size="small" class="mr-1">mdi-clock-outline</v-icon>{{ $t('history.dashboard.card_weekDuration') }}
                                 </div>
                                 <div class="card-number card-number-sm">{{ formatDuration(dashboard.period.week_to_date_seconds) }}</div>
                                 <div class="ratio-bar">
@@ -70,7 +69,7 @@
                             <!-- 连续阅读 -->
                             <template v-else-if="cardId === 'streak'">
                                 <div class="card-label">
-                                    <v-icon small class="mr-1 streak-flame">mdi-fire</v-icon>{{ $t('history.dashboard.card_streak') }}
+                                    <v-icon size="small" class="mr-1 streak-flame">mdi-fire</v-icon>{{ $t('history.dashboard.card_streak') }}
                                 </div>
                                 <div class="card-number" v-if="dashboard.streak.current > 0">
                                     {{ $t('history.dashboard.streakNow', { n: dashboard.streak.current }) }}
@@ -86,7 +85,7 @@
                             <!-- 在读的书 -->
                             <template v-else-if="cardId === 'currentBook'">
                                 <div class="card-label">
-                                    <v-icon small class="mr-1">mdi-book-open-page-variant-outline</v-icon>{{ $t('history.dashboard.card_currentBook') }}
+                                    <v-icon size="small" class="mr-1">mdi-book-open-page-variant-outline</v-icon>{{ $t('history.dashboard.card_currentBook') }}
                                 </div>
                                 <div class="current-book-row" v-if="currentBooks.length">
                                     <nuxt-link
@@ -108,7 +107,7 @@
                             <!-- 即将读完 -->
                             <template v-else-if="cardId === 'nearFinish'">
                                 <div class="card-label">
-                                    <v-icon small class="mr-1">mdi-progress-check</v-icon>{{ $t('history.dashboard.card_nearFinish') }}
+                                    <v-icon size="small" class="mr-1">mdi-progress-check</v-icon>{{ $t('history.dashboard.card_nearFinish') }}
                                 </div>
                                 <div class="near-finish-body" v-if="nearFinishBooks.length">
                                     <div class="ring" :style="{ background: ringGradient }">
@@ -130,7 +129,7 @@
                             <!-- 近 7 天 / 近 30 天 -->
                             <template v-else-if="cardId === 'last7' || cardId === 'last30'">
                                 <div class="card-label">
-                                    <v-icon small class="mr-1">{{ cardId === 'last7' ? 'mdi-calendar-week-begin' : 'mdi-calendar-range' }}</v-icon>
+                                    <v-icon size="small" class="mr-1">{{ cardId === 'last7' ? 'mdi-calendar-week-begin' : 'mdi-calendar-range' }}</v-icon>
                                     {{ $t(cardId === 'last7' ? 'history.dashboard.card_last7' : 'history.dashboard.card_last30') }}
                                 </div>
                                 <div class="card-number card-number-sm">{{ formatDuration(periodSeconds(cardId)) }}</div>
@@ -140,7 +139,7 @@
                             <!-- 阅读时长排行（全站三档：本周/本月/总时长） -->
                             <template v-else-if="cardId === 'leaderboard'">
                                 <div class="card-label">
-                                    <v-icon small class="mr-1">mdi-trophy-outline</v-icon>{{ $t('history.dashboard.card_leaderboard') }}
+                                    <v-icon size="small" class="mr-1">mdi-trophy-outline</v-icon>{{ $t('history.dashboard.card_leaderboard') }}
                                 </div>
                                 <div class="lb-cols" v-if="leaderboard">
                                     <div v-for="tab in LEADERBOARD_TABS" :key="tab" class="lb-col">
@@ -171,13 +170,12 @@
                         <span class="dash-add-label">{{ $t('history.dashboard.addCards') }}</span>
                         <v-chip
                             v-for="def in hiddenCardDefs"
-                            :key="def.id"
-                            small
+                            :key="def.id" size="small"
                             color="primary"
                             class="ma-1"
                             @click="addCard(def.id)"
                         >
-                            <v-icon small left>{{ def.icon }}</v-icon>{{ $t('history.dashboard.card_' + def.id) }}
+                            <v-icon size="small" left>{{ def.icon }}</v-icon>{{ $t('history.dashboard.card_' + def.id) }}
                         </v-chip>
                     </template>
                     <span v-else class="dash-add-label">{{ $t('history.dashboard.allCardsShown') }}</span>
@@ -195,16 +193,16 @@
             <div class="dash-range" :class="{ 'is-dark': isDark }">
                 <div class="range-head">
                     <v-btn-toggle v-model="rangeView" mandatory density="compact" rounded class="range-toggle">
-                        <v-btn small value="week">{{ $t('history.dashboard.viewWeek') }}</v-btn>
-                        <v-btn small value="month">{{ $t('history.dashboard.viewMonth') }}</v-btn>
-                        <v-btn small value="year">{{ $t('history.dashboard.viewYear') }}</v-btn>
-                        <v-btn small value="all">{{ $t('history.dashboard.viewAll') }}</v-btn>
+                        <v-btn size="small" value="week">{{ $t('history.dashboard.viewWeek') }}</v-btn>
+                        <v-btn size="small" value="month">{{ $t('history.dashboard.viewMonth') }}</v-btn>
+                        <v-btn size="small" value="year">{{ $t('history.dashboard.viewYear') }}</v-btn>
+                        <v-btn size="small" value="all">{{ $t('history.dashboard.viewAll') }}</v-btn>
                     </v-btn-toggle>
                     <div class="range-nav">
                         <template v-if="rangeView !== 'all'">
-                            <v-btn icon small :aria-label="$t('history.dashboard.prevRange')" @click="navRange(-1)"><v-icon>mdi-chevron-left</v-icon></v-btn>
+                            <v-btn icon size="small" :aria-label="$t('history.dashboard.prevRange')" @click="navRange(-1)"><v-icon>mdi-chevron-left</v-icon></v-btn>
                             <span class="range-title">{{ rangeTitle }}</span>
-                            <v-btn icon small :disabled="!canGoNext" :aria-label="$t('history.dashboard.nextRange')" @click="navRange(1)"><v-icon>mdi-chevron-right</v-icon></v-btn>
+                            <v-btn icon size="small" :disabled="!canGoNext" :aria-label="$t('history.dashboard.nextRange')" @click="navRange(1)"><v-icon>mdi-chevron-right</v-icon></v-btn>
                         </template>
                         <span v-else class="range-title range-title-single">{{ $t('history.dashboard.allTime') }}</span>
                     </div>
@@ -226,9 +224,9 @@
         <!-- ═══════════ 阅读书目（默认折叠） ═══════════ -->
         <div class="walls-section">
             <div class="walls-toggle" @click="wallsOpen = !wallsOpen">
-                <v-icon small>{{ wallsOpen ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
+                <v-icon size="small">{{ wallsOpen ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
                 <legend class="ma-0 ml-1">{{ $t('history.dashboard.bookSection') }}</legend>
-                <v-chip x-small class="ml-2">{{ wallTotalCount }}</v-chip>
+                <v-chip size="x-small" class="ml-2">{{ wallTotalCount }}</v-chip>
             </div>
             <v-expand-transition>
                 <div v-show="wallsOpen">
@@ -241,7 +239,7 @@
                         <v-col cols=4 sm=2 v-for="book in currentReadingBooks" :key="'reading-' + book.id">
                             <v-card :to="'/book/' + book.id" class="ma-1 book-card">
                                 <v-img :src="book.thumb || book.img" :aspect-ratio="11/15">
-                                    <v-chip small color="primary" class="ma-1 reading-chip">{{ $t('readingState.reading') }}</v-chip>
+                                    <v-chip size="small" color="primary" class="ma-1 reading-chip">{{ $t('readingState.reading') }}</v-chip>
                                 </v-img>
                             </v-card>
                         </v-col>
@@ -256,7 +254,7 @@
                         <v-col cols=4 sm=2 v-for="book in monthReadDoneBooks" :key="'done-' + book.id">
                             <v-card :to="'/book/' + book.id" class="ma-1 book-card">
                                 <v-img :src="book.thumb || book.img" :aspect-ratio="11/15">
-                                    <v-chip small color="success" class="ma-1 done-chip">{{ $t('readingState.done') }}</v-chip>
+                                    <v-chip size="small" color="success" class="ma-1 done-chip">{{ $t('readingState.done') }}</v-chip>
                                 </v-img>
                             </v-card>
                         </v-col>
@@ -273,14 +271,13 @@
                             <div class="d-flex align-center">
                                 <legend>{{ $t(`history.${item.name}`) }}</legend>
                                 <v-btn
-                                    v-if="item.name === 'onlineReading' && canClearHistory"
-                                    small
+                                    v-if="item.name === 'onlineReading' && canClearHistory" size="small"
                                     text
                                     color="primary"
                                     class="ml-2"
                                     @click="historyManagerOpen = true"
                                 >
-                                    <v-icon small left>mdi-cog-outline</v-icon>
+                                    <v-icon size="small" left>mdi-cog-outline</v-icon>
                                     {{ $t('history.manageHistory') }}
                                 </v-btn>
                             </div>

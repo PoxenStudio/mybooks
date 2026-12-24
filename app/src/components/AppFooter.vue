@@ -7,17 +7,17 @@
             <v-divider class='mt-10 mb-3'></v-divider>
             <p class='mb-0 text-center footer-text' v-html="footer_text" v-if="footer_text"></p>
             <p>
-                <v-btn small text target="_blank" v-if="!hide_project_links" href="https://github.com/PoxenStudio/mybooks">Project</v-btn>
+                <v-btn size="small" text target="_blank" v-if="!hide_project_links" href="https://github.com/PoxenStudio/mybooks">Project</v-btn>
                 <span v-if="!hide_project_links">|</span>
-                <v-btn small text target="_blank" v-if="podcastEnabled" href="/podcast">Podcast</v-btn>
+                <v-btn size="small" text target="_blank" v-if="podcastEnabled" href="/podcast">Podcast</v-btn>
                 <span v-if="podcastEnabled">|</span>
-                <v-btn small text target="_blank" v-if="!hide_project_links" href="https://mybooks.top">MyBooks</v-btn>
+                <v-btn size="small" text target="_blank" v-if="!hide_project_links" href="https://mybooks.top">MyBooks</v-btn>
                 <span v-if="!hide_project_links">|</span>
-                <v-btn small text target="_blank" v-if="opdsEnabled" href="/opds-readme"> {{ $t('appHeader.opdsIntroduction') }}</v-btn>
+                <v-btn size="small" text target="_blank" v-if="opdsEnabled" href="/opds-readme"> {{ $t('appHeader.opdsIntroduction') }}</v-btn>
                 <span v-if="opdsEnabled">|</span>
-                <v-btn small text target="_blank" v-if="webdavEnabled" href="/webdav-readme"> {{ $t('appHeader.webdavIntroduction') }} </v-btn>
+                <v-btn size="small" text target="_blank" v-if="webdavEnabled" href="/webdav-readme"> {{ $t('appHeader.webdavIntroduction') }} </v-btn>
                 <span v-if="webdavEnabled">|</span>
-                <v-btn small text target="_blank" href="https://github.com/PoxenStudio/MyReader"> MyReader </v-btn>
+                <v-btn size="small" text target="_blank" href="https://github.com/PoxenStudio/MyReader"> MyReader </v-btn>
             </p>
             <p v-if="version" class="version-info cursor-pointer" @click="showReleaseNotes">
                 {{ $t('appHeader.systemVersion') }}: {{ version }} {{ standalone ? '(Standalone)' : '' }}
@@ -37,7 +37,7 @@
                 <div v-html="releaseNotesContent" style="max-height: 440px; overflow-y: auto;"></div>
             </v-card-text>
             <v-card-actions class="justify-center">
-                <v-btn rounded large color="primary" dark elevation="2" @click="closeReleaseNotesDialog">
+                <v-btn rounded size="large" color="primary" dark elevation="2" @click="closeReleaseNotesDialog">
                     {{ $t('common.close') }}
                 </v-btn>
             </v-card-actions>

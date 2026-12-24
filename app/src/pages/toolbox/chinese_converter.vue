@@ -6,8 +6,8 @@
         <span class="text-h5 font-weight-bold">{{ $t('chineseConverter.title') }}</span>
       </v-col>
       <v-col cols="auto">
-        <v-btn small color="error" @click="$router.go(-1)">
-          <v-icon small left>mdi-close</v-icon>{{ $t('chineseConverter.close') }}
+        <v-btn size="small" color="error" @click="$router.go(-1)">
+          <v-icon size="small" left>mdi-close</v-icon>{{ $t('chineseConverter.close') }}
         </v-btn>
       </v-col>
     </v-row>
@@ -64,8 +64,7 @@
                   <div class="mt-1">
                     <v-chip
                       v-for="file in (book.files || [])"
-                      :key="file.format"
-                      x-small
+                      :key="file.format" size="x-small"
                       :color="['EPUB', 'TXT'].indexOf(file.format) >= 0 ? 'primary' : 'default'"
                       variant="outlined"
                       class="mr-1"
@@ -135,8 +134,7 @@
 
             <!-- Start button -->
             <v-btn
-              block
-              large
+              block size="large"
               color="primary"
               class="mt-2"
               :loading="processing"

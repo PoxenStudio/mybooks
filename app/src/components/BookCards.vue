@@ -11,16 +11,16 @@
                                  原来是三个角标分别压在封面左右两个角上，其中「多选」单选框与
                                  「有声书」角标同坐标且 z-index 更高，音频页开多选时有声书标记直接被吃掉。 -->
                             <div v-if="coverBadge(book)" class="cover-badge" :class="{ 'cover-badge--paired': hasCoverBadgeSlot }" :style="{ backgroundColor: coverBadge(book).color }">
-                                <v-icon small color="white">{{ coverBadge(book).icon }}</v-icon>
+                                <v-icon size="small" color="white">{{ coverBadge(book).icon }}</v-icon>
                             </div>
                             <slot name="cover-badge" :book="book"></slot>
                             <!-- 实体书角标（模块关闭时隐藏，书本身仍在书库里） -->
                             <div v-if="physicalModuleOn && book.book_type === 1" class="physical-book-badge" :class="{ 'badge-shifted': book.shared }">
-                                <v-icon small color="white">mdi-bookshelf</v-icon>
+                                <v-icon size="small" color="white">mdi-bookshelf</v-icon>
                             </div>
                             <!-- 音频书角标 -->
                             <div v-if="isAudioPage || book.has_audio" class="audio-book-badge">
-                                <v-icon small color="white">mdi-headphones</v-icon>
+                                <v-icon size="small" color="white">mdi-headphones</v-icon>
                             </div>
                         </div>
                     </v-col>
@@ -28,17 +28,17 @@
                         <v-card-text class="pb-0 d-flex flex-column" align-left>
                             <div class="book-title">{{book.title}}</div>
                             <div class="d-flex flex-wrap align-center">
-                                <v-chip rounded x-small color="green" class="white--text ma-1" v-if="book.category">
+                                <v-chip rounded size="x-small" color="green" class="white--text ma-1" v-if="book.category">
                                     {{ book.category }}
                                 </v-chip>
-                                <v-chip rounded x-small color="dark" class="white--text ma-1" v-if="physicalModuleOn && book.location">
+                                <v-chip rounded size="x-small" color="dark" class="white--text ma-1" v-if="physicalModuleOn && book.location">
                                     {{ book.location }}
                                 </v-chip>
                                 <span v-if="book.ai_enabled" class="ai-available-badge" :title="$t('bookCards.aiAvailable')">
-                                    <v-icon small>mdi-hexagram</v-icon>
+                                    <v-icon size="small">mdi-hexagram</v-icon>
                                 </span>
                                 <template v-for="(file, index) in book.files?.slice(0, 3)" :key="'format-' + index">
-                                    <v-chip rounded x-small class="ma-1"
+                                    <v-chip rounded size="x-small" class="ma-1"
                                         color="cyan"
                                         text-color="white"
                                         style="padding: 0px 2px; font-weight: bold; margin: 1px !important;"

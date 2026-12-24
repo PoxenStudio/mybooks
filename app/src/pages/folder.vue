@@ -6,7 +6,7 @@
           <v-icon>mdi-home</v-icon>
         </v-chip>
         <template v-for="(crumb, idx) in crumbs" :key="crumb.path">
-          <v-icon small>mdi-chevron-right</v-icon>
+          <v-icon size="small">mdi-chevron-right</v-icon>
           <v-chip
             :color="idx === crumbs.length - 1 ? 'amber darken-3' : '#003153'"
             dark
@@ -16,8 +16,8 @@
             {{ crumb.name }}
           </v-chip>
         </template>
-        <v-btn v-if="isAdmin && path" icon small :title="$t('folder.rename')" @click="openRename">
-          <v-icon small>mdi-pencil</v-icon>
+        <v-btn v-if="isAdmin && path" icon size="small" :title="$t('folder.rename')" @click="openRename">
+          <v-icon size="small">mdi-pencil</v-icon>
         </v-btn>
         <v-divider class="mt-3 mb-0 mx-2"></v-divider>
       </v-col>

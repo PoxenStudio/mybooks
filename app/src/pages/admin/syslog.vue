@@ -6,11 +6,11 @@
         <span class="ml-2 text-caption grey--text">{{ $t('syslog.subtitle') }}</span>
       </v-col>
       <v-col cols="auto">
-        <v-btn small color="primary" class="mr-2" :loading="loading" @click="fetchLog">
-          <v-icon small left>mdi-refresh</v-icon>{{ $t('syslog.refresh') }}
+        <v-btn size="small" color="primary" class="mr-2" :loading="loading" @click="fetchLog">
+          <v-icon size="small" left>mdi-refresh</v-icon>{{ $t('syslog.refresh') }}
         </v-btn>
-        <v-btn small color="primary" :href="this.logLink" target="_blank" :disabled="this.logLink == null">
-          <v-icon small left>mdi-download</v-icon>{{ $t('syslog.download') }}
+        <v-btn size="small" color="primary" :href="this.logLink" target="_blank" :disabled="this.logLink == null">
+          <v-icon size="small" left>mdi-download</v-icon>{{ $t('syslog.download') }}
         </v-btn>
       </v-col>
     </v-row>
@@ -25,11 +25,11 @@
       <v-col>
       </v-col>
       <v-col cols="auto">
-        <v-btn small color="primary" class="mr-2" :loading="loading" @click="fetchLog">
-          <v-icon small left>mdi-refresh</v-icon>{{ $t('syslog.refresh') }}
+        <v-btn size="small" color="primary" class="mr-2" :loading="loading" @click="fetchLog">
+          <v-icon size="small" left>mdi-refresh</v-icon>{{ $t('syslog.refresh') }}
         </v-btn>
-        <v-btn small color="primary" :href="this.logLink" target="_blank" :disabled="this.logLink == null">
-          <v-icon small left>mdi-download</v-icon>{{ $t('syslog.download') }}
+        <v-btn size="small" color="primary" :href="this.logLink" target="_blank" :disabled="this.logLink == null">
+          <v-icon size="small" left>mdi-download</v-icon>{{ $t('syslog.download') }}
         </v-btn>
       </v-col>
     </v-row>

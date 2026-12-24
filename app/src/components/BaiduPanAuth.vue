@@ -3,8 +3,8 @@
     <div class="d-flex align-center flex-wrap">
       <v-icon class="mr-2" color="primary">mdi-account-key</v-icon>
       <span class="text-body-1">{{ $t('settings.baidu_pan_auth') }}</span>
-      <v-chip v-if="auth.authorized" small color="success" text-color="black" class="ml-2">{{ $t('settings.baidu_pan_authorized') }}</v-chip>
-      <v-chip v-else small class="ml-2">{{ $t('settings.baidu_pan_unauthorized') }}</v-chip>
+      <v-chip v-if="auth.authorized" size="small" color="success" text-color="black" class="ml-2">{{ $t('settings.baidu_pan_authorized') }}</v-chip>
+      <v-chip v-else size="small" class="ml-2">{{ $t('settings.baidu_pan_unauthorized') }}</v-chip>
     </div>
     <div v-if="auth.authorized" class="text-caption text--secondary ml-8 mt-1">
       {{ $t('settings.baidu_pan_account') }}{{ auth.account || '-' }}
@@ -12,7 +12,7 @@
     </div>
     <div class="mt-2 ml-1">
       <v-btn color="primary" :loading="loading" @click="authorize">
-        <v-icon left small>mdi-open-in-new</v-icon>{{ auth.authorized ? $t('settings.baidu_pan_reauth') : $t('settings.baidu_pan_authorize') }}
+        <v-icon left size="small">mdi-open-in-new</v-icon>{{ auth.authorized ? $t('settings.baidu_pan_reauth') : $t('settings.baidu_pan_authorize') }}
       </v-btn>
       <v-btn v-if="auth.authorized" text color="error" class="ml-2" @click="revokeDialog = true">{{ $t('settings.baidu_pan_revoke') }}</v-btn>
     </div>

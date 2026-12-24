@@ -3,8 +3,7 @@
     <v-card-title>
       {{ $t('emailImport.title') }}
       <v-spacer></v-spacer>
-      <v-btn
-        small
+      <v-btn size="small"
         text
         class="mr-2"
         :loading="checking"
@@ -13,15 +12,14 @@
       >
         <v-icon left>mdi-email-search</v-icon>{{ $t('emailImport.checkNow') }}
       </v-btn>
-      <v-btn small text :loading="loading" @click="fetchAll">
+      <v-btn size="small" text :loading="loading" @click="fetchAll">
         <v-icon left>mdi-refresh</v-icon>{{ $t('emailImport.refresh') }}
       </v-btn>
     </v-card-title>
 
     <v-card-subtitle class="pb-2">
       <v-chip
-        v-if="!statusInfo.enabled"
-        small
+        v-if="!statusInfo.enabled" size="small"
         class="mr-2"
         color="grey darken-3"
         text-color="white"
@@ -60,8 +58,7 @@
           hide-details
           class="flex-grow-0 mr-2 mb-2"
         ></v-checkbox>
-        <v-btn
-          small
+        <v-btn size="small"
           color="success"
           class="white--text mr-2 mb-2"
           :disabled="approvableSelected.length === 0 || actionLoading"
@@ -69,8 +66,7 @@
         >
           <v-icon left>mdi-check</v-icon>{{ $t('emailImport.approveSelected') }}
         </v-btn>
-        <v-btn
-          small
+        <v-btn size="small"
           color="error"
           class="white--text mb-2"
           :disabled="rejectableSelected.length === 0 || actionLoading"
@@ -78,8 +74,7 @@
         >
           <v-icon left>mdi-close</v-icon>{{ $t('emailImport.rejectSelected') }}
         </v-btn>
-        <v-btn
-          small
+        <v-btn size="small"
           variant="outlined"
           color="error"
           class="mb-2 ml-2"
@@ -115,15 +110,14 @@
         </template>
         <template v-slot:item.size="{ item }">{{ formatSize(item.size) }}</template>
         <template v-slot:item.status="{ item }">
-          <v-chip small :color="statusColor(item.status)" text-color="white">
+          <v-chip size="small" :color="statusColor(item.status)" text-color="white">
             {{ statusText(item.status) }}
           </v-chip>
           <div v-if="item.reason" class="text-caption grey--text">{{ reasonText(item.reason) }}</div>
         </template>
         <template v-slot:item.actions="{ item }">
           <v-btn
-            v-if="item.status === 'pending'"
-            small
+            v-if="item.status === 'pending'" size="small"
             text
             color="success"
             :disabled="actionLoading"
@@ -132,8 +126,7 @@
             {{ $t('emailImport.approve') }}
           </v-btn>
           <v-btn
-            v-if="item.status === 'error' && item.attachment_name"
-            small
+            v-if="item.status === 'error' && item.attachment_name" size="small"
             text
             color="warning"
             :disabled="actionLoading"
@@ -142,8 +135,7 @@
             {{ $t('emailImport.retry') }}
           </v-btn>
           <v-btn
-            v-if="canReject(item.status)"
-            small
+            v-if="canReject(item.status)" size="small"
             text
             color="error"
             :disabled="actionLoading"
@@ -152,8 +144,7 @@
             {{ $t('emailImport.reject') }}
           </v-btn>
           <v-btn
-            v-if="item.book_id"
-            small
+            v-if="item.book_id" size="small"
             text
             color="primary"
             @click="openBook(item.book_id)"

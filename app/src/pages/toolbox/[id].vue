@@ -5,8 +5,8 @@
         <span class="text-h5 font-weight-bold">{{ (tool && tool.name) || $t('toolboxTool.title') }}</span>
       </v-col>
       <v-col cols="auto">
-        <v-btn small color="error" @click="goBack">
-          <v-icon small left>mdi-close</v-icon>{{ $t('common.close') }}
+        <v-btn size="small" color="error" @click="goBack">
+          <v-icon size="small" left>mdi-close</v-icon>{{ $t('common.close') }}
         </v-btn>
       </v-col>
     </v-row>

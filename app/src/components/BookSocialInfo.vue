@@ -1,23 +1,23 @@
 <template>
     <div v-if="hasAny" class="book-social-info d-flex flex-wrap align-center mt-1">
-        <v-chip v-if="stats.reading_count > 0" small variant="outlined" class="mr-2 mb-1">
-            <v-icon small left>mdi-book-open-page-variant-outline</v-icon>
+        <v-chip v-if="stats.reading_count > 0" size="small" variant="outlined" class="mr-2 mb-1">
+            <v-icon size="small" left>mdi-book-open-page-variant-outline</v-icon>
             {{ $t('book.readingCount', { count: stats.reading_count }) }}
         </v-chip>
-        <v-chip v-if="stats.finished_count > 0" small variant="outlined" class="mr-2 mb-1">
-            <v-icon small left>mdi-book-check-outline</v-icon>
+        <v-chip v-if="stats.finished_count > 0" size="small" variant="outlined" class="mr-2 mb-1">
+            <v-icon size="small" left>mdi-book-check-outline</v-icon>
             {{ $t('book.finishedCount', { count: stats.finished_count }) }}
         </v-chip>
-        <v-chip v-if="stats.favorite_count > 0" small variant="outlined" class="mr-2 mb-1">
-            <v-icon small left>mdi-heart</v-icon>
+        <v-chip v-if="stats.favorite_count > 0" size="small" variant="outlined" class="mr-2 mb-1">
+            <v-icon size="small" left>mdi-heart</v-icon>
             {{ $t('book.favoriteCount', { count: stats.favorite_count }) }}
         </v-chip>
-        <v-chip v-if="stats.recommend_count > 0" small variant="outlined" class="mr-2 mb-1">
-            <v-icon small left>mdi-thumb-up</v-icon>
+        <v-chip v-if="stats.recommend_count > 0" size="small" variant="outlined" class="mr-2 mb-1">
+            <v-icon size="small" left>mdi-thumb-up</v-icon>
             {{ $t('book.recommendCount', { count: stats.recommend_count }) }}
         </v-chip>
-        <v-chip v-if="stateText" small variant="outlined" class="mb-1">
-            <v-icon small left>{{ stateIcon }}</v-icon>
+        <v-chip v-if="stateText" size="small" variant="outlined" class="mb-1">
+            <v-icon size="small" left>{{ stateIcon }}</v-icon>
             {{ stateText }}
         </v-chip>
     </div>

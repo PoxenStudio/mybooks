@@ -18,16 +18,14 @@
           <div class="author-bio-container">
             <div class="author-bio">{{ authorInfo && authorInfo.bio ? authorInfo.bio : $t('listBook.noAuthorBio') }}</div>
             <div v-if="isAdmin" class="mt-2">
-              <v-btn
-                small
+              <v-btn size="small"
                 color="primary"
                 :loading="updatingAuthorInfo"
                 @click="updateAuthorInfo"
               >
                 {{ $t('listBook.updateAuthorInfo') }}
               </v-btn>
-              <v-btn
-                small
+              <v-btn size="small"
                 color="primary"
                 class="ml-2"
                 @click="openEditBioDialog"

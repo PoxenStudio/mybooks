@@ -38,8 +38,8 @@
           @focus="cat.expanded = true"
         ></v-text-field>
         <v-spacer></v-spacer>
-        <v-btn icon small :aria-label="$t('common.delete')" @click="removeCategory(idx)">
-          <v-icon small>mdi-delete</v-icon>
+        <v-btn icon size="small" :aria-label="$t('common.delete')" @click="removeCategory(idx)">
+          <v-icon size="small">mdi-delete</v-icon>
         </v-btn>
         <v-btn icon :aria-label="cat.expanded ? $t('common.collapse') : $t('common.expand')" :aria-expanded="cat.expanded" @click="cat.expanded = !cat.expanded">
           <v-icon>{{
@@ -68,7 +68,7 @@
             style="color: #fff; cursor: pointer"
             @click="startAddTag(cat)"
           >
-            <v-icon small color="white">mdi-plus</v-icon>
+            <v-icon size="small" color="white">mdi-plus</v-icon>
           </v-chip>
           <v-text-field
             v-else

@@ -27,7 +27,7 @@
                     :selectedIds="selectedIds" @toggle-select="toggleSelect">
           <template v-if="isVisitsPage" v-slot:introduce="{ book }">
             <div v-if="book.visit_time" class="caption grey--text">
-              <v-icon x-small>mdi-clock-outline</v-icon> {{ formatVisitTime(book.visit_time) }}
+              <v-icon size="x-small">mdi-clock-outline</v-icon> {{ formatVisitTime(book.visit_time) }}
             </div>
           </template>
         </book-cards>

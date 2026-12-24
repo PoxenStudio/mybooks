@@ -14,7 +14,7 @@
                 :disabled="selected.length === 0"
                 @click="openBatchPermissionDialog"
             >
-                <v-icon left small>mdi-shield-account</v-icon>
+                <v-icon left size="small">mdi-shield-account</v-icon>
                 {{ $t('admin.users.batch_set_permissions') }}
             </v-btn>
             <span v-if="selected.length" class="batch-selected-count mx-2">
@@ -58,7 +58,7 @@
                 <div>
                     <span v-if="item.extra.upload_history_count"> {{ $t('admin.users.upload_cnt', { count: item.extra.upload_history_count }) }} </span>
                 </div>
-                <v-btn small color="primary" class="rounded-btn" @click="toggleStatsDetail(item)">
+                <v-btn size="small" color="primary" class="rounded-btn" @click="toggleStatsDetail(item)">
                     {{ expandedUserId === item.id ? $t('admin.users.collapse_detail') : $t('admin.users.expand_detail') }}
                 </v-btn>
             </template>
@@ -88,7 +88,7 @@
             <template v-slot:item.actions="{ item }">
                 <v-menu offset-y right>
                     <template v-slot:activator="{ props }">
-                        <v-btn color="#1B813E" class="white--text rounded-btn" small v-bind="props">{{ $t('admin.users.modify_permissions') }} <v-icon small>mdi-dots-vertical</v-icon></v-btn>
+                        <v-btn color="#1B813E" class="white--text rounded-btn" size="small" v-bind="props">{{ $t('admin.users.modify_permissions') }} <v-icon size="small">mdi-dots-vertical</v-icon></v-btn>
                     </template>
                     <v-list density="compact">
                         <template v-for="perm in permissions">
@@ -98,8 +98,7 @@
                                 </v-list-item-title>
                                 <template #append>
                                     <v-btn
-                                        text
-                                        small
+                                        text size="small"
                                         color="error"
                                         @click="
                                             setuser(item.id, { permission: perm.code.toUpperCase() });
@@ -116,8 +115,7 @@
                                 </v-list-item-title>
                                 <template #append>
                                     <v-btn
-                                        text
-                                        small
+                                        text size="small"
                                         color="primary"
                                         @click="
                                             setuser(item.id, { permission: perm.code.toLowerCase() });
@@ -131,8 +129,8 @@
                         </template>
                     </v-list>
                 </v-menu>
-                <v-btn small color="primary" class="white--text rounded-btn" @click="openReadingRangeDialog(item)" v-if="allowReadRangeSetting">{{ $t('admin.users.set_reading_range') }}</v-btn>
-                <v-btn small color="#1B813E" class="white--text rounded-btn" v-if="enableDownloadQuota" @click="openDownloadQuotaMenu(item, $event)">{{ $t('admin.users.set_download_quota') }}</v-btn>
+                <v-btn size="small" color="primary" class="white--text rounded-btn" @click="openReadingRangeDialog(item)" v-if="allowReadRangeSetting">{{ $t('admin.users.set_reading_range') }}</v-btn>
+                <v-btn size="small" color="#1B813E" class="white--text rounded-btn" v-if="enableDownloadQuota" @click="openDownloadQuotaMenu(item, $event)">{{ $t('admin.users.set_download_quota') }}</v-btn>
                 <v-menu
                     v-if="enableDownloadQuota"
                     v-model="item._quotaMenuOpen"
@@ -165,7 +163,7 @@
                 </v-menu>
                 <v-menu offset-y right>
                     <template v-slot:activator="{ props }">
-                        <v-btn color="primary" class="rounded-btn" small v-bind="props">{{ $t('admin.users.account_management') }} <v-icon small>mdi-dots-vertical</v-icon></v-btn>
+                        <v-btn color="primary" class="rounded-btn" size="small" v-bind="props">{{ $t('admin.users.account_management') }} <v-icon size="small">mdi-dots-vertical</v-icon></v-btn>
                     </template>
                     <v-list density="compact">
                         <v-list-item

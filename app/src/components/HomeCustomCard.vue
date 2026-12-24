@@ -5,7 +5,7 @@
     :storage-key="'custom:' + card.id"
   >
     <template #header-extra>
-      <v-btn x-small text color="primary" :to="viewAllLink" @click.stop>
+      <v-btn size="x-small" text color="primary" :to="viewAllLink" @click.stop>
         {{ $t("common.viewAll") }}
       </v-btn>
     </template>
@@ -34,7 +34,7 @@
           <div class="book-img-container" :title="book.title">
             <v-img :src="book.thumb" class="cover-fill-img book-img-hover"></v-img>
             <div v-if="physicalModuleOn && book.book_type === 1" class="physical-book-badge">
-              <v-icon small color="white">mdi-bookshelf</v-icon>
+              <v-icon size="small" color="white">mdi-bookshelf</v-icon>
             </div>
           </div>
         </v-card>

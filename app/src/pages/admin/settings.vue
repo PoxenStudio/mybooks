@@ -40,7 +40,7 @@
             @keydown.left.prevent="focusGroupTab(gi - 1)"
             @keydown.right.prevent="focusGroupTab(gi + 1)"
           >
-            <v-icon small>{{ g.icon }}</v-icon>
+            <v-icon size="small">{{ g.icon }}</v-icon>
             {{ $t(g.title) }}
             <span class="settings-seg-bar" :style="{ background: groupAccent(g.id) }"></span>
           </button>
@@ -50,8 +50,7 @@
           <span v-if="dirtyCount > 0" class="settings-status-chip-wrap" role="status" aria-live="polite">
             <v-chip
               color="orange"
-              text-color="white"
-              small
+              text-color="white" size="small"
               class="settings-status-chip settings-status-chip-clickable"
               role="button"
               tabindex="0"
@@ -112,7 +111,7 @@
       class="my-2 elevation-4"
     >
       <v-card-text class="d-flex align-center flex-wrap" style="gap: 12px">
-        <v-icon color="primary" large>mdi-puzzle-outline</v-icon>
+        <v-icon color="primary" size="large">mdi-puzzle-outline</v-icon>
         <div class="flex-grow-1">
           <div class="text-subtitle-1">{{ $t("settings.module_entry_title") }}</div>
           <div class="text-caption grey--text">{{ $t("settings.module_entry_desc") }}</div>
@@ -145,12 +144,12 @@
             @keydown.enter="jumpTo(r)"
             @keydown.space.prevent="jumpTo(r)"
           >
-            <v-icon small class="mr-3" :color="r.red ? 'red' : 'grey'">{{ r.icon }}</v-icon>
+            <v-icon size="small" class="mr-3" :color="r.red ? 'red' : 'grey'">{{ r.icon }}</v-icon>
             <div class="flex-grow-1">
               <div>{{ r.label }}</div>
               <div class="text-caption grey--text">{{ r.path }}</div>
             </div>
-            <v-icon small color="grey">mdi-chevron-right</v-icon>
+            <v-icon size="small" color="grey">mdi-chevron-right</v-icon>
           </div>
         </template>
       </v-card-text>
@@ -171,7 +170,7 @@
           class="my-2 elevation-4"
         >
           <v-card-title>
-            <v-icon small color="primary" class="mr-2">{{ s.icon }}</v-icon>
+            <v-icon size="small" color="primary" class="mr-2">{{ s.icon }}</v-icon>
             {{ $t(s.title) }}
           </v-card-title>
           <v-card-text style="padding: 8px 20px 20px">
@@ -189,8 +188,7 @@
             <template v-for="f in s.fields" :key="'w-' + f.key">
               <div :id="'f-' + f.key" v-if="fieldVisible(f)" :class="f.half ? 'settings-field-half' : 'settings-field-full'">
               <template v-if="f.type === 'checkbox'">
-                <v-checkbox
-                  small
+                <v-checkbox density="compact"
                   hide-details
                   :model-value="isCheckboxInputValue(f)"
                   :disabled="isFieldDisabled(f)"
@@ -260,7 +258,7 @@
                 :key="f.key + '-subtitle'"
                 class="d-flex align-center mt-2 mb-1"
               >
-                <v-icon small class="mr-2" :color="f.color">{{ f.icon }}</v-icon>
+                <v-icon size="small" class="mr-2" :color="f.color">{{ f.icon }}</v-icon>
                 <span class="text-body-1">{{ $t(f.label) }}</span>
               </div>
               <baidu-pan-auth v-else-if="f.type === 'baidu_auth'" :key="f.key + '-auth'" :settings="settings"></baidu-pan-auth>
@@ -275,8 +273,7 @@
                   <v-icon :color="f.color">{{ f.icon }}</v-icon>
                 </template>
               </v-textarea>
-              <v-select
-                small
+              <v-select density="compact"
                 v-else-if="f.type === 'select'"
                 v-model="settings[f.key]"
                 :items="f.items"
@@ -301,8 +298,7 @@
                   {{ item.text }}
                 </template>
               </v-select>
-              <v-select
-                small
+              <v-select density="compact"
                 v-else-if="f.type === 'select_image'"
                 v-model="settings[f.key]"
                 :items="f.items"
@@ -329,8 +325,7 @@
               </v-select>
               <template v-else-if="f.type === 'meta_sources'">
                 <v-select
-                  :key="f.key + '-meta_sources'"
-                  small
+                  :key="f.key + '-meta_sources'" density="compact"
                   ref="metaSourceSelect"
                   v-model="settings['META_SELECTED_SOURCES']"
                   :items="metaSourceItems"
@@ -341,8 +336,7 @@
                   small-chips
                 >
                   <template v-slot:selection="{ item }">
-                    <v-chip
-                      small
+                    <v-chip size="small"
                       @click.stop="
                         $refs.metaSourceSelect[0]
                           ? $refs.metaSourceSelect[0].activateMenu()
@@ -467,8 +461,7 @@
             <template v-for="grp in s.groups" :key="grp.key">
               <!-- 父开关本身也能改脏，必须给出 f-<key> 锚点，否则逐项跳转会退回整张卡片 -->
               <div :id="'f-' + grp.key">
-              <v-checkbox
-                small
+              <v-checkbox density="compact"
                 hide-details
                 :model-value="isCheckboxInputValue(grp)"
                 :disabled="isFieldLockedBy(grp)"
@@ -483,8 +476,7 @@
                 <template v-for="f in grp.fields" :key="'w-' + f.key">
                   <div :id="'f-' + f.key" v-if="fieldVisible(f)">
                   <baidu-pan-auth v-if="f.type === 'baidu_auth'" :key="f.key + '-auth'" :settings="settings"></baidu-pan-auth>
-                  <v-checkbox
-                    small
+                  <v-checkbox density="compact"
                     hide-details
                     v-else-if="f.type === 'checkbox'"
                     :prepend-icon="f.icon"
@@ -545,8 +537,7 @@
                   >
                     <v-icon left>{{ f.icon }}</v-icon>{{ $t(f.label) }}
                   </v-btn>
-                  <v-select
-                    small
+                  <v-select density="compact"
                     v-else-if="f.type === 'select'"
                     :prepend-icon="f.icon"
                     v-model="settings[f.key]"
@@ -585,8 +576,7 @@
               >
                 <v-col class="py-0" cols="3">
                   <v-text-field
-                    flat
-                    small
+                    flat density="compact"
                     hide-details
                     single-line
                     v-model="friend.text"
@@ -596,8 +586,7 @@
                 </v-col>
                 <v-col class="py-0" cols="9">
                   <v-text-field
-                    flat
-                    small
+                    flat density="compact"
                     hide-details
                     single-line
                     v-model="friend.href"
@@ -728,7 +717,7 @@
                       </v-col>
                     </template>
                     <v-col class="py-1" cols="auto" align-self="center">
-                      <v-btn icon small :aria-label="$t('common.delete')" @click="settings.DEVICES.splice(idx, 1)">
+                      <v-btn icon size="small" :aria-label="$t('common.delete')" @click="settings.DEVICES.splice(idx, 1)">
                         <v-icon>mdi-delete</v-icon>
                       </v-btn>
                     </v-col>
@@ -797,8 +786,7 @@
               <p>{{ $t("settings.book_barn_description") }}</p>
               <div class="pl-6">
               <div id="f-ENABLE_BOOKBARN">
-              <v-checkbox
-                small
+              <v-checkbox density="compact"
                 hide-details
                 v-model="settings['ENABLE_BOOKBARN']"
                 :key="'ENABLE_BOOKBARN'"
@@ -807,8 +795,7 @@
               </div>
               <div id="f-BOOKBARN_TOKEN">
               <v-text-field
-                flat
-                small
+                flat density="compact"
                 v-model="settings['BOOKBARN_TOKEN']"
                 :label="$t('settings.bookbarn_token')"
                 type="text"
@@ -830,8 +817,7 @@
               <p>{{ $t("settings.ai_capabilities_description") }}</p>
               <div class="pl-6">
               <div id="f-AI_ENABLED">
-              <v-checkbox
-                small
+              <v-checkbox density="compact"
                 hide-details
                 v-model="settings['AI_ENABLED']"
                 :key="'AI_ENABLED'"
@@ -899,8 +885,7 @@
               </v-btn>
               <v-divider class="my-4"></v-divider>
               <div id="f-AI_ALLOW_SET_CATEGORY">
-              <v-checkbox
-                small
+              <v-checkbox density="compact"
                 hide-details
                 :disabled="!settings['AI_ENABLED']"
                 v-model="settings['AI_ALLOW_SET_CATEGORY']"
@@ -926,8 +911,7 @@
                 @update:model-value="settings['AI_FILL_PROMPT'] = $event"
               ></v-textarea>
               <div class="d-flex align-center mt-2">
-                <v-btn
-                  small
+                <v-btn size="small"
                   text
                   color="primary"
                   :disabled="!settings['AI_ENABLED']"
@@ -944,8 +928,7 @@
               <h3 class="text-subtitle-1 mb-2">{{ $t("settings.mynexus_title") }}</h3>
               <p class="text-caption">{{ $t("settings.mynexus_description") }}</p>
               <div id="f-ENABLE_MYNEXUS">
-              <v-checkbox
-                small
+              <v-checkbox density="compact"
                 hide-details
                 v-model="settings['ENABLE_MYNEXUS']"
                 :key="'ENABLE_MYNEXUS'"
@@ -1026,8 +1009,7 @@
                 </v-col>
                 <v-col class="py-0" cols="12" sm="3">
                   <div :id="'f-SOCIAL_AUTH_' + s2.value.toUpperCase() + '_KEY'">
-                  <v-text-field
-                    small
+                  <v-text-field density="compact"
                     hide-details
                     single-line
                     v-model="
@@ -1041,8 +1023,7 @@
                 </v-col>
                 <v-col class="py-0" cols="12" sm="7">
                   <div :id="'f-SOCIAL_AUTH_' + s2.value.toUpperCase() + '_SECRET'">
-                  <v-text-field
-                    small
+                  <v-text-field density="compact"
                     hide-details
                     single-line
                     v-model="
@@ -1097,8 +1078,7 @@
             <template v-if="s.special === 'perf'">
               <div class="pl-6">
                 <div id="f-PERFORMANCE_MODE">
-                <v-checkbox
-                  small
+                <v-checkbox density="compact"
                   v-model="liteMode"
                   prepend-icon="mdi-speedometer"
                   :label="$t('settings.perf_mode_lite')"
@@ -1110,7 +1090,6 @@
                 <div v-if="liteMode || forceLiteGroups" style="padding-left: 32px">
                   <div v-for="key in liteGroups" :key="key" :id="'f-' + key">
                     <v-checkbox
-                      small
                       density="compact"
                       v-model="settings[key]"
                       :label="$t('settings.' + key.toLowerCase())"
@@ -1120,8 +1099,7 @@
                   </div>
                 </div>
                 <div id="f-THUMB_CACHE">
-                <v-checkbox
-                  small
+                <v-checkbox density="compact"
                   v-model="thumbCache"
                   prepend-icon="mdi-image-multiple-outline"
                   :label="$t('settings.thumb_cache')"
@@ -1147,8 +1125,7 @@
             <template v-if="s.special === 'stamp'">
               <div class="pl-6">
               <div id="f-ENABLE_STAMP_FEATURE">
-              <v-checkbox
-                small
+              <v-checkbox density="compact"
                 hide-details
                 v-model="settings['ENABLE_STAMP_FEATURE']"
                 :label="$t('settings.enable_stamp_feature')"
@@ -1181,8 +1158,7 @@
                         absolute
                         bottom
                         right
-                        fab
-                        small
+                        fab size="small"
                         color="primary"
                         @click="openStampFileDialog"
                         style="margin: 8px;"
@@ -1233,9 +1209,9 @@
             thanksToShow ? "mdi-chevron-down" : "mdi-chevron-up"
           }}</v-icon>
         </v-btn>
-        <v-icon color="red" small class="thanks-heart-icon mr-1">mdi-heart</v-icon>
+        <v-icon color="red" size="small" class="thanks-heart-icon mr-1">mdi-heart</v-icon>
         {{ $t("settings.thanksTo") }}
-        <v-icon color="red" small class="thanks-heart-icon ml-1">mdi-heart</v-icon>
+        <v-icon color="red" size="small" class="thanks-heart-icon ml-1">mdi-heart</v-icon>
       </v-card-title>
       <v-expand-transition>
         <v-card-text v-show="thanksToShow" style="padding: 0">
@@ -1309,7 +1285,7 @@
         :aria-describedby="dirtyCount > 0 ? 'settings-dirty-jump-tip' : null"
         @click="jumpToNextDirty"
       >
-        <v-icon small :color="dirtyCount > 0 ? 'orange' : 'green'" class="mr-2">
+        <v-icon size="small" :color="dirtyCount > 0 ? 'orange' : 'green'" class="mr-2">
           {{ dirtyCount > 0 ? "mdi-pencil-box-outline" : "mdi-check-circle" }}
         </v-icon>
         <span

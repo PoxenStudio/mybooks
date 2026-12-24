@@ -13,24 +13,24 @@
       class="elevation-1"
     >
       <template v-slot:item.memo_type="{ item }">
-        <v-chip small :color="getTypeColor(item.memo_type)" text-color="white">
+        <v-chip size="small" :color="getTypeColor(item.memo_type)" text-color="white">
           {{ getTypeName(item.memo_type) }}
         </v-chip>
       </template>
 
       <template v-slot:item.stage="{ item }">
-        <v-chip small :color="item.stage === 'done' ? 'success' : 'warning'" text-color="white">
+        <v-chip size="small" :color="item.stage === 'done' ? 'success' : 'warning'" text-color="white">
           {{ item.stage === 'done' ? $t('memos.stageDone') : $t('memos.stageNew') }}
         </v-chip>
       </template>
 
       <template v-slot:item.actions="{ item }">
-        <v-btn small color="success" class="white--text mr-2 mb-1" v-if="item.stage !== 'done'" @click="openReplyDialog(item)">
-          <v-icon small left>mdi-check</v-icon>
+        <v-btn size="small" color="success" class="white--text mr-2 mb-1" v-if="item.stage !== 'done'" @click="openReplyDialog(item)">
+          <v-icon size="small" left>mdi-check</v-icon>
           {{ $t('memos.actionComplete') }}
         </v-btn>
-        <v-btn small color="error" class="white--text mb-1" @click="deleteItem(item)">
-          <v-icon small left>mdi-delete</v-icon>
+        <v-btn size="small" color="error" class="white--text mb-1" @click="deleteItem(item)">
+          <v-icon size="small" left>mdi-delete</v-icon>
           {{ $t('memos.actionDelete') }}
         </v-btn>
       </template>
