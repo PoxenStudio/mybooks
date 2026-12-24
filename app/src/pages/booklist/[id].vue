@@ -10,7 +10,7 @@
                             <div class="d-flex align-center flex-wrap">
                                 <span class="booklist-header-name">{{ booklist.name }}</span>
                                 <v-icon v-if="!booklist.is_public" size="small" class="ml-2" color="grey">mdi-lock-outline</v-icon>
-                                <v-chip v-if="booklist.guest_read && !$store.state.sys.allow.read" size="x-small" color="teal" text-color="white" class="ml-2">
+                                <v-chip v-if="booklist.guest_read && !$store.state.sys.allow.read" size="x-small" color="teal" class="ml-2 text-white">
                                     <v-icon size="x-small" start>mdi-lock-open-variant-outline</v-icon>{{ $t('booklist.guestReadBadge') }}
                                 </v-chip>
                             </div>
@@ -18,10 +18,10 @@
                             <div class="d-flex align-center flex-wrap" style="gap: 16px">
                                 <div class="d-flex align-center">
                                     <v-avatar size="28" class="mr-1">
-                                        <v-img v-if="booklist.owner && booklist.owner.avatar" :src="booklist.owner.avatar"></v-img>
+                                        <v-img v-if="booklist.owner && booklist.owner.avatar" :src="booklist.owner.avatar" cover></v-img>
                                         <v-icon v-else>mdi-account-circle</v-icon>
                                     </v-avatar>
-                                    <span class="grey--text text-caption">{{ booklist.owner && booklist.owner.username }}</span>
+                                    <span class="text-grey text-caption">{{ booklist.owner && booklist.owner.username }}</span>
                                 </div>
                                 <span><v-icon size="x-small" class="mr-1">mdi-bookmark-outline</v-icon>{{ booklist.book_count }}</span>
                                 <span><v-icon size="x-small" class="mr-1">mdi-eye-outline</v-icon>{{ booklist.view_count }}</span>
@@ -43,7 +43,7 @@
                 </v-card-text>
 
                 <div v-if="booklist.is_owner" class="booklist-header-actions d-flex align-center">
-                    <v-menu offset-y>
+                    <v-menu>
                         <template v-slot:activator="{ props }">
                             <v-btn icon size="small" v-bind="props" :aria-label="$t('common.more')">
                                 <v-icon size="small">mdi-dots-vertical</v-icon>
@@ -58,7 +58,7 @@
                                 <template #prepend><v-icon size="small">{{ booklist.is_public ? 'mdi-lock-outline' : 'mdi-earth' }}</v-icon></template>
                                 <v-list-item-title>{{ booklist.is_public ? $t('booklist.makePrivate') : $t('booklist.makePublic') }}</v-list-item-title>
                             </v-list-item>
-                            <v-menu offset-x open-on-hover>
+                            <v-menu open-on-hover location="end">
                                 <template v-slot:activator="{ props }">
                                     <v-list-item v-bind="props">
                                         <template #prepend><v-icon size="small">mdi-palette-outline</v-icon></template>
@@ -83,11 +83,11 @@
                             <v-divider></v-divider>
                             <v-list-item @click="confirmDelete">
                                 <template #prepend><v-icon size="small" color="red">mdi-delete-outline</v-icon></template>
-                                <v-list-item-title class="red--text">{{ $t('common.delete') }}</v-list-item-title>
+                                <v-list-item-title class="text-red">{{ $t('common.delete') }}</v-list-item-title>
                             </v-list-item>
                         </v-list>
                     </v-menu>
-                    <v-menu offset-y>
+                    <v-menu>
                         <template v-slot:activator="{ props }">
                             <v-btn icon size="small" v-bind="props" :aria-label="$t('booklist.shareMenu')">
                                 <v-icon size="small">mdi-share-variant</v-icon>
@@ -126,7 +126,7 @@
                 <div class="text-center" style="min-height: 200px; display: flex; align-items: center; justify-content: center; flex-direction: column;">
                     <div v-if="share_card_generating" class="d-flex flex-column align-center">
                         <v-progress-circular indeterminate color="primary" size="48"></v-progress-circular>
-                        <p class="mt-4 grey--text">{{ $t('booklist.shareCardGenerating') }}</p>
+                        <p class="mt-4 text-grey">{{ $t('booklist.shareCardGenerating') }}</p>
                     </div>
                     <div v-else-if="share_card_image_url"
                          style="background: #0f0f12; border-radius: 24px; display: inline-block; line-height: 0;">
@@ -181,11 +181,11 @@
 
             <v-row v-if="books.length || booklist.is_owner">
                 <v-col v-for="b in books" :key="b.book_id" cols="4" xs="4" sm="3" md="2" lg="2" xl="1">
-                    <v-tooltip top>
+                    <v-tooltip location="top">
                         <template v-slot:activator="{ props }">
                             <v-card class="position-relative" v-bind="props">
                                 <a :href="b.href" target="_blank">
-                                    <v-img :src="b.thumb || b.img" :aspect-ratio="11 / 15"></v-img>
+                                    <v-img :src="b.thumb || b.img" :aspect-ratio="11 / 15" cover></v-img>
                                 </a>
                                 <div class="text-caption text-truncate pa-1">{{ b.title }}</div>
                                 <v-btn
@@ -203,14 +203,14 @@
                 </v-col>
                 <v-col v-if="booklist.is_owner" cols="4" xs="4" sm="3" md="2" lg="2" xl="1">
                     <v-card class="booklist-add-tile d-flex align-center justify-center" height="100%" @click="addDialog = true">
-                        <div class="text-center grey--text">
+                        <div class="text-center text-grey">
                             <v-icon size="large">mdi-plus</v-icon>
                             <div class="text-caption mt-1">{{ $t('booklist.addBooksTitle') }}</div>
                         </div>
                     </v-card>
                 </v-col>
             </v-row>
-            <p v-else class="grey--text text-center my-6">{{ $t('booklist.noBooks') }}</p>
+            <p v-else class="text-grey text-center my-6">{{ $t('booklist.noBooks') }}</p>
 
             <div class="text-center mt-4" v-if="hasMore">
                 <v-btn variant="text" :loading="loading" @click="loadMore">{{ $t('common.loadMore') }}</v-btn>
@@ -225,7 +225,7 @@
             />
         </template>
 
-        <p v-else class="grey--text text-center my-6">{{ $t('booklist.notFound') }}</p>
+        <p v-else class="text-grey text-center my-6">{{ $t('booklist.notFound') }}</p>
 
         <!-- Remove Book Confirm Dialog -->
         <AppDialog
@@ -245,6 +245,7 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 import QRCode from 'qrcode';
 import BookListAddBooksDialog from '~/components/BookListAddBooksDialog.vue';
 import BookListEditDialog from '~/components/BookListEditDialog.vue';
@@ -253,6 +254,11 @@ import { BOOKLIST_COLORS } from '~/utils/booklistColors';
 import { siteBaseUrl } from '~/utils/siteUrl';
 
 export default {
+    created() {
+    useHead(() => {
+                return { title: this.booklist ? this.booklist.name : this.$t('booklist.myBooklistsTitle') };
+            });
+    },
     components: { BookListAddBooksDialog, BookListEditDialog, BookListSendEmailDialog },
     data() {
         return {
@@ -276,9 +282,6 @@ export default {
             dialog_send_email: false,
             sending_email: false,
         };
-    },
-    head() {
-        return { title: this.booklist ? this.booklist.name : this.$t('booklist.myBooklistsTitle') };
     },
     computed: {
         orderOptions() {

@@ -2,23 +2,27 @@
    Radius Overrides using CSS Variables
    ===================================================== */
 .v-application .v-card,
+.v-dialog .v-card,
 .v-application .v-btn:not(.v-btn--round):not(.v-btn--icon),
 .v-application .v-sheet,
-.v-application .v-dialog,
-.v-application .v-menu__content,
-.v-application .v-text-field__details,
-.v-application .v-input__slot,
+.v-menu > .v-overlay__content,
+.v-application .v-input__details,
+.v-application .v-field,
 .v-application .v-navigation-drawer {
     border-radius: var(--app-radius, 4px) !important;
 }
 
 /* 顶栏固定直角，不随圆角设置变化（选择器权重高于上面的 .v-sheet 规则） */
 .v-application .v-sheet.v-app-bar,
-.v-application .v-sheet.v-toolbar.v-app-bar {
+.v-application .v-sheet.v-toolbar.v-app-bar,
+.v-application .v-toolbar.v-app-bar {
     border-radius: 0 !important;
 }
 
-.v-application .v-text-field--outlined fieldset {
+.v-application .v-field--variant-outlined .v-field__outline__start,
+.v-application .v-field--variant-outlined .v-field__outline__notch::before,
+.v-application .v-field--variant-outlined .v-field__outline__notch::after,
+.v-application .v-field--variant-outlined .v-field__outline__end {
     border-radius: var(--app-radius, 4px) !important;
 }
 

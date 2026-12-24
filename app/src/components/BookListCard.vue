@@ -4,7 +4,7 @@
         :style="{ borderLeftColor: borderColor }"
         :to="clickable ? `/booklist/${booklist.id}` : undefined"
     >
-        <v-chip v-if="showRecommendBadge && booklist.is_sticky" size="x-small" color="orange darken-4" class="booklist-recommend-badge text-white">
+        <v-chip v-if="showRecommendBadge && booklist.is_sticky" size="x-small" color="orange-darken-4" class="booklist-recommend-badge text-white">
             {{ $t('booklist.recommendedBadge') }}
         </v-chip>
 
@@ -23,10 +23,10 @@
 
                 <div class="booklist-owner d-flex align-center ml-2" @click.stop.prevent>
                     <v-avatar size="28" class="mr-1">
-                        <v-img v-if="booklist.owner && booklist.owner.avatar" :src="booklist.owner.avatar"></v-img>
+                        <v-img v-if="booklist.owner && booklist.owner.avatar" :src="booklist.owner.avatar" cover></v-img>
                         <v-icon v-else>mdi-account-circle</v-icon>
                     </v-avatar>
-                    <span class="grey--text text-caption text-truncate" style="max-width: 90px">{{ booklist.owner && booklist.owner.username }}</span>
+                    <span class="text-grey text-caption text-truncate" style="max-width: 90px">{{ booklist.owner && booklist.owner.username }}</span>
                 </div>
             </div>
 
@@ -49,7 +49,7 @@
 
                 <v-spacer></v-spacer>
 
-                <v-btn v-if="isAdmin" size="x-small" variant="text" :color="booklist.is_sticky ? 'orange darken-4' : undefined" @click.stop.prevent="$emit('toggle-sticky', booklist)">
+                <v-btn v-if="isAdmin" size="x-small" variant="text" :color="booklist.is_sticky ? 'orange-darken-4' : undefined" @click.stop.prevent="$emit('toggle-sticky', booklist)">
                     <v-icon size="x-small" start>mdi-pin</v-icon>{{ booklist.is_sticky ? $t('booklist.unpin') : $t('booklist.pin') }}
                 </v-btn>
 
@@ -92,7 +92,7 @@
                         <v-divider></v-divider>
                         <v-list-item @click="$emit('delete', booklist)">
                             <template #prepend><v-icon size="small" color="red">mdi-delete-outline</v-icon></template>
-                            <v-list-item-title class="red--text">{{ $t('common.delete') }}</v-list-item-title>
+                            <v-list-item-title class="text-red">{{ $t('common.delete') }}</v-list-item-title>
                         </v-list-item>
                     </v-list>
                 </v-menu>
@@ -120,10 +120,10 @@
                         :aria-hidden="i >= covers.length ? 'true' : null"
                         class="booklist-cover-item"
                         :aspect-ratio="11 / 15"
-                    ></v-img>
+                     cover></v-img>
                 </div>
             </template>
-            <div v-else class="booklist-covers-empty grey--text text-caption">{{ $t('booklist.noBooks') }}</div>
+            <div v-else class="booklist-covers-empty text-grey text-caption">{{ $t('booklist.noBooks') }}</div>
         </div>
     </v-card>
 </template>
@@ -355,7 +355,7 @@ export default {
 }
 .booklist-description {
     font-size: 13px;
-    color: var(--v-secondary-base, #757575);
+    color: var(--ds-secondary, #757575);
     margin-top: 2px;
 }
 .text-truncate-2 {

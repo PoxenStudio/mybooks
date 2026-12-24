@@ -20,7 +20,7 @@
             <v-col cols="9">
               <div class="d-flex align-center">
                 <v-avatar size="80" class="mr-4">
-                  <v-img :src="user.avatar" style="cursor: pointer" />
+                  <v-img :src="user.avatar" style="cursor: pointer"  cover/>
                 </v-avatar>
                 <v-btn color="primary" @click="showAvatarDialog = true">
                   {{ $t("user.modifyAvatar") }}
@@ -45,7 +45,7 @@
                   v-model="avatarImage"
                   accept="image/png,image/jpeg"
                   :label="$t('user.uploadImage')"
-                  prepend-icon="mdi-upload"
+                  prepend-inner-icon="mdi-upload"
                   @update:model-value="onAvatarChange"
                   :disabled="isUploading"
                 ></v-file-input>
@@ -143,29 +143,29 @@
               </v-list-subheader>
               <div v-if="show_pass">
                 <v-text-field
-                  solo
+                 
                   v-model="user.password0"
                   :label="$t('user.currentPassword')"
                   type="password"
                   autocomplete="new-password0"
                   :rules="[rules.pass]"
-                ></v-text-field>
+                 variant="solo"></v-text-field>
                 <v-text-field
-                  solo
+                 
                   v-model="user.password1"
                   :label="$t('user.newPassword')"
                   type="password"
                   autocomplete="new-password1"
                   :rules="[rules.pass]"
-                ></v-text-field>
+                 variant="solo"></v-text-field>
                 <v-text-field
-                  solo
+                 
                   v-model="user.password2"
                   :label="$t('user.confirmPassword')"
                   type="password"
                   autocomplete="new-password2"
                   :rules="[valid]"
-                ></v-text-field>
+                 variant="solo"></v-text-field>
               </div>
             </v-col>
 
@@ -177,13 +177,13 @@
             </v-col>
             <v-col cols="9">
               <v-text-field
-                solo
+               
                 v-model="user.nickname"
                 :label="$t('user.nickname')"
                 type="text"
                 autocomplete="new-nickname"
                 :rules="[rules.nick]"
-              ></v-text-field>
+               variant="solo"></v-text-field>
             </v-col>
 
             <!-- Podcast Token -->
@@ -194,12 +194,12 @@
             </v-col>
             <v-col cols="9">
               <v-text-field
-                solo
+               
                 v-model="user.podcast_token"
                 :label="$t('user.podcast_token_label') || 'Token'"
                 type="text"
                 readonly
-              >
+               variant="solo">
                 <template v-slot:prepend>
                   <v-btn
                     color="primary" size="small"
@@ -240,7 +240,7 @@
             <!-- Save Button -->
             <v-col cols="12">
               <div class="text-center">
-                <v-btn dark size="large" rounded color="deep-orange" type="submit">{{
+                <v-btn size="large" rounded color="deep-orange" type="submit" class="text-white">{{
                   $t("user.save")
                 }}</v-btn>
               </div>
@@ -278,7 +278,7 @@
                     v-model="device.type"
                     :items="deviceTypes"
                     :label="$t('settings.device_type')"
-                  ></v-select>
+                  item-title="text" ></v-select>
                 </v-col>
                 <template v-if="device.type === 'kindle'">
                   <v-col class="py-1" cols="6">
@@ -348,7 +348,7 @@
                       v-model="device.schema"
                       :items="deviceSchemas"
                       :label="$t('settings.device_schema')"
-                    ></v-select>
+                    item-title="text" ></v-select>
                   </v-col>
                 </template>
                 <v-col class="py-1" cols="auto" align-self="center">
@@ -420,12 +420,12 @@
           <v-row class="mt-4">
             <v-col cols="12" class="text-center">
               <v-btn
-                dark size="large"
+                size="large"
                 rounded
                 color="deep-orange"
                 @click="saveDevices"
                 :loading="savingDevices"
-              >
+               class="text-white">
                 {{ $t("user.save") }}
               </v-btn>
             </v-col>
@@ -437,6 +437,7 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 export default {
   data() {
     return {
@@ -501,10 +502,10 @@ export default {
       deviceSchemas: ["http", "https"],
     };
   },
-  head() {
-    return { title: this.$t("user.user_center") };
-  },
   created() {
+    useHead(() => {
+            return { title: this.$t("user.user_center") };
+          });
     this.deviceTypes = [
       { text: this.$t("settings.device_type_duokan"), value: "duokan" },
       { text: this.$t("settings.device_type_ireader"), value: "ireader" },
@@ -750,7 +751,7 @@ export default {
   border-radius: 6px;
   padding: 15px 4px 15px;
 }
-.theme--dark .device-item {
+.v-theme--dark .device-item {
   border-color: rgba(255, 255, 255, 0.8);
 }
 
@@ -767,7 +768,7 @@ export default {
   background-color: #f5f5f5;
 }
 
-.cropper-container >>> .vue-cropper {
+.cropper-container :deep(.cropper-container) {
   width: 100%;
   min-height: 300px;
   max-height: 60vh;

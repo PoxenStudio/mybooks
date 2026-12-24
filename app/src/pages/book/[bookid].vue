@@ -42,19 +42,19 @@
                     required
                 >
                     <template #selection="{ item }">
-                        {{ item.raw.display_name }}
+                        {{ item.display_name }}
                     </template>
                     <template #item="{ props, item }">
                         <v-list-item v-bind="props">
                             <template #title>
-                                <span style="font-size: 15px;">{{ item.raw.display_name }}</span>
+                                <span style="font-size: 15px;">{{ item.display_name }}</span>
                             </template>
                             <template #append>
                                 <v-btn
                                     icon
                                     size="small"
-                                    @click.stop="playSampleVoice(item.raw)"
-                                    :loading="playing_sample === item.raw.voice_name"
+                                    @click.stop="playSampleVoice(item)"
+                                    :loading="playing_sample === item.voice_name"
                                 >
                                     <v-icon>mdi-play</v-icon>
                                 </v-btn>
@@ -102,14 +102,14 @@
                                 }}KB
                             </v-list-item-subtitle>
                     </v-list-item>
-                    <p v-if="noReadableFormat" class="caption grey--text mb-0 mt-2 px-4">{{ $t('book.noReadableFormat') }}</p>
+                    <p v-if="noReadableFormat" class="text-caption text-grey mb-0 mt-2 px-4">{{ $t('book.noReadableFormat') }}</p>
                 </v-list>
                 <p v-else><br/>{{ $t('book.noDownloadableFiles') }}</p>
             </AppDialog>
 
             <v-card v-if="dialog_refer">
-                <v-toolbar flat density="compact" height="42" dark color="primary" class="app-dialog-toolbar"
-                           style="border-radius: var(--app-radius, 4px) var(--app-radius, 4px) 0 0 !important">
+                <v-toolbar flat density="compact" height="42" color="primary" class="app-dialog-toolbar"
+                           style="border-radius: var(--app-radius, 4px) var(--app-radius, 4px) 0 0 !important" theme="dark">
                     <v-toolbar-title>{{ $t('book.syncBookInfo') }}</v-toolbar-title>
                     <v-spacer></v-spacer>
                     <v-btn variant="text" :disabled="!!referSettingId" @click="dialog_refer = false">{{ $t('common.cancel') }}</v-btn>
@@ -137,15 +137,15 @@
                                 <v-divider></v-divider>
                                 <v-card-actions>
                                     <v-chip size="small"
-                                        dark
+                                       
                                         :href="book.website"
                                         target="__blank"
                                         :color="['douban', 'amazon', 'douban_v2'].includes(book.provider_key) ? '#064420' : '#003153'"
-                                    >{{ book.source }}
+                                     class="text-white">{{ book.source }}
                                     </v-chip
                                     >
                                     <v-spacer></v-spacer>
-                                    <v-menu offset-y right :disabled="book.title === 'BLOCKED' || !!referSettingId">
+                                    <v-menu :disabled="book.title === 'BLOCKED' || !!referSettingId" location="bottom end">
                                         <template v-slot:activator="{ props }">
                                             <v-btn color="primary" size="small" rounded v-bind="props"
                                                    :disabled="book.title === 'BLOCKED' || (!!referSettingId && referSettingId !== referBookId(book))"
@@ -182,31 +182,31 @@
             <v-card v-if="!dialog_refer">
                 <v-toolbar flat density="compact">
                     <!-- back -->
-                    <v-btn v-if="!tiny && canGoBack" icon size="small" fab :aria-label="$t('common.back')" @click="$router.back()">
+                    <v-btn v-if="!tiny && canGoBack" icon size="small" :aria-label="$t('common.back')" @click="$router.back()">
                         <v-icon>mdi-arrow-left-circle</v-icon>
                     </v-btn>
                     <!-- download -->
                     <div class="book-action-btns">
-                        <v-btn icon size="small" fab :aria-label="$t('book.downloadBook')" @click="downloadBook" :disabled="!hasDownloadableFiles">
+                        <v-btn icon size="small" :aria-label="$t('book.downloadBook')" @click="downloadBook" :disabled="!hasDownloadableFiles">
                             <v-icon>mdi-download</v-icon>
                         </v-btn>
-                        <v-btn icon size="small" fab :to="'/book/' + book.id + '/edit'" :aria-label="$t('common.edit')">
+                        <v-btn icon size="small" :to="'/book/' + book.id + '/edit'" :aria-label="$t('common.edit')">
                             <v-icon>mdi-pencil-circle-outline</v-icon>
                         </v-btn>
                     </div>
                     <v-spacer></v-spacer>
                     <v-btn
-                        :small="tiny"
-                        dark
+                        :size="tiny ? 'small' : 'default'"
+                       
                         color="primary"
-                        class="mx-2 d-flex d-sm-flex"
+                        class="mx-2 d-flex d-sm-flex text-white"
                         :style="tiny ? { padding: '0px', margin: '0px 1px !important' } : {}"
                         @click="switchToAudioPlayer"
                         v-if="hasEBooks && audioModuleOn"
                     >
                         <v-icon v-if="tiny">mdi-music-note</v-icon>
                         <template v-else>
-                            <v-icon dark>{{ audios.status === AUDIO_STATUS.FAILED ? 'mdi-alert-circle' : 'mdi-playlist-music' }}</v-icon>
+                            <v-icon class="text-white">{{ audios.status === AUDIO_STATUS.FAILED ? 'mdi-alert-circle' : 'mdi-playlist-music' }}</v-icon>
                             {{ $t('book.convertToAudio') }}
                             <span v-if="audios.status === AUDIO_STATUS.PROCESSING && audios.progress && audios.progress.converted_chapters !== undefined"
                                   class="ml-1">
@@ -219,16 +219,16 @@
                         </template>
                     </v-btn>
                     <div class="d-inline-flex" :class="tiny ? 'mx-1' : 'mx-2'">
-                        <v-btn :small="tiny" dark color="primary" class="d-flex d-sm-flex" :class="{ 'read-btn-grouped': needsReadFormatChoice }"
+                        <v-btn :size="tiny ? 'small' : 'default'" color="primary" class="d-flex d-sm-flex text-white" :class="{ 'read-btn-grouped': needsReadFormatChoice }"
                                :disabled="readBlocked"
                                :style="tiny ? { padding: '0px', margin: '0px !important' } : { margin: '0px' }"
                                :href="readHref" target="_blank" @click="onReadClick($event, defaultReadFormat)">
                             <v-icon>mdi-book-open-blank-variant</v-icon>
                             <span v-if="!tiny">{{ $t('book.read') }}</span>
                         </v-btn>
-                        <v-menu v-if="needsReadFormatChoice" offset-y left>
+                        <v-menu v-if="needsReadFormatChoice" location="bottom start">
                             <template v-slot:activator="{ props }">
-                                <v-btn :small="tiny" dark color="primary" min-width="0" class="read-format-btn" :disabled="readBlocked"
+                                <v-btn :size="tiny ? 'small' : 'default'" color="primary" min-width="0" class="read-format-btn text-white" :disabled="readBlocked"
                                        :style="tiny ? { padding: '0px', margin: '0px !important' } : { padding: '0 6px', margin: '0px' }"
                                        v-bind="props">
                                     <v-icon size="small">mdi-dots-vertical</v-icon>
@@ -242,9 +242,9 @@
                         </v-menu>
                     </div>
                     <template v-if="book.is_owner || canInlineEpub">
-                        <v-menu offset-y>
+                        <v-menu>
                             <template v-slot:activator="{ props }">
-                                <v-btn v-bind="props" dark color="primary" class="mx-2 ml-2" :small="tiny" :style="tiny ? { padding: '0px',  margin: '0px 1px !important' } : {}">
+                                <v-btn v-bind="props" color="primary" class="mx-2 ml-2 text-white" :size="tiny ? 'small' : 'default'" :style="tiny ? { padding: '0px',  margin: '0px 1px !important' } : {}">
                                     {{ $t('book.process') }}
                                     <v-icon size="small">mdi-dots-vertical</v-icon>
                                 </v-btn>
@@ -304,9 +304,9 @@
                         </v-menu>
                     </template>
                     <template v-if="book.is_owner">
-                        <v-menu offset-y>
+                        <v-menu>
                             <template v-slot:activator="{ props }">
-                                <v-btn v-bind="props" dark color="primary" class="mx-2 ml-2" :small="tiny" :style="tiny ? { padding: '0px', margin: '0px 1px !important' } : {}">
+                                <v-btn v-bind="props" color="primary" class="mx-2 ml-2 text-white" :size="tiny ? 'small' : 'default'" :style="tiny ? { padding: '0px', margin: '0px 1px !important' } : {}">
                                     {{ $t('book.manage') }}
                                     <v-icon size="small">mdi-dots-vertical</v-icon>
                                 </v-btn>
@@ -384,7 +384,7 @@
                     <v-col class="mx-auto" cols="8" sm="4">
                         <div style="position: relative; display: inline-block; width: 100%;">
                             <v-img class="book-img" :src="book.img" :aspect-ratio="11 / 15" max-height="500px"
-                                   contain style="border-radius: 4px;"></v-img>
+                                   style="border-radius: 4px;" cover></v-img>
                             <div v-if="book.state && book.state.read_state === READING_STATE.FINISHED" class="finished-mark">
                                 <img src="/icons/done.svg" :alt="$t('readingState.finished')" :title="$t('readingState.finished')" />
                             </div>
@@ -417,7 +417,7 @@
                     <v-col cols="12" sm="8">
                         <v-card-text>
                             <div>
-                                <p class='title mb-0'>
+                                <p class='text-h6 mb-0'>
                                     {{ book.title }}
                                 </p>
                                 <div class="title-actions">
@@ -427,7 +427,7 @@
                                         :title="$t('share.sharedBadge')">
                                         mdi-cloud
                                     </v-icon>
-                                    <v-tooltip bottom>
+                                    <v-tooltip location="bottom">
                                         <template v-slot:activator="{ props }">
                                             <v-btn
                                                 icon size="small"
@@ -444,7 +444,7 @@
                                         </template>
                                         <span>{{ $t('readingState.favoriteHint') }}</span>
                                     </v-tooltip>
-                                    <v-tooltip v-if="canSubmitReview" bottom>
+                                    <v-tooltip v-if="canSubmitReview" location="bottom">
                                         <template v-slot:activator="{ props }">
                                             <v-btn
                                                 icon size="small"
@@ -460,7 +460,7 @@
                                         </template>
                                         <span>{{ $t('book.reviewHint') }}</span>
                                     </v-tooltip>
-                                    <v-tooltip bottom>
+                                    <v-tooltip location="bottom">
                                         <template v-slot:activator="{ props }">
                                             <v-btn
                                                 icon size="small"
@@ -492,7 +492,7 @@
                                             </v-tooltip>
                                         </template>
                                     </BookListQuickAddMenu>
-                                    <v-tooltip bottom v-if="book.sole">
+                                    <v-tooltip v-if="book.sole" location="bottom">
                                         <template v-slot:activator="{ props }">
                                             <v-btn icon size="small" class="ml-1" :aria-label="$t('book.soledBooks')" v-bind="props">
                                                 <v-icon :color="book.sole ? 'red' : 'green'" class="mr-2">
@@ -508,11 +508,11 @@
                                         <div class="author-item">
                                             <nuxt-link v-if="showUserInfo" :to="{ path: '/author', query: { name: author } }" style="text-decoration: none;">
                                                 <v-img :src="authorAvatarUrl(author)" alt="author-avatar"
-                                                        class="author-avatar"></v-img>
+                                                        class="author-avatar" cover></v-img>
                                             </nuxt-link>
-                                            <v-tooltip bottom>
+                                            <v-tooltip location="bottom">
                                                 <template v-slot:activator="{ props }">
-                                                    <v-chip v-bind="props" rounded size="small" dark color="#006400" :to="{ path: '/author', query: { name: author } }">
+                                                    <v-chip v-bind="props" rounded size="small" color="#006400" :to="{ path: '/author', query: { name: author } }" class="text-white">
                                                         <v-icon v-if="!showUserInfo">mdi-account-badge-outline</v-icon>
                                                         {{ author }}
                                                     </v-chip>
@@ -525,11 +525,11 @@
                                         <div class="author-item">
                                             <nuxt-link v-if="showUserInfo" :to="{ path: '/author', query: { name: translator } }" style="text-decoration: none;">
                                                 <v-img :src="authorAvatarUrl(translator)" alt="author-avatar"
-                                                        class="author-avatar"></v-img>
+                                                        class="author-avatar" cover></v-img>
                                             </nuxt-link>
-                                            <v-tooltip bottom>
+                                            <v-tooltip location="bottom">
                                                 <template v-slot:activator="{ props }">
-                                                    <v-chip v-bind="props" rounded size="small" dark color="indigo" :to="{ path: '/author', query: { name: translator } }">
+                                                    <v-chip v-bind="props" rounded size="small" color="indigo" :to="{ path: '/author', query: { name: translator } }" class="text-white">
                                                         {{ translator }}
                                                     </v-chip>
                                                 </template>
@@ -538,9 +538,9 @@
                                         </div>
                                     </template>
                                 </div>
-                                <v-rating v-if="book.rating"  :value="toStars(book.rating)" color="yellow accent-4" length="5" readonly density="compact" size="small"></v-rating>
+                                <v-rating v-if="book.rating"  :model-value="toStars(book.rating)" color="yellow-accent-4" length="5" readonly density="compact" size="small"></v-rating>
                                 <span v-if="physicalModuleOn && book.book_type==this.BOOK_TYPE.PHYSICAL">
-                                    <v-chip rounded size="small" dark color="indigo">
+                                    <v-chip rounded size="small" color="indigo" class="text-white">
                                         <v-icon>mdi-bookshelf</v-icon>{{ $t('book.bookPhysical') }}
                                     </v-chip>
                                 </span>
@@ -571,7 +571,7 @@
                                     >{{ '&nbsp;&nbsp;' }}[{{ file.format }} - {{ file.size >= 1048576 ? parseInt(file.size / 1048576) + 'MB' : parseInt(file.size / 1024) + 'KB' }}]</span>
                                 </template>
                             </div>
-                            <span class="grey--text"> {{ book.collector }} @ {{ book.timestamp }}</span>
+                            <span class="text-grey"> {{ book.collector }} @ {{ book.timestamp }}</span>
                             <!-- 阅读信息：在读/收藏/推荐人数，三项都为 0 时组件本身不渲染 -->
                             <book-social-info
                                 :book-id="book.id"
@@ -580,31 +580,31 @@
                                 ref="socialInfo"
                             ></book-social-info>
                             <div class="tag-chips" style="margin-top: 5px;">
-                                <v-chip rounded color="primary" class="white--text chip-my-2px"
+                                <v-chip rounded color="primary" class="text-white chip-my-2px"
                                         :disabled="!hasCompatibleFormats"
                                         @click="dialog_send_to_device = true">
                                     <v-icon start>mdi-devices</v-icon>
                                     {{ $t('book.sendToDevice') }}
                                 </v-chip>
-                                <v-chip v-if="audioModuleOn" rounded color="blue darken-2" class="white--text chip-my-2px"
+                                <v-chip v-if="audioModuleOn" rounded color="blue-darken-2" class="text-white chip-my-2px"
                                         :disabled="!hasEBooks"
                                         @click="switchAudioDialog">
                                     <v-icon start>mdi-playlist-music</v-icon>
                                     {{ $t('book.audioBookConversion') }}
                                 </v-chip>
-                                <v-chip rounded color="primary" class="white--text chip-my-2px"
+                                <v-chip rounded color="primary" class="text-white chip-my-2px"
                                         @click="handleReadingStateChange" :disabled="readingStateLoading">
                                     <v-progress-circular v-if="readingStateLoading" indeterminate size="14" width="2" class="mr-1"></v-progress-circular>
                                     <v-icon v-else start>mdi-rotate-orbit</v-icon>
                                     {{ readingStateButtonText }}
                                 </v-chip>
-                                <v-chip v-if="isAdmin && shareLinkEnabled && book.shared" rounded color="#006400" class="white--text chip-my-2px"
+                                <v-chip v-if="isAdmin && shareLinkEnabled && book.shared" rounded color="#006400" class="text-white chip-my-2px"
                                         @click="dialog_book_share = true">
                                     <v-icon start>mdi-cloud-outline</v-icon>
                                     {{ $t('share.manageShare') }}
                                 </v-chip>
                                 <br/>
-                                <v-chip v-if="aiModuleOn" rounded color="indigo" class="white--text chip-my-2px"
+                                <v-chip v-if="aiModuleOn" rounded color="indigo" class="text-white chip-my-2px"
                                         @click="aiFillBook" :loading="ai_filling">
                                     <v-icon start>mdi-robot</v-icon>
                                     {{ $t('book.aiUpdate') }}
@@ -613,7 +613,7 @@
                                     v-if="isAdmin && mynexusEnabled && !book.ai_companion_available"
                                     rounded
                                     color="deep-purple"
-                                    class="white--text chip-my-2px"
+                                    class="text-white chip-my-2px"
                                     :disabled="!mynexusHasSupportedFormat || mynexusRequesting || mynexusIsActive"
                                     :title="mynexusHasSupportedFormat ? '' : $t('book.mynexusUnsupportedFormat')"
                                     @click="startMyNexusAnalysis"
@@ -626,7 +626,7 @@
                                     v-if="mynexusEnabled && book.ai_companion_available"
                                     rounded
                                     color="teal"
-                                    class="white--text chip-my-2px"
+                                    class="text-white chip-my-2px"
                                     :disabled="mynexusChecking"
                                     @click="openMyNexusChat"
                                 >
@@ -635,9 +635,9 @@
                                     {{ $t('book.mynexusCompanion') }}
                                 </v-chip>
                                 <br/>
-                                <v-menu offset-y :close-on-content-click="false" v-model="categoryMenu" content-class="mt-category-menu">
+                                <v-menu :close-on-content-click="false" v-model="categoryMenu" content-class="mt-category-menu">
                                     <template v-slot:activator="{ props }">
-                                        <v-chip rounded color="green" class="white--text" v-bind="props" :disabled="categories.length === 0">
+                                        <v-chip rounded color="green" class="text-white" v-bind="props" :disabled="categories.length === 0">
                                             <v-icon>mdi-shape</v-icon>
                                             {{ $t('book.category') }} : {{ book.category || $t('message.unclassified') }}
                                             <v-icon color="white" class="ml-1">mdi-pencil</v-icon>
@@ -648,22 +648,22 @@
                                             v-model="categorySelect"
                                             :items="categories"
                                             density="compact"
-                                            filled
+                                           
                                             autofocus
                                             hide-details
                                             clearable
                                             style="min-width: 220px;font-size: 14px;"
                                             @update:model-value="onCategorySelected"
-                                        >
+                                         variant="filled" item-title="text" >
                                             <template v-slot:item="{ item }">
-                                                <v-list-item-title :class="item === $t('book.clearCategory') ? 'red--text' : ''">{{ item }}</v-list-item-title>
+                                                <v-list-item-title :class="item === $t('book.clearCategory') ? 'text-red' : ''">{{ item }}</v-list-item-title>
                                             </template>
                                         </v-autocomplete>
                                     </v-card>
                                 </v-menu>
-                                <v-menu v-if="folderEnabled" offset-y :close-on-content-click="false" v-model="folderMenu" @update:model-value="onFolderMenuToggle">
+                                <v-menu v-if="folderEnabled" :close-on-content-click="false" v-model="folderMenu" @update:model-value="onFolderMenuToggle">
                                     <template v-slot:activator="{ props }">
-                                        <v-chip rounded color="amber darken-3" class="black--text" v-bind="props">
+                                        <v-chip rounded color="amber-darken-3" class="text-black" v-bind="props">
                                             <v-icon>mdi-folder-outline</v-icon>
                                             {{ $t('folder.label') }} : {{ book.folder || $t('folder.unset') }}
                                             <v-icon color="white" class="ml-1">mdi-pencil</v-icon>
@@ -675,9 +675,9 @@
                                             <v-btn color="primary" size="small" :disabled="!folderValid" :loading="folderSaving" @click="saveFolder">{{ $t('folder.save') }}</v-btn>
                                         </div>
                                     </v-card>
-                                </v-menu><v-menu offset-y>
+                                </v-menu><v-menu>
                                     <template v-slot:activator="{ props }">
-                                        <v-chip rounded color="#006400" class="white--text" v-bind="props" :disabled="categories.length === 0">
+                                        <v-chip rounded color="#006400" class="text-white" v-bind="props" :disabled="categories.length === 0">
                                             <v-icon>mdi-web</v-icon>
                                             {{ $t('book.languages') }} : {{ languageName(book.languages)}}
                                             <v-icon color="white" class="ml-1">mdi-pencil</v-icon>
@@ -690,48 +690,48 @@
                                     </v-list>
                                 </v-menu>
                                 <br />
-                                <v-chip v-if="book.ext_link" dark size="small" color="indigo" :href="book.ext_link" target="_blank" rel="noopener noreferrer">
+                                <v-chip v-if="book.ext_link" size="small" color="indigo" :href="book.ext_link" target="_blank" rel="noopener noreferrer" class="text-white">
                                     <v-icon start>mdi-link-variant</v-icon>
                                     {{ $t('book.ext_link')}}
                                 </v-chip>
-                                <v-chip rounded dark size="small" color="indigo"
-                                        :to="'/publisher/' + encodeURIComponent(book.publisher)">
+                                <v-chip rounded size="small" color="indigo"
+                                        :to="'/publisher/' + encodeURIComponent(book.publisher)" class="text-white">
                                     <v-icon>mdi-account-group</v-icon>
                                     {{ $t('book.publisher') }}：{{ book.publisher }}({{ pub_year }})
                                 </v-chip>
                                 <v-chip
                                     rounded
-                                    dark size="small"
+                                    size="small"
                                     color="indigo"
                                     v-if="book.series"
                                     :to="{ path: '/series', query: { name: encodeURIComponent(book.series) } }"
-                                >
+                                 class="text-white">
                                     <v-icon>mdi-compass</v-icon>
                                     {{ $t('book.series') }}: {{ book.series }} {{ book.series_index ? '(#' + book.series_index + ')' : '' }}
                                 </v-chip>
-                                <v-chip rounded dark size="small" color="grey darken-2" v-if="book.isbn">
+                                <v-chip rounded size="small" color="grey-darken-2" v-if="book.isbn" class="text-white">
                                     <v-icon>mdi-compass</v-icon>
                                     ISBN：{{ book.isbn }}
                                 </v-chip>
-                                <v-chip rounded dark size="small" color="blue-grey darken-3" v-if="book.word_count > 0">
+                                <v-chip rounded size="small" color="blue-grey-darken-3" v-if="book.word_count > 0" class="text-white">
                                     <word-count-icon />
                                     {{ $t('book.wordCount') }}：{{ formatWordCount(book.word_count) }}
                                 </v-chip>
                                 <template v-for="tag in book.tags" :key="'tag-' + tag">
                                     <v-chip
                                         rounded size="small"
-                                        dark
-                                        color="grey darken-2"
+                                       
+                                        color="grey-darken-2"
                                         v-if="tag"
                                         :to="{ path: '/tag', query: { name: encodeURIComponent(tag) } }"
-                                    >
+                                     class="text-white">
                                     <v-icon>mdi-tag</v-icon>
                                     {{ tag }}
                                     </v-chip>
                                 </template>
                             </div>
                         </v-card-text>
-                        <v-card-text v-if="isAdmin && aiModuleOn && book.mynexus_error" class="pt-0 error--text">
+                        <v-card-text v-if="isAdmin && aiModuleOn && book.mynexus_error" class="pt-0 text-error">
                             {{ book.mynexus_error }}
                         </v-card-text>
                         <v-card-text v-if="isAdmin && mynexusEnabled && (mynexusIsActive || mynexusStatus === 'failed')" class="pt-0">
@@ -745,7 +745,7 @@
                                 color="primary"
                                 height="6"
                             ></v-progress-linear>
-                            <div v-if="mynexusStatus === 'failed' && book.mynexus_analysis && book.mynexus_analysis.error_msg" class="error--text mt-2">
+                            <div v-if="mynexusStatus === 'failed' && book.mynexus_analysis && book.mynexus_analysis.error_msg" class="text-error mt-2">
                                 {{ book.mynexus_analysis.error_msg }}
                             </div>
                         </v-card-text>
@@ -818,7 +818,7 @@
     <v-row v-if="associationBooks.length > 0" class="mt-6">
         <v-col cols="12">
             <v-card>
-                <v-card-title class="subtitle-1">
+                <v-card-title class="text-subtitle-1">
                     <v-icon start>mdi-book-multiple</v-icon>
                     {{ $t('book.association.title') }}
                 </v-card-title>
@@ -838,7 +838,7 @@
                             >{{ associationBadge(book).char }}</div>
                         </template>
                         <template #introduce="{ book }">
-                            <div class="text-caption grey--text mt-1">
+                            <div class="text-caption text-grey mt-1">
                                 {{ book.author }}
                             </div>
                         </template>
@@ -852,7 +852,7 @@
     <v-row v-if="suggestionBooks.length > 0" class="mt-6">
         <v-col cols="12">
             <v-card>
-                <v-card-title class="subtitle-1">
+                <v-card-title class="text-subtitle-1">
                     <v-icon start>mdi-book-multiple</v-icon>
                     {{ $t('book.recommendedBooks') }}
                 </v-card-title>
@@ -868,10 +868,10 @@
                     ></v-progress-circular>
                     <book-cards v-else :books="suggestionBooks">
                         <template #introduce="{ book }">
-                            <div class="text-caption grey--text mt-1 text-truncate">
+                            <div class="text-caption text-grey mt-1 text-truncate">
                                 {{ book.author }}
                             </div>
-                            <div v-if="similarReasonText(book)" class="text-caption primary--text text-truncate">
+                            <div v-if="similarReasonText(book)" class="text-caption text-primary text-truncate">
                                 {{ similarReasonText(book) }}
                             </div>
                         </template>
@@ -882,10 +882,10 @@
     </v-row>
 
     <!-- AI更新加载浮层 -->
-    <v-overlay :value="ai_filling" z-index="9999">
+    <v-overlay :model-value="ai_filling" z-index="9999">
         <div class="text-center">
             <v-progress-circular indeterminate color="white" size="64"></v-progress-circular>
-            <p class="mt-4 white--text text-h6">{{ $t('book.aiUpdating') }}</p>
+            <p class="mt-4 text-white text-h6">{{ $t('book.aiUpdating') }}</p>
         </div>
     </v-overlay>
 
@@ -893,7 +893,7 @@
     <v-row v-if="sameNameBooks.length > 0" class="mt-6">
         <v-col cols="12">
             <v-card>
-                <v-card-title class="subtitle-1">
+                <v-card-title class="text-subtitle-1">
                     <v-icon start>mdi-book-multiple</v-icon>
                     {{ $t('book.sameNameBooks') }}
                 </v-card-title>
@@ -906,7 +906,7 @@
                     ></v-progress-circular>
                     <book-cards v-else :books="sameNameBooks">
                         <template #introduce="{ book }">
-                            <div class="text-caption grey--text mt-1">
+                            <div class="text-caption text-grey mt-1">
                                 {{ book.author }}
                             </div>
                         </template>
@@ -932,7 +932,7 @@
         density="compact"
         show-size
         accept="image/png,image/jpeg,image/webp"
-        prepend-icon="mdi-file-image"
+        prepend-inner-icon="mdi-file-image"
         :error-messages="cover_error"
       ></v-file-input>
     </AppDialog>
@@ -956,7 +956,7 @@
         @dismiss="cancelAddBook"
         @confirm="confirmAddBook"
     >
-                <p class="body-1">{{ $t('upload.addPhysicalBookDesc') }}</p>
+                <p class="text-body-1">{{ $t('upload.addPhysicalBookDesc') }}</p>
                 <v-text-field
                     ref="isbnField"
                     v-model="isbn"
@@ -975,8 +975,8 @@
                     <template v-slot:prepend-inner>
                         <v-icon>mdi-barcode</v-icon>
                     </template>
-                    <template v-slot:append>
-                        <v-tooltip bottom>
+                    <template v-slot:append-inner>
+                        <v-tooltip location="bottom">
                             <template v-slot:activator="{ props }">
                                 <v-btn
                                     icon size="small"
@@ -1033,7 +1033,7 @@
                 :label="`${file.format} - ${formatFileSize(file.size)}`"
             ></v-radio>
         </v-radio-group>
-        <v-alert type="info" text density="compact" class="mt-4">
+        <v-alert type="info" density="compact" class="mt-4" variant="text">
             {{ $t('book.separateHint') }}
         </v-alert>
     </AppDialog>
@@ -1052,7 +1052,7 @@
     >
         <p class="mb-2 text-center">{{ $t('book.convertSourceFormat') }}</p>
         <div class="convert-format-row">
-            <v-radio-group v-model="convertSource" class="convert-format-group" row hide-details @update:model-value="onConvertSourceChange">
+            <v-radio-group v-model="convertSource" class="convert-format-group" hide-details @update:model-value="onConvertSourceChange" inline>
                 <v-radio
                     v-for="fmt in convertSourceFormats"
                     :key="'convert-source-' + fmt"
@@ -1063,7 +1063,7 @@
         </div>
         <p class="mb-2 mt-4 text-center">{{ $t('book.convertTargetFormat') }}</p>
         <div class="convert-format-row">
-            <v-radio-group v-model="convertTarget" class="convert-format-group" row hide-details>
+            <v-radio-group v-model="convertTarget" class="convert-format-group" hide-details inline>
                 <v-radio
                     v-for="fmt in convertTargetFormats"
                     :key="'convert-target-' + fmt"
@@ -1071,7 +1071,7 @@
                     :disabled="hasBookFormat(fmt)"
                 >
                     <template v-slot:label>
-                        {{ fmt.toUpperCase() }}<span v-if="hasBookFormat(fmt)" class="grey--text ml-1">{{ $t('book.convertFormatExists') }}</span>
+                        {{ fmt.toUpperCase() }}<span v-if="hasBookFormat(fmt)" class="text-grey ml-1">{{ $t('book.convertFormatExists') }}</span>
                     </template>
                 </v-radio>
             </v-radio-group>
@@ -1126,7 +1126,7 @@
         <v-checkbox v-model="reset_meta" :label="$t('book.resetMeta')" hide-details density="compact"></v-checkbox>
         <v-checkbox v-model="reset_comments" :label="$t('book.resetComments')" hide-details density="compact"></v-checkbox>
         <v-checkbox v-model="reset_cover" :label="$t('book.resetCover')" hide-details density="compact"></v-checkbox>
-        <p v-if="!hasResetSelection" class="error--text caption mt-2 mb-0">{{ $t('book.resetSelectAtLeastOne') }}</p>
+        <p v-if="!hasResetSelection" class="text-error text-caption mt-2 mb-0">{{ $t('book.resetSelectAtLeastOne') }}</p>
     </AppDialog>
 
     <!-- 删除格式对话框 -->
@@ -1152,7 +1152,7 @@
                 :label="`${file.format} - ${formatFileSize(file.size)}`"
             ></v-radio>
         </v-radio-group>
-        <v-alert type="info" text density="compact" class="mt-4">
+        <v-alert type="info" density="compact" class="mt-4" variant="text">
             {{ $t('book.deleteFormatHint') }}
         </v-alert>
     </AppDialog>
@@ -1177,10 +1177,10 @@
             density="compact"
             show-size
             accept=".epub,.mobi,.azw,.azw3,.pdf,.txt,.fb2,.djvu,.uvz,.cbz"
-            prepend-icon="mdi-file-document"
+            prepend-inner-icon="mdi-file-document"
         ></v-file-input>
         <v-checkbox v-model="upload_format_force" :label="$t('book.forceReplaceFormat')" density="compact" hide-details class="mt-0"></v-checkbox>
-        <v-alert type="info" text density="compact" class="mt-4">
+        <v-alert type="info" density="compact" class="mt-4" variant="text">
             {{ $t('book.supportedFormatsUpload') }}
         </v-alert>
     </AppDialog>
@@ -1273,7 +1273,7 @@ import { downloadImage, renderBookShareCard, shareCardFileName } from "~/utils/b
 import { languageOptions } from "~/utils/languageCodes";
 import { toStars } from "~/utils/rating";
 import { siteBaseUrl } from "~/utils/siteUrl";
-import { mergeProps } from "vue";
+import { mergeProps } from 'vue';
 
 // 转换关系与 webserver/services/converter.py 的 CONVERT_RULES 保持一致
 const CONVERT_RULES = {
@@ -1288,7 +1288,7 @@ const CONVERT_RULES = {
 const CONVERT_SOURCE_PRIORITY = ['epub', 'azw3', 'mobi', 'docx', 'txt', 'pdf', 'fb2'];
 const CONVERT_OUTPUT_FORMATS = ['azw3', 'epub', 'pdf'];
 
-import { useNuxtApp, useRoute } from "#app";
+import { useNuxtApp, useRoute, useHead } from '#app';
 import usePageAsyncData from "~/composables/usePageAsyncData";
 
 export default {
@@ -1946,12 +1946,10 @@ export default {
             return (email !== this.kindle_sender && re.test(email)) || "Invalid email format";
         },
     }),
-    head() {
-        return {
-            title: this.book.title,
-        };
-    },
     async created() {
+        useHead(() => ({
+            title: this.book.title,
+        }));
         this.init(this.$route);
         this.mail_to = this.$store.state.user.kindle_email;
 
@@ -3679,10 +3677,10 @@ export default {
 </script>
 
 <style>
-/* 分类下拉外层 v-menu 的 .v-menu__content 会渲染出一个无法使用的滚动条；
+/* 分类下拉外层菜单的 .v-overlay__content 会渲染出一个无法使用的滚动条；
    通过 content-class 只给这个外层菜单加类名，避免影响 v-autocomplete 自身
-   建议列表所用的（无类名）.v-menu__content，否则会连带隐藏建议列表的滚动条。 */
-.mt-category-menu.v-menu__content {
+   建议列表所用的（无类名）.v-overlay__content，否则会连带隐藏建议列表的滚动条。 */
+.mt-category-menu {
     overflow-y: hidden !important;
 }
 
@@ -3716,7 +3714,7 @@ export default {
     color: rgba(0, 0, 0, 0.6);
     padding: 2px 0;
 }
-.theme--dark .reading-stats-row {
+.v-theme--dark .reading-stats-row {
     color: rgba(255, 255, 255, 0.7);
 }
 .reading-stats-item {
@@ -3748,7 +3746,7 @@ export default {
     scrollbar-color: rgba(102, 126, 234, 0.55) #F7FAF7;
 }
 
-.theme--dark .audio-scroll-container {
+.v-theme--dark .audio-scroll-container {
     scrollbar-color: rgba(102, 126, 234, 0.55) #363636;
 }
 
@@ -3834,7 +3832,7 @@ h1.book-detail-title {
     border-radius: 8px !important;
 }
 
-.dialog-border .v-card__title {
+.dialog-border .v-card-title {
     border-bottom: 1px solid #e0e0e0;
 }
 
@@ -3856,8 +3854,8 @@ h1.book-detail-title {
     border-radius: 50%;
     overflow: hidden;
 }
-.avatar .v-image__image {
-    background-size: cover !important;
+.avatar .v-img__img {
+    object-fit: cover !important;
 }
 .title-actions {
     display: flex;
@@ -3882,8 +3880,8 @@ h1.book-detail-title {
     overflow: hidden;
     margin-bottom: 4px;
 }
-.author-avatar .v-image__image {
-    background-size: cover !important;
+.author-avatar .v-img__img {
+    object-fit: cover !important;
 }
 
 .catalog-toggle {
@@ -3919,7 +3917,7 @@ h1.book-detail-title {
     transition: background-color 0.2s ease, box-shadow 0.2s ease;
 }
 .mynexus-section-tabs button.active {
-    background: var(--v-primary-base);
+    background: var(--primary-color);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
 }
 
@@ -3955,7 +3953,7 @@ h1.book-detail-title {
 .convert-format-group .v-radio:last-child {
     margin-right: 0;
 }
-.convert-format-group .v-input--selection-controls__input {
+.convert-format-group .v-selection-control__wrapper {
     margin-right: 4px;
 }
 .association-badge {

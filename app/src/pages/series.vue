@@ -52,7 +52,7 @@
                       </v-btn>
                     </v-col>
                   </v-row>
-                  <div class="caption text-grey mt-2" v-if="targetCategory">
+                  <div class="text-caption text-grey mt-2" v-if="targetCategory">
                     {{ $t('listBook.setCategoryForSeriesBooks', { category: targetCategory || '...', series: currentSeries }) }}
                   </div>
                 </v-card-text>
@@ -69,7 +69,7 @@
         <!-- Pagination -->
         <v-col cols="12">
            <v-container class="max-width">
-            <v-pagination v-if="page_cnt > 0" v-model="page" :length="page_cnt" circle @update:model-value="change_page"></v-pagination>
+            <v-pagination v-if="page_cnt > 0" v-model="page" :length="page_cnt" @update:model-value="change_page" rounded="circle"></v-pagination>
           </v-container>
         </v-col>
       </v-row>
@@ -113,6 +113,7 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 import BookCards from "../components/BookCards.vue";
 
 export default {
@@ -149,13 +150,13 @@ export default {
       return this.$store.state.user?.is_login === true;
     }
   },
-  head() {
-    if (this.currentSeries) {
-        return { title: this.$t('listBook.seriesBooks', { name: this.currentSeries }) };
-    }
-    return { title: this.$t('listMeta.allSeries') };
-  },
   created() {
+    useHead(() => {
+            if (this.currentSeries) {
+                return { title: this.$t('listBook.seriesBooks', { name: this.currentSeries }) };
+            }
+            return { title: this.$t('listMeta.allSeries') };
+          });
     this.init();
     // Watch will handle the initial name param, no need to call selectSeries here
   },

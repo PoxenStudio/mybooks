@@ -3,7 +3,7 @@
     <v-row align="center" class="mb-2">
       <v-col>
         <span class="text-h6">{{ $t('syslog.title') }}</span>
-        <span class="ml-2 text-caption grey--text">{{ $t('syslog.subtitle') }}</span>
+        <span class="ml-2 text-caption text-grey">{{ $t('syslog.subtitle') }}</span>
       </v-col>
       <v-col cols="auto">
         <v-btn size="small" color="primary" class="mr-2" :loading="loading" @click="fetchLog">
@@ -37,6 +37,7 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 export default {
   data: () => ({
     lines: [],
@@ -62,10 +63,10 @@ export default {
       };
     },
   },
-  head() {
-    return { title: this.$t('syslog.pageTitle') };
-  },
   created() {
+    useHead(() => {
+            return { title: this.$t('syslog.pageTitle') };
+          });
     this.$store.commit("navbar", true);
     this.fetchLog();
   },

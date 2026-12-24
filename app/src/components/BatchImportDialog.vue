@@ -3,7 +3,7 @@
         v-model="show"
         type="action"
         :title="$t('upload.batchTitle')"
-        color="blue darken-4"
+        color="blue-darken-4"
         max-width="600"
         transition="dialog-bottom-transition"
         card-class="upload-dialog-card"
@@ -43,14 +43,14 @@
                         <tbody>
                             <tr v-for="item in items" :key="item.id">
                                 <td>
-                                    <v-chip size="small" v-if="item.status == 'imported'" color="primary" text-color="white">{{ $t('imports.status.imported') }}</v-chip>
+                                    <v-chip size="small" v-if="item.status == 'imported'" color="primary" class="text-white">{{ $t('imports.status.imported') }}</v-chip>
                                     <v-chip size="small" v-else-if="item.status == 'exist'">{{ $t('imports.status.exist') }}</v-chip>
-                                    <v-chip size="small" v-else-if="item.status == 'ready'" color="success" text-color="black">{{ $t('imports.status.ready') }}</v-chip>
-                                    <v-chip size="small" v-else-if="item.status == 'drop'" color="warning" text-color="black">{{ $t('imports.status.drop') }}</v-chip>
-                                    <v-chip size="small" v-else-if="item.status == 'invalid'" color="error" text-color="black">{{ $t('imports.status.invalid') }}</v-chip>
-                                    <v-chip size="small" v-else-if="item.status == 'missed'" color="error" text-color="black">{{ $t('imports.status.missed') }}</v-chip>
-                                    <v-chip size="small" v-else-if="item.status == 'permission'" color="error" text-color="black">{{ $t('imports.status.permission') }}</v-chip>
-                                    <v-chip size="small" v-else color="grey darken-1" text-color="white">{{ $t('imports.status.new') }}</v-chip>
+                                    <v-chip size="small" v-else-if="item.status == 'ready'" color="success" class="text-black">{{ $t('imports.status.ready') }}</v-chip>
+                                    <v-chip size="small" v-else-if="item.status == 'drop'" color="warning" class="text-black">{{ $t('imports.status.drop') }}</v-chip>
+                                    <v-chip size="small" v-else-if="item.status == 'invalid'" color="error" class="text-black">{{ $t('imports.status.invalid') }}</v-chip>
+                                    <v-chip size="small" v-else-if="item.status == 'missed'" color="error" class="text-black">{{ $t('imports.status.missed') }}</v-chip>
+                                    <v-chip size="small" v-else-if="item.status == 'permission'" color="error" class="text-black">{{ $t('imports.status.permission') }}</v-chip>
+                                    <v-chip size="small" v-else color="grey-darken-1" class="text-white">{{ $t('imports.status.new') }}</v-chip>
                                 </td>
                                 <td class="text-truncate batch-title-cell">
                                     <a v-if="item.book_id" target="_blank" :href="`/book/${item.book_id}`">{{ item.title || item.name }}</a>

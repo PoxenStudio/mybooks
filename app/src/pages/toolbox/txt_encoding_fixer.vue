@@ -17,7 +17,7 @@
       <v-col cols="12" md="8" lg="6">
         <v-card rounded="xl" variant="outlined" class="tef-card pa-6">
           <!-- Hint -->
-          <v-alert type="info" density="compact" text rounded="lg" class="mb-5">
+          <v-alert type="info" density="compact" rounded="lg" class="mb-5" variant="text">
             {{ $t('txtEncodingFixer.hint') }}
           </v-alert>
 
@@ -41,7 +41,7 @@
             <div v-if="searching" class="text-center py-6">
               <v-progress-circular indeterminate color="primary" size="32" />
             </div>
-            <div v-else-if="books.length === 0 && searched" class="text-center py-4 grey--text">
+            <div v-else-if="books.length === 0 && searched" class="text-center py-4 text-grey">
               {{ $t('txtEncodingFixer.noResults') }}
             </div>
             <v-list v-else-if="books.length > 0" density="compact" class="tef-list pa-0">
@@ -52,9 +52,9 @@
                 @click="selectBook(book)"
               >
                 <template #prepend><v-avatar size="44" class="mr-3">
-                  <v-img :src="book.thumb" :alt="book.title">
+                  <v-img :src="book.thumb" :alt="book.title" cover>
                     <template #error>
-                      <v-icon color="grey lighten-1">mdi-book-outline</v-icon>
+                      <v-icon color="grey-lighten-1">mdi-book-outline</v-icon>
                     </template>
                   </v-img>
                 </v-avatar></template>
@@ -123,26 +123,26 @@
                     v-if="report.garbage"
                     type="error"
                     density="compact"
-                    text
+                   
                     rounded="lg"
                     class="mb-3"
-                  >{{ $t('txtEncodingFixer.garbageAlert') }}</v-alert>
+                   variant="text">{{ $t('txtEncodingFixer.garbageAlert') }}</v-alert>
 
                   <v-alert
                     v-if="report.replacement_chars > 0"
                     type="warning"
                     dense
-                    text
+                   
                     rounded="lg"
                     class="mb-3"
-                  >{{ $t('txtEncodingFixer.replacementAlert', { n: report.replacement_chars }) }}</v-alert>
+                   variant="text">{{ $t('txtEncodingFixer.replacementAlert', { n: report.replacement_chars }) }}</v-alert>
 
                   <div v-if="report.reasons && report.reasons.length" class="mb-3">
-                    <div class="caption grey--text mb-1">{{ $t('txtEncodingFixer.reasons') }}</div>
+                    <div class="text-caption text-grey mb-1">{{ $t('txtEncodingFixer.reasons') }}</div>
                     <div
                       v-for="(reason, i) in report.reasons"
                       :key="i"
-                      class="caption"
+                      class="text-caption"
                     >• {{ reason }}</div>
                   </div>
 
@@ -175,7 +175,7 @@
                 rounded
                 class="mb-2"
               />
-              <div class="text-center caption grey--text">
+              <div class="text-center text-caption text-grey">
                 {{ progressMsg }}
               </div>
             </div>
@@ -185,10 +185,10 @@
               v-if="resultMsg"
               :type="resultType"
               density="compact"
-              text
+             
               rounded="lg"
               class="mt-4"
-            >{{ resultMsg }}</v-alert>
+             variant="text">{{ resultMsg }}</v-alert>
           </template>
         </v-card>
       </v-col>

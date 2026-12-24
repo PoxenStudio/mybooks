@@ -20,19 +20,19 @@
     </v-row>
     <v-row v-else-if="error">
       <v-col cols="12">
-        <p class="grey--text text-body-2 mb-0">{{ $t("index.customCardError") }}</p>
+        <p class="text-grey text-body-2 mb-0">{{ $t("index.customCardError") }}</p>
       </v-col>
     </v-row>
     <v-row v-else-if="books.length === 0">
       <v-col cols="12">
-        <p class="grey--text text-body-2 mb-0">{{ $t("index.customCardEmpty") }}</p>
+        <p class="text-grey text-body-2 mb-0">{{ $t("index.customCardEmpty") }}</p>
       </v-col>
     </v-row>
     <v-row v-else>
       <v-col cols="4" xs="4" sm="3" md="2" lg="1" v-for="book in books" :key="'custom-' + card.id + '-' + book.id" class="book-card">
         <v-card :to="book.href" class="ma-1">
           <div class="book-img-container" :title="book.title">
-            <v-img :src="book.thumb" class="cover-fill-img book-img-hover"></v-img>
+            <v-img :src="book.thumb" class="cover-fill-img book-img-hover" cover></v-img>
             <div v-if="physicalModuleOn && book.book_type === 1" class="physical-book-badge">
               <v-icon size="small" color="white">mdi-bookshelf</v-icon>
             </div>

@@ -4,7 +4,7 @@
         type="action"
         :title="$t('upload.serverBrowseTitle')"
         icon="mdi-server"
-        color="blue darken-4"
+        color="blue-darken-4"
         max-width="640"
         :dismiss-label="$t('common.cancel')"
         :confirm-text="$t('upload.serverBrowseImport', { count: selected.length })"
@@ -14,16 +14,16 @@
         @confirm="doImport"
     >
         <div class="d-flex align-center flex-wrap mb-2">
-            <v-chip :color="path ? '#003153' : 'amber darken-3'" dark size="small" class="mr-1" @click="goTo('')">
+            <v-chip :color="path ? '#003153' : 'amber-darken-3'" size="small" class="mr-1 text-white" @click="goTo('')">
                 <v-icon size="small">mdi-home</v-icon>
                 <span class="ml-1">/data</span>
             </v-chip>
             <template v-for="(crumb, idx) in crumbs" :key="crumb.path">
                 <v-icon size="small">mdi-chevron-right</v-icon>
                 <v-chip
-                    :color="idx === crumbs.length - 1 ? 'amber darken-3' : '#003153'"
-                    dark size="small"
-                    class="mx-1"
+                    :color="idx === crumbs.length - 1 ? 'amber-darken-3' : '#003153'"
+                    size="small"
+                    class="mx-1 text-white"
                     @click="goTo(crumb.path)"
                 >
                     {{ crumb.name }}
@@ -60,12 +60,12 @@
             <div class="server-file-body">
                 <v-progress-linear v-if="loading" indeterminate height="2"></v-progress-linear>
                 <v-list-item v-if="path" @click="goTo(parentPath)">
-                    <template #prepend><v-icon color="amber darken-3">mdi-folder-arrow-up</v-icon></template>
+                    <template #prepend><v-icon color="amber-darken-3">mdi-folder-arrow-up</v-icon></template>
                     <v-list-item-title>..</v-list-item-title>
                 </v-list-item>
                 <v-list-item v-for="item in sortedEntries" :key="item.name" @click="onRowClick(item)">
                     <template #prepend>
-                        <v-icon v-if="item.is_dir" color="amber darken-3">mdi-folder</v-icon>
+                        <v-icon v-if="item.is_dir" color="amber-darken-3">mdi-folder</v-icon>
                         <v-checkbox
                             v-else
                             :model-value="isSelected(item)"
@@ -78,10 +78,10 @@
                     <div class="d-flex align-center">
                         <span class="text-truncate">{{ item.name }}</span>
                         <v-spacer></v-spacer>
-                        <span class="grey--text text-caption ml-2 flex-shrink-0">{{ formatTime(item.mtime) }}</span>
+                        <span class="text-grey text-caption ml-2 flex-shrink-0">{{ formatTime(item.mtime) }}</span>
                     </div>
                 </v-list-item>
-                <div v-if="!loading && !sortedEntries.length" class="text-center grey--text py-6">
+                <div v-if="!loading && !sortedEntries.length" class="text-center text-grey py-6">
                     {{ $t('upload.serverBrowseEmpty') }}
                 </div>
             </div>

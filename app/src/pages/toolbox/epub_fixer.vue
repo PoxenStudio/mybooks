@@ -16,7 +16,7 @@
       <v-col cols="12" md="10" lg="9" xl="7">
         <v-card rounded="xl" variant="outlined" class="ef-card pa-6">
           <!-- Hint -->
-          <v-alert type="info" density="compact" text rounded="lg" class="mb-5">
+          <v-alert type="info" density="compact" rounded="lg" class="mb-5" variant="text">
             {{ $t('epubFixer.hint') }}
           </v-alert>
 
@@ -40,7 +40,7 @@
             <div v-if="searching" class="text-center py-6">
               <v-progress-circular indeterminate color="primary" size="32" />
             </div>
-            <div v-else-if="books.length === 0 && searched" class="text-center py-4 grey--text">
+            <div v-else-if="books.length === 0 && searched" class="text-center py-4 text-grey">
               {{ $t('epubFixer.noResults') }}
             </div>
             <v-list v-else-if="books.length > 0" density="compact" class="ef-list pa-0">
@@ -51,9 +51,9 @@
                 @click="toggleBook(book)"
               >
                 <template #prepend><v-avatar size="44" class="mr-3">
-                  <v-img :src="book.thumb" :alt="book.title">
+                  <v-img :src="book.thumb" :alt="book.title" cover>
                     <template #error>
-                      <v-icon color="grey lighten-1">mdi-book-outline</v-icon>
+                      <v-icon color="grey-lighten-1">mdi-book-outline</v-icon>
                     </template>
                   </v-img>
                 </v-avatar></template>
@@ -76,7 +76,7 @@
               </v-list-item>
             </v-list>
           </div>
-          <div v-if="pickedCount" class="mb-4 grey--text text--darken-1 ef-picked-hint">
+          <div v-if="pickedCount" class="mb-4 text-grey-darken-1 ef-picked-hint">
             {{ $t('epubFixer.pickedCount', { n: pickedEpubCount, total: pickedCount }) }}
           </div>
 
@@ -104,13 +104,13 @@
                 {{ r.error ? 'mdi-alert-circle' : (r.drm ? 'mdi-lock' : 'mdi-check-circle-outline') }}
               </v-icon>
               <span class="ef-finding-title">{{ r.title || ('ID ' + r.book_id) }}</span>
-              <span v-if="r.error" class="error--text ef-finding-detail">{{ r.error }}</span>
-              <span v-else-if="r.drm" class="warning--text ef-finding-detail">{{ $t('epubFixer.findingsDrm') }}</span>
-              <span v-else-if="totalFindings(r) === 0" class="grey--text ef-finding-detail">{{ $t('epubFixer.findingsNone') }}</span>
+              <span v-if="r.error" class="text-error ef-finding-detail">{{ r.error }}</span>
+              <span v-else-if="r.drm" class="text-warning ef-finding-detail">{{ $t('epubFixer.findingsDrm') }}</span>
+              <span v-else-if="totalFindings(r) === 0" class="text-grey ef-finding-detail">{{ $t('epubFixer.findingsNone') }}</span>
               <span v-else class="ef-finding-detail">
-                <v-tooltip bottom max-width="420">
+                <v-tooltip max-width="420" location="bottom">
                   <template #activator="{ props }">
-                    <span v-bind="props" class="primary--text">
+                    <span v-bind="props" class="text-primary">
                       {{ $t('epubFixer.findingsCount', { n: totalFindings(r) }) }}
                     </span>
                   </template>
@@ -126,7 +126,7 @@
           <!-- Repair ops checkboxes -->
           <div class="ef-ops mb-4">
             <div class="d-flex align-center mb-1">
-              <span class="subtitle-2 font-weight-bold">{{ $t('epubFixer.opsTitle') }}</span>
+              <span class="text-subtitle-2 font-weight-bold">{{ $t('epubFixer.opsTitle') }}</span>
               <v-spacer />
               <v-btn size="x-small" variant="text" color="primary" class="mr-1" @click="setAllOps(true)">
                 {{ $t('epubFixer.opsSelectAll') }}
@@ -145,7 +145,7 @@
                   :disabled="running"
                 >
                   <template #label>
-                    <span :class="{ 'warning--text text--darken-2': key === 'remove_unmanifested' }">
+                    <span :class="{ 'text-warning-darken-2': key === 'remove_unmanifested' }">
                       {{ $t('epubFixer.op.' + key) }}
                     </span>
                   </template>
@@ -166,18 +166,18 @@
             >
               <template #label>
                 <span>{{ $t('epubFixer.reconvertLabel') }}
-                  <span class="grey--text ef-option-hint">{{ $t('epubFixer.reconvertHint') }}</span>
+                  <span class="text-grey ef-option-hint">{{ $t('epubFixer.reconvertHint') }}</span>
                 </span>
               </template>
             </v-checkbox>
             <v-radio-group
               v-model="writeMode"
-              row
+             
               density="compact"
               hide-details
               class="mt-2"
               :disabled="running"
-            >
+             inline>
               <v-radio value="overwrite" :label="$t('epubFixer.writeOverwrite')" />
               <v-radio value="new_book" :label="$t('epubFixer.writeNewBook')" />
             </v-radio-group>
@@ -205,9 +205,9 @@
           <!-- Progress -->
           <div v-if="running || progress" class="mb-4">
             <div class="d-flex align-center mb-1">
-              <span class="subtitle-2">{{ $t('epubFixer.progressBook', { i: progress.book_index, n: progress.book_total }) }}</span>
-              <span class="ml-2 grey--text ef-stage-text">{{ stageText }}</span>
-              <span class="ml-2 grey--text ef-stage-text">{{ progress.current_title }}</span>
+              <span class="text-subtitle-2">{{ $t('epubFixer.progressBook', { i: progress.book_index, n: progress.book_total }) }}</span>
+              <span class="ml-2 text-grey ef-stage-text">{{ stageText }}</span>
+              <span class="ml-2 text-grey ef-stage-text">{{ progress.current_title }}</span>
             </div>
             <v-progress-linear :value="progress.progress || 0" rounded height="8" />
             <div v-for="(r, i) in (progress.results || [])" :key="i" class="ef-result-row">
@@ -215,8 +215,8 @@
                 {{ r.ok ? 'mdi-check' : 'mdi-close' }}
               </v-icon>
               <span class="ef-result-title">{{ r.title }}</span>
-              <span v-if="!r.ok" class="error--text ef-result-detail">{{ r.error }}</span>
-              <span v-else class="grey--text ef-result-detail">
+              <span v-if="!r.ok" class="text-error ef-result-detail">{{ r.error }}</span>
+              <span v-else class="text-grey ef-result-detail">
                 {{ resultSummary(r) }}
               </span>
             </div>
@@ -228,10 +228,10 @@
               v-if="resultMsg"
               :type="resultType"
               density="compact"
-              text
+             
               rounded="lg"
               class="mb-4"
-            >{{ resultMsg }}</v-alert>
+             variant="text">{{ resultMsg }}</v-alert>
           </transition>
 
           <!-- Start button -->

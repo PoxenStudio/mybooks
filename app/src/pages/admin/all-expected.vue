@@ -26,11 +26,11 @@
       class="elevation-1"
     >
       <template v-slot:item.actions="{ item }">
-        <v-btn size="small" color="primary" class="white--text mr-1" @click="openUploadDialog(item)">
+        <v-btn size="small" color="primary" class="text-white mr-1" @click="openUploadDialog(item)">
           <v-icon size="small" start>mdi-upload</v-icon>
           {{ $t('expected.upload') }}
         </v-btn>
-        <v-btn size="small" color="error" class="white--text" @click="deleteItem(item)">
+        <v-btn size="small" color="error" class="text-white" @click="deleteItem(item)">
           <v-icon size="small" start>mdi-delete</v-icon>
           {{ $t('expected.delete') }}
         </v-btn>
@@ -42,7 +42,7 @@
       v-model="showUploadDialog"
       type="action"
       :title="$t('expected.uploadDialogTitle')"
-      color="blue darken-4"
+      color="blue-darken-4"
       confirm-dark
       width="400"
       transition="dialog-bottom-transition"
@@ -52,12 +52,12 @@
       @dismiss="closeUploadDialog"
       @confirm="submitUpload"
     >
-      <v-radio-group v-model="uploadBookType" row class="mt-0">
+      <v-radio-group v-model="uploadBookType" class="mt-0" inline>
         <v-radio :label="$t('expected.ebook')" value="ebook"></v-radio>
         <v-radio v-if="physicalModuleOn" :label="$t('expected.physicalBook')" value="physical"></v-radio>
       </v-radio-group>
-      <v-file-input v-if="uploadBookType === 'ebook'" v-model="uploadFile" :label="$t('expected.selectFile')" prepend-icon="mdi-book-open-variant"></v-file-input>
-      <v-text-field v-else ref="isbnField" v-model="uploadIsbn" :label="$t('expected.isbnNumber')" :rules="debouncedIsbnRules" prepend-icon="mdi-barcode" clearable @update:model-value="clearValidationCache"></v-text-field>
+      <v-file-input v-if="uploadBookType === 'ebook'" v-model="uploadFile" :label="$t('expected.selectFile')" prepend-inner-icon="mdi-book-open-variant"></v-file-input>
+      <v-text-field v-else ref="isbnField" v-model="uploadIsbn" :label="$t('expected.isbnNumber')" :rules="debouncedIsbnRules" prepend-inner-icon="mdi-barcode" clearable @update:model-value="clearValidationCache"></v-text-field>
     </AppDialog>
 
     <!-- Delete Confirm Dialog -->
@@ -78,7 +78,13 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 export default {
+    created() {
+    useHead(() => {
+            return { title: this.$t('expected.pageTitle') };
+          });
+    },
   data() {
     return {
       items: [],
@@ -106,9 +112,6 @@ export default {
       debouncedIsbnRules: [],
       showValidationErrors: false,
     };
-  },
-  head() {
-    return { title: this.$t('expected.pageTitle') };
   },
   computed: {
     // 实体书模块关闭时缺书登记的「实体书」上传方式一并隐藏

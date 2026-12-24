@@ -2,7 +2,7 @@
     <v-row justify="center" class="fill-center">
         <v-col cols="12" sm="8" md="5" lg="4">
             <v-card class="elevation-12">
-                <v-toolbar flat dark color="primary">
+                <v-toolbar flat color="primary" theme="dark">
                     <v-icon class="mr-2">mdi-cloud-outline</v-icon>
                     <v-toolbar-title>{{ toolbarTitle }}</v-toolbar-title>
                     <v-spacer></v-spacer>
@@ -14,19 +14,19 @@
                 <v-card-text v-if="err !== 'ok'" class="text-center py-8">
                     <v-icon size="48" color="grey">mdi-link-off</v-icon>
                     <div class="text-h6 mt-3">{{ $t('share.invalidTitle') }}</div>
-                    <p class="mt-2 mb-0 grey--text">{{ $t('share.invalidDesc') }}</p>
+                    <p class="mt-2 mb-0 text-grey">{{ $t('share.invalidDesc') }}</p>
                 </v-card-text>
 
                 <template v-else>
                     <v-card-text>
                         <v-row>
                             <v-col cols="auto" class="pr-0">
-                                <v-img :src="thumb || img" :aspect-ratio="11 / 15" width="88" style="border-radius: 8px"></v-img>
+                                <v-img :src="thumb || img" :aspect-ratio="11 / 15" width="88" style="border-radius: 8px" cover></v-img>
                             </v-col>
                             <v-col>
                                 <div class="text-h6">{{ title }}</div>
-                                <div class="grey--text mb-2">{{ author }}</div>
-                                <div v-if="expire_time" class="text-caption grey--text">{{ $t('share.expireAt', { time: expireText }) }}</div>
+                                <div class="text-grey mb-2">{{ author }}</div>
+                                <div v-if="expire_time" class="text-caption text-grey">{{ $t('share.expireAt', { time: expireText }) }}</div>
                             </v-col>
                         </v-row>
                         <div v-if="comments" class="mt-4 share-comments" v-html="comments"></div>
@@ -38,14 +38,14 @@
                                 v-model="password"
                                 :label="$t('share.passwordLabel')"
                                 type="password"
-                                prepend-icon="mdi-lock"
+                                prepend-inner-icon="mdi-lock"
                                 :error-messages="msg"
                                 :loading="verifying"
                                 autofocus
                             ></v-text-field>
                         </v-form>
                         <v-progress-linear v-else-if="verifying" indeterminate></v-progress-linear>
-                        <div v-else-if="msg" class="error--text text-center">{{ msg }}</div>
+                        <div v-else-if="msg" class="text-error text-center">{{ msg }}</div>
                     </v-card-text>
 
                     <v-card-actions v-if="!granted && need_password" class="justify-center pb-4">
@@ -69,7 +69,7 @@
 </template>
 
 <script>
-import { useNuxtApp, useRoute } from "#app";
+import { useNuxtApp, useRoute, useHead } from '#app';
 import usePageAsyncData from "~/composables/usePageAsyncData";
 
 export default {
@@ -100,9 +100,6 @@ export default {
         verifying: false,
         msg: '',
     }),
-    head() {
-        return { title: this.toolbarTitle };
-    },
     computed: {
         toolbarTitle() {
             return this.site_title ? this.$t('share.fromSite', { title: this.site_title }) : this.$t('share.pageTitle');
@@ -112,6 +109,9 @@ export default {
         },
     },
     created() {
+      useHead(() => ({
+                  title: this.toolbarTitle,
+              }));
         this.$store.commit('navbar', false);
     },
     mounted() {

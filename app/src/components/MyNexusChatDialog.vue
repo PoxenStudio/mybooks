@@ -33,8 +33,8 @@
                     <div class="mynexus-chat-content mt-1">{{ citation.content }}</div>
                 </details>
             </div>
-            <div v-if="mynexusChatError" class="error--text">{{ mynexusChatError }}</div>
-            <div v-if="mynexusMessages.length === 0 && !mynexusChatLoading" class="grey--text text-center py-8">
+            <div v-if="mynexusChatError" class="text-error">{{ mynexusChatError }}</div>
+            <div v-if="mynexusMessages.length === 0 && !mynexusChatLoading" class="text-grey text-center py-8">
                 {{ $t('book.mynexusChatEmpty') }}
             </div>
         </div>

@@ -18,7 +18,7 @@
                 {{ $t("book.epubBottleAdd") }}
             </v-btn>
             <v-spacer></v-spacer>
-            <span class="caption text--secondary">{{ $t("book.epubBottleCount", { count: items.length }) }}</span>
+            <span class="text-caption text-medium-emphasis">{{ $t("book.epubBottleCount", { count: items.length }) }}</span>
         </div>
 
         <div v-if="loading" class="d-flex justify-center py-6">
@@ -27,7 +27,7 @@
 
         <template v-else>
             <template v-if="running">
-                <div class="body-2 mb-2">{{ $t("book.epubStage_" + (stage || "backup")) }}</div>
+                <div class="text-body-2 mb-2">{{ $t("book.epubStage_" + (stage || "backup")) }}</div>
                 <v-progress-linear :value="progress" color="primary" height="6" rounded class="mb-3"></v-progress-linear>
             </template>
 
@@ -44,7 +44,7 @@
                     <div class="flex-grow-1 bottle-row__content">
                         <div class="d-flex align-center">
                             <span class="bottle-row__name">{{ entry.nickname }}</span>
-                            <v-chip size="small" class="bottle-row__chip ml-2" color="primary" text-color="white">{{ $t("book.epubBottlePending") }}</v-chip>
+                            <v-chip size="small" class="bottle-row__chip ml-2 text-white" color="primary">{{ $t("book.epubBottlePending") }}</v-chip>
                         </div>
                         <div class="bottle-row__text">
                             <span v-if="entry.address" class="bottle-row__address">{{ entry.address }}</span>

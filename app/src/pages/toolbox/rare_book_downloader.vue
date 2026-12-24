@@ -43,10 +43,10 @@
               v-if="resultMsg"
               :type="resultType"
               density="compact"
-              text
+             
               rounded="lg"
               class="mb-4"
-            >{{ resultMsg }}</v-alert>
+             variant="text">{{ resultMsg }}</v-alert>
           </transition>
 
           <!-- Description -->
@@ -120,7 +120,7 @@ export default {
   color: #003153;
 }
 
-.theme--dark .rbd-card-title {
+.v-theme--dark .rbd-card-title {
   color: #90caf9;
 }
 
@@ -145,7 +145,7 @@ export default {
   transition: background 0.2s;
 }
 
-.theme--dark .rbd-input {
+.v-theme--dark .rbd-input {
   background: #1e2130;
   color: #e8eaf0;
 }
@@ -211,7 +211,7 @@ export default {
   color: #606880;
 }
 
-.theme--dark .rbd-desc {
+.v-theme--dark .rbd-desc {
   color: #8892a4;
 }
 
@@ -221,7 +221,7 @@ export default {
   color: #003153;
 }
 
-.theme--dark .rbd-link {
+.v-theme--dark .rbd-link {
   color: #90caf9;
 }
 

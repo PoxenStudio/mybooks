@@ -5,7 +5,7 @@
         </div>
         <div class="month-grid">
             <span v-for="n in leadingBlanks" :key="'blank-' + n" class="month-cell is-blank"></span>
-            <v-tooltip v-for="day in fullDays" :key="day.date" top :disabled="!day.reading_seconds">
+            <v-tooltip v-for="day in fullDays" :key="day.date" :disabled="!day.reading_seconds" location="top">
                 <template #activator="{ props }">
                     <div
                         class="month-cell"

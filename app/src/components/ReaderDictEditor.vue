@@ -5,7 +5,7 @@
       <span class="text-body-1">{{ $t("settings.reader_dicts") }}</span>
       <v-icon class="ml-1">{{ expanded ? "mdi-chevron-down" : "mdi-chevron-right" }}</v-icon>
     </div>
-    <div class="text-caption grey--text ml-8">{{ $t("settings.reader_dicts_tips") }}</div>
+    <div class="text-caption text-grey ml-8">{{ $t("settings.reader_dicts_tips") }}</div>
     <v-expand-transition>
     <div v-show="expanded" class="pl-8">
       <v-checkbox
@@ -78,16 +78,16 @@
             v-model="dict.token"
             :label="$t('settings.reader_dict_token')"
             :type="dict.showToken ? 'text' : 'password'"
-            :append-icon="dict.showToken ? 'mdi-eye-off' : 'mdi-eye'"
-            append-outer-icon="mdi-delete"
+            :append-inner-icon="dict.showToken ? 'mdi-eye-off' : 'mdi-eye'"
+            append-icon="mdi-delete"
             :name="'reader-dict-token-' + dict.id"
             autocomplete="new-password"
             data-lpignore="true"
             data-1p-ignore
             density="compact"
             hide-details
-            @click:append="dict.showToken = !dict.showToken"
-            @click:append-outer="removeDict(idx)"
+            @click:append-inner="dict.showToken = !dict.showToken"
+            @click:append="removeDict(idx)"
           ></v-text-field>
         </v-col>
       </v-row>

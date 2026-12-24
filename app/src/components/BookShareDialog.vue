@@ -25,33 +25,33 @@
                     <template v-else>
                         <!-- 提示行放在 isActive 判断之外：复制失败的提醒本身就是"链接没能送到手里"，
                              要是它也被 isActive 关着，就变成点了没反应 -->
-                        <div v-if="hint" class="text-caption mb-2 d-flex align-center" :class="hintType === 'error' ? 'error--text' : 'success--text'">
+                        <div v-if="hint" class="text-caption mb-2 d-flex align-center" :class="hintType === 'error' ? 'text-error' : 'text-success'">
                             <v-icon size="small" class="mr-1" :color="hintType">{{ hintType === 'error' ? 'mdi-alert-circle-outline' : 'mdi-check-circle-outline' }}</v-icon>{{ hint }}
                         </div>
                         <template v-if="isActive">
                             <v-text-field
-                                :value="shareUrl"
+                                :model-value="shareUrl"
                                 :label="$t('share.link')"
                                 readonly
                                 @focus="$event.target.select()"
                             >
-                                <template v-slot:append-outer>
+                                <template v-slot:append>
                                     <v-btn size="small" variant="text" color="primary" class="mt-1" @click="copy(shareUrl)">
                                         <v-icon start size="small">mdi-content-copy</v-icon>{{ $t('share.copyLink') }}
                                     </v-btn>
                                 </template>
                             </v-text-field>
-                            <div class="mb-4 text-caption grey--text">
+                            <div class="mb-4 text-caption text-grey">
                                 {{ viewsText }}
-                                <v-chip v-if="share.state !== 'active'" size="x-small" color="orange darken-4" text-color="white" class="ml-2">{{ $t('share.state.' + share.state) }}</v-chip>
+                                <v-chip v-if="share.state !== 'active'" size="x-small" color="orange-darken-4" class="ml-2 text-white">{{ $t('share.state.' + share.state) }}</v-chip>
                             </div>
                         </template>
 
                         <v-switch v-model="form.allow_read" :label="$t('share.allowRead')" color="primary" class="mt-0" hide-details></v-switch>
                         <v-switch v-model="form.allow_download" :label="$t('share.allowDownload')" color="primary" hide-details></v-switch>
-                        <div v-if="!form.allow_read && !form.allow_download" class="error--text text-caption mt-1">{{ $t('share.needOnePermission') }}</div>
+                        <div v-if="!form.allow_read && !form.allow_download" class="text-error text-caption mt-1">{{ $t('share.needOnePermission') }}</div>
 
-                        <v-select v-model="form.expire_days" :items="expireItems" :label="$t('share.expire')" class="mt-4"></v-select>
+                        <v-select v-model="form.expire_days" :items="expireItems" :label="$t('share.expire')" class="mt-4" item-title="text" ></v-select>
                         <v-text-field
                             v-model="form.max_views"
                             :label="$t('share.maxViews')"
@@ -63,8 +63,8 @@
                             v-model="form.password"
                             :label="$t('share.password')"
                             maxlength="32"
-                            append-icon="mdi-dice-multiple-outline"
-                            @click:append="randomPassword"
+                            append-inner-icon="mdi-dice-multiple-outline"
+                            @click:append-inner="randomPassword"
                         ></v-text-field>
 
                         <div v-if="isActive" class="text-center mt-2">

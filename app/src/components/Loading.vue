@@ -35,7 +35,7 @@ export default {
     backdrop-filter: blur(2px);
 }
 
-.theme--dark .loading-page {
+.v-theme--dark .loading-page {
     background: rgba(18, 18, 18, 0.72);
 }
 </style>

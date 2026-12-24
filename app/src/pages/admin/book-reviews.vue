@@ -10,7 +10,7 @@
         hide-details
         style="max-width: 200px"
         @update:model-value="onStatusChange"
-      ></v-select>
+      item-title="text" ></v-select>
     </v-card-title>
 
     <v-data-table-server
@@ -23,13 +23,13 @@
       class="elevation-1"
     >
       <template v-slot:item.status="{ item }">
-        <v-chip size="small" :color="statusColor(item.status)" text-color="white">
+        <v-chip size="small" :color="statusColor(item.status)" class="text-white">
           {{ statusText(item.status) }}
         </v-chip>
       </template>
 
       <template v-slot:item.rating="{ item }">
-        <v-rating :value="toStars(item.rating)" length="5" readonly density="compact" size="small" color="yellow accent-4"></v-rating>
+        <v-rating :model-value="toStars(item.rating)" length="5" readonly density="compact" size="small" color="yellow-accent-4"></v-rating>
       </template>
 
       <template v-slot:item.comment="{ item }">
@@ -38,17 +38,17 @@
 
       <template v-slot:item.actions="{ item }">
         <template v-if="item.status === 'pending'">
-          <v-btn size="small" color="success" class="white--text mr-2 mb-1" @click="moderate(item, 'approve')">
+          <v-btn size="small" color="success" class="text-white mr-2 mb-1" @click="moderate(item, 'approve')">
             {{ $t('adminBookReviews.actionApprove') }}
           </v-btn>
-          <v-btn size="small" color="error" class="white--text mb-1" @click="moderate(item, 'hide')">
+          <v-btn size="small" color="error" class="text-white mb-1" @click="moderate(item, 'hide')">
             {{ $t('adminBookReviews.actionHide') }}
           </v-btn>
         </template>
-        <v-btn v-else-if="item.status === 'approved'" size="small" color="error" class="white--text mb-1" @click="moderate(item, 'hide')">
+        <v-btn v-else-if="item.status === 'approved'" size="small" color="error" class="text-white mb-1" @click="moderate(item, 'hide')">
           {{ $t('adminBookReviews.actionHide') }}
         </v-btn>
-        <v-btn v-else size="small" color="primary" class="white--text mb-1" @click="moderate(item, 'restore')">
+        <v-btn v-else size="small" color="primary" class="text-white mb-1" @click="moderate(item, 'restore')">
           {{ $t('adminBookReviews.actionRestore') }}
         </v-btn>
       </template>
@@ -57,9 +57,15 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 import { toStars } from "~/utils/rating";
 
 export default {
+    created() {
+    useHead(() => {
+            return { title: this.$t('adminBookReviews.pageTitle') };
+          });
+    },
   data() {
     return {
       items: [],
@@ -68,9 +74,6 @@ export default {
       status: '',
       tableOptions: { page: 1, itemsPerPage: 20 },
     };
-  },
-  head() {
-    return { title: this.$t('adminBookReviews.pageTitle') };
   },
   computed: {
     headers() {

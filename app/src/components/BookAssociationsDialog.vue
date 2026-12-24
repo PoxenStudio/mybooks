@@ -13,7 +13,7 @@
         >
             <v-progress-linear v-if="loading" indeterminate></v-progress-linear>
             <template v-else>
-                <div v-if="!rows.length && !pending.length" class="text-center grey--text py-4">
+                <div v-if="!rows.length && !pending.length" class="text-center text-grey py-4">
                     {{ $t('book.association.empty') }}
                 </div>
 
@@ -31,12 +31,12 @@
                         variant="outlined"
                         hide-details
                         :disabled="!canEdit || row.removed"
-                    ></v-select>
-                    <v-img :src="row.thumb" class="assoc-cover" contain></v-img>
+                    item-title="text" ></v-select>
+                    <v-img :src="row.thumb" class="assoc-cover"></v-img>
                     <div class="assoc-info">
                         <div class="assoc-title text-truncate">{{ row.title }}</div>
-                        <div class="text-caption grey--text text-truncate">{{ row.author }}</div>
-                        <div class="text-caption grey--text text-truncate">
+                        <div class="text-caption text-grey text-truncate">{{ row.author }}</div>
+                        <div class="text-caption text-grey text-truncate">
                             {{ row.publisher }}<span v-if="row.pubdate"> · {{ row.pubdate }}</span>
                         </div>
                     </div>
@@ -63,7 +63,7 @@
                         density="compact"
                         variant="outlined"
                         hide-details
-                    ></v-select>
+                    item-title="text" ></v-select>
                     <v-autocomplete
                         v-model="row.book_id"
                         :items="row.options"
@@ -82,9 +82,9 @@
                     >
                         <template #item="{ props, item }">
                             <v-list-item v-bind="props">
-                                <v-list-item-title>{{ item.raw.title }}</v-list-item-title>
+                                <v-list-item-title>{{ item.title }}</v-list-item-title>
                                 <v-list-item-subtitle>
-                                    {{ [item.raw.author, item.raw.publisher, item.raw.pubdate].filter(Boolean).join(' · ') }}
+                                    {{ [item.author, item.publisher, item.pubdate].filter(Boolean).join(' · ') }}
                                 </v-list-item-subtitle>
                             </v-list-item>
                         </template>

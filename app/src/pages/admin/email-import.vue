@@ -20,9 +20,9 @@
     <v-card-subtitle class="pb-2">
       <v-chip
         v-if="!statusInfo.enabled" size="small"
-        class="mr-2"
-        color="grey darken-3"
-        text-color="white"
+        class="mr-2 text-white"
+        color="grey-darken-3"
+       
       >
         {{ $t('emailImport.statusDisabled') }}
       </v-chip>
@@ -30,10 +30,10 @@
       <span class="mr-4">{{ $t('emailImport.pendingCount') }}: {{ counts.pending || 0 }}</span>
       <span class="mr-4">{{ $t('emailImport.quarantine') }}: {{ formatSize(statusInfo.quarantine_bytes) }}</span>
       <span class="mr-4">{{ $t('emailImport.lastPoll') }}: {{ lastPollText }}</span>
-      <span v-if="statusInfo.last_error" class="error--text">
+      <span v-if="statusInfo.last_error" class="text-error">
         {{ $t('emailImport.lastError') }}: {{ statusInfo.last_error }}
       </span>
-      <span v-if="itemsError" class="error--text ml-4">
+      <span v-if="itemsError" class="text-error ml-4">
         {{ $t('emailImport.loadFailed') }}: {{ itemsError }}
       </span>
     </v-card-subtitle>
@@ -48,7 +48,7 @@
           style="max-width: 220px"
           class="mr-2 mb-2"
           @update:model-value="onFilterChange"
-        ></v-select>
+        item-title="text" ></v-select>
         <v-spacer></v-spacer>
         <v-checkbox
           v-model="approvePrivate"
@@ -60,7 +60,7 @@
         ></v-checkbox>
         <v-btn size="small"
           color="success"
-          class="white--text mr-2 mb-2"
+          class="text-white mr-2 mb-2"
           :disabled="approvableSelected.length === 0 || actionLoading"
           @click="approveSelected"
         >
@@ -68,7 +68,7 @@
         </v-btn>
         <v-btn size="small"
           color="error"
-          class="white--text mb-2"
+          class="text-white mb-2"
           :disabled="rejectableSelected.length === 0 || actionLoading"
           @click="rejectSelected"
         >
@@ -97,23 +97,23 @@
         show-select
         class="elevation-1"
       >
-        <template v-slot:item.data-table-select="{ item, isSelected, select }">
+        <template v-slot:item.data-table-select="{ item, internalItem, isSelected, toggleSelect }">
           <v-checkbox-btn
-            :model-value="isSelected"
+            :model-value="isSelected(internalItem)"
             :disabled="!isSelectable(item.status)"
-            @update:model-value="select($event)"
+            @update:model-value="toggleSelect(internalItem)"
           ></v-checkbox-btn>
         </template>
         <template v-slot:item.attachment_name="{ item }">
           <div class="font-weight-medium">{{ item.attachment_name || '-' }}</div>
-          <div class="text-caption grey--text">{{ item.subject || '' }}</div>
+          <div class="text-caption text-grey">{{ item.subject || '' }}</div>
         </template>
         <template v-slot:item.size="{ item }">{{ formatSize(item.size) }}</template>
         <template v-slot:item.status="{ item }">
-          <v-chip size="small" :color="statusColor(item.status)" text-color="white">
+          <v-chip size="small" :color="statusColor(item.status)" class="text-white">
             {{ statusText(item.status) }}
           </v-chip>
-          <div v-if="item.reason" class="text-caption grey--text">{{ reasonText(item.reason) }}</div>
+          <div v-if="item.reason" class="text-caption text-grey">{{ reasonText(item.reason) }}</div>
         </template>
         <template v-slot:item.actions="{ item }">
           <v-btn
@@ -190,7 +190,13 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 export default {
+    created() {
+    useHead(() => {
+            return { title: this.$t('emailImport.title') };
+          });
+    },
   data() {
     return {
       items: [],
@@ -215,9 +221,6 @@ export default {
       deleteLoading: false,
       checking: false,
     };
-  },
-  head() {
-    return { title: this.$t('emailImport.title') };
   },
   computed: {
     headers() {
@@ -250,18 +253,22 @@ export default {
       }
       return new Date(this.statusInfo.last_poll_at * 1000).toLocaleString();
     },
+    selectedItems() {
+      const byId = new Map(this.items.map((item) => [item.id, item]));
+      return this.selected.map((id) => byId.get(id)).filter(Boolean);
+    },
     approvableSelected() {
-      return this.selected.filter(
+      return this.selectedItems.filter(
         (item) =>
           item.status === 'pending' ||
           (item.status === 'error' && item.attachment_name)
       );
     },
     rejectableSelected() {
-      return this.selected.filter((item) => this.canReject(item.status));
+      return this.selectedItems.filter((item) => this.canReject(item.status));
     },
     deletableSelected() {
-      return this.selected.filter((item) => this.canDelete(item.status));
+      return this.selectedItems.filter((item) => this.canDelete(item.status));
     },
     actionLoading() {
       return this.approveLoading || this.rejectLoading || this.deleteLoading;
@@ -363,6 +370,7 @@ export default {
             return;
           }
           this.itemsError = '';
+          const previousStatus = new Map(this.items.map((item) => [item.id, item.status]));
           this.items = (rsp.items || []).map((item) => ({
             ...item,
             // Vuetify 默认按 isSelectable 过滤表头全选/Shift 连选。
@@ -373,17 +381,10 @@ export default {
           // 自动刷新后按 id 映射到最新行；状态变化或已进入 importing/终态的行
           // 直接取消选中，避免批量提交到管理员没在当前状态下选过的记录。
           const byId = new Map(this.items.map((item) => [item.id, item]));
-          const previousStatus = new Map(
-            this.selected.map((item) => [item.id, item.status])
-          );
-          this.selected = this.selected
-            .map((item) => byId.get(item.id))
-            .filter(
-              (item) =>
-                item &&
-                previousStatus.get(item.id) === item.status &&
-                this.isSelectable(item.status)
-            );
+          this.selected = this.selected.filter((id) => {
+            const item = byId.get(id);
+            return item && previousStatus.get(id) === item.status && this.isSelectable(item.status);
+          });
         })
         .catch((err) => {
           if (seq !== this.itemsReqSeq) {

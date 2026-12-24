@@ -19,13 +19,13 @@
         </div>
 
         <template v-else-if="running">
-            <div class="body-2 mb-3">{{ stageText }}</div>
+            <div class="text-body-2 mb-3">{{ stageText }}</div>
             <v-progress-linear :value="progress" color="primary" height="6" rounded></v-progress-linear>
         </template>
 
         <template v-else-if="needsConfirm">
-            <div class="body-2 mb-3">{{ $t("book.epubMergeNeedsConfirmHint") }}</div>
-            <v-alert density="compact" text type="warning" class="mb-3">
+            <div class="text-body-2 mb-3">{{ $t("book.epubMergeNeedsConfirmHint") }}</div>
+            <v-alert density="compact" type="warning" class="mb-3" variant="text">
                 {{ $t("book.epubMergeNeedsConfirm", { unlocated: pendingReport.unlocated || 0, total: pendingReport.annotations || 0 }) }}
             </v-alert>
             <div class="d-flex">
@@ -39,10 +39,10 @@
         </template>
 
         <template v-else-if="result">
-            <div class="body-2 mb-2">{{ resultText }}</div>
-            <div class="caption text--secondary mb-3">{{ $t("book.epubMergeDownloadHint") }}</div>
+            <div class="text-body-2 mb-2">{{ resultText }}</div>
+            <div class="text-caption text-medium-emphasis mb-3">{{ $t("book.epubMergeDownloadHint") }}</div>
             <div class="d-flex justify-center">
-                <v-btn color="primary" depressed :href="downloadUrl" target="_blank" rel="noopener">
+                <v-btn color="primary" :href="downloadUrl" target="_blank" rel="noopener" variant="flat">
                     <v-icon start>mdi-download</v-icon>
                     {{ $t("book.epubMergeDownload") }}
                 </v-btn>
@@ -50,21 +50,21 @@
         </template>
 
         <template v-else>
-            <div v-if="total === 0" class="body-2 text--secondary py-4">{{ $t("book.epubMergeEmpty") }}</div>
+            <div v-if="total === 0" class="text-body-2 text-medium-emphasis py-4">{{ $t("book.epubMergeEmpty") }}</div>
 
             <template v-else>
-                <div class="caption text--secondary mb-2">{{ $t("book.epubMergeSource") }}</div>
+                <div class="text-caption text-medium-emphasis mb-2">{{ $t("book.epubMergeSource") }}</div>
                 <v-radio-group v-model="scope" density="compact" hide-details class="mt-0">
                     <v-radio value="self">
                         <template v-slot:label>
                             <span>{{ $t("book.epubMergeScopeSelf") }}</span>
-                            <span class="caption text--secondary ml-2">{{ selfCount }}</span>
+                            <span class="text-caption text-medium-emphasis ml-2">{{ selfCount }}</span>
                         </template>
                     </v-radio>
                     <v-radio value="all" :disabled="othersTotal === 0">
                         <template v-slot:label>
                             <span>{{ $t("book.epubMergeScopeAll") }}</span>
-                            <span class="caption text--secondary ml-2">{{ total }}</span>
+                            <span class="text-caption text-medium-emphasis ml-2">{{ total }}</span>
                         </template>
                     </v-radio>
                     <v-radio value="users" :disabled="othersTotal === 0">
@@ -73,22 +73,22 @@
                         </template>
                     </v-radio>
                 </v-radio-group>
-                <div v-if="othersTotal === 0" class="caption text--secondary mb-2">{{ $t("book.epubMergeNoOthers") }}</div>
+                <div v-if="othersTotal === 0" class="text-caption text-medium-emphasis mb-2">{{ $t("book.epubMergeNoOthers") }}</div>
 
                 <v-card v-if="scope === 'users'" variant="outlined" class="mb-3 user-picker">
                     <div v-for="user in users" :key="user.readerId" class="d-flex align-center px-3 py-2">
                         <v-checkbox v-model="selected" :value="user.readerId" hide-details density="compact" class="mt-0"></v-checkbox>
                         <v-avatar size="28" class="mr-2">
                             <img v-if="user.avatar" :src="user.avatar" alt="" />
-                            <span v-else class="caption">{{ initial(user.nickname) }}</span>
+                            <span v-else class="text-caption">{{ initial(user.nickname) }}</span>
                         </v-avatar>
-                        <span class="body-2">{{ user.nickname || "-" }}</span>
+                        <span class="text-body-2">{{ user.nickname || "-" }}</span>
                         <v-spacer></v-spacer>
-                        <span class="caption text--secondary">{{ $t("book.epubMergeCount", { count: user.count }) }}</span>
+                        <span class="text-caption text-medium-emphasis">{{ $t("book.epubMergeCount", { count: user.count }) }}</span>
                     </div>
                 </v-card>
 
-                <div class="caption text--secondary mb-2">{{ $t("book.epubMergeMode") }}</div>
+                <div class="text-caption text-medium-emphasis mb-2">{{ $t("book.epubMergeMode") }}</div>
                 <v-radio-group v-model="mode" density="compact" hide-details class="mt-0">
                     <v-radio value="overwrite" :label="$t('book.epubMergeOverwrite')"></v-radio>
                     <v-radio value="append" :label="$t('book.epubMergeAppend')"></v-radio>
@@ -97,8 +97,8 @@
                 <div class="mt-3">
                     <v-checkbox v-model="writeProfiles" density="compact" hide-details class="mt-0" :label="$t('book.epubMergeWriteProfiles')"></v-checkbox>
                 </div>
-                <div class="caption text--secondary">{{ $t("book.epubMergeProfilesHint") }}</div>
-                <div class="caption text--secondary mt-3">{{ $t("book.epubMergeHint") }}</div>
+                <div class="text-caption text-medium-emphasis">{{ $t("book.epubMergeProfilesHint") }}</div>
+                <div class="text-caption text-medium-emphasis mt-3">{{ $t("book.epubMergeHint") }}</div>
             </template>
         </template>
     </AppDialog>

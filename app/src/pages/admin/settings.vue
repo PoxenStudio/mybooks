@@ -50,8 +50,8 @@
           <span v-if="dirtyCount > 0" class="settings-status-chip-wrap" role="status" aria-live="polite">
             <v-chip
               color="orange"
-              text-color="white" size="small"
-              class="settings-status-chip settings-status-chip-clickable"
+              size="small"
+              class="settings-status-chip settings-status-chip-clickable text-white"
               role="button"
               tabindex="0"
               :title="$t('settings.unsaved_jump_tip', { n: dirtyCount })"
@@ -94,10 +94,10 @@
               rounded
               hide-details
               prepend-inner-icon="mdi-magnify"
-              append-icon="mdi-close"
+              append-inner-icon="mdi-close"
               :placeholder="$t('settings.search_placeholder')"
               :aria-label="$t('settings.search_placeholder')"
-              @click:append="closeSearch"
+              @click:append-inner="closeSearch"
               @keydown.esc="closeSearch"
               @blur="onSearchBlur"
             ></v-text-field>
@@ -114,7 +114,7 @@
         <v-icon color="primary" size="large">mdi-puzzle-outline</v-icon>
         <div class="flex-grow-1">
           <div class="text-subtitle-1">{{ $t("settings.module_entry_title") }}</div>
-          <div class="text-caption grey--text">{{ $t("settings.module_entry_desc") }}</div>
+          <div class="text-caption text-grey">{{ $t("settings.module_entry_desc") }}</div>
         </div>
         <v-btn color="primary" @click="moduleDialog = true">
           <v-icon start>mdi-cog-outline</v-icon>{{ $t("settings.module_entry_button") }}
@@ -132,7 +132,7 @@
     <v-card v-if="searchQuery" class="my-2 elevation-4">
       <v-card-title>{{ $t('settings.search_results', { n: results.length }) }}</v-card-title>
       <v-card-text style="padding: 0 16px 16px">
-        <p v-if="results.length === 0" class="grey--text">{{ $t('settings.search_no_results') }}</p>
+        <p v-if="results.length === 0" class="text-grey">{{ $t('settings.search_no_results') }}</p>
         <template v-else>
           <div
             v-for="r in results"
@@ -147,7 +147,7 @@
             <v-icon size="small" class="mr-3" :color="r.red ? 'red' : 'grey'">{{ r.icon }}</v-icon>
             <div class="flex-grow-1">
               <div>{{ r.label }}</div>
-              <div class="text-caption grey--text">{{ r.path }}</div>
+              <div class="text-caption text-grey">{{ r.path }}</div>
             </div>
             <v-icon size="small" color="grey">mdi-chevron-right</v-icon>
           </div>
@@ -200,7 +200,7 @@
                     <v-icon :color="f.color">{{ f.icon }}</v-icon>
                   </template>
                 </v-checkbox>
-                <div v-if="f.tips" class="text-caption grey--text ml-8">{{ $t(f.tips) }}</div>
+                <div v-if="f.tips" class="text-caption text-grey ml-8">{{ $t(f.tips) }}</div>
                 <div
                   v-if="f.expand === 'cover_backgrounds' && settings[f.key]"
                   class="mt-4 ml-8"
@@ -217,7 +217,7 @@
                   <v-icon class="mr-2" :color="f.color">{{ f.icon }}</v-icon>
                   <span class="text-body-1">{{ $t(f.label) }}</span>
                 </div>
-                <div v-if="f.tips" class="text-caption grey--text ml-8">{{ $t(f.tips) }}</div>
+                <div v-if="f.tips" class="text-caption text-grey ml-8">{{ $t(f.tips) }}</div>
                 <div class="pl-8">
                   <v-row density="compact">
                     <v-col
@@ -304,7 +304,7 @@
                 :items="f.items"
                 :key="f.key + '-select_image'"
                 :label="$t(f.label)"
-              >
+              item-title="text" >
                 <template v-if="f.icon" v-slot:prepend>
                   <v-icon :color="f.color">{{ f.icon }}</v-icon>
                 </template>
@@ -313,14 +313,14 @@
                     :src="siteIconSrc(item)"
                     max-width="32"
                     max-height="32"
-                  />
+                   cover/>
                 </template>
                 <template #selection="{ item }">
                   <v-img
                     :src="siteIconSrc(item)"
                     max-width="32"
                     max-height="32"
-                  />
+                   cover/>
                 </template>
               </v-select>
               <template v-else-if="f.type === 'meta_sources'">
@@ -333,7 +333,7 @@
                   :label="$t(f.label)"
                   multiple
                   chips
-                  small-chips
+                 
                 >
                   <template v-slot:selection="{ item }">
                     <v-chip size="small"
@@ -421,8 +421,8 @@
                 :label="$t(f.label)"
                 :type="passwordVisible[f.key] ? 'text' : 'password'"
                 autocomplete="new-password"
-                :append-icon="passwordVisible[f.key] ? 'mdi-eye-off' : 'mdi-eye'"
-                @click:append="togglePasswordVisible(f.key)"
+                :append-inner-icon="passwordVisible[f.key] ? 'mdi-eye-off' : 'mdi-eye'"
+                @click:append-inner="togglePasswordVisible(f.key)"
               >
                 <template v-if="f.icon" v-slot:prepend>
                   <v-icon :color="f.color">{{ f.icon }}</v-icon>
@@ -487,7 +487,7 @@
                   <v-textarea
                     variant="outlined"
                     v-else-if="f.type === 'textarea'"
-                    :prepend-icon="f.icon"
+                    :prepend-inner-icon="f.icon"
                     v-model="settings[f.key]"
                     :key="f.key"
                     :label="$t(f.label)"
@@ -507,7 +507,7 @@
                   </div>
                   <v-text-field
                     v-else-if="f.type === 'number'"
-                    :prepend-icon="f.icon"
+                    :prepend-inner-icon="f.icon"
                     v-model.number="settings[f.key]"
                     :key="f.key + '-number'"
                     :label="$t(f.label)"
@@ -516,14 +516,14 @@
                   ></v-text-field>
                   <v-text-field
                     v-else-if="f.type === 'password'"
-                    :prepend-icon="f.icon"
+                    :prepend-inner-icon="f.icon"
                     v-model="settings[f.key]"
                     :key="f.key + '-password'"
                     :label="$t(f.label)"
                     :type="passwordVisible[f.key] ? 'text' : 'password'"
                     autocomplete="new-password"
-                    :append-icon="passwordVisible[f.key] ? 'mdi-eye-off' : 'mdi-eye'"
-                    @click:append="togglePasswordVisible(f.key)"
+                    :append-inner-icon="passwordVisible[f.key] ? 'mdi-eye-off' : 'mdi-eye'"
+                    @click:append-inner="togglePasswordVisible(f.key)"
                   ></v-text-field>
                   <v-btn
                     v-else-if="f.type === 'action'"
@@ -539,22 +539,22 @@
                   </v-btn>
                   <v-select density="compact"
                     v-else-if="f.type === 'select'"
-                    :prepend-icon="f.icon"
+                    :prepend-inner-icon="f.icon"
                     v-model="settings[f.key]"
                     :items="f.items"
                     :key="f.key + '-select'"
                     :label="$t(f.label)"
                     @update:model-value="onSelectChange(f, $event)"
-                  ></v-select>
+                  item-title="text" ></v-select>
                   <v-text-field
                     v-else
-                    :prepend-icon="f.icon"
+                    :prepend-inner-icon="f.icon"
                     v-model="settings[f.key]"
                     :key="f.key + '-text'"
                     :label="$t(f.label)"
                     type="text"
                   ></v-text-field>
-                  <div v-if="f.tips" class="text-caption grey--text ml-8">{{ $t(f.tips) }}</div>
+                  <div v-if="f.tips" class="text-caption text-grey ml-8">{{ $t(f.tips) }}</div>
                   </div>
                 </template>
                 </div>
@@ -592,8 +592,8 @@
                     v-model="friend.href"
                     :label="$t('settings.link')"
                     type="text"
-                    append-outer-icon="mdi-delete"
-                    @click:append-outer="settings.FRIENDS.splice(idx, 1)"
+                    append-inner-icon="mdi-delete"
+                    @click:append-inner="settings.FRIENDS.splice(idx, 1)"
                   ></v-text-field>
                 </v-col>
               </v-row>
@@ -643,7 +643,7 @@
                         v-model="device.type"
                         :items="deviceTypes"
                         :label="$t('settings.device_type')"
-                      ></v-select>
+                      item-title="text" ></v-select>
                     </v-col>
                     <template v-if="device.type === 'kindle'">
                       <v-col class="py-1" cols="6">
@@ -713,7 +713,7 @@
                           v-model="device.schema"
                           :items="deviceSchemas"
                           :label="$t('settings.device_schema')"
-                        ></v-select>
+                        item-title="text" ></v-select>
                       </v-col>
                     </template>
                     <v-col class="py-1" cols="auto" align-self="center">
@@ -827,7 +827,7 @@
               <div id="f-AI_DEEPSEEK_API_KEY">
               <v-text-field
                 :disabled="!settings['AI_ENABLED']"
-                :prepend-icon="'mdi-key'"
+                :prepend-inner-icon="'mdi-key'"
                 v-model="settings['AI_DEEPSEEK_API_KEY']"
                 :label="$t('settings.ai_api_key')"
                 :placeholder="$t('settings.ai_api_key_description')"
@@ -839,7 +839,7 @@
               <div id="f-AI_API_URL">
               <v-text-field
                 :disabled="!settings['AI_ENABLED']"
-                :prepend-icon="'mdi-link'"
+                :prepend-inner-icon="'mdi-link'"
                 v-model="settings['AI_API_URL']"
                 :label="$t('settings.ai_api_url')"
                 :placeholder="$t('settings.ai_api_url_description')"
@@ -851,7 +851,7 @@
               <div id="f-AI_MODEL">
               <v-text-field
                 :disabled="!settings['AI_ENABLED']"
-                :prepend-icon="'mdi-function'"
+                :prepend-inner-icon="'mdi-function'"
                 v-model="settings['AI_MODEL']"
                 :label="$t('settings.ai_model')"
                 :placeholder="$t('settings.ai_model_description')"
@@ -862,19 +862,19 @@
               </div>
               <div id="f-AI_MCP_TOKEN">
               <v-text-field
-                :prepend-icon="'mdi-key'"
+                :prepend-inner-icon="'mdi-key'"
                 v-model="settings['AI_MCP_TOKEN']"
                 :label="$t('settings.ai_mcp_token')"
                 type="text"
-                :append-icon="'mdi-refresh'"
-                @click:append="generateMCPToken"
+                :append-inner-icon="'mdi-refresh'"
+                @click:append-inner="generateMCPToken"
                 readonly
               ></v-text-field>
               </div>
               <v-btn
                 :disabled="!settings['AI_ENABLED'] || testingAI"
                 color="green"
-                class="white--text mt-3"
+                class="text-white mt-3"
                 @click="testAISettings"
               >
                 <span v-if="testingAI" class="flex items-center gap-2">
@@ -899,7 +899,7 @@
               <div v-if="aiPromptDefault" id="f-AI_FILL_PROMPT">
               <p class="text-caption mb-2">{{ $t("settings.ai_fill_prompt_description") }}</p>
               <v-textarea
-                :value="settings['AI_FILL_PROMPT'] || aiPromptDefault"
+                :model-value="settings['AI_FILL_PROMPT'] || aiPromptDefault"
                 :disabled="!settings['AI_ENABLED']"
                 :label="$t('settings.ai_fill_prompt')"
                 :rows="12"
@@ -919,7 +919,7 @@
                 >
                   <v-icon start>mdi-refresh</v-icon>{{ $t("settings.ai_fill_prompt_reset") }}
                 </v-btn>
-                <span class="text-caption grey--text ml-3">
+                <span class="text-caption text-grey ml-3">
                   {{ settings['AI_FILL_PROMPT'] ? $t("settings.ai_fill_prompt_custom") : $t("settings.ai_fill_prompt_effective") }}
                 </span>
               </div>
@@ -940,7 +940,7 @@
               <v-text-field
                 :disabled="!settings['ENABLE_MYNEXUS']"
                 v-model="settings['MYNEXUS_URL']"
-                prepend-icon="mdi-link"
+                prepend-inner-icon="mdi-link"
                 :label="$t('settings.mynexus_url')"
                 :placeholder="$t('settings.mynexus_url_hint')"
                 type="url"
@@ -950,7 +950,7 @@
               <v-text-field
                 :disabled="!settings['ENABLE_MYNEXUS']"
                 v-model="settings['MYNEXUS_TOKEN']"
-                prepend-icon="mdi-key"
+                prepend-inner-icon="mdi-key"
                 :label="$t('settings.mynexus_token')"
                 :placeholder="$t('settings.mynexus_token_hint')"
                 type="text"
@@ -978,9 +978,9 @@
                 item-title="text"
                 hide-selected
                 multiple
-                small-chips
+               
                 @update:model-value="ensureSettingKeysInitialized"
-              >
+               chips>
                 <template v-slot:chip="{ props, item }">
                   <v-chip
                     v-bind="props"
@@ -1058,13 +1058,13 @@
                 </div>
                 <v-btn
                   color="red"
-                  dark
+                 
                   @click="trashConfirmDialog = true"
                   style="margin-bottom: 24px"
                   :disabled="
                     trashSizes.trash + trashSizes.upload <= 10 * 1048576
                   "
-                >
+                 class="text-white">
                   <v-icon>mdi-delete</v-icon>{{ $t("settings.trash_clear_button") }}
                 </v-btn>
                 <p class="mt-2">
@@ -1116,7 +1116,7 @@
                     :label="$t('settings.thumb_cache_size')"
                     density="compact"
                     style="max-width: 240px"
-                  ></v-select>
+                  item-title="text" ></v-select>
                   </div>
                 </div>
               </div>
@@ -1142,24 +1142,22 @@
                         width="200"
                         height="200"
                         style="border: 1px solid #ddd;"
-                        contain
-                      >
+                       cover>
                         <template v-slot:placeholder>
                           <v-row
                             class="fill-height ma-0"
                             align="center"
                             justify="center"
                           >
-                            <v-icon size="80" color="grey lighten-2">mdi-image</v-icon>
+                            <v-icon size="80" color="grey-lighten-2">mdi-image</v-icon>
                           </v-row>
                         </template>
                       </v-img>
                       <v-btn
-                        absolute
-                        bottom
-                        right
-                        fab size="small"
+                        icon
+                        size="small"
                         color="primary"
+                        class="position-absolute bottom-0 right-0"
                         @click="openStampFileDialog"
                         style="margin: 8px;"
                       >
@@ -1170,7 +1168,7 @@
                         type="file"
                         accept=".png"
                         style="display: none"
-                        @update:model-value="uploadStampImage"
+                        @change="uploadStampImage"
                       />
                     </div>
                     <p class="text-caption mt-2">
@@ -1244,7 +1242,7 @@
       v-model="restartConfirmDialog"
       type="confirm"
       :title="$t('settings.restart_confirm_title')"
-      color="orange darken-4"
+      color="orange-darken-4"
       confirm-dark
       max-width="400"
       :confirm-text="$t('settings.restart_confirm_button')"
@@ -1257,7 +1255,7 @@
       v-model="unsavedLeaveDialog"
       type="confirm"
       :title="$t('settings.unsaved_leave_title')"
-      color="orange darken-4"
+      color="orange-darken-4"
       confirm-dark
       max-width="420"
       :confirm-text="$t('settings.unsaved_leave_confirm_button')"
@@ -1290,7 +1288,7 @@
         </v-icon>
         <span
           class="text-caption"
-          :class="dirtyCount > 0 ? 'orange--text font-weight-bold' : 'grey--text'"
+          :class="dirtyCount > 0 ? 'text-orange font-weight-bold' : 'text-grey'"
         >
           {{
             dirtyCount > 0
@@ -1299,7 +1297,7 @@
           }}
         </span>
       </button>
-      <span class="text-caption grey--text ml-4 hidden-sm-and-down">{{ $t("settings.save_hints") }}</span>
+      <span class="text-caption text-grey ml-4 hidden-sm-and-down">{{ $t("settings.save_hints") }}</span>
       <div class="settings-savebar-actions">
         <v-btn
           color="primary"
@@ -1308,7 +1306,7 @@
         >
           <v-icon start>mdi-content-save</v-icon>{{ $t("settings.save") }}
         </v-btn>
-        <v-btn color="orange darken-4" dark @click="restartConfirmDialog = true" class="ml-8">
+        <v-btn color="orange-darken-4" @click="restartConfirmDialog = true" class="ml-8 text-white">
           <v-icon start>mdi-restart</v-icon>{{ $t("settings.restart_server") }}
         </v-btn>
       </div>
@@ -4659,7 +4657,7 @@ export default {
   cursor: pointer;
 }
 
-.settings-page-root .v-card__title {
+.settings-page-root .v-card-title {
   font-size: 1.1em;
 }
 
@@ -4747,7 +4745,7 @@ export default {
   outline-offset: 1px;
 }
 /* 暗色底上 #1976d2 对比度不足 3:1，换浅一档的蓝 */
-.theme--dark .settings-seg-btn:focus-visible {
+.v-theme--dark .settings-seg-btn:focus-visible {
   outline-color: #90caf9;
 }
 .settings-seg-btn .v-icon {
@@ -4774,16 +4772,16 @@ export default {
   border-radius: 2px;
   margin-right: 2px;
 }
-.theme--dark .settings-seg {
+.v-theme--dark .settings-seg {
   background: #2b2b2b;
 }
-.theme--dark .settings-seg-indicator {
+.v-theme--dark .settings-seg-indicator {
   background: #424242;
 }
-.theme--dark .settings-seg-btn:hover {
+.v-theme--dark .settings-seg-btn:hover {
   background: rgba(255, 255, 255, 0.08);
 }
-.theme--dark .settings-seg-btn.is-active {
+.v-theme--dark .settings-seg-btn.is-active {
   color: #fafafa;
 }
 /* 右侧：状态 chip + 搜索图标/展开框 */
@@ -4810,7 +4808,7 @@ export default {
   outline: 2px solid #ef6c00;
   outline-offset: 2px;
 }
-.theme--dark .settings-status-chip-clickable:focus-visible {
+.v-theme--dark .settings-status-chip-clickable:focus-visible {
   outline-color: #90caf9;
 }
 /* 状态 chip 的 live region 外壳（保持与原来一致的 flex 占位） */
@@ -4838,8 +4836,7 @@ export default {
   flex: 0 1 260px;
   margin: 0;
 }
-.settings-search .v-input__slot,
-.settings-search fieldset {
+.settings-search .v-field {
   border-radius: 9999px !important;
 }
 @media (max-width: 599.98px) {
@@ -4918,13 +4915,13 @@ export default {
   outline: 2px solid #1976d2;
   outline-offset: -2px;
 }
-.theme--dark .settings-result {
+.v-theme--dark .settings-result {
   border-bottom-color: #424242;
 }
-.theme--dark .settings-result:hover {
+.v-theme--dark .settings-result:hover {
   background: #303030;
 }
-.theme--dark .settings-result:focus-visible {
+.v-theme--dark .settings-result:focus-visible {
   background: #303030;
   outline-color: #90caf9;
 }
@@ -4980,7 +4977,7 @@ export default {
   outline: 2px solid #1976d2;
   outline-offset: 2px;
 }
-.theme--dark .settings-savebar-status:focus-visible {
+.v-theme--dark .settings-savebar-status:focus-visible {
   outline-color: #90caf9;
 }
 .settings-savebar-actions {
@@ -4990,7 +4987,7 @@ export default {
   align-items: center;
   justify-content: center;
 }
-.theme--dark .settings-savebar {
+.v-theme--dark .settings-savebar {
   background: #1e1e1e;
   border-top-color: #424242;
 }
@@ -5004,8 +5001,9 @@ export default {
 /* 设置页提示按钮 - 自定义背景色 + 大圆角，覆盖 Vuetify 默认样式 */
 .settings-hint-btn,
 .settings-hint-btn.v-btn--flat,
-.settings-hint-btn.v-btn--is-elevated,
-.settings-hint-btn:not(.v-btn--text):not(.v-btn--outlined) {
+.settings-hint-btn.v-btn--variant-flat,
+.settings-hint-btn.v-btn--variant-elevated,
+.settings-hint-btn:not(.v-btn--variant-text):not(.v-btn--variant-outlined) {
   background-color: #003153 !important;
   background: #003153 !important;
   border-radius: 9999px !important;
@@ -5030,8 +5028,7 @@ export default {
   border-radius: 9999px !important;
 }
 
-/* 覆盖 Vuetify 按钮背景层（部分版本使用 .v-btn__background / .v-btn__overlay） */
-.settings-hint-btn > .v-btn__background,
+/* 覆盖 Vuetify 按钮背景层 */
 .settings-hint-btn .v-btn__overlay {
   background-color: transparent !important;
   border-radius: 9999px !important;
@@ -5120,7 +5117,7 @@ export default {
   border-radius: 6px;
   padding: 15px 4px 15px;
 }
-.theme--dark .device-item {
+.v-theme--dark .device-item {
   border-color: rgba(255, 255, 255, 0.8);
 }
 </style>

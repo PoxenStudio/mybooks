@@ -23,7 +23,7 @@
             @scroll="onScroll"
         >
             <div v-if="messages.length === 0" class="ai-chat-empty">
-                <v-icon size="56" color="grey lighten-1">mdi-robot-outline</v-icon>
+                <v-icon size="56" color="grey-lighten-1">mdi-robot-outline</v-icon>
                 <p class="mt-4 mb-0">{{ $t('appHeader.aiChatWelcome') }}</p>
             </div>
 
@@ -516,11 +516,11 @@ export default {
 }
 
 /* 助手气泡里渲染的是 Markdown，首尾段落的默认外边距会让气泡上下不对称 */
-.ai-chat-bubble ::v-deep .mynexus-markdown > :first-child {
+.ai-chat-bubble :deep(.mynexus-markdown > :first-child) {
     margin-top: 0;
 }
 
-.ai-chat-bubble ::v-deep .mynexus-markdown > :last-child {
+.ai-chat-bubble :deep(.mynexus-markdown > :last-child) {
     margin-bottom: 0;
 }
 
@@ -529,7 +529,7 @@ export default {
     align-items: flex-end;
     gap: 8px;
     width: 100%;
-    /* v-card__actions 自带 8px/16px 内边距，这里抵消掉，让分隔线铺满整宽 */
+    /* v-card-actions 自带 8px/16px 内边距，这里抵消掉，让分隔线铺满整宽 */
     margin: -8px -16px;
     padding: 12px 16px 8px;
     border-top: 1px solid rgba(128, 128, 128, 0.24);

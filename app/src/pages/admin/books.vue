@@ -17,12 +17,12 @@
                         <v-icon>mdi-reload</v-icon>
                         <span v-if="!$vuetify.display.xs">{{ $t('admin.books.refresh') }}</span>
                     </v-btn>
-                    <v-menu offset-y>
+                    <v-menu>
                         <template v-slot:activator="{ props }">
                             <v-btn
                                 :disabled="loading || scraping"
                                 color="#2d6d4b"
-                                class="flex-shrink-0 white--text"
+                                class="flex-shrink-0 text-white"
                                 :icon="$vuetify.display.xs"
                                 :size="$vuetify.display.xs ? 'small' : undefined"
                                 v-bind="props"
@@ -127,7 +127,7 @@
                         v-if="!loading && books_selected.length > 0"
                         color="#9f353a"
                         @click="showDeleteSelectedBooksDialog"
-                        class="flex-shrink-0 white--text"
+                        class="flex-shrink-0 text-white"
                         :icon="$vuetify.display.xs"
                         :size="$vuetify.display.xs ? 'small' : undefined"
                     >
@@ -136,9 +136,9 @@
                     </v-btn>
                     <v-btn
                         v-if="anyTaskRunning"
-                        color="orange darken-4"
+                        color="orange-darken-4"
                         @click="cancel_dialog = true"
-                        class="flex-shrink-0 white--text"
+                        class="flex-shrink-0 text-white"
                         :icon="$vuetify.display.xs"
                         :size="$vuetify.display.xs ? 'small' : undefined"
                     >
@@ -159,7 +159,7 @@
                         hide-details
                         class="flex-shrink-0"
                         style="max-width: 150px; min-width: 100px;"
-                    ></v-select>
+                    item-title="text" ></v-select>
                     <search-bar
                         v-model="search"
                         :categories="searchCategories"
@@ -180,7 +180,7 @@
             style="opacity: 1;"
             class="mb-4"
         >
-            <strong class="white--text">{{ $t('admin.books.scraping') }} {{ progress.count_processed }} / {{ progress.count_total }} ({{ $t('admin.books.failed') }}: {{ progress.count_failed }}, {{ $t('admin.books.skipped') }}: {{ progress.count_skipped }}) ({{ progressPercent }}%)</strong>
+            <strong class="text-white">{{ $t('admin.books.scraping') }} {{ progress.count_processed }} / {{ progress.count_total }} ({{ $t('admin.books.failed') }}: {{ progress.count_failed }}, {{ $t('admin.books.skipped') }}: {{ progress.count_skipped }}) ({{ progressPercent }}%)</strong>
         </v-progress-linear>
         <v-progress-linear
             v-if="ai_scraping && ai_progress.count_total > 0"
@@ -191,7 +191,7 @@
             style="opacity: 1;"
             class="mb-4"
         >
-            <strong class="white--text">{{ $t('admin.books.aiUpdate') }} {{ ai_progress.count_processed }} / {{ ai_progress.count_total }} ({{ $t('admin.books.failed') }}: {{ ai_progress.count_failed }}, {{ $t('admin.books.skipped') }}: {{ ai_progress.count_skipped }}) ({{ aiProgressPercent }}%)</strong>
+            <strong class="text-white">{{ $t('admin.books.aiUpdate') }} {{ ai_progress.count_processed }} / {{ ai_progress.count_total }} ({{ $t('admin.books.failed') }}: {{ ai_progress.count_failed }}, {{ $t('admin.books.skipped') }}: {{ ai_progress.count_skipped }}) ({{ aiProgressPercent }}%)</strong>
         </v-progress-linear>
         <v-data-table-server
             density="compact"
@@ -215,7 +215,7 @@
                     :items-per-page-options="[10, 50, 100, 200, 500, 1000]"
                 >
                     <template v-slot:prepend>
-                        <span v-if="books_selected.length > 0 && !$vuetify.display.xs" class="caption grey--text mx-2">
+                        <span v-if="books_selected.length > 0 && !$vuetify.display.xs" class="text-caption text-grey mx-2">
                             {{ $t('admin.books.selectedCount', { count: books_selected.length }) }}
                         </span>
                         <div class="d-flex align-center" style="gap: 4px;">
@@ -250,18 +250,18 @@
                 </tr>
             </template>
             <template v-slot:item.status="{ item }">
-                <v-chip size="small" v-if="item.status == 'ready'" class="success">{{ $t('admin.books.status.ready') }}</v-chip>
-                <v-chip size="small" v-else-if="item.status == 'exist'" class="lighten-4">{{ $t('admin.books.status.exist') }}</v-chip>
-                <v-chip size="small" v-else-if="item.status == 'imported'" class="primary">{{ $t('admin.books.status.imported') }}</v-chip>
-                <v-chip size="small" v-else-if="item.status == 'new'" class="grey">{{ $t('admin.books.status.new') }}</v-chip>
-                <v-chip size="small" v-else class="info">{{ item.status }}</v-chip>
+                <v-chip size="small" v-if="item.status == 'ready'" color="success">{{ $t('admin.books.status.ready') }}</v-chip>
+                <v-chip size="small" v-else-if="item.status == 'exist'" color="grey-lighten-3">{{ $t('admin.books.status.exist') }}</v-chip>
+                <v-chip size="small" v-else-if="item.status == 'imported'" color="primary">{{ $t('admin.books.status.imported') }}</v-chip>
+                <v-chip size="small" v-else-if="item.status == 'new'" color="grey">{{ $t('admin.books.status.new') }}</v-chip>
+                <v-chip size="small" v-else color="info">{{ item.status }}</v-chip>
             </template>
             <template v-slot:item.img="{ item }">
                 <a target="_blank" :href="item.img">
                     <v-img
                         :src="item.thumb"
                         :aspect-ratio="3/4"
-                    />
+                     cover/>
                 </a>
             </template>
             <template v-slot:item.id="{ item }">
@@ -323,14 +323,14 @@
                             v-model:search="tag_input"
                             hide-selected
                             multiple
-                            small-chips
-                        >
+                           
+                         chips item-title="text" >
                             <template v-slot:no-data>
                                 <v-list-item>
                                     <span v-if="!tag_input">{{ $t('admin.books.authorInputHint') }}</span>
                                     <div v-else>
-                                        <span class="subheading">{{ $t('admin.books.addAuthor') }}</span>
-                                        <v-chip color="green lighten-3" label size="small" rounded> {{ tag_input }} </v-chip>
+                                        <span class="text-body-1">{{ $t('admin.books.addAuthor') }}</span>
+                                        <v-chip color="green-lighten-3" label size="small" rounded> {{ tag_input }} </v-chip>
                                     </div>
                                 </v-list-item>
                             </template>
@@ -363,7 +363,7 @@
                     <span v-else> - </span>
                     <template v-slot:input="{ value, updateValue }">
                         <div class="mt-4 text-h6">{{ $t('admin.books.editCategory') }}</div>
-                        <v-select :items="categories" :model-value="value" @update:model-value="updateValue" color="yellow-accent-4" density="compact"></v-select>
+                        <v-select :items="categories" :model-value="value" @update:model-value="updateValue" color="yellow-accent-4" density="compact" item-title="text" ></v-select>
                     </template>
                 </InlineEditDialog>
             </template>
@@ -439,14 +439,14 @@
                             v-model:search="tag_input"
                             hide-selected
                             multiple
-                            small-chips
-                        >
+                           
+                         chips item-title="text" >
                             <template v-slot:no-data>
                                 <v-list-item>
                                     <span v-if="!tag_input">{{ $t('admin.books.tagInputHint') }}</span>
                                     <div v-else>
-                                        <span class="subheading">{{ $t('admin.books.addTag') }}</span>
-                                        <v-chip color="green lighten-3" label size="small" rounded> {{ tag_input }} </v-chip>
+                                        <span class="text-body-1">{{ $t('admin.books.addTag') }}</span>
+                                        <v-chip color="green-lighten-3" label size="small" rounded> {{ tag_input }} </v-chip>
                                     </div>
                                 </v-list-item>
                             </template>
@@ -474,7 +474,7 @@
             <template v-slot:item.actions="{ item }">
                 <v-btn
                     color="#9f353a"
-                    class="white--text"
+                    class="text-white"
                     :size="!$vuetify.display.xs ? 'small' : undefined"
                     @click="showDeleteBookDialog(item)"
                 >
@@ -502,7 +502,7 @@
         </v-data-table-server>
 
         <!-- 小浮窗提醒 -->
-        <v-snackbar v-model="snack" top :timeout="3000" :color="snackColor">
+        <v-snackbar v-model="snack" :timeout="3000" :color="snackColor" location="top">
             {{ snackText }}
 
             <template v-slot:actions="{ props }">
@@ -539,7 +539,7 @@
             v-model="cancel_dialog"
             type="confirm"
             :title="$t('admin.books.reminderTitle')"
-            color="orange darken-4"
+            color="orange-darken-4"
             confirm-dark
             width="500"
             transition="dialog-bottom-transition"
@@ -572,7 +572,7 @@
             v-model="exchange_type_dialog"
             type="confirm"
             :title="$t('admin.books.reminderTitle')"
-            color="orange darken-4"
+            color="orange-darken-4"
             confirm-dark
             width="500"
             transition="dialog-bottom-transition"
@@ -588,7 +588,7 @@
             v-model="clear_rare_tags_dialog"
             type="confirm"
             :title="$t('admin.books.reminderTitle')"
-            color="orange darken-4"
+            color="orange-darken-4"
             confirm-dark
             width="500"
             transition="dialog-bottom-transition"
@@ -684,7 +684,7 @@
             v-model="clear_invalid_items_dialog"
             type="confirm"
             :title="$t('admin.books.reminderTitle')"
-            color="orange darken-4"
+            color="orange-darken-4"
             confirm-dark
             width="500"
             transition="dialog-bottom-transition"
@@ -979,7 +979,7 @@ export default {
                 this.$alert("info", this.$t("admin.books.noSelectedBook"));
                 return null;
             }
-            return this.books_selected.map((book) => book.id);
+            return this.books_selected.slice();
         },
 
         // 通用方法：处理API响应
@@ -1046,7 +1046,7 @@ export default {
             this.folder_batch_saving = true;
             this.$backend('/book/folder', {
                 method: 'POST',
-                body: JSON.stringify({ ids: this.books_selected.map((book) => book.id), folder: this.folder_batch_value }),
+                body: JSON.stringify({ ids: this.books_selected, folder: this.folder_batch_value }),
             }).then((rsp) => {
                 if (this.handleApiResponse(rsp)) {
                     this.folder_batch_dialog = false;
@@ -1112,7 +1112,7 @@ export default {
 
             const body = {};
             if (this.books_selected.length > 0) {
-                body.idlist = this.books_selected.map((book) => book.id);
+                body.idlist = this.books_selected;
             }
 
             this.$backend("/admin/book/epubconvert", {
@@ -1185,7 +1185,7 @@ export default {
 
             const body = {};
             if (this.books_selected.length > 0) {
-                body.idlist = this.books_selected.map((book) => book.id);
+                body.idlist = this.books_selected;
             }
 
             this.$backend("/admin/book/update_title_sort", {
@@ -1209,7 +1209,7 @@ export default {
 
             const body = {};
             if (this.books_selected.length > 0) {
-                body.idlist = this.books_selected.map((book) => book.id);
+                body.idlist = this.books_selected;
             }
 
             this.$backend("/book/catalog/batch", {
@@ -1235,7 +1235,7 @@ export default {
 
             const body = {};
             if (this.books_selected.length > 0) {
-                body.idlist = this.books_selected.map((book) => book.id);
+                body.idlist = this.books_selected;
             }
 
             this.$backend("/book/word_count/batch", {
@@ -1410,7 +1410,7 @@ export default {
             edit[field] = book[field];
             // If books_selected is more than 1 means batch update
             if (this.books_selected.length > 1) {
-                edit['ids'] = this.books_selected.map((book) => book.id);
+                edit['ids'] = this.books_selected;
             }
             this.saving = true;
             this.$backend("/book/" + book.id + "/edit", {
@@ -1420,8 +1420,9 @@ export default {
                 if (this.handleApiResponse(rsp)) {
                     // Update the updated books in the response
                     if (this.books_selected.length > 1 && rsp.books?.length > 0) {
-                        this.books_selected.forEach((book) => {
-                            if (rsp.books.includes(book.id)) {
+                        const selectedSet = new Set(this.books_selected);
+                        this.items.forEach((book) => {
+                            if (selectedSet.has(book.id) && rsp.books.includes(book.id)) {
                                 book[field] = edit[field];
                             }
                         });
@@ -1623,23 +1624,17 @@ export default {
     }
 
     /* 确保图片单元格也有合适的宽度和右对齐 - 桌面端表格 */
-    .v-data-table td:has(.v-image):not(.admin-books-mobile-cards-cell) {
+    .v-data-table td:has(.v-img):not(.admin-books-mobile-cards-cell) {
         width: 100% !important;
         min-width: 40px !important;
         padding: 6px !important;
     }
 
     /* 确保图片链接也是右对齐的 - 桌面端表格 */
-    .v-data-table td:has(.v-image):not(.admin-books-mobile-cards-cell) a {
+    .v-data-table td:has(.v-img):not(.admin-books-mobile-cards-cell) a {
         display: flex !important;
         justify-content: flex-end !important;
         width: 100% !important;
-    }
-
-    /* 移动端改用卡片列表：隐藏 Vuetify 默认的表头与逐条表格行 */
-    .v-data-table-header-mobile,
-    .v-data-table__mobile-table-row {
-        display: none !important;
     }
 
     /* 卡片列表所在的单元格 */
@@ -1700,7 +1695,7 @@ export default {
     font-size: 0.75rem !important;
     -moz-appearance: textfield;
 }
-.page-jump-input .v-input__slot {
+.page-jump-input .v-field {
     min-height: 28px !important;
 }
 .page-jump-input input::-webkit-outer-spin-button,

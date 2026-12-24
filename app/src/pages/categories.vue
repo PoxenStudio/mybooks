@@ -21,7 +21,7 @@
     </div>
 
     <v-container class="max-width">
-      <v-pagination v-if="page_cnt > 0" v-model="page" :length="page_cnt" circle @update:model-value="change_page"></v-pagination>
+      <v-pagination v-if="page_cnt > 0" v-model="page" :length="page_cnt" @update:model-value="change_page" rounded="circle"></v-pagination>
     </v-container>
   </div>
 </template>
@@ -228,33 +228,33 @@ export default {
   font-weight: 600;
 }
 
-.theme--light .folder-tab {
+.v-theme--light .folder-tab {
   background-color: #f5f5f5;
   color: #424242;
   border: 1px solid #e0e0e0;
 }
 
-.theme--light .folder-tab:hover {
+.v-theme--light .folder-tab:hover {
   background-color: #eeeeee;
 }
 
-.theme--light .folder-tab.active {
+.v-theme--light .folder-tab.active {
   background-color: #1976d2;
   color: white;
   border-color: #1976d2;
 }
 
-.theme--dark .folder-tab {
+.v-theme--dark .folder-tab {
   background-color: #2d2d2d;
   color: #e0e0e0;
   border: 1px solid #424242;
 }
 
-.theme--dark .folder-tab:hover {
+.v-theme--dark .folder-tab:hover {
   background-color: #3d3d3d;
 }
 
-.theme--dark .folder-tab.active {
+.v-theme--dark .folder-tab.active {
   background-color: #1976d2;
   color: white;
   border-color: #1976d2;

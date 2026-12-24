@@ -17,7 +17,7 @@
       <v-col cols="12" md="8" lg="6">
         <v-card rounded="xl" variant="outlined" class="cc-card pa-6">
           <!-- Hint -->
-          <v-alert type="info" density="compact" text rounded="lg" class="mb-5">
+          <v-alert type="info" density="compact" rounded="lg" class="mb-5" variant="text">
             {{ $t('chineseConverter.hint') }}
           </v-alert>
 
@@ -41,7 +41,7 @@
             <div v-if="searching" class="text-center py-6">
               <v-progress-circular indeterminate color="primary" size="32" />
             </div>
-            <div v-else-if="books.length === 0 && searched" class="text-center py-4 grey--text">
+            <div v-else-if="books.length === 0 && searched" class="text-center py-4 text-grey">
               {{ $t('chineseConverter.noResults') }}
             </div>
             <v-list v-else-if="books.length > 0" density="compact" class="cc-list pa-0">
@@ -52,9 +52,9 @@
                 @click="selectBook(book)"
               >
                 <template #prepend><v-avatar size="44" class="mr-3">
-                  <v-img :src="book.thumb" :alt="book.title">
+                  <v-img :src="book.thumb" :alt="book.title" cover>
                     <template #error>
-                      <v-icon color="grey lighten-1">mdi-book-outline</v-icon>
+                      <v-icon color="grey-lighten-1">mdi-book-outline</v-icon>
                     </template>
                   </v-img>
                 </v-avatar></template>
@@ -117,7 +117,7 @@
             />
 
             <!-- Output mode -->
-            <v-radio-group v-model="mode" density="compact" row class="mt-1 mb-1">
+            <v-radio-group v-model="mode" density="compact" class="mt-1 mb-1" inline>
               <v-radio :label="$t('chineseConverter.modeBook')" value="book" />
               <v-radio :label="$t('chineseConverter.modeReplace')" value="replace" />
             </v-radio-group>
@@ -153,7 +153,7 @@
                 rounded
                 class="mb-2"
               />
-              <div class="text-center caption grey--text">
+              <div class="text-center text-caption text-grey">
                 {{ progressMsg }}
               </div>
             </div>
@@ -163,10 +163,10 @@
               v-if="resultMsg"
               :type="resultType === 'success' ? 'success' : 'error'"
               density="compact"
-              text
+             
               rounded="lg"
               class="mt-4"
-            >{{ resultMsg }}</v-alert>
+             variant="text">{{ resultMsg }}</v-alert>
           </template>
         </v-card>
       </v-col>

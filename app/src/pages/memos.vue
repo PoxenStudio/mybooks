@@ -18,13 +18,13 @@
       class="elevation-1"
     >
       <template v-slot:item.memo_type="{ item }">
-        <v-chip size="small" :color="getTypeColor(item.memo_type)" :text-color="getTypeFontColor(item.memo_type)">
+        <v-chip size="small" :color="getTypeColor(item.memo_type)" :class="'text-' + getTypeFontColor(item.memo_type)">
           {{ getTypeName(item.memo_type) }}
         </v-chip>
       </template>
 
       <template v-slot:item.stage="{ item }">
-        <v-chip size="small" :color="item.stage === 'done' ? 'success' : 'warning'" text-color="black">
+        <v-chip size="small" :color="item.stage === 'done' ? 'success' : 'warning'" class="text-black">
           {{ item.stage === 'done' ? $t('memos.stageDone') : $t('memos.stageNew') }}
         </v-chip>
       </template>
@@ -62,7 +62,13 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 export default {
+    created() {
+    useHead(() => {
+            return { title: this.$t('memos.pageTitle') };
+          });
+    },
   data() {
     return {
       items: [],
@@ -74,9 +80,6 @@ export default {
       memoContent: '',
       memoSubmitting: false,
     };
-  },
-  head() {
-    return { title: this.$t('memos.pageTitle') };
   },
   computed: {
     headers() {
@@ -124,7 +127,7 @@ export default {
     getTypeColor(type) {
       if (type === 0) return 'blue';
       if (type === 1) return 'purple';
-      if (type === 2) return 'orange darken-4';
+      if (type === 2) return 'orange-darken-4';
       return 'grey';
     },
     getTypeFontColor(type) {

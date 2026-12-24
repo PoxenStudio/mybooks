@@ -28,10 +28,10 @@
                 variant="outlined"
                 hide-details
                 single-line
-                append-icon="mdi-magnify"
+                append-inner-icon="mdi-magnify"
                 class="user-search-field ml-3"
                 @keydown.enter.prevent="onSearchEnter"
-                @click:append="applySearch"
+                @click:append-inner="applySearch"
             ></v-text-field>
         </v-card-actions>
         <v-data-table-server
@@ -86,9 +86,9 @@
                 </td>
             </template>
             <template v-slot:item.actions="{ item }">
-                <v-menu offset-y right>
+                <v-menu location="bottom end">
                     <template v-slot:activator="{ props }">
-                        <v-btn color="#1B813E" class="white--text rounded-btn" size="small" v-bind="props">{{ $t('admin.users.modify_permissions') }} <v-icon size="small">mdi-dots-vertical</v-icon></v-btn>
+                        <v-btn color="#1B813E" class="text-white rounded-btn" size="small" v-bind="props">{{ $t('admin.users.modify_permissions') }} <v-icon size="small">mdi-dots-vertical</v-icon></v-btn>
                     </template>
                     <v-list density="compact">
                         <template v-for="perm in permissions">
@@ -129,14 +129,13 @@
                         </template>
                     </v-list>
                 </v-menu>
-                <v-btn size="small" color="primary" class="white--text rounded-btn" @click="openReadingRangeDialog(item)" v-if="allowReadRangeSetting">{{ $t('admin.users.set_reading_range') }}</v-btn>
-                <v-btn size="small" color="#1B813E" class="white--text rounded-btn" v-if="enableDownloadQuota" @click="openDownloadQuotaMenu(item, $event)">{{ $t('admin.users.set_download_quota') }}</v-btn>
+                <v-btn size="small" color="primary" class="text-white rounded-btn" @click="openReadingRangeDialog(item)" v-if="allowReadRangeSetting">{{ $t('admin.users.set_reading_range') }}</v-btn>
+                <v-btn size="small" color="#1B813E" class="text-white rounded-btn" v-if="enableDownloadQuota" @click="openDownloadQuotaMenu(item, $event)">{{ $t('admin.users.set_download_quota') }}</v-btn>
                 <v-menu
                     v-if="enableDownloadQuota"
                     v-model="item._quotaMenuOpen"
-                    absolute
-                    :position-x="quotaMenuX"
-                    :position-y="quotaMenuY"
+                    :target="quotaMenuTarget"
+                    location="bottom end"
                     :close-on-content-click="false"
                 >
                     <v-card min-width="300">
@@ -161,7 +160,7 @@
                         </v-card-actions>
                     </v-card>
                 </v-menu>
-                <v-menu offset-y right>
+                <v-menu location="bottom end">
                     <template v-slot:activator="{ props }">
                         <v-btn color="primary" class="rounded-btn" size="small" v-bind="props">{{ $t('admin.users.account_management') }} <v-icon size="small">mdi-dots-vertical</v-icon></v-btn>
                     </template>
@@ -253,7 +252,7 @@
                     v-model="changePassword.password"
                     :label="$t('admin.users.new_password')"
                     type="password"
-                    prepend-icon="mdi-lock"
+                    prepend-inner-icon="mdi-lock"
                     autocomplete="new-password"
                     :rules="[rules.pass]"
                     required
@@ -262,7 +261,7 @@
                     v-model="changePassword.password2"
                     :label="$t('admin.users.confirm_new_password')"
                     type="password"
-                    prepend-icon="mdi-lock-outline"
+                    prepend-inner-icon="mdi-lock-outline"
                     autocomplete="new-password2"
                     :rules="[validateChangePassword]"
                     required
@@ -286,7 +285,7 @@
             <v-form ref="addUserForm" @submit.prevent="addUser">
                 <v-text-field
                     required
-                    prepend-icon="mdi-account"
+                    prepend-inner-icon="mdi-account"
                     v-model="newUser.username"
                     :label="$t('admin.users.username')"
                     type="text"
@@ -295,7 +294,7 @@
                 ></v-text-field>
                 <v-text-field
                     required
-                    prepend-icon="mdi-lock"
+                    prepend-inner-icon="mdi-lock"
                     v-model="newUser.password"
                     :label="$t('admin.users.password')"
                     type="password"
@@ -304,7 +303,7 @@
                 ></v-text-field>
                 <v-text-field
                     required
-                    prepend-icon="mdi-lock"
+                    prepend-inner-icon="mdi-lock"
                     v-model="newUser.password2"
                     :label="$t('admin.users.confirm_password')"
                     type="password"
@@ -313,7 +312,7 @@
                 ></v-text-field>
                 <v-text-field
                     required
-                    prepend-icon="mdi-account-outline"
+                    prepend-inner-icon="mdi-account-outline"
                     v-model="newUser.nickname"
                     :label="$t('admin.users.nickname')"
                     type="text"
@@ -322,7 +321,7 @@
                 ></v-text-field>
                 <v-text-field
                     required
-                    prepend-icon="mdi-email"
+                    prepend-inner-icon="mdi-email"
                     v-model="newUser.email"
                     :label="$t('admin.users.email')"
                     type="text"
@@ -391,8 +390,7 @@ export default {
         allowReadRangeSetting: false,
         // Download quota menu (open state & edit value live per-row on each item, see getDataFromApi)
         savingDownloadQuota: false,
-        quotaMenuX: 0,
-        quotaMenuY: 0,
+        quotaMenuTarget: null,
         // Change password dialog
         showChangePasswordDialog: false,
         changingPassword: false,
@@ -463,7 +461,7 @@ export default {
             return this.baseHeaders.filter((h) => h.key !== "download_quota" || this.enableDownloadQuota);
         },
         selectedIds() {
-            return this.selected.map((u) => u.id);
+            return this.selected;
         },
     },
     methods: {
@@ -482,7 +480,8 @@ export default {
         },
         openBatchPermissionDialog() {
             if (!this.selected.length) return;
-            const users = this.selected;
+            const selectedSet = new Set(this.selected);
+            const users = this.items.filter((u) => selectedSet.has(u.id));
             this.batchPermissions = this.permissions.map((p) => {
                 const allowedCount = users.filter((u) => u[p.name]).length;
                 return {
@@ -571,10 +570,7 @@ export default {
             .finally(() => { this.savingReadingRange = false; });
         },
         openDownloadQuotaMenu(item, event) {
-            // 对话框右侧与按钮右侧对齐，顶部在按钮下方（对话框宽度对应 v-card 的 min-width="300"）
-            const rect = event.currentTarget.getBoundingClientRect();
-            this.quotaMenuX = rect.right - 300;
-            this.quotaMenuY = rect.bottom;
+            this.quotaMenuTarget = event.currentTarget;
             // 每次打开都重置为服务端当前值，避免上次未保存的修改残留
             item._quotaEditValue = item.download_daily_quota ?? -1;
             item._quotaMenuOpen = true;
@@ -767,10 +763,10 @@ export default {
     font-size: 14px;
     font-weight: 500;
 }
-.quota-input >>> .v-label {
+.quota-input :deep(.v-label) {
     line-height: 1.2;
 }
-.quota-input >>> .v-input__control {
+.quota-input :deep(.v-input__control) {
     margin-top: 12px;
 }
 .user-search-field {
@@ -790,7 +786,7 @@ export default {
 .batch-permission-checkbox {
     margin-top: 0;
 }
-.batch-permission-checkbox >>> .v-label {
+.batch-permission-checkbox :deep(.v-label) {
     font-size: 14px;
 }
 </style>

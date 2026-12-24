@@ -25,19 +25,19 @@
                 <v-progress-circular v-if="searching" indeterminate color="primary" class="d-block mx-auto my-6"></v-progress-circular>
 
                 <template v-else>
-                    <p v-if="!searched" class="grey--text text-center my-6">{{ $t('booklist.searchHint') }}</p>
-                    <p v-else-if="results.length === 0" class="grey--text text-center my-6">{{ $t('booklist.searchNotFound') }}</p>
+                    <p v-if="!searched" class="text-grey text-center my-6">{{ $t('booklist.searchHint') }}</p>
+                    <p v-else-if="results.length === 0" class="text-grey text-center my-6">{{ $t('booklist.searchNotFound') }}</p>
                     <div v-else class="addbook-list">
                         <div v-for="b in results" :key="b.id" class="addbook-item d-flex py-2">
-                            <v-img :src="b.thumb || b.img" width="60" class="flex-grow-0 mr-3" :aspect-ratio="11 / 15"></v-img>
+                            <v-img :src="b.thumb || b.img" width="60" class="flex-grow-0 mr-3" :aspect-ratio="11 / 15" cover></v-img>
                             <div class="flex-grow-1" style="min-width: 0">
                                 <a :href="`/book/${b.id}`" target="_blank" class="font-weight-bold text-truncate d-block">{{ b.title }}</a>
-                                <div class="grey--text text-caption text-truncate">{{ b.author }}</div>
-                                <div class="grey--text text-caption">
+                                <div class="text-grey text-caption text-truncate">{{ b.author }}</div>
+                                <div class="text-grey text-caption">
                                     <span v-if="b.pubdate">{{ b.pubdate }}</span>
                                     <span v-if="b.languages"> · {{ b.languages }}</span>
                                     <template v-for="(f, idx) in (b.files || []).slice(0, 3)" :key="idx">
-                                        <v-chip size="x-small" class="ml-1" color="cyan" text-color="white">{{ f.format }}</v-chip>
+                                        <v-chip size="x-small" class="ml-1 text-white" color="cyan">{{ f.format }}</v-chip>
                                     </template>
                                 </div>
                             </div>

@@ -21,7 +21,7 @@
                 class="mt-0"
                 @update:model-value="onToggle(mod.id, $event)"
             ></v-checkbox>
-            <div class="text-caption grey--text ml-8">{{ $t(mod.tips) }}</div>
+            <div class="text-caption text-grey ml-8">{{ $t(mod.tips) }}</div>
         </div>
     </AppDialog>
 </template>

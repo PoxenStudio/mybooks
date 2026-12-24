@@ -1,4 +1,5 @@
 import buildMdiSubset from "./scripts/build-mdi-subset.js";
+import firstFrameAppearanceScript from "./scripts/first-frame-appearance.js";
 
 const googleAnalyticsId = process.env.GOOGLE_ANALYTICS_ID || "";
 
@@ -25,6 +26,27 @@ export default defineNuxtConfig({
                 },
             ],
             link: [{ rel: "shortcut icon", type: "image/x-icon", href: "/logo/favicon.ico" }],
+            script: [
+                {
+                    key: "first-frame-appearance",
+                    innerHTML: firstFrameAppearanceScript,
+                    tagPosition: "head",
+                    tagPriority: "critical",
+                },
+                ...(googleAnalyticsId
+                    ? [
+                          {
+                              key: "gtag-src",
+                              src: `https://www.googletagmanager.com/gtag/js?id=${googleAnalyticsId}`,
+                              async: true,
+                          },
+                          {
+                              key: "gtag-config",
+                              innerHTML: `window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag('js', new Date()); gtag('config', '${googleAnalyticsId}');`,
+                          },
+                      ]
+                    : []),
+            ],
         },
     },
     css: [
@@ -46,10 +68,7 @@ export default defineNuxtConfig({
         "~/plugins/i18n.js",
         { src: "~/plugins/appearance.js", mode: "client" },
     ],
-    modules: [
-        "vuetify-nuxt-module",
-        ...(googleAnalyticsId ? ["@nuxtjs/google-analytics"] : []),
-    ],
+    modules: ["vuetify-nuxt-module"],
     vuetify: {
         moduleOptions: {
             styles: { configFile: "./src/assets/css/vuetify-variables.scss" },
@@ -88,10 +107,6 @@ export default defineNuxtConfig({
             },
         },
     },
-    googleAnalytics: {
-        id: googleAnalyticsId || "G-NONE",
-        disabled: !googleAnalyticsId,
-    },
     runtimeConfig: {
         public: {
             head: {
@@ -99,10 +114,6 @@ export default defineNuxtConfig({
                 titleTemplate: process.env.TITLE_TEMPLATE || " %s | PoxenStudio/MyBooks",
             },
             api_url: process.env.API_URL || "http://127.0.0.1:8000",
-            googleAnalytics: {
-                id: googleAnalyticsId || "G-NONE",
-                disabled: !googleAnalyticsId,
-            },
         },
     },
     devServer: {

@@ -30,16 +30,16 @@
             hide-details
             class="mb-3"
             prepend-inner-icon="mdi-magnify"
-            append-outer-icon="mdi-magnify"
+            append-inner-icon="mdi-magnify"
             @keydown.enter.prevent="onEnterLeft"
-            @click:append-outer="searchLeft"
+            @click:append-inner="searchLeft"
             @click:clear="clearLeft"
           />
           <div class="mft-book-list">
             <div v-if="leftLoading" class="text-center py-6">
               <v-progress-circular indeterminate color="primary" size="32" />
             </div>
-            <div v-else-if="leftBooks.length === 0 && leftSearched" class="text-center py-6 grey--text">
+            <div v-else-if="leftBooks.length === 0 && leftSearched" class="text-center py-6 text-grey">
               {{ $t('mergeFormats.noResults') }}
             </div>
             <v-list v-else density="compact" class="mft-list pa-0">
@@ -50,9 +50,9 @@
                 @click="selectLeft(book)"
               >
                 <template #prepend><v-avatar size="44" class="mr-3">
-                  <v-img :src="book.thumb" :alt="book.title">
+                  <v-img :src="book.thumb" :alt="book.title" cover>
                     <template #error>
-                      <v-icon color="grey lighten-1">mdi-book-outline</v-icon>
+                      <v-icon color="grey-lighten-1">mdi-book-outline</v-icon>
                     </template>
                   </v-img>
                 </v-avatar></template>
@@ -94,16 +94,16 @@
             hide-details
             class="mb-3"
             prepend-inner-icon="mdi-magnify"
-            append-outer-icon="mdi-magnify"
+            append-inner-icon="mdi-magnify"
             @keydown.enter.prevent="onEnterRight"
-            @click:append-outer="searchRight"
+            @click:append-inner="searchRight"
             @click:clear="clearRight"
           />
           <div class="mft-book-list">
             <div v-if="rightLoading" class="text-center py-6">
               <v-progress-circular indeterminate color="primary" size="32" />
             </div>
-            <div v-else-if="rightBooks.length === 0 && rightSearched" class="text-center py-6 grey--text">
+            <div v-else-if="rightBooks.length === 0 && rightSearched" class="text-center py-6 text-grey">
               {{ $t('mergeFormats.noResults') }}
             </div>
             <v-list v-else density="compact" class="mft-list pa-0">
@@ -114,9 +114,9 @@
                 @click="selectRight(book)"
               >
                 <template #prepend><v-avatar size="44" class="mr-3">
-                  <v-img :src="book.thumb" :alt="book.title">
+                  <v-img :src="book.thumb" :alt="book.title" cover>
                     <template #error>
-                      <v-icon color="grey lighten-1">mdi-book-outline</v-icon>
+                      <v-icon color="grey-lighten-1">mdi-book-outline</v-icon>
                     </template>
                   </v-img>
                 </v-avatar></template>
@@ -152,13 +152,13 @@
             <div class="mft-summary-item" :class="leftSelected ? 'mft-summary-active' : 'mft-summary-empty'">
               <v-icon size="small" class="mr-1">mdi-book-arrow-right-outline</v-icon>
               <span v-if="leftSelected">{{ leftSelected.title }}</span>
-              <span v-else class="grey--text">{{ $t('mergeFormats.noSourceSelected') }}</span>
+              <span v-else class="text-grey">{{ $t('mergeFormats.noSourceSelected') }}</span>
             </div>
             <v-icon color="primary">mdi-arrow-right</v-icon>
             <div class="mft-summary-item" :class="rightSelected ? 'mft-summary-active' : 'mft-summary-empty'">
               <v-icon size="small" class="mr-1">mdi-book-check-outline</v-icon>
               <span v-if="rightSelected">{{ rightSelected.title }}</span>
-              <span v-else class="grey--text">{{ $t('mergeFormats.noTargetSelected') }}</span>
+              <span v-else class="text-grey">{{ $t('mergeFormats.noTargetSelected') }}</span>
             </div>
           </div>
         </v-card>
@@ -169,10 +169,10 @@
             v-if="resultMsg"
             :type="resultType"
             density="compact"
-            text
+           
             rounded="lg"
             class="mb-3"
-          >{{ resultMsg }}</v-alert>
+           variant="text">{{ resultMsg }}</v-alert>
         </transition>
 
         <v-btn
@@ -186,7 +186,7 @@
           {{ $t('mergeFormats.mergeBtn') }}
         </v-btn>
 
-        <p class="text-caption grey--text text-center mt-3">
+        <p class="text-caption text-grey text-center mt-3">
           {{ $t('mergeFormats.hint') }}
         </p>
       </v-col>
@@ -337,7 +337,7 @@ export default {
   color: #003153;
 }
 
-.theme--dark .mft-panel-title {
+.v-theme--dark .mft-panel-title {
   color: #90caf9;
 }
 

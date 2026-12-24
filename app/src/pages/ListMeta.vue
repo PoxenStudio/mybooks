@@ -19,6 +19,7 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 export default {
     computed: {
         page_cnt: function() {
@@ -40,26 +41,26 @@ export default {
         show_all: false,
         page_size: 20,
     }),
-    head() {
-        var path = this.$route.path;
-        var titles = {
-            tag: this.$t('listMeta.allTags'),
-            series: this.$t('listMeta.allSeries'),
-            rating: this.$t('listMeta.allRatings'),
-            author: this.$t('listMeta.allAuthors'),
-            publisher: this.$t('listMeta.allPublishers'),
-            language: this.$t('listMeta.allLanguages'),
-        };
-        // 从路径中获取meta类型
-        var meta = path.split("/")[1];
-        if (titles[meta] !== undefined) {
-            return {
-                title: titles[meta],
-            };
-        }
-        return {};
-    },
     created() {
+      useHead(() => {
+                  var path = this.$route.path;
+                  var titles = {
+                      tag: this.$t('listMeta.allTags'),
+                      series: this.$t('listMeta.allSeries'),
+                      rating: this.$t('listMeta.allRatings'),
+                      author: this.$t('listMeta.allAuthors'),
+                      publisher: this.$t('listMeta.allPublishers'),
+                      language: this.$t('listMeta.allLanguages'),
+                  };
+                  // 从路径中获取meta类型
+                  var meta = path.split("/")[1];
+                  if (titles[meta] !== undefined) {
+                      return {
+                          title: titles[meta],
+                      };
+                  }
+                  return {};
+              });
         this.init(this.$route);
     },
     beforeRouteEnter(to, from, next) {

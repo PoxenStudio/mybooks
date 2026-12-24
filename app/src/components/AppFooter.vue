@@ -30,14 +30,14 @@
 
     <v-dialog v-model="releaseNotesDialog" max-width="480" persistent transition="dialog-bottom-transition">
         <v-card class="release-notes-card">
-            <v-card-title class="headline text-center">
+            <v-card-title class="text-h5 text-center">
                 {{ $t('index.versionChanges') }}
             </v-card-title>
             <v-card-text class="release-notes-card">
                 <div v-html="releaseNotesContent" style="max-height: 440px; overflow-y: auto;"></div>
             </v-card-text>
             <v-card-actions class="justify-center">
-                <v-btn rounded size="large" color="primary" dark elevation="2" @click="closeReleaseNotesDialog">
+                <v-btn rounded size="large" color="primary" elevation="2" @click="closeReleaseNotesDialog" class="text-white">
                     {{ $t('common.close') }}
                 </v-btn>
             </v-card-actions>

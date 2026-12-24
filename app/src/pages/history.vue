@@ -94,7 +94,7 @@
                                         class="current-book-item"
                                         :to="'/book/' + b.id"
                                     >
-                                        <v-img :src="b.thumb || b.img" class="current-book-cover" />
+                                        <v-img :src="b.thumb || b.img" class="current-book-cover"  cover/>
                                         <div class="current-book-meta">
                                             <div class="current-book-title">{{ b.title }}</div>
                                             <div class="current-book-author">{{ b.author }}</div>
@@ -238,7 +238,7 @@
                         </v-col>
                         <v-col cols=4 sm=2 v-for="book in currentReadingBooks" :key="'reading-' + book.id">
                             <v-card :to="'/book/' + book.id" class="ma-1 book-card">
-                                <v-img :src="book.thumb || book.img" :aspect-ratio="11/15">
+                                <v-img :src="book.thumb || book.img" :aspect-ratio="11/15" cover>
                                     <v-chip size="small" color="primary" class="ma-1 reading-chip">{{ $t('readingState.reading') }}</v-chip>
                                 </v-img>
                             </v-card>
@@ -253,7 +253,7 @@
                         </v-col>
                         <v-col cols=4 sm=2 v-for="book in monthReadDoneBooks" :key="'done-' + book.id">
                             <v-card :to="'/book/' + book.id" class="ma-1 book-card">
-                                <v-img :src="book.thumb || book.img" :aspect-ratio="11/15">
+                                <v-img :src="book.thumb || book.img" :aspect-ratio="11/15" cover>
                                     <v-chip size="small" color="success" class="ma-1 done-chip">{{ $t('readingState.done') }}</v-chip>
                                 </v-img>
                             </v-card>
@@ -263,7 +263,7 @@
                     <!-- 在线阅读历史 -->
                     <v-row align=start v-if="history.length == 0">
                         <v-col cols=12>
-                            <p class="title"> {{ $t('history.noRecords') }} </p>
+                            <p class="text-h6"> {{ $t('history.noRecords') }} </p>
                         </v-col>
                     </v-row>
                     <v-row v-else v-for="item in history" :key="item.name">
@@ -288,7 +288,7 @@
                         </v-col>
                         <v-col cols=4 sm=2 v-else v-for="book in item.books" :key="item.name + book.id">
                             <v-card :to="book.href" class="ma-1 book-card">
-                                <v-img :src="book.thumb || book.img" :aspect-ratio="11/15" > </v-img>
+                                <v-img :src="book.thumb || book.img" :aspect-ratio="11/15"  cover> </v-img>
                             </v-card>
                         </v-col>
                     </v-row>
@@ -303,6 +303,7 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 import draggable from 'vuedraggable';
 import BarChart from '~/components/charts/BarChart.vue';
 import ReadingHeatmap from '~/components/ReadingHeatmap.vue';
@@ -635,10 +636,10 @@ export default {
         anchor: null,
         rangeDays: [],
     }),
-    head() {
-        return { title: this.$t('appHeader.reading_history') };
-    },
     created() {
+      useHead(() => {
+                  return { title: this.$t('appHeader.reading_history') };
+              });
         this.init(this.$route);
     },
     beforeRouteUpdate(to, from, next) {
@@ -1459,7 +1460,7 @@ export default {
 
 /* chart.js 量的是 canvas 包裹层的高度：包裹层 auto 时会退化成 400px 撑出容器，
    让它填满 chart-box 即可（非 !important，不影响 chart.js 自身的内联样式元素） */
-.chart-box ::v-deep div:first-child {
+.chart-box :deep(div:first-child) {
     width: 100%;
     height: 100%;
 }

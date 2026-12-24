@@ -22,7 +22,7 @@
           <!-- BookBarn service status -->
           <div class="d-flex align-center mb-4">
             <span class="rcb-status-label">{{ $t('bookbarnAcceptor.serviceStatus') }}</span>
-            <v-chip size="small" :color="status.enable_bookbarn ? 'success' : 'default'" text-color="white">
+            <v-chip size="small" :color="status.enable_bookbarn ? 'success' : 'default'" class="text-white">
               {{ status.enable_bookbarn ? $t('bookbarnAcceptor.enabled') : $t('bookbarnAcceptor.disabled') }}
             </v-chip>
           </div>
@@ -39,14 +39,14 @@
 
           <!-- Collection hour -->
           <v-select density="compact"
-            prepend-icon="mdi-clock-outline"
+            prepend-inner-icon="mdi-clock-outline"
             v-model="status.collection_hour"
             :disabled="!status.enable_bookbarn || !status.enable_receiving_books || savingHour"
             :items="hours"
             :label="$t('bookbarnAcceptor.collectionHour')"
             class="mb-4"
             @update:model-value="setCollectionHour"
-          ></v-select>
+          item-title="text" ></v-select>
 
           <!-- Token -->
           <v-text-field
@@ -74,10 +74,10 @@
               v-if="resultMsg"
               :type="resultType"
               density="compact"
-              text
+             
               rounded="lg"
               class="mt-6 mb-0"
-            >{{ resultMsg }}</v-alert>
+             variant="text">{{ resultMsg }}</v-alert>
           </transition>
         </v-card>
       </v-col>
@@ -200,7 +200,7 @@ export default {
   margin: 0;
 }
 
-.theme--dark .rcb-desc {
+.v-theme--dark .rcb-desc {
   color: #8892a4;
 }
 
@@ -210,7 +210,7 @@ export default {
   margin-right: 12px;
 }
 
-.theme--dark .rcb-status-label {
+.v-theme--dark .rcb-status-label {
   color: #8892a4;
 }
 

@@ -14,7 +14,7 @@
                 <div class="text-center mb-2">
                     <v-rating
                         v-model="ratingStars"
-                        color="yellow accent-4"
+                        color="yellow-accent-4"
                         length="5"
                         density="compact"
                     ></v-rating>

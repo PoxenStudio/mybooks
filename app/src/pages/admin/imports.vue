@@ -58,7 +58,7 @@
                     <v-btn
                         v-if="audioModuleOn"
                         :disabled="loading || bulkDeleting"
-                        color="purple darken-1"
+                        color="purple-darken-1"
                         @click="importAudiobooks"
                         class="flex-shrink-0"
                         :icon="$vuetify.display.xs"
@@ -69,7 +69,7 @@
                     <v-btn
                         v-if="baiduPanEnabled && !baiduPanImporting"
                         :disabled="loading || bulkDeleting"
-                        color="blue darken-2"
+                        color="blue-darken-2"
                         @click="openBaiduPanDialog"
                         class="flex-shrink-0"
                         :icon="$vuetify.display.xs"
@@ -79,7 +79,7 @@
                     </v-btn>
                     <v-btn
                         v-if="baiduPanEnabled && baiduPanImporting"
-                        color="blue darken-2"
+                        color="blue-darken-2"
                         @click="baiduPanProgressDialog = true"
                         class="flex-shrink-0"
                         :icon="$vuetify.display.xs"
@@ -145,7 +145,7 @@
                         density="compact"
                         variant="outlined"
                         hide-details
-                    ></v-select>
+                    item-title="text" ></v-select>
                 </v-col>
                 <v-col cols="12" sm="6" md="4" class="mb-2">
                     <v-checkbox
@@ -167,19 +167,19 @@
             style="opacity: 1;"
             class="mb-4"
         >
-            <strong class="white--text">{{ progressPrefix }} {{ count_processed }} / {{ count_total }} ({{ progressPercent }}%)</strong>
+            <strong class="text-white">{{ progressPrefix }} {{ count_processed }} / {{ count_total }} ({{ progressPercent }}%)</strong>
         </v-progress-linear>
         <v-card-text>
             <div v-if="bulkStatus">
-                <strong class="primary--text">{{ $t('imports.bulk_selected_count', { count: bulkSelectedCount }) }}</strong>
+                <strong class="text-primary">{{ $t('imports.bulk_selected_count', { count: bulkSelectedCount }) }}</strong>
                 <span class="ml-2">{{ $t('imports.bulk_hint') }}</span>
             </div>
             <div v-else-if="selected.length == 0">{{ $t('imports.select_files') }}</div>
             <div v-else>{{ $t('imports.selected_count', { count: selected.length }) }}</div>
         </v-card-text>
         <v-tabs v-model="filter_type" @update:model-value="getDataFromApi">
-            <v-tab href="#todo">{{ $t('imports.todo', { count: count_todo }) }}</v-tab>
-            <v-tab href="#done">{{ $t('imports.done', { count: count_done }) }}</v-tab>
+            <v-tab value="todo">{{ $t('imports.todo', { count: count_todo }) }}</v-tab>
+            <v-tab value="done">{{ $t('imports.done', { count: count_done }) }}</v-tab>
         </v-tabs>
         <v-data-table-server
             density="compact"
@@ -195,8 +195,7 @@
             :loading="loading"
             :items-per-page="100"
             :items-per-page-options="[10, 50, 100, 1000, 5000, 10000]"
-            @item-selected="onUserSelect"
-            @toggle-select-all="onUserSelect"
+            @update:model-value="onUserSelect"
         >
             <template v-slot:top>
                 <v-data-table-footer
@@ -204,15 +203,15 @@
                 />
             </template>
             <template v-slot:item.status="{ item }">
-                <v-chip size="small" v-if="item.status == 'ready'" class="success">{{ $t('imports.status.ready') }}</v-chip>
-                <v-chip size="small" v-else-if="item.status == 'exist'" class="lighten-4">{{ $t('imports.status.exist') }}</v-chip>
-                <v-chip size="small" v-else-if="item.status == 'imported'" class="primary">{{ $t('imports.status.imported') }}</v-chip>
-                <v-chip size="small" v-else-if="item.status == 'new'" class="grey">{{ $t('imports.status.new') }}</v-chip>
-                <v-chip size="small" v-else-if="item.status == 'drop'" class="warning" style="color:black;">{{ $t('imports.status.drop') }}</v-chip>
-                <v-chip size="small" v-else-if="item.status == 'invalid'" class="error" style="color:black;">{{ item.path.startsWith('/') ? $t('imports.status.invalid') : $t('imports.status.isbn_invalid') }}</v-chip>
-                <v-chip size="small" v-else-if="item.status == 'missed'" class="error" style="color:black;">{{ $t('imports.status.missed') }}</v-chip>
-                <v-chip size="small" v-else-if="item.status == 'permission'" class="error" style="color:black;">{{ $t('imports.status.permission') }}</v-chip>
-                <v-chip size="small" v-else class="info">{{ item.status }}</v-chip>
+                <v-chip size="small" v-if="item.status == 'ready'" color="success">{{ $t('imports.status.ready') }}</v-chip>
+                <v-chip size="small" v-else-if="item.status == 'exist'" color="grey-lighten-3">{{ $t('imports.status.exist') }}</v-chip>
+                <v-chip size="small" v-else-if="item.status == 'imported'" color="primary">{{ $t('imports.status.imported') }}</v-chip>
+                <v-chip size="small" v-else-if="item.status == 'new'" color="grey">{{ $t('imports.status.new') }}</v-chip>
+                <v-chip size="small" v-else-if="item.status == 'drop'" color="warning" style="color:black;">{{ $t('imports.status.drop') }}</v-chip>
+                <v-chip size="small" v-else-if="item.status == 'invalid'" color="error" style="color:black;">{{ item.path.startsWith('/') ? $t('imports.status.invalid') : $t('imports.status.isbn_invalid') }}</v-chip>
+                <v-chip size="small" v-else-if="item.status == 'missed'" color="error" style="color:black;">{{ $t('imports.status.missed') }}</v-chip>
+                <v-chip size="small" v-else-if="item.status == 'permission'" color="error" style="color:black;">{{ $t('imports.status.permission') }}</v-chip>
+                <v-chip size="small" v-else color="info">{{ item.status }}</v-chip>
             </template>
             <template v-slot:item.path="{ item }">
                 <v-icon v-if="item.import_type === 2" color="purple">mdi-headphones</v-icon>
@@ -234,7 +233,7 @@
                 <ul class="mt-1 mb-0">
                     <li v-for="(dir, i) in ignored_errors" :key="i" class="text-body-2">{{ dir }}</li>
                 </ul>
-                <div class="mt-1 caption">{{ $t('imports.ignored_errors_hint') }}</div>
+                <div class="mt-1 text-caption">{{ $t('imports.ignored_errors_hint') }}</div>
             </v-alert>
         </v-card-text>
 
@@ -263,7 +262,7 @@
                 v-model="csvFile"
                 :label="$t('imports.batch_add_select_file')"
                 accept=".csv"
-                prepend-icon="mdi-file-delimited"
+                prepend-inner-icon="mdi-file-delimited"
                 :disabled="batchAdding"
             ></v-file-input>
         </AppDialog>
@@ -287,12 +286,12 @@
                 :no-data-text="$t('imports.dirs_empty')"
                 :loading="dirsLoading"
                 multiple
-                small-chips
-                deletable-chips
+               
+               
                 density="compact"
                 variant="outlined"
                 hide-details
-            ></v-autocomplete>
+             chips closable-chips item-title="text" ></v-autocomplete>
         </AppDialog>
 
         <!-- Bulk delete dialog -->
@@ -316,8 +315,8 @@
                 hide-details
                 class="mt-0"
             ></v-checkbox>
-            <p v-if="bulkDeleteFiles" class="error--text mb-0">{{ $t('imports.bulk_delete_files_warn') }}</p>
-            <p v-else class="grey--text mb-0">{{ $t('imports.bulk_delete_records_only') }}</p>
+            <p v-if="bulkDeleteFiles" class="text-error mb-0">{{ $t('imports.bulk_delete_files_warn') }}</p>
+            <p v-else class="text-grey mb-0">{{ $t('imports.bulk_delete_records_only') }}</p>
         </AppDialog>
 
         <!-- Baidu pan import dialog -->
@@ -362,7 +361,7 @@
                     {{ $t('imports.baidu_pan_progress_bytes', { done: baiduPanBytesText(baiduPanTask.downloaded_bytes), total: baiduPanBytesText(baiduPanTask.total_bytes) }) }}
                 </div>
             </div>
-            <v-alert v-if="baiduPanTask.stage === 'failed' && baiduPanTask.message" type="error" density="compact" text class="mt-3 mb-0">
+            <v-alert v-if="baiduPanTask.stage === 'failed' && baiduPanTask.message" type="error" density="compact" class="mt-3 mb-0" variant="text">
                 {{ baiduPanTask.message }}
             </v-alert>
             <template #actions>
@@ -467,6 +466,10 @@ export default {
         this.getDataFromApi();
     },
     computed: {
+        selectedItems() {
+            const byHash = new Map(this.items.map((item) => [item.hash, item]));
+            return this.selected.map((hash) => byHash.get(hash)).filter(Boolean);
+        },
         allowPhysicalBooks() {
             return !!(this.$store.state.sys && this.$store.state.sys.allow && this.$store.state.sys.allow.physical_books);
         },
@@ -756,7 +759,7 @@ export default {
                 return this.runImport({ filelist });
             }
             const filelist = this.selected.length > 0
-                ? this.selected.map((v) => v.path)
+                ? this.selectedItems.map((v) => v.path)
                 : "all";
             // 手动勾选保持既有语义：强制重导（忽略哈希/导入记录去重）
             return this.runImport({
@@ -788,7 +791,7 @@ export default {
                     item.import_type !== 3 &&
                     (this.bulkStatus === "todo" ? item.status !== "imported" : item.status === this.bulkStatus)
             );
-            this.selected = matches;
+            this.selected = matches.map((item) => item.hash);
         },
         onUserSelect() {
             // 手动勾选/表头全选即退出批量模式，恢复逐条 force 语义
@@ -840,7 +843,7 @@ export default {
             this.$backend("/admin/import/delete", {
                 method: "POST",
                 body: JSON.stringify({
-                    hashlist: this.selected.map((v) => {
+                    hashlist: this.selectedItems.map((v) => {
                         return v.hash;
                     }),
                 }),

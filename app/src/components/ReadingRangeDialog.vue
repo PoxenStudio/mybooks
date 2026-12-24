@@ -26,11 +26,11 @@
                         :label="$t('admin.users.reading_range_categories_label')"
                         multiple
                         chips
-                        small-chips
-                        deletable-chips
+                       
+                       
                         :loading="loadingCategories"
                         class="mb-2"
-                    ></v-select>
+                     closable-chips></v-select>
 
                     <!-- Tag search + chips -->
                      <!-- Selected tags chips -->
@@ -43,7 +43,7 @@
                         >{{ tag }}
                         </v-chip>
                     </div>
-                    <div class="mb-1 subtitle-2">{{ $t('admin.users.reading_range_tags_label') }}</div>
+                    <div class="mb-1 text-subtitle-2">{{ $t('admin.users.reading_range_tags_label') }}</div>
                     <v-text-field
                         v-model="tagSearchInput"
                         :label="$t('admin.users.reading_range_tags_hint')"
@@ -62,13 +62,13 @@
                             @click="addTag(tag.name)"
                             :disabled="range.selectedTags.includes(tag.name)"
                         >
-                            <v-list-item-title>{{ tag.name }} <span class="grey--text caption">({{ tag.count }})</span></v-list-item-title>
+                            <v-list-item-title>{{ tag.name }} <span class="text-grey text-caption">({{ tag.count }})</span></v-list-item-title>
                             <template #append>
                                 <v-icon size="small" color="primary">mdi-plus</v-icon>
                             </template>
                         </v-list-item>
                         <v-list-item v-if="tagSuggestions.length === 0 && tagSearchInput">
-                            <v-list-item-title class="grey--text">{{ $t('admin.users.reading_range_tags_no_result') }}</v-list-item-title>
+                            <v-list-item-title class="text-grey">{{ $t('admin.users.reading_range_tags_no_result') }}</v-list-item-title>
                         </v-list-item>
                     </v-list>
                 </template>

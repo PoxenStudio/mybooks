@@ -34,12 +34,12 @@
                 <div
                     v-if="description"
                     class="resource-card__description text-body-2 mt-1"
-                    :class="$vuetify.theme.global.current.dark ? 'grey--text text--lighten-1' : 'grey--text text--darken-1'"
+                    :class="$vuetify.theme.global.current.dark ? 'text-grey-lighten-1' : 'text-grey-darken-1'"
                 >
                     {{ description }}
                 </div>
             </div>
-            <v-icon class="ml-2 resource-card__arrow" :color="$vuetify.theme.global.current.dark ? 'grey lighten-1' : 'grey darken-1'" size="20">
+            <v-icon class="ml-2 resource-card__arrow" :color="$vuetify.theme.global.current.dark ? 'grey-lighten-1' : 'grey-darken-1'" size="20">
                 mdi-chevron-right
             </v-icon>
         </v-card-text>
@@ -126,7 +126,7 @@ export default {
     box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(255, 255, 255, 0.08);
 }
 
-.theme--dark .resource-card__icon-wrap {
+.v-theme--dark .resource-card__icon-wrap {
     background: linear-gradient(145deg, rgba(74, 158, 202, 0.18), rgba(74, 158, 202, 0.07));
 }
 

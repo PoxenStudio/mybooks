@@ -17,7 +17,7 @@
       class="elevation-1"
     >
       <template v-slot:item.actions="{ item }">
-        <v-btn size="small" color="error" class="white--text" @click="deleteItem(item)">
+        <v-btn size="small" color="error" class="text-white" @click="deleteItem(item)">
           <v-icon size="small" start>mdi-delete</v-icon>
           {{ $t('expected.delete') }}
         </v-btn>
@@ -74,7 +74,13 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 export default {
+    created() {
+    useHead(() => {
+            return { title: this.$t('expected.pageTitle') };
+          });
+    },
   data() {
     return {
       items: [],
@@ -91,9 +97,6 @@ export default {
         publisher: '',
       },
     };
-  },
-  head() {
-    return { title: this.$t('expected.pageTitle') };
   },
   computed: {
     headers() {

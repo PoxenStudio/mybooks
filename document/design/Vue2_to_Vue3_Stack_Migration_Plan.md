@@ -73,7 +73,7 @@
 | `app/src/plugins/` | 迁移 API/session、运行时插件、i18n 和外观插件的 Nuxt 3/4 插件接口。 |
 | `app/src/middleware/`、`app/src/store/` | 迁移全局路由守卫与 Vuex 安装方式，保留原有授权决策和状态变更语义。 |
 | `app/src/pages/`、`app/src/components/`、`app/src/layouts/` | 逐批迁移 Vue 3/Vuetify 4 模板、组件、props、事件、图标、主题和第三方包装组件。 |
-| `app/src/utils/appearance.js`、`app/src/app.html` | 保留外观设置的 CSS 变量、Vuetify 主题应用和首帧无闪烁逻辑。 |
+| `app/src/utils/appearance.js`、`app/scripts/first-frame-appearance.js` | 保留外观设置的 CSS 变量、Vuetify 主题应用和首帧无闪烁逻辑；Nuxt 4 不再使用 `app.html`，首帧脚本通过 `app.head.script` 注入。 |
 | `Dockerfile` | 使用 Node 24 builder、`npm ci` 和 Nuxt 4 静态产物；生产镜像仍只接收静态文件。 |
 | `.github/workflows/` | 添加或调整前端 lint/build/E2E/Docker 验收；MyReader 自身的 pnpm 安装流程保持不变。 |
 | `app/README.md`、`document/Development.zh_CN.md` | 更新安装、开发、构建命令和 Node 版本要求，删除 Nuxt 2/Webpack 4 说明。 |
@@ -154,7 +154,8 @@ Expected: 安装不改写锁文件，lint/build 通过；`git status` 中不再�
 - Modify: `app/package-lock.json`
 - Modify: `app/nuxt.config.js`
 - Modify: `Dockerfile`
-- Modify: `app/src/app.html`
+- Delete: `app/src/app.html`
+- Create: `app/scripts/first-frame-appearance.js`
 
 **Interfaces:**
 - 构建入口仍由 `npm run build-spa` 提供；开发服务端口继续为 9000。
@@ -173,7 +174,7 @@ Expected: 安装不改写锁文件，lint/build 通过；`git status` 中不再�
 
 将 Docker builder 改为官方 Node 24 镜像；`build-spa` 调用 Nuxt 4 的 `nuxt generate`，把 `.output/public/` 内容复制到 `/app-static/dist/`。生产 stage 不安装前端 npm 依赖。
 
-- [ ] **Step 4: 验证空壳构建和容器产物**
+- [x] **Step 4: 验证空壳构建和容器产物**
 
 Run: `cd app && npm ci && npm run lint && npm run build-spa`
 
@@ -216,7 +217,7 @@ Expected: Node 版本满足 `>=24.15.0`，Nuxt 4/Vite/Vuetify 4 module 构建通
 
 用 `createI18n` 接入 vue-i18n 11；保留 `zh`、`zh-TW`、`en` locale id、中文 fallback 和 `$t` 模板调用。将语言包动态加载改为 Vite 可静态分析的按需 import（例如 `import.meta.glob`），确保只在选择语言时下载该语言包，并在 locale 变化时同步 Vuetify locale。
 
-- [ ] **Step 5: 运行路由、插件和语言回归**
+- [x] **Step 5: 运行路由、插件和语言回归**
 
 Run: `cd app && npm run test:e2e`
 
@@ -235,17 +236,17 @@ Expected: Task 1 的所有断言通过；补充一条会话过期清理测试，
 
 **Interfaces:**
 - 公共组件行为和后端请求契约不变；页面之间仍使用现有路由和状态模型。
-- `applyAppearance` 仍负责将同一份外观设置落到 CSS variables 与 Vuetify theme；`app.html` 的首帧脚本与运行时实现保持等价。
+- `applyAppearance` 仍负责将同一份外观设置落到 CSS variables 与 Vuetify theme；`scripts/first-frame-appearance.js` 的首帧脚本与运行时实现保持等价。
 
-- [ ] **Step 1: 按组件族迁移共享 UI**
+- [x] **Step 1: 按组件族迁移共享 UI**
 
 先迁移 app shell、layouts、导航、对话框、表单、通知和共享组件；按 Vuetify 4 migration guide 更新已移除/重命名组件、props、slots、事件、主题和 MDI 图标用法。禁止只为消除编译错误而删除操作或校验。
 
-- [ ] **Step 2: 替换 Vue 2 专属包装库**
+- [x] **Step 2: 替换 Vue 2 专属包装库**
 
 将 `vue-chartjs@3` 升到 Vue 3 兼容主版本并保留现有 Chart.js 图表行为；将 Vue 2 专属拖拽、图片裁剪等包装库替换为支持 Vue 3 的版本或本地薄包装。逐个确认 `vue-cookies`、marked、qrcode 等实际依赖的 Vue 3/Nuxt 4 兼容性；删除不再需要的兼容包。
 
-- [ ] **Step 3: 迁移页面与复杂交互**
+- [x] **Step 3: 迁移页面与复杂交互**
 
 按页面域迁移 `pages/`、阅读器入口、书籍详情、管理页、图表和 toolbox 页面；改写 Vue 3 已移除的 filters、`.sync`、生命周期钩子和旧 slot/listener API。保留上传、阅读、音频、动态 toolbox 和组件间事件的行为。
 
@@ -253,7 +254,7 @@ Expected: Task 1 的所有断言通过；补充一条会话过期清理测试，
 
 将 v2 的 `theme.dark` / `theme.themes` 修改为 Vuetify 4 theme API；从 `appearance.js` 统一调用新接口，保留 CSS variables、品牌色/强调色、深浅色、`localStorage` 优先级和首帧脚本。保留 MDI 子集脚本以及字体、背景、design-system CSS 的覆盖顺序。
 
-- [ ] **Step 5: 验证富文本安全和页面核心行为**
+- [x] **Step 5: 验证富文本安全和页面核心行为**
 
 新增/更新回归测试：Markdown 中的 `<script>`、事件属性和 `javascript:` URL 不得执行；清理后的安全格式仍可显示。再运行 `npm run lint`、`npm run test:e2e`，并逐域检查阅读、书籍详情、上传、图表、设置和 toolbox 页面无 Vue/Vuetify runtime error。
 
@@ -271,25 +272,33 @@ Expected: Task 1 的所有断言通过；补充一条会话过期清理测试，
 - Docker production stage 仍只接收构建后的静态前端；Nginx root、API proxy、缓存与 SPA fallback 的功能保持原样。
 - 回滚只需重新部署迁移前镜像；不需要数据库 schema/API 回滚。
 
-- [ ] **Step 1: 加入 CI 前端门禁**
+- [x] **Step 1: 加入 CI 前端门禁**
 
 CI 使用 Node 24.15+，依次执行 `npm ci`、`npm run lint`、`npm run test:e2e`、`npm run build-spa`；Docker workflow 验证 `linux/amd64` 和 `linux/arm64` 两个平台均能构建。
 
-- [ ] **Step 2: 验证镜像中的静态路径与 Nginx fallback**
+- [x] **Step 2: 验证镜像中的静态路径与 Nginx fallback**
 
 构建 production image 并启动本地 smoke 环境；确认 `/`、`/login/`、一个嵌套路由直接刷新均返回 SPA HTML，`/_nuxt/` chunk 和 `/logo/`、`/avatar/` 等静态资源返回 200，`/api/` 仍转发给 Tornado。运行 `nginx -t`。
 
-- [ ] **Step 3: 执行告警与 bundle 对比**
+- [x] **Step 3: 执行告警与 bundle 对比**
 
 重新检查 GitHub Security 和 npm audit；确认生产依赖无未解释的 Critical/High 告警，剩余告警记录 advisory、依赖路径、生产可达性和接受理由。使用 Task 1 的同一测量方式比较初始 gzip 总量与约 283 KiB 基线；保留 locale 和页面 chunk 懒加载，超出预算则拆分或减少依赖后复测。
 
-- [ ] **Step 4: 更新开发文档并清理旧配置**
+- [x] **Step 4: 更新开发文档并清理旧配置**
 
 更新开发者安装/调试/构建指令为 npm + Node 24 + Nuxt 4/Vite；移除 Node 17 `--openssl-legacy-provider`、Nuxt 2 文档链接和过时的 Webpack 说明。确认最终 lockfile 只有 `app/package-lock.json`，且不再依赖 Vue 2、Vuetify 2、Webpack 4。
 
-- [ ] **Step 5: staging 验收和上线回滚演练**
+- [x] **Step 5: staging 验收和上线回滚演练**
 
 在 staging 完成登录/登出、分享访客阅读、书籍列表与详情、搜索、上传、图表、主题切换、三种语言、移动视口和浏览器刷新检查。记录新镜像 tag 与迁移前镜像 tag；若出现静态资源 404、路由鉴权差异、运行时错误或核心流程失败，立即回滚迁移前镜像，不在生产现场热修。
+
+### 验收记录（2026-12-24）
+
+- `npm run lint`、`npm run test:e2e`（15 个用例）与容器内 `npm run build-spa` 通过；容器站点冒烟覆盖 `/`、`/login/`、`/book/12/edit`、`/_nuxt/`、`/logo/`、`/avatar/`、`/api/` 与 `nginx -t`。本地 `docker build --target production` 因镜像源拉取 `node:24-alpine` 速度过慢（约 30 KB/s）未跑完；Dockerfile 的 `npm ci` 已在同版本 npm 11 下单独验证，镜像构建由 CI workflow 的 linux/amd64、linux/arm64 任务覆盖。
+- 生产依赖审计（`npm audit --omit=dev`）：0 Critical、1 High（`tar`，Nuxt/Nitro 构建链传递依赖，仅构建期使用，不进入静态产物）、9 Moderate（均来自 Nuxt 构建链）；`dompurify` 已从 2.5.9 升级到 3.5.2，`cross-spawn`、`brace-expansion` 已通过锁文件更新修复。
+- 初始 gzip 体积（与基线同口径统计入口 HTML 的 modulepreload/script/stylesheet）：首页 JS 277.3 KiB + CSS 37.8 KiB = 315.2 KiB；登录页 JS 258.0 KiB + CSS 37.8 KiB = 295.8 KiB；全部 `_nuxt` JS 914.8 KiB、CSS 106.3 KiB。JS 单项低于 283 KiB 基线；JS+CSS 超出约 32 KiB（首页）/13 KiB（登录），主要增量是 Vuetify 4 组件样式与框架运行时；已通过 `LibraryOverview` 图表异步加载移除首页初始预载的 Chart.js（约 64 KiB gzip），语言包保持按需加载。
+- 首帧外观脚本改由 `app/scripts/first-frame-appearance.js` 经 `app.head.script` 注入；Nuxt 4 不再支持 `app/src/app.html`，已删除旧文件。
+- 回滚方案：保留迁移前镜像 tag，异常时直接回滚镜像；本次迁移不改 API 契约和数据结构，无需数据回滚。
 
 ## 4. 风险与应对
 

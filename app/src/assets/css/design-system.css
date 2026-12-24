@@ -11,11 +11,11 @@
    - 品牌色顶栏（--app-nav-bg）同理，保持用户可配置。
    ========================================================================== */
 
-/* 浅色令牌同时挂在 :root 与 .theme--light 上：
+/* 浅色令牌同时挂在 :root 与 .v-theme--light 上：
    前者给页面/body 提供默认值，后者保证「深色站点里被强制成浅色的局部」
    （例如品牌色为浅色时的顶栏、登录卡片）能拿回浅色令牌。 */
 :root,
-.theme--light {
+.v-theme--light {
     /* ── Surface / Canvas ─────────────────────────── */
     --ds-canvas: #ffffff;
     --ds-surface: #f6f5f4;
@@ -72,9 +72,9 @@
 
 /* 深色：同一套令牌的深色变体。
    html[data-appearance-dark] 由 app/src/app.html 首帧脚本写入；
-   .theme--dark 兜底覆盖 teleport 到 body 的浮层（菜单/对话框/提示）。 */
+   .v-theme--dark 兜底覆盖 teleport 到 body 的浮层（菜单/对话框/提示）。 */
 html[data-appearance-dark="1"],
-.theme--dark {
+.v-theme--dark {
     --ds-canvas: #191919;
     --ds-surface: #202020;
     --ds-surface-soft: #1c1c1c;
@@ -109,8 +109,8 @@ html[data-appearance-dark="1"],
 
 /* ── Page canvas ───────────────────────────────────── */
 .v-application,
-.v-application.theme--light,
-.v-application.theme--dark {
+.v-application.v-theme--light,
+.v-application.v-theme--dark {
     background-color: var(--ds-canvas) !important;
     color: var(--ds-body);
 }
@@ -139,16 +139,16 @@ html[data-appearance-dark="1"],
     letter-spacing: -0.01em !important;
 }
 
-.v-application .app-dialog-toolbar .v-toolbar__title {
+.v-application .app-dialog-toolbar .v-toolbar-title {
     font-size: 1.1rem !important;
 }
 
-.v-application .text--secondary {
+.v-application .text-medium-emphasis {
     color: var(--ds-secondary) !important;
 }
 
-.v-application .text--disabled,
-.v-application .v-input--is-disabled {
+.v-application .text-disabled,
+.v-application .v-field--disabled {
     color: var(--ds-muted) !important;
 }
 
@@ -168,32 +168,33 @@ html[data-appearance-dark="1"],
     border-radius: var(--app-radius, var(--ds-radius-md)) !important;
 }
 
-.v-application .v-btn:not(.v-btn--round):not(.v-btn--icon):not(.v-btn--fab) {
+.v-application .v-btn:not(.v-btn--round):not(.v-btn--icon) {
     border-radius: var(--app-radius, var(--ds-radius-md)) !important;
 }
 
 /* 默认尺寸 36px → 30px；图标按钮同步收窄宽度以保持正方形 */
-.v-application .v-btn.v-size--default:not(.v-btn--icon):not(.v-btn--fab) {
+.v-application .v-btn.v-btn--size-default:not(.v-btn--icon) {
     height: 30px;
 }
 
-.v-application .v-btn--icon.v-size--default:not(.v-btn--fab) {
+.v-application .v-btn--icon.v-btn--size-default {
     height: 30px;
     width: 30px;
 }
 
-.v-application .v-btn--text,
+.v-application .v-btn--variant-text,
+.v-application .v-btn--variant-flat,
 .v-application .v-btn--flat {
     box-shadow: none !important;
 }
 
 /* 次要操作：描边按钮走毛发线，不用主色填充 */
-.v-application .v-btn--outlined {
+.v-application .v-btn--variant-outlined {
     border-color: var(--ds-hairline-strong) !important;
 }
 
 /* 深色下主色按钮的对比度由 Vuetify 主题保证；这里只统一禁用态 */
-.v-application .v-btn.v-btn--disabled:not(.v-btn--text):not(.v-btn--flat):not(.v-btn--outlined) {
+.v-application .v-btn.v-btn--disabled:not(.v-btn--variant-text):not(.v-btn--variant-flat):not(.v-btn--flat):not(.v-btn--variant-outlined) {
     background-color: var(--ds-hairline) !important;
     color: var(--ds-muted) !important;
 }
@@ -201,20 +202,21 @@ html[data-appearance-dark="1"],
 /* ── Cards & surfaces ──────────────────────────────── */
 /* 圆角统一由 appearance.css 的 --app-radius / --app-dialog-radius 控制，
    这里只负责层级：DESIGN.md 的 Level 0 = 无阴影 + 1px 毛发线。 */
-.v-application .v-card:not(.v-card--flat) {
+.v-application .v-card:not(.v-card--variant-flat):not(.v-card--flat) {
     border: 1px solid var(--ds-hairline);
     box-shadow: none;
 }
 
 /* 显式 flat 的卡片不描边（很多页面把它当纯容器用） */
+.v-application .v-card--variant-flat,
 .v-application .v-card--flat {
     border: none;
 }
 
 /* 对话框/菜单/提示需要明确层级：Level 4 */
-.v-application .v-dialog .v-card,
-.v-application .v-menu__content,
-.v-application .v-tooltip__content {
+.v-dialog .v-card,
+.v-menu > .v-overlay__content,
+.v-tooltip > .v-overlay__content {
     box-shadow: var(--ds-shadow-4) !important;
 }
 
@@ -222,7 +224,7 @@ html[data-appearance-dark="1"],
     border-color: var(--ds-hairline) !important;
 }
 
-.v-application .v-sheet.v-sheet--outlined {
+.v-application .v-sheet.v-sheet--border {
     border-color: var(--ds-hairline) !important;
 }
 
@@ -235,7 +237,7 @@ html[data-appearance-dark="1"],
 /* 抽屉内的列表项外观由 AppHeader 的 .app-navigation-drawer 规则统一控制，
    这里只处理毛边与阴影，避免两处样式互相覆盖。 */
 
-.v-application .v-subheader {
+.v-application .v-list-subheader {
     color: var(--ds-secondary) !important;
     font-weight: 600 !important;
     letter-spacing: 0.02em !important;
@@ -248,30 +250,37 @@ html[data-appearance-dark="1"],
 }
 
 /* ── Inputs ────────────────────────────────────────── */
-.v-application .v-input__slot,
-.v-application .v-text-field--outlined fieldset,
-.v-application .v-select__selections,
-.v-application .v-autocomplete__selection {
+.v-application .v-field {
     border-radius: var(--app-radius, var(--ds-radius-md)) !important;
 }
 
-.v-application .v-text-field--outlined fieldset,
-.v-application .v-input--outline .v-input__slot {
+.v-application .v-field--variant-outlined .v-field__outline {
+    --v-field-border-opacity: 1 !important;
+}
+
+.v-application .v-field--variant-outlined .v-field__outline__start,
+.v-application .v-field--variant-outlined .v-field__outline__notch::before,
+.v-application .v-field--variant-outlined .v-field__outline__notch::after,
+.v-application .v-field--variant-outlined .v-field__outline__end {
     border-color: var(--ds-hairline-strong) !important;
 }
 
-.v-application .v-input--is-focused .v-input__slot,
-.v-application .v-text-field--outlined.v-input--is-focused fieldset {
-    border-color: var(--primary-color, var(--ds-ink)) !important;
+.v-application .v-field--focused {
     box-shadow: none !important;
 }
 
-.v-application .v-text-field--filled.v-text-field--is-booted .v-input__slot,
-.v-application .v-text-field--full-width.v-text-field--is-booted .v-input__slot {
+.v-application .v-field--variant-outlined.v-field--focused .v-field__outline__start,
+.v-application .v-field--variant-outlined.v-field--focused .v-field__outline__notch::before,
+.v-application .v-field--variant-outlined.v-field--focused .v-field__outline__notch::after,
+.v-application .v-field--variant-outlined.v-field--focused .v-field__outline__end {
+    border-color: var(--primary-color, var(--ds-ink)) !important;
+}
+
+.v-application .v-field--variant-filled {
     background-color: var(--ds-surface-soft) !important;
 }
 
-.theme--dark.v-application .v-text-field--filled .v-input__slot {
+.v-theme--dark.v-application .v-field--variant-filled {
     background-color: var(--ds-surface-strong) !important;
 }
 
@@ -286,11 +295,11 @@ html[data-appearance-dark="1"],
     letter-spacing: 0 !important;
 }
 
-.v-application .v-chip.v-size--default {
+.v-application .v-chip.v-chip--size-default {
     height: 30px;
 }
 
-.v-application .v-chip--outlined {
+.v-application .v-chip--variant-outlined {
     border-color: var(--ds-hairline) !important;
 }
 
@@ -299,19 +308,19 @@ html[data-appearance-dark="1"],
     border-radius: var(--ds-radius-lg);
 }
 
-.v-application .v-data-table > .v-data-table__wrapper > table > thead > tr > th {
+.v-application .v-data-table .v-table__wrapper > table > thead > tr > th {
     color: var(--ds-secondary) !important;
     font-weight: 600 !important;
     letter-spacing: 0 !important;
     background-color: var(--ds-surface-soft);
 }
 
-.v-application .v-data-table > .v-data-table__wrapper > table > tbody > tr > td,
-.v-application .v-data-table > .v-data-table__wrapper > table > thead > tr > th {
+.v-application .v-data-table .v-table__wrapper > table > tbody > tr > td,
+.v-application .v-data-table .v-table__wrapper > table > thead > tr > th {
     border-bottom-color: var(--ds-hairline) !important;
 }
 
-.v-application .v-data-table > .v-data-table__wrapper > table > tbody > tr:hover {
+.v-application .v-data-table .v-table__wrapper > table > tbody > tr:hover {
     background-color: var(--ds-surface-soft) !important;
 }
 
@@ -322,7 +331,7 @@ html[data-appearance-dark="1"],
     font-weight: 500 !important;
 }
 
-.v-application .v-tabs-slider {
+.v-application .v-tab__slider {
     height: 2px;
 }
 
@@ -335,18 +344,18 @@ html[data-appearance-dark="1"],
     box-shadow: none !important;
 }
 
-.v-application .v-snack__wrapper {
+.v-application .v-snackbar__wrapper {
     border-radius: var(--ds-radius-md) !important;
     box-shadow: var(--ds-shadow-4) !important;
 }
 
-.v-application .v-snack__content {
+.v-application .v-snackbar__content {
     font-weight: 500;
     letter-spacing: 0;
 }
 
 /* ── Tooltip ───────────────────────────────────────── */
-.v-application .v-tooltip__content {
+.v-tooltip > .v-overlay__content {
     background-color: #2f2f2f !important;
     color: var(--ds-on-dark) !important;
     border-radius: var(--ds-radius-sm) !important;
@@ -366,10 +375,10 @@ html[data-appearance-dark="1"],
 /* 注：Vuetify 的颜色类由 JS 运行时注入到 <head> 末尾，选择器是
    `.v-application .primary--text`（0,2,0）。这里必须提高一级特异性，
    否则同为 !important 时后注入的浅色主色会赢。 */
-html[data-appearance-dark="1"] .v-application .primary--text,
-.theme--dark .v-application .primary--text,
-.v-application.theme--dark .primary--text,
-.theme--dark .primary--text {
+html[data-appearance-dark="1"] .v-application .text-primary,
+.v-theme--dark .v-application .text-primary,
+.v-application.v-theme--dark .text-primary,
+.v-theme--dark .text-primary {
     color: var(--ds-primary-text) !important;
 }
 
@@ -424,11 +433,11 @@ html[data-appearance-dark="1"] .v-application .primary--text,
 }
 
 /* ── Scrollbar ─────────────────────────────────────── */
-.theme--light * {
+.v-theme--light * {
     scrollbar-color: rgba(55, 53, 47, 0.24) transparent;
 }
 
-.theme--dark *,
+.v-theme--dark *,
 html[data-appearance-dark="1"] * {
     scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
 }
@@ -439,7 +448,7 @@ html[data-appearance-dark="1"] * {
     box-shadow: none !important;
 }
 
-.theme--dark ::-webkit-scrollbar-thumb,
+.v-theme--dark ::-webkit-scrollbar-thumb,
 html[data-appearance-dark="1"] ::-webkit-scrollbar-thumb {
     background: rgba(255, 255, 255, 0.22) !important;
 }
@@ -449,7 +458,7 @@ html[data-appearance-dark="1"] ::-webkit-scrollbar-thumb {
     box-shadow: none !important;
 }
 
-.theme--dark ::-webkit-scrollbar-thumb:hover,
+.v-theme--dark ::-webkit-scrollbar-thumb:hover,
 html[data-appearance-dark="1"] ::-webkit-scrollbar-thumb:hover {
     background: rgba(255, 255, 255, 0.34) !important;
 }

@@ -6,7 +6,7 @@
                 <v-row>
                     <v-col cols=4 xs=4 sm=4 md=4 lg=4 class='col-book-img'>
                         <div class="book-img-container">
-                            <v-img :src="book.thumb || book.img" :alt="book.title" class="book-img-hover"></v-img>
+                            <v-img :src="book.thumb || book.img" :alt="book.title" class="book-img-hover" cover></v-img>
                             <!-- 角标只保留一个，按「有声书 > 实体书 > 分享」取最高优先级。
                                  原来是三个角标分别压在封面左右两个角上，其中「多选」单选框与
                                  「有声书」角标同坐标且 z-index 更高，音频页开多选时有声书标记直接被吃掉。 -->
@@ -28,19 +28,19 @@
                         <v-card-text class="pb-0 d-flex flex-column" align-left>
                             <div class="book-title">{{book.title}}</div>
                             <div class="d-flex flex-wrap align-center">
-                                <v-chip rounded size="x-small" color="green" class="white--text ma-1" v-if="book.category">
+                                <v-chip rounded size="x-small" color="green" class="text-white ma-1" v-if="book.category">
                                     {{ book.category }}
                                 </v-chip>
-                                <v-chip rounded size="x-small" color="dark" class="white--text ma-1" v-if="physicalModuleOn && book.location">
+                                <v-chip rounded size="x-small" color="dark" class="text-white ma-1" v-if="physicalModuleOn && book.location">
                                     {{ book.location }}
                                 </v-chip>
                                 <span v-if="book.ai_enabled" class="ai-available-badge" :title="$t('bookCards.aiAvailable')">
                                     <v-icon size="small">mdi-hexagram</v-icon>
                                 </span>
                                 <template v-for="(file, index) in book.files?.slice(0, 3)" :key="'format-' + index">
-                                    <v-chip rounded size="x-small" class="ma-1"
+                                    <v-chip rounded size="x-small" class="ma-1 text-white"
                                         color="cyan"
-                                        text-color="white"
+                                       
                                         style="padding: 0px 2px; font-weight: bold; margin: 1px !important;"
                                     >{{ file.format }}</v-chip>
                                 </template>
@@ -298,7 +298,7 @@ export default {
         box-shadow: 0 8px 20px rgba(0, 0, 0, 0.14);
     }
 
-    .theme--dark .book-list-card .v-card:hover {
+    .v-theme--dark .book-list-card .v-card:hover {
         box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
     }
 }
@@ -372,7 +372,7 @@ export default {
     border-radius: var(--app-radius, 4px);
     overflow: hidden;
 }
-.book-img-container .v-image {
+.book-img-container .v-img {
     width: 100%;
     height: 100%;
     border-radius: var(--app-radius, 4px);

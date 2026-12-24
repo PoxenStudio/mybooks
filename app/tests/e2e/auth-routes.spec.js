@@ -211,3 +211,135 @@ test("disabled modules redirect signed-in users to home", async ({ page }) => {
 
     await expect(page).toHaveURL(/\/$/);
 });
+
+test("login page head title is applied through useHead", async ({ page }) => {
+    await mockApi(page, makeSession());
+
+    await page.goto("/login/");
+
+    await expect(page.locator(".login-card")).toBeVisible();
+    await expect(page).toHaveTitle(/Login \| Test/i);
+});
+
+test("expired session clears login state and blocks protected routes", async ({ page }) => {
+    let loggedIn = true;
+    await page.route((url) => url.pathname.startsWith("/api/"), (route) => {
+        const pathname = new URL(route.request().url()).pathname;
+        let body = { err: "ok", books: [], total: 0, items: [] };
+        if (pathname === "/api/user/info") {
+            body = makeSession({ isLogin: loggedIn });
+        } else if (pathname === "/api/user/history") {
+            body = loggedIn ? { err: "user.need_login" } : { err: "ok", books: [] };
+        }
+        return route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify(body),
+        });
+    });
+
+    await page.goto("/history");
+    await expect(page).toHaveURL(/\/login\/\?next=/);
+
+    loggedIn = false;
+    await page.goto("/all");
+    await expect(page).toHaveURL(/\/login\/\?next=/);
+});
+
+test("imports table selection follows Vuetify 4 model-value", async ({ page }) => {
+    await mockApi(page, makeSession({ isLogin: true, isAdmin: true }), {
+        "/api/admin/import/list": {
+            err: "ok",
+            scan_dir: "/tmp/imports",
+            summary: { done: 0, todo: 1, counts: {} },
+            importing: false,
+            ignored_errors: [],
+            items: [{
+                hash: "hash-1",
+                path: "/tmp/imports/book.epub",
+                title: "Import Book",
+                author: "Author",
+                format: "epub",
+                status: "todo",
+                size: 1024,
+            }],
+            total: 1,
+        },
+        "/api/admin/import/status": {
+            err: "ok",
+            importing: false,
+            summary: { done: 0, todo: 1 },
+        },
+        "/api/admin/settings": { err: "ok", settings: {}, sns: [] },
+        "/api/categories": { err: "ok", categories: [] },
+    });
+
+    await page.goto("/admin/imports");
+    await expect(page.locator(".v-data-table tbody").getByText("Import Book", { exact: true })).toBeVisible();
+
+    await page.locator(".v-data-table tbody input[type='checkbox']").first().check();
+    await expect(page.getByRole("button", { name: /Import Selected/i })).toBeVisible();
+});
+
+test("mobile viewport shows login card and mobile search field", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockApi(page, makeSession());
+    await page.goto("/login/");
+    await expect(page.locator(".login-card")).toBeVisible();
+
+    await mockApi(page, makeSession({ isLogin: true }));
+    await page.goto("/all");
+    await expect(page.locator(".v-app-bar")).toBeVisible();
+    await page.locator(".v-app-bar button:has(.mdi-magnify)").first().click();
+    await expect(page.locator(".mobile-search-field")).toBeVisible();
+});
+
+test("markdown reading guide sanitizes unsafe html and keeps safe formatting", async ({ page }) => {
+    const book = {
+        id: 12,
+        title: "Markdown Book",
+        author: "Test Author",
+        authors: ["Test Author"],
+        translators: [],
+        publisher: "Publisher",
+        category: "",
+        tags: [],
+        series: "",
+        languages: "",
+        rating: 0,
+        comments: "",
+        files: [],
+        book_type: 0,
+        cover: "",
+        pubdate: "2024-01-01",
+        state: { favorite: 0, wants: 0, read_state: 0 },
+        mynexus_configured: false,
+        ai_reading_guide: [
+            "# Safe Heading",
+            "",
+            "**safe bold**",
+            "",
+            "<script>window.__xss = 1</script>",
+            "<img src=x onerror=\"window.__xss = 2\">",
+            "<a href=\"javascript:window.__xss = 3\">bad link</a>",
+        ].join("\n"),
+    };
+    await mockApi(page, makeSession({ isLogin: true }), {
+        "/api/book/12": { err: "ok", book },
+        "/api/admin/settings": { err: "ok", settings: {}, sns: [] },
+        "/api/categories": { err: "ok", categories: [] },
+        "/api/user/info": makeSession({ isLogin: true }),
+    });
+
+    await page.goto("/book/12");
+    await page.locator(".mynexus-section-tabs button").nth(1).click();
+
+    const guide = page.locator(".mynexus-reading-guide");
+    await expect(guide.locator("h1")).toHaveText("Safe Heading");
+    await expect(guide.locator("strong")).toHaveText("safe bold");
+    await expect(guide.locator("script")).toHaveCount(0);
+    await expect(guide.locator("[onerror]")).toHaveCount(0);
+    const hrefs = await guide.locator("a").evaluateAll((links) => links.map((a) => a.getAttribute("href") || ""));
+    expect(hrefs.some((href) => href.toLowerCase().startsWith("javascript:"))).toBe(false);
+    expect(await page.evaluate(() => window.__xss)).toBeUndefined();
+});

@@ -44,7 +44,7 @@
 </template>
 
 <script>
-import { useNuxtApp, useRoute } from "#app";
+import { useNuxtApp, useRoute, useHead } from '#app';
 import usePageAsyncData from "~/composables/usePageAsyncData";
 
 // 通用的外部工具承载页：核心 App 只维护这一个构建期就存在的动态路由页面（/toolbox/:id），
@@ -89,17 +89,15 @@ export default {
     confirmRequest: { requestId: '', title: '', message: '', confirmText: '', cancelText: '', color: '' },
     confirmQueue: [],
   }),
-  head() {
-    return {
-      title: (this.tool && this.tool.name) || this.$t('toolboxTool.title'),
-    };
-  },
   watch: {
     tool() {
       this.initIframeSrc();
     },
   },
   created() {
+    useHead(() => ({
+          title: (this.tool && this.tool.name) || this.$t('toolboxTool.title'),
+        }));
     this.$store.commit('navbar', true);
     this.initIframeSrc();
   },

@@ -2,16 +2,15 @@
     <v-row justify="center" class="fill-center">
         <v-col xs="12" sm="8">
             <v-card v-if="show_login" class="elevation-12 login-card">
-                <!-- dark/light 是三态：只传 :dark 无法在深色主题下强制浅色前景，浅色品牌色必须显式 light（见 AppHeader 的同类说明） -->
-                <v-toolbar :dark="navIsDark" :light="!navIsDark" :color="navBgColor" class="login-toolbar">
+                <v-toolbar :theme="navIsDark ? 'dark' : 'light'" :color="navBgColor" class="login-toolbar">
                     <v-toolbar-title>{{ $t('login.welcome') }}</v-toolbar-title>
                     <v-spacer></v-spacer>
                     <v-btn v-if="$store.state.sys && $store.state.sys.allow && $store.state.sys.allow.register" rounded color="green" to="/signup">{{ $t('login.register') }}</v-btn>
                 </v-toolbar>
                 <v-card-text>
                     <v-form @submit.prevent="do_login">
-                        <v-text-field ref="usernameField" prepend-icon="mdi-account" v-model="username" :label="$t('login.username')" type="text"></v-text-field>
-                        <v-text-field prepend-icon="mdi-lock" v-model="password" :label="$t('login.password')" type="password" id="password"></v-text-field>
+                        <v-text-field ref="usernameField" prepend-inner-icon="mdi-account" v-model="username" :label="$t('login.username')" type="text"></v-text-field>
+                        <v-text-field prepend-inner-icon="mdi-lock" v-model="password" :label="$t('login.password')" type="password" id="password"></v-text-field>
                         <p class="text-right">
                             <a @click="open_reset_form"> {{ $t('login.forgot_password') }} </a>
                         </p>
@@ -37,18 +36,18 @@
             </v-card>
 
             <v-card v-else class="elevation-12 login-card">
-                <v-toolbar :dark="navIsDark" :light="!navIsDark" :color="navBgColor" class="login-toolbar">
+                <v-toolbar :theme="navIsDark ? 'dark' : 'light'" :color="navBgColor" class="login-toolbar">
                     <v-toolbar-title>{{ resetToken ? $t('login.set_new_password') : $t('login.reset_password') }}</v-toolbar-title>
                 </v-toolbar>
                 <v-card-text>
                     <v-form @submit.prevent="resetToken ? do_reset_confirm() : do_reset()">
                         <template v-if="resetToken">
-                            <v-text-field prepend-icon="mdi-lock" v-model="newPassword" :label="$t('login.new_password')" type="password" autocomplete="new-password"></v-text-field>
-                            <v-text-field prepend-icon="mdi-lock-check" v-model="newPassword2" :label="$t('login.confirm_new_password')" type="password" autocomplete="new-password"></v-text-field>
+                            <v-text-field prepend-inner-icon="mdi-lock" v-model="newPassword" :label="$t('login.new_password')" type="password" autocomplete="new-password"></v-text-field>
+                            <v-text-field prepend-inner-icon="mdi-lock-check" v-model="newPassword2" :label="$t('login.confirm_new_password')" type="password" autocomplete="new-password"></v-text-field>
                         </template>
                         <template v-else>
-                            <v-text-field prepend-icon="mdi-account" v-model="username" :label="$t('login.username')" type="text" autocomplete="username"></v-text-field>
-                            <v-text-field prepend-icon="mdi-email" v-model="email" :label="$t('login.email')" type="email" autocomplete="email"></v-text-field>
+                            <v-text-field prepend-inner-icon="mdi-account" v-model="username" :label="$t('login.username')" type="text" autocomplete="username"></v-text-field>
+                            <v-text-field prepend-inner-icon="mdi-email" v-model="email" :label="$t('login.email')" type="email" autocomplete="email"></v-text-field>
                         </template>
                         <div align="center">
                             <v-btn rounded variant="text" class="mr-5" :to="{ path: '/login' }">{{ $t('login.back') }}</v-btn>
@@ -65,6 +64,7 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 import { isLightBackground, resolveBrandColor } from "~/utils/appearance";
 import safeNext from "~/utils/safeNext";
 
@@ -83,10 +83,10 @@ export default {
             msg: "",
         },
     }),
-    head() {
-        return { title: this.$t('login.login') };
-    },
     created() {
+        useHead(() => ({
+            title: this.$t('login.login'),
+        }));
         // Clear the username and password fields
         this.username = "";
         this.password = "";

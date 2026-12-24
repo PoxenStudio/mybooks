@@ -1,6 +1,6 @@
 <template>
   <div class="cover-background-manager">
-    <p class="text-caption grey--text mb-3">{{ $t("settings.cover_background_hint") }}</p>
+    <p class="text-caption text-grey mb-3">{{ $t("settings.cover_background_hint") }}</p>
 
     <div class="d-flex align-center flex-wrap mb-3">
       <v-btn size="small" color="primary" :loading="uploading" :disabled="!canUpload" @click="pickFile">
@@ -14,22 +14,22 @@
         style="display: none"
         @change="onFileChange"
       />
-      <span class="ml-3 text-caption grey--text">{{ count }} / {{ max }}</span>
+      <span class="ml-3 text-caption text-grey">{{ count }} / {{ max }}</span>
     </div>
 
-    <v-alert v-if="error" type="error" density="compact" text class="mb-3">{{ error }}</v-alert>
+    <v-alert v-if="error" type="error" density="compact" class="mb-3" variant="text">{{ error }}</v-alert>
 
     <v-row density="compact">
       <v-col cols="6" sm="4" md="3" lg="2">
         <v-card variant="outlined">
-          <v-img :src="defaultPreviewSrc" aspect-ratio="0.75" @click="openDefaultPreview">
+          <v-img :src="defaultPreviewSrc" aspect-ratio="0.75" @click="openDefaultPreview" cover>
             <template v-slot:placeholder>
               <v-row class="fill-height ma-0" align="center" justify="center">
                 <v-progress-circular indeterminate size="20"></v-progress-circular>
               </v-row>
             </template>
           </v-img>
-          <div class="text-caption grey--text text-center pt-1">
+          <div class="text-caption text-grey text-center pt-1">
             {{ $t("settings.cover_background_default") }}
           </div>
           <div class="d-flex align-center justify-space-between">
@@ -47,7 +47,7 @@
       </v-col>
       <v-col v-for="item in items" :key="item.id" cols="6" sm="4" md="3" lg="2">
         <v-card variant="outlined">
-          <v-img :src="item.url" aspect-ratio="0.75" @click="openPreview(item)">
+          <v-img :src="item.url" aspect-ratio="0.75" @click="openPreview(item)" cover>
             <template v-slot:placeholder>
               <v-row class="fill-height ma-0" align="center" justify="center">
                 <v-progress-circular indeterminate size="20"></v-progress-circular>
@@ -76,7 +76,7 @@
         </v-card>
       </v-col>
     </v-row>
-    <p v-if="!items.length" class="text-caption grey--text mt-2">
+    <p v-if="!items.length" class="text-caption text-grey mt-2">
       {{ $t("settings.cover_background_empty") }}
     </p>
 
@@ -104,10 +104,10 @@
       max-width="240"
       class="mt-2"
       style="border: 1px solid #ddd"
-    ></v-img>
+     cover></v-img>
 
     <v-dialog v-model="dialog" max-width="480">
-      <v-img v-if="dialogItem" :src="dialogItem.url" contain></v-img>
+      <v-img v-if="dialogItem" :src="dialogItem.url"></v-img>
     </v-dialog>
 
     <AppDialog

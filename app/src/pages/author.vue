@@ -8,7 +8,7 @@
         </v-col>
         <v-col v-if="showUserInfo" cols="12" class="d-flex">
           <div class="avatar-container flex-shrink-0" @click="dialog_set_avatar = true">
-            <v-img :src="avatarUrl" alt="author-avatar" class="author_avatar" contain></v-img>
+            <v-img :src="avatarUrl" alt="author-avatar" class="author_avatar"></v-img>
             <div class="avatar-overlay">
               <v-icon color="white">mdi-pencil</v-icon>
             </div>
@@ -81,7 +81,7 @@
                       </v-btn>
                     </v-col>
                   </v-row>
-                  <div class="caption text-grey mt-2" v-if="targetCategory">
+                  <div class="text-caption text-grey mt-2" v-if="targetCategory">
                     {{ $t('listBook.setCategoryForAuthorBooks', { category: targetCategory || '...', author: currentAuthor }) }}
                   </div>
                 </v-card-text>
@@ -98,7 +98,7 @@
         <!-- Pagination -->
         <v-col cols="12">
            <v-container class="max-width">
-            <v-pagination v-if="page_cnt > 0" v-model="page" :length="page_cnt" circle @update:model-value="change_page"></v-pagination>
+            <v-pagination v-if="page_cnt > 0" v-model="page" :length="page_cnt" @update:model-value="change_page" rounded="circle"></v-pagination>
           </v-container>
         </v-col>
       </v-row>
@@ -186,8 +186,8 @@
         v-model="avatar_file"
         show-size
         :error-messages="avatar_error"
-        filled
-      ></v-file-input>
+       
+       variant="filled"></v-file-input>
     </AppDialog>
 
     <!-- Edit Bio Dialog -->
@@ -214,6 +214,7 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 import BookCards from "../components/BookCards.vue";
 
 export default {
@@ -274,13 +275,13 @@ export default {
       return `/get/author/avatar/${this.currentAuthor}?t=${ts}`;
     }
   },
-  head() {
-    if (this.currentAuthor) {
-        return { title: this.$t('listBook.authorBooks', { name: this.currentAuthor }) };
-    }
-    return { title: this.$t('listMeta.allAuthors') };
-  },
   created() {
+    useHead(() => {
+            if (this.currentAuthor) {
+                return { title: this.$t('listBook.authorBooks', { name: this.currentAuthor }) };
+            }
+            return { title: this.$t('listMeta.allAuthors') };
+          });
     console.log('[author.vue] created, route.query.name:', this.$route.query.name);
     this.init();
     // Watch will handle the initial name param, no need to call selectAuthor here
@@ -588,8 +589,8 @@ export default {
     border-radius: 4px;
     overflow: hidden;
 }
-.author_avatar .v-image__image {
-    background-size: contain !important;
+.author_avatar .v-img__img {
+    object-fit: contain !important;
 }
 .avatar-container {
     position: relative;

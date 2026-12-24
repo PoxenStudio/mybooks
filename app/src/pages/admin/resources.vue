@@ -3,7 +3,7 @@
         <v-row class="mb-3" align="center">
             <v-col>
                 <span class="text-h5 font-weight-bold">{{ $t('resources.pageTitle') }}</span>
-                <div class="text-caption grey--text mt-1">{{ $t('resources.pageSubtitle') }}</div>
+                <div class="text-caption text-grey mt-1">{{ $t('resources.pageSubtitle') }}</div>
             </v-col>
         </v-row>
 
@@ -14,7 +14,7 @@
         </v-row>
 
         <v-row v-else-if="resources.length === 0" justify="center" class="py-10">
-            <v-col cols="auto" class="text-center grey--text">{{ $t('resources.noResources') }}</v-col>
+            <v-col cols="auto" class="text-center text-grey">{{ $t('resources.noResources') }}</v-col>
         </v-row>
 
         <v-row v-else>

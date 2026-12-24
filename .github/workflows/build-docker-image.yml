@@ -7,6 +7,15 @@ on:
         description: "MyReader 分支（留空使用最新 release tag；没有 release 时使用最新 tag）"
         required: false
         default: ""
+  pull_request:
+    paths:
+      - "app/**"
+      - ".github/workflows/build-docker-image.yml"
+  push:
+    branches: [develop, main, master]
+    paths:
+      - "app/**"
+      - ".github/workflows/build-docker-image.yml"
 
 permissions:
   contents: read
@@ -23,7 +32,42 @@ env:
   DOCKER_REGISTRY: ${{ vars.DOCKER_REGISTRY }}
 
 jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out MyBooks
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.15.0"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: app
+        run: npm ci
+
+      - name: Lint frontend
+        working-directory: app
+        run: npm run lint
+
+      - name: Install Playwright Chromium
+        working-directory: app
+        run: npx playwright install --with-deps chromium
+
+      - name: Run frontend E2E
+        working-directory: app
+        run: npm run test:e2e
+
+      - name: Build SPA
+        working-directory: app
+        run: npm run build-spa
+
   build:
+    needs: frontend
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Check out MyBooks

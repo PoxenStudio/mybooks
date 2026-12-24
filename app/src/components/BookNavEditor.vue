@@ -1,6 +1,6 @@
 <template>
   <div>
-    <v-alert v-if="duplicateNames.length" type="error" density="compact" text>
+    <v-alert v-if="duplicateNames.length" type="error" density="compact" variant="text">
       {{
         $t("settings.book_nav_duplicate_error", {
           names: duplicateNames.join("、"),
@@ -28,7 +28,7 @@
         >
         <v-text-field
           v-model="cat.name"
-          solo
+         
           flat
           density="compact"
           hide-details
@@ -36,7 +36,7 @@
           :error="isDuplicate(cat.name)"
           :placeholder="$t('settings.name')"
           @focus="cat.expanded = true"
-        ></v-text-field>
+         variant="solo"></v-text-field>
         <v-spacer></v-spacer>
         <v-btn icon size="small" :aria-label="$t('common.delete')" @click="removeCategory(idx)">
           <v-icon size="small">mdi-delete</v-icon>
@@ -183,7 +183,7 @@ export default {
 </script>
 
 <style>
-.book-nav-card .v-card__title {
+.book-nav-card .v-card-title {
   font-size: 1.1em;
 }
 
@@ -194,7 +194,7 @@ export default {
   font-weight: 500;
 }
 
-.book-nav-card .book-nav-name-field .v-input__slot {
+.book-nav-card .book-nav-name-field .v-field {
   padding: 0 !important;
   box-shadow: none !important;
   background: transparent !important;

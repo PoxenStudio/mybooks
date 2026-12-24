@@ -71,10 +71,10 @@
               v-if="resultMsg"
               :type="resultType"
               density="compact"
-              text
+             
               rounded="lg"
               class="mt-6 mb-0"
-            >{{ resultMsg }}</v-alert>
+             variant="text">{{ resultMsg }}</v-alert>
           </transition>
         </v-card>
       </v-col>
@@ -226,14 +226,14 @@ export default {
   color: #606880;
   margin: 0;
 }
-.theme--dark .fp-options-title {
+.v-theme--dark .fp-options-title {
   color: #8892a4;
 }
 
 .text-grey {
   color: #606880;
 }
-.theme--dark .text-grey {
+.v-theme--dark .text-grey {
   color: #8892a4;
 }
 

@@ -2,11 +2,11 @@
     <v-row class="mt-6">
         <v-col cols="12">
             <v-card>
-                <v-card-title class="subtitle-1 d-flex align-center flex-wrap">
+                <v-card-title class="text-subtitle-1 d-flex align-center flex-wrap">
                     <v-icon start>mdi-comment-text-multiple-outline</v-icon>
                     {{ $t('book.reviewsTitle') }}
                     <v-spacer></v-spacer>
-                    <v-tooltip bottom v-if="!loading && !hasOwnReview && canSubmit">
+                    <v-tooltip v-if="!loading && !hasOwnReview && canSubmit" location="bottom">
                         <template v-slot:activator="{ props }">
                             <v-btn icon color="primary" class="ml-2" :aria-label="$t('book.reviewAddHint')" v-bind="props" @click="$emit('add')">
                                 <v-icon>mdi-plus-circle-outline</v-icon>
@@ -23,7 +23,7 @@
                         class="d-block mx-auto my-4"
                     ></v-progress-circular>
                     <template v-else>
-                        <p v-if="reviews.length === 0" class="grey--text text-center my-4">
+                        <p v-if="reviews.length === 0" class="text-grey text-center my-4">
                             {{ $t('book.noReviews') }}
                         </p>
                         <div v-else>
@@ -33,7 +33,7 @@
                                 class="review-row d-flex py-3"
                             >
                                 <v-avatar size="40" class="mr-3">
-                                    <v-img v-if="r.avatar" :src="r.avatar"></v-img>
+                                    <v-img v-if="r.avatar" :src="r.avatar" cover></v-img>
                                     <v-icon v-else size="large">mdi-account-circle</v-icon>
                                 </v-avatar>
                                 <div class="flex-grow-1" style="min-width: 0">
@@ -41,9 +41,9 @@
                                         <span class="font-weight-bold">{{ r.nickname || r.reader_id }}</span>
                                         <v-chip
                                             v-if="r.status === 'pending'" size="x-small"
-                                            color="orange darken-4"
-                                            text-color="white"
-                                            class="ml-2"
+                                            color="orange-darken-4"
+                                           
+                                            class="ml-2 text-white"
                                         >{{ $t('book.reviewPending') }}</v-chip>
                                         <v-spacer></v-spacer>
                                         <v-icon v-if="r.is_own && canSubmit" size="small" class="ml-1" @click="$emit('edit')">mdi-pencil</v-icon>
@@ -52,8 +52,8 @@
                                         </v-icon>
                                     </div>
                                     <v-rating
-                                        :value="toStars(r.rating)"
-                                        color="yellow accent-4"
+                                        :model-value="toStars(r.rating)"
+                                        color="yellow-accent-4"
                                         length="5"
                                         readonly
                                         density="compact" size="small"

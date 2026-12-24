@@ -30,7 +30,7 @@
             clearable
             hide-details
             class="mb-5"
-          ></v-autocomplete>
+          item-title="text" ></v-autocomplete>
 
           <!-- Action -->
           <p class="ac-options-title mb-2">{{ $t('authorClean.actionLabel') }}</p>
@@ -74,10 +74,10 @@
               v-if="resultMsg"
               :type="resultType"
               density="compact"
-              text
+             
               rounded="lg"
               class="mt-6 mb-0"
-            >{{ resultMsg }}</v-alert>
+             variant="text">{{ resultMsg }}</v-alert>
           </transition>
         </v-card>
       </v-col>
@@ -195,7 +195,7 @@ export default {
   margin: 0;
 }
 
-.theme--dark .ac-desc {
+.v-theme--dark .ac-desc {
   color: #8892a4;
 }
 
@@ -205,7 +205,7 @@ export default {
   color: #606880;
   margin: 0;
 }
-.theme--dark .ac-options-title {
+.v-theme--dark .ac-options-title {
   color: #8892a4;
 }
 

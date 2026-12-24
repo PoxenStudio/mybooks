@@ -10,7 +10,7 @@
       @keydown.space.prevent="expanded = !expanded"
     >
       <v-icon class="mr-2">mdi-folder-off-outline</v-icon>
-      <span class="subtitle-1">{{ $t("settings.scan_ignore_dirs") }}</span>
+      <span class="text-subtitle-1">{{ $t("settings.scan_ignore_dirs") }}</span>
       <v-chip v-if="names.length" size="x-small" class="ml-2">{{ names.length }}</v-chip>
       <v-spacer></v-spacer>
       <v-btn icon size="small" aria-hidden="true" tabindex="-1" @click.stop="expanded = !expanded">
@@ -21,7 +21,7 @@
     </v-card-title>
     <v-expand-transition>
       <v-card-text v-show="expanded" class="pt-0">
-        <div class="text-caption grey--text mb-3">
+        <div class="text-caption text-grey mb-3">
           {{ $t("settings.scan_ignore_dirs_hint") }}
         </div>
         <v-row
@@ -138,11 +138,11 @@ export default {
   cursor: pointer;
 }
 
-.v-card__title {
+.v-card-title {
   font-size: 1.1em;
 }
 
-.v-card__title .subtitle-1 {
+.v-card-title .subtitle-1 {
   font-size: inherit;
 }
 </style>

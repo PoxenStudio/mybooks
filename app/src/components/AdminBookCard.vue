@@ -8,7 +8,7 @@
                     height="120"
                     width="90"
                     class="admin-book-card__img"
-                ></v-img>
+                 cover></v-img>
             </a>
             <a :href="`/book/${book.id}`" target="_blank" class="admin-book-card__id">{{ book.id }}</a>
         </div>
@@ -79,7 +79,7 @@ export default {
 .admin-book-card__author {
     margin-top: 2px;
     font-size: 13px;
-    color: var(--v-secondary-base, #757575);
+    color: var(--ds-secondary, #757575);
 }
 .admin-book-card__category {
     margin-top: 6px;
@@ -104,7 +104,7 @@ export default {
 .admin-book-card__id {
     margin-top: 4px;
     font-size: 12px;
-    color: var(--v-secondary-base, #757575);
+    color: var(--ds-secondary, #757575);
     text-decoration: none;
 }
 </style>

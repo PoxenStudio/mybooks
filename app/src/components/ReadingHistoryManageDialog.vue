@@ -41,7 +41,7 @@
                                     class="book-cover"
                                     width="36"
                                     height="48"
-                                ></v-img>
+                                 cover></v-img>
                                 <div v-else class="book-cover book-cover-empty">
                                     <v-icon size="small" color="grey">mdi-book-open-page-variant-outline</v-icon>
                                 </div>

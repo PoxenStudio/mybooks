@@ -2,7 +2,7 @@
     <v-row v-if="stats" class="reading-stats-banner" :class="{ 'is-dark': isDark }">
         <v-col cols=12>
             <div class="d-flex align-center mb-2" v-if="showTitle">
-                <p class="ma-0 title">{{ $t('index.readingStats.title') }}</p>
+                <p class="ma-0 text-h6">{{ $t('index.readingStats.title') }}</p>
             </div>
             <div class="reading-stats-cards">
                 <!-- 总阅读时长 -->

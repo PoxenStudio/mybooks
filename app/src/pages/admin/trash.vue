@@ -2,7 +2,7 @@
   <v-card>
     <v-card-title>{{ $t('adminTrash.pageTitle') }}</v-card-title>
     <v-card-text class="pt-0">
-      <p class="text-body-2 grey--text">{{ $t('adminTrash.description') }}</p>
+      <p class="text-body-2 text-grey">{{ $t('adminTrash.description') }}</p>
     </v-card-text>
     <v-card-actions class="pa-4">
       <v-row no-gutters>
@@ -40,7 +40,7 @@
             <v-icon>mdi-delete</v-icon>
             <span v-if="!$vuetify.display.xs">{{ $t('adminTrash.purgeSelected') }}</span>
           </v-btn>
-          <span v-if="selected.length > 0" class="caption grey--text flex-shrink-0">
+          <span v-if="selected.length > 0" class="text-caption text-grey flex-shrink-0">
             {{ $t('adminTrash.selectedCount', { count: selected.length }) }}
           </span>
         </v-col>
@@ -77,7 +77,13 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 export default {
+    created() {
+    useHead(() => {
+            return { title: this.$t('adminTrash.pageTitle') };
+          });
+    },
   data() {
     return {
       items: [],
@@ -85,9 +91,6 @@ export default {
       loading: false,
       purgeConfirmDialog: false,
     };
-  },
-  head() {
-    return { title: this.$t('adminTrash.pageTitle') };
   },
   computed: {
     headers() {
@@ -118,7 +121,7 @@ export default {
         });
     },
     restoreSelected() {
-      const bookIds = this.selected.map((item) => item.book_id);
+      const bookIds = this.selected.slice();
       if (bookIds.length === 0) return;
       this.$backend('/admin/trash/books/restore', {
         method: 'POST',
@@ -130,7 +133,7 @@ export default {
     },
     purgeSelected() {
       this.purgeConfirmDialog = false;
-      const bookIds = this.selected.map((item) => item.book_id);
+      const bookIds = this.selected.slice();
       if (bookIds.length === 0) return;
       this.$backend('/admin/trash/books/purge', {
         method: 'POST',

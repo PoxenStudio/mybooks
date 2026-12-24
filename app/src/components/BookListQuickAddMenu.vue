@@ -22,7 +22,7 @@
                 <v-progress-circular v-if="loading" indeterminate color="primary" size="24" class="d-block mx-auto my-4"></v-progress-circular>
                 <v-list v-else density="compact" max-height="260" style="overflow-y: auto">
                     <v-list-item v-if="filteredBooklists.length === 0">
-                        <v-list-item-title class="grey--text">{{ $t('booklist.noMatchingBooklists') }}</v-list-item-title>
+                        <v-list-item-title class="text-grey">{{ $t('booklist.noMatchingBooklists') }}</v-list-item-title>
                     </v-list-item>
                     <v-list-item v-for="b in filteredBooklists" :key="b.id" @click="toggle(b)">
                         <template #prepend>
@@ -40,7 +40,7 @@
                 <v-list density="compact">
                     <v-list-item @click="createDialog = true">
                         <template #prepend><v-icon size="small" color="primary">mdi-plus</v-icon></template>
-                        <v-list-item-title class="primary--text">{{ $t('booklist.createAndAdd') }}</v-list-item-title>
+                        <v-list-item-title class="text-primary">{{ $t('booklist.createAndAdd') }}</v-list-item-title>
                     </v-list-item>
                 </v-list>
             </v-card>

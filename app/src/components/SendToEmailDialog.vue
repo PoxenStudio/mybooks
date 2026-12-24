@@ -13,7 +13,7 @@
         @confirm="handleConfirm"
     >
         <p class="mb-4">
-            <span v-if="!hasMultipleEmailFormats" class="caption grey--text">
+            <span v-if="!hasMultipleEmailFormats" class="text-caption text-grey">
                 ({{ $t('book.willSendFormat', { format: selected_email_format.toUpperCase() }) }})
             </span>
         </p>
@@ -29,7 +29,7 @@
             </v-radio-group>
         </template>
         <p class="mb-4">{{ $t('book.shareToEmailDesc') }}</p>
-        <p v-if="lastShareEmail" class="mb-2 body-2">{{ $t('book.emailSourceLabel') }}</p>
+        <p v-if="lastShareEmail" class="mb-2 text-body-2">{{ $t('book.emailSourceLabel') }}</p>
         <v-radio-group
             v-if="lastShareEmail"
             v-model="emailSource"

@@ -7,17 +7,17 @@
         v-model="searchText"
         :label="label || $t('appHeader.search')"
         @keyup.enter="doSearch"
-        @click:append="doSearch"
-        append-icon="mdi-magnify"
+        @click:append-inner="doSearch"
+        append-inner-icon="mdi-magnify"
         class="search-bar"
     >
         <template v-if="categories && categories.length > 1" #prepend-inner>
             <v-menu
                 v-model="menuOpen"
                 :close-on-content-click="true"
-                :nudge-width="130"
-                offset-y
-            >
+               
+               
+             min-width="160">
                 <template #activator="{ props }">
                     <v-btn
                         v-bind="props"
@@ -34,7 +34,7 @@
                         v-for="cat in categories"
                         :key="cat.value"
                         @click="selectCategory(cat.value)"
-                        :class="{ 'primary--text font-weight-bold': cat.value === searchCategory }"
+                        :class="{ 'text-primary font-weight-bold': cat.value === searchCategory }"
                     >
                         <v-list-item-title>{{ $t(cat.label) }}</v-list-item-title>
                     </v-list-item>

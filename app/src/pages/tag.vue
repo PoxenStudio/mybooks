@@ -60,7 +60,7 @@
                       </v-btn>
                     </v-col>
                   </v-row>
-                  <div class="caption text-grey mt-2" v-if="targetCategory">
+                  <div class="text-caption text-grey mt-2" v-if="targetCategory">
                     {{ $t('listBook.setCategoryForTagBooks', { category: targetCategory || '...', tag: currentTag }) }}
                   </div>
                 </v-card-text>
@@ -77,7 +77,7 @@
         <!-- Pagination -->
         <v-col cols="12">
            <v-container class="max-width">
-            <v-pagination v-if="page_cnt > 0" v-model="page" :length="page_cnt" circle @update:model-value="change_page"></v-pagination>
+            <v-pagination v-if="page_cnt > 0" v-model="page" :length="page_cnt" @update:model-value="change_page" rounded="circle"></v-pagination>
           </v-container>
         </v-col>
       </v-row>
@@ -166,11 +166,11 @@
     >
       <div v-html="$t('listBook.confirmUpdateTagsContent', { tag: currentTag })"></div>
       <div class="mt-2" v-html="$t('listBook.confirmUpdateTagsCount', { total: total })"></div>
-      <div class="mt-2 error--text" v-if="total > 300">
+      <div class="mt-2 text-error" v-if="total > 300">
         <v-icon color="error" size="small">mdi-alert</v-icon>
         {{ $t('listBook.confirmUpdateTagsLimit') }}
       </div>
-      <div class="mt-2 warning--text">
+      <div class="mt-2 text-warning">
         <v-icon color="warning" size="small">mdi-clock-alert</v-icon>
         {{ $t('listBook.confirmUpdateTagsWarning') }}
       </div>
@@ -179,6 +179,7 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 import BookCards from "../components/BookCards.vue";
 
 export default {
@@ -221,13 +222,13 @@ export default {
         .filter(nav => nav.tags.length > 0);
     }
   },
-  head() {
-    if (this.currentTag) {
-        return { title: this.$t('listBook.tagBooks', { name: this.currentTag }) };
-    }
-    return { title: this.$t('listMeta.allTags') };
-  },
   created() {
+    useHead(() => {
+            if (this.currentTag) {
+                return { title: this.$t('listBook.tagBooks', { name: this.currentTag }) };
+            }
+            return { title: this.$t('listMeta.allTags') };
+          });
     this.init();
     // Watch will handle the initial name param, no need to call selectTag here
   },

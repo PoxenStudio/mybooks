@@ -2,26 +2,26 @@
     <v-row align-center justify=center>
         <v-col xs=12 sm=8 md=4>
             <v-card class="elevation-12">
-                <v-toolbar dark color="#003153">
+                <v-toolbar color="#003153" theme="dark">
                     <v-toolbar-title>{{ $t('install.title') }}</v-toolbar-title>
                 </v-toolbar>
                 <v-card-text>
-                    <v-form dark ref="form" @submit.prevent="do_intall">
-                        <v-text-field required prepend-icon="mdi-home" v-model="title" :label="$t('install.siteTitle')"
+                    <v-form ref="form" @submit.prevent="do_intall">
+                        <v-text-field required prepend-inner-icon="mdi-home" v-model="title" :label="$t('install.siteTitle')"
                             type="text"></v-text-field>
                         <v-select
-                            prepend-icon="mdi-web"
+                            prepend-inner-icon="mdi-web"
                             v-model="language"
                             :items="languageOptions"
                             item-title="text"
                             item-value="value"
                             :label="$t('install.defaultLanguage')"
                         ></v-select>
-                        <v-text-field required prepend-icon="mdi-account" v-model="username" :label="$t('install.adminUsername')" type="text"
+                        <v-text-field required prepend-inner-icon="mdi-account" v-model="username" :label="$t('install.adminUsername')" type="text"
                             autocomplete="new-username" :rules="[rules.user]"></v-text-field>
-                        <v-text-field required prepend-icon="mdi-lock" v-model="password" :label="$t('install.adminPassword')" type="text"
+                        <v-text-field required prepend-inner-icon="mdi-lock" v-model="password" :label="$t('install.adminPassword')" type="text"
                             autocomplete="new-password" :rules="[rules.pass]"></v-text-field>
-                        <v-text-field required prepend-icon="mdi-email" v-model="email" :label="$t('install.adminEmail')" type="text"
+                        <v-text-field required prepend-inner-icon="mdi-email" v-model="email" :label="$t('install.adminEmail')" type="text"
                             autocomplete="new-email" :rules="[rules.email]"></v-text-field>
                         <v-divider class="my-4"></v-divider>
                         <v-sheet border rounded class="pa-3">
@@ -38,7 +38,7 @@
                                 prepend-icon="mdi-bookshelf" hide-details class="mt-0"></v-checkbox>
                             <v-checkbox v-model="moduleAi" :label="$t('install.moduleAi')"
                                 prepend-icon="mdi-robot-outline" hide-details class="mt-0"></v-checkbox>
-                            <p class="text-caption grey--text mt-2 mb-0">{{ $t('install.modulesHint') }}</p>
+                            <p class="text-caption text-grey mt-2 mb-0">{{ $t('install.modulesHint') }}</p>
                         </v-sheet>
                     </v-form>
                     <v-alert type="info" v-if="tips"><span v-html="tips"></span></v-alert>

@@ -44,7 +44,7 @@
           </v-card-text>
         </v-card>
         <div v-else>
-          <div class="text-center caption grey--text" style="margin-bottom: 10px" v-if="!tocReady">
+          <div class="text-center text-caption text-grey" style="margin-bottom: 10px" v-if="!tocReady">
             {{ tocHint }}
           </div>
           <div class="d-flex justify-center align-content-center" style="margin-bottom: 20px" v-if="loading">

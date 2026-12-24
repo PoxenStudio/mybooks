@@ -17,7 +17,7 @@
       <v-col cols="12" md="8" lg="6">
         <v-card rounded="xl" variant="outlined" class="tr-card pa-6">
           <!-- Hint -->
-          <v-alert type="info" density="compact" text rounded="lg" class="mb-5">
+          <v-alert type="info" density="compact" rounded="lg" class="mb-5" variant="text">
             {{ $t('textReplace.hint') }}
           </v-alert>
 
@@ -41,7 +41,7 @@
             <div v-if="searching" class="text-center py-6">
               <v-progress-circular indeterminate color="primary" size="32" />
             </div>
-            <div v-else-if="books.length === 0 && searched" class="text-center py-4 grey--text">
+            <div v-else-if="books.length === 0 && searched" class="text-center py-4 text-grey">
               {{ $t('textReplace.noResults') }}
             </div>
             <v-list v-else-if="books.length > 0" density="compact" class="tr-list pa-0">
@@ -52,9 +52,9 @@
                 @click="selectBook(book)"
               >
                 <template #prepend><v-avatar size="44" class="mr-3">
-                  <v-img :src="book.thumb" :alt="book.title">
+                  <v-img :src="book.thumb" :alt="book.title" cover>
                     <template #error>
-                      <v-icon color="grey lighten-1">mdi-book-outline</v-icon>
+                      <v-icon color="grey-lighten-1">mdi-book-outline</v-icon>
                     </template>
                   </v-img>
                 </v-avatar></template>
@@ -83,8 +83,8 @@
 
             <!-- Format selection (only when both TXT and EPUB exist) -->
             <div v-if="bookFormats.length > 1" class="mb-3">
-              <div class="caption font-weight-medium mb-1">{{ $t('textReplace.formatLabel') }}</div>
-              <v-radio-group v-model="selectedFormat" density="compact" row class="mt-0">
+              <div class="text-caption font-weight-medium mb-1">{{ $t('textReplace.formatLabel') }}</div>
+              <v-radio-group v-model="selectedFormat" density="compact" class="mt-0" inline>
                 <v-radio
                   v-for="f in bookFormats"
                   :key="f"
@@ -94,12 +94,12 @@
                 />
               </v-radio-group>
             </div>
-            <div v-else-if="bookFormats.length === 1" class="caption grey--text mb-3">
+            <div v-else-if="bookFormats.length === 1" class="text-caption text-grey mb-3">
               {{ $t('textReplace.formatOnly', { format: bookFormats[0] }) }}
             </div>
 
             <!-- Mode switch -->
-            <v-radio-group v-model="useRegex" density="compact" row class="mt-1 mb-3">
+            <v-radio-group v-model="useRegex" density="compact" class="mt-1 mb-3" inline>
               <v-radio :label="$t('textReplace.modePlain')" :value="false" />
               <v-radio :label="$t('textReplace.modeRegex')" :value="true" />
             </v-radio-group>
@@ -109,12 +109,12 @@
               v-if="useRegex"
               color="secondary"
               density="compact"
-              text
+             
               rounded="lg"
               class="mb-3 tr-cheat"
-            >
-              <div class="caption font-weight-medium mb-1">{{ $t('textReplace.cheatTitle') }}</div>
-              <div class="caption">{{ $t('textReplace.cheatBody') }}</div>
+             variant="text">
+              <div class="text-caption font-weight-medium mb-1">{{ $t('textReplace.cheatTitle') }}</div>
+              <div class="text-caption">{{ $t('textReplace.cheatBody') }}</div>
             </v-alert>
 
             <!-- Pattern & replacement -->
@@ -173,10 +173,10 @@
                 v-if="previewError"
                 type="error"
                 density="compact"
-                text
+               
                 rounded="lg"
                 class="mt-3"
-              >{{ previewError }}</v-alert>
+               variant="text">{{ previewError }}</v-alert>
               <v-card v-else variant="outlined" rounded="lg" class="tr-preview mt-3 mb-2">
                 <v-card-title class="py-2 text-subtitle-1">
                   <v-icon size="small" start color="primary">mdi-format-list-bulleted</v-icon>
@@ -187,11 +187,11 @@
                     v-if="previewResult.truncated"
                     type="warning"
                     density="compact"
-                    text
+                   
                     rounded="lg"
                     class="mb-3"
-                  >{{ $t('textReplace.previewTruncated') }}</v-alert>
-                  <div v-if="previewResult.matches === 0" class="caption grey--text">
+                   variant="text">{{ $t('textReplace.previewTruncated') }}</v-alert>
+                  <div v-if="previewResult.matches === 0" class="text-caption text-grey">
                     {{ $t('textReplace.previewZero') }}
                   </div>
                   <div
@@ -199,7 +199,7 @@
                     :key="i"
                     class="tr-sample mb-2"
                   >
-                    <div class="caption grey--text mb-1">{{ $t('textReplace.sampleIndex', { index: sample.index }) }}</div>
+                    <div class="text-caption text-grey mb-1">{{ $t('textReplace.sampleIndex', { index: sample.index }) }}</div>
                     <v-sheet border rounded="lg" class="pa-2 tr-sample-text">
                       <span>{{ sample.pre }}</span>
                       <mark class="tr-mark">{{ sample.match }}</mark>
@@ -231,7 +231,7 @@
                 rounded
                 class="mb-2"
               />
-              <div class="text-center caption grey--text">
+              <div class="text-center text-caption text-grey">
                 {{ progressMsg }}
               </div>
             </div>
@@ -241,10 +241,10 @@
               v-if="resultMsg"
               :type="resultType === 'success' ? 'success' : 'error'"
               density="compact"
-              text
+             
               rounded="lg"
               class="mt-4"
-            >{{ resultMsg }}</v-alert>
+             variant="text">{{ resultMsg }}</v-alert>
           </template>
         </v-card>
       </v-col>

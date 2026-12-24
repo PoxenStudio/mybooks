@@ -34,7 +34,7 @@
             <v-icon size="small" class="mr-2">{{ sectionIcon(section) }}</v-icon>
           </div>
         </template>
-        <v-list-item-title class="text--secondary">{{ sectionTitle(section) }}</v-list-item-title>
+        <v-list-item-title class="text-medium-emphasis">{{ sectionTitle(section) }}</v-list-item-title>
         <div class="homepage-section-actions">
           <v-btn
             v-if="!isBuiltin(section)"
@@ -57,7 +57,7 @@
       </v-list-item>
     </v-list>
 
-    <p class="text-caption grey--text mt-2 mb-0">
+    <p class="text-caption text-grey mt-2 mb-0">
       {{ $t("settings.homepage_order_hint") }}
     </p>
 
@@ -81,7 +81,7 @@
               variant="outlined"
               hide-details
               @update:model-value="onTypeChange"
-            ></v-select>
+            item-title="text" ></v-select>
           </v-col>
           <v-col cols="12" :sm="draft.type === 'keyword' ? 4 : 6">
             <v-combobox
@@ -95,7 +95,7 @@
               clearable
               @focus="onValueFocus"
               @update:search="onDraftSearch"
-            ></v-combobox>
+            item-title="text" ></v-combobox>
             <v-text-field
               v-else-if="draft.type === 'keyword'"
               v-model="draft.value"
@@ -114,7 +114,7 @@
               density="compact"
               variant="outlined"
               hide-details
-            ></v-select>
+            item-title="text" ></v-select>
             <v-select
               v-else
               v-model="draft.value"
@@ -123,7 +123,7 @@
               density="compact"
               variant="outlined"
               hide-details
-            ></v-select>
+            item-title="text" ></v-select>
           </v-col>
           <v-col v-if="draft.type === 'keyword'" cols="6" sm="2">
             <v-select
@@ -133,7 +133,7 @@
               density="compact"
               variant="outlined"
               hide-details
-            ></v-select>
+            item-title="text" ></v-select>
           </v-col>
           <v-col cols="6" sm="2">
             <v-select
@@ -143,7 +143,7 @@
               density="compact"
               variant="outlined"
               hide-details
-            ></v-select>
+            item-title="text" ></v-select>
           </v-col>
           <v-col cols="6" sm="2">
             <v-select
@@ -153,10 +153,10 @@
               density="compact"
               variant="outlined"
               hide-details
-            ></v-select>
+            item-title="text" ></v-select>
           </v-col>
         </v-row>
-        <p v-if="draft.type === 'keyword'" class="caption grey--text mt-2 mb-0">
+        <p v-if="draft.type === 'keyword'" class="text-caption text-grey mt-2 mb-0">
           {{ $t("settings.homepage_card_keyword_hint") }}
         </p>
       </v-card-text>

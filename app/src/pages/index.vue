@@ -5,7 +5,7 @@
             <v-row class="library-stats-bar">
                 <v-col cols="12">
                     <div class="stats-container">
-                        <v-btn icon size="x-small" dark class="stats-toggle" :title="showDetail ? $t('index.detailHideDetail') : $t('index.detailShowDetail')" @click="showDetail = !showDetail">
+                        <v-btn icon size="x-small" class="stats-toggle text-white" :title="showDetail ? $t('index.detailHideDetail') : $t('index.detailShowDetail')" @click="showDetail = !showDetail">
                             <v-icon>{{ showDetail ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
                         </v-btn>
                         <div class="stats-content">
@@ -90,7 +90,7 @@
                                     :src="book.thumb"
                                     :aspect-ratio="11 / 15"
                                     class="cover-fill-img book-img-hover"
-                                ></v-img>
+                                 cover></v-img>
                                 <a
                                     class="reading-hover-overlay"
                                     :href="book.readHref"
@@ -126,7 +126,7 @@
                                     :src="book.thumb"
                                     :aspect-ratio="11 / 15"
                                     class="cover-fill-img book-img-hover"
-                                ></v-img>
+                                 cover></v-img>
                                 <div v-if="physicalModuleOn && book.book_type === 1" class="physical-book-badge">
                                     <v-icon size="small" color="white">mdi-bookshelf</v-icon>
                                 </div>
@@ -136,7 +136,7 @@
                                     :title="book.recommender.nickname"
                                 >
                                     <v-avatar size="22">
-                                        <v-img :src="book.recommender.avatar"></v-img>
+                                        <v-img :src="book.recommender.avatar" cover></v-img>
                                     </v-avatar>
                                 </div>
                             </div>
@@ -193,7 +193,7 @@
                                     :src="book.thumb"
                                     :aspect-ratio="11 / 15"
                                     class="cover-fill-img book-img-hover"
-                                ></v-img>
+                                 cover></v-img>
                                 <!-- 实体书角标（模块关闭时隐藏） -->
                                 <div v-if="physicalModuleOn && book.book_type === 1" class="physical-book-badge">
                                     <v-icon size="small" color="white">mdi-bookshelf</v-icon>
@@ -225,7 +225,7 @@
                     <v-col cols="12">
                         <book-cards :books="get_recent_books" class="home-cover-grid">
                             <template #introduce="{ book }">
-                                <div v-if="reasonText(book)" class="reason-line text-caption primary--text">{{ reasonText(book) }}</div>
+                                <div v-if="reasonText(book)" class="reason-line text-caption text-primary">{{ reasonText(book) }}</div>
                             </template>
                         </book-cards>
                     </v-col>
@@ -260,7 +260,7 @@
     </div>
 
     <div v-if="showEmptyState" class="home-empty-state text-center pa-8">
-        <v-icon size="48" color="grey lighten-1">mdi-view-dashboard-outline</v-icon>
+        <v-icon size="48" color="grey-lighten-1">mdi-view-dashboard-outline</v-icon>
         <p class="mt-3 mb-2">{{ $t("index.homeEmpty") }}</p>
         <v-btn v-if="isAdmin" color="primary" variant="text" :to="{ path: '/admin/settings', hash: '#sec-site-site-home-cards' }">
             {{ $t("index.homeConfigure") }}
@@ -270,17 +270,17 @@
     <!-- Release Notes Dialog -->
     <v-dialog v-model="releaseNotesDialog" max-width="480" persistent transition="dialog-bottom-transition">
         <v-card class="release-notes-card">
-            <v-card-title class="headline text-center">
+            <v-card-title class="text-h5 text-center">
                 {{ $t('index.versionChanges') }}
                 <v-spacer></v-spacer>
-                <span class="text-body-2 grey--text">{{ countdown }}s</span>
+                <span class="text-body-2 text-grey">{{ countdown }}s</span>
             </v-card-title>
             <v-card-text class="release-notes-card">
                 <!-- Render HTML content for release notes -->
                 <div v-html="releaseNotesContent" style="max-height: 440px; overflow-y: auto;"></div>
             </v-card-text>
             <v-card-actions class="justify-center">
-                <v-btn rounded size="large" color="primary" dark elevation="2" @click="closeReleaseNotesDialog">
+                <v-btn rounded size="large" color="primary" elevation="2" @click="closeReleaseNotesDialog" class="text-white">
                     {{ $t('common.close') }}
                 </v-btn>
             </v-card-actions>
@@ -295,12 +295,15 @@ import BookListCard from "~/components/BookListCard.vue";
 import HomeSectionCard from "~/components/HomeSectionCard.vue";
 import HomeCustomCard from "~/components/HomeCustomCard.vue";
 import { cardSectionKey, defaultHomepageConfig, normalizeHomepageConfig } from "~/utils/homepage";
-import { useNuxtApp } from "#app";
+import { useNuxtApp, useHead } from "#app";
 import usePageAsyncData from "~/composables/usePageAsyncData";
 
 export default {
     async setup() {
         const nuxtApp = useNuxtApp();
+        useHead(() => ({
+            titleTemplate: "%s",
+        }));
         return usePageAsyncData("homepage-layout", async () => {
             const response = (await nuxtApp.$backend("/index")) || {};
             return { homepageConfig: response.homepage || null };
@@ -929,9 +932,6 @@ export default {
         statsLoading: true,
         customCardBooks: {},
         customCardLoading: {},
-    }),
-    head: () => ({
-        titleTemplate: "%s",
     })
 }
 </script>
@@ -1089,7 +1089,7 @@ export default {
     margin-top: 5px;
 }
 
-.theme--dark .home-empty-state {
+.v-theme--dark .home-empty-state {
     background: rgba(0, 0, 0, 0.8);
 }
 
@@ -1264,16 +1264,16 @@ export default {
     background: rgba(0, 0, 0, 0.05);
 }
 
-.theme--dark .book-img-container {
+.v-theme--dark .book-img-container {
     background: rgba(255, 255, 255, 0.08);
 }
 
-.book-img-container > .v-image {
+.book-img-container > .v-img {
     width: 100% !important;
     height: auto !important;
 }
 
-.book-img-container > .v-image .v-responsive__content {
+.book-img-container > .v-img .v-responsive__content {
     width: 100% !important;
     height: 100% !important;
 }
@@ -1336,7 +1336,7 @@ export default {
     cursor: pointer;
 }
 
-.cover-fill-img.v-image {
+.cover-fill-img.v-img {
     position: absolute;
     top: 50%;
     left: 0;
@@ -1344,8 +1344,8 @@ export default {
     transform: translateY(-50%);
 }
 
-.cover-fill-img .v-image__image {
-    background-size: 100% 100% !important;
+.cover-fill-img .v-img__img {
+    object-fit: fill !important;
 }
 
 /* ── #140-3 封面加载淡入 ─────────────────────────────────────────
@@ -1355,7 +1355,7 @@ export default {
    前缀限定在首页区块内，其他页面维持原生 0.3s。
    Vuetify 对 transition-default() 生成的规则自带 !important，覆盖必须跟随；
    图片自身 loading 期间由 .book-img-container 的占位底色兜住 */
-.home-section-slot .v-image__image.fade-transition-enter-active {
+.home-section-slot .v-img__img.fade-transition-enter-active {
     transition: opacity 450ms ease !important;
 }
 
@@ -1497,7 +1497,7 @@ export default {
         box-shadow: 0 8px 20px rgba(0, 0, 0, 0.14);
     }
 
-    .theme--dark .home-section-slot .book-card .v-card:hover {
+    .v-theme--dark .home-section-slot .book-card .v-card:hover {
         box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
     }
 
@@ -1535,7 +1535,7 @@ export default {
     animation: none !important;
 }
 
-.home-motion-reduced .home-section-slot .v-image__image.fade-transition-enter-active {
+.home-motion-reduced .home-section-slot .v-img__img.fade-transition-enter-active {
     transition: none !important;
 }
 
@@ -1553,7 +1553,7 @@ export default {
         animation: none !important;
     }
 
-    .home-section-slot .v-image__image.fade-transition-enter-active {
+    .home-section-slot .v-img__img.fade-transition-enter-active {
         transition: none !important;
     }
 

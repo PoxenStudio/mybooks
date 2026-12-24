@@ -2,16 +2,13 @@
     <div>
         <input ref="ebookInput" type="file" multiple style="display: none" @change="onFilesSelected" />
 
-        <v-menu v-if="hasServerImport" top left offset-y>
+        <v-menu v-if="hasServerImport" location="top start">
             <template v-slot:activator="{ props }">
                 <v-btn
                     v-show="showUploadButtons && ($store.state.sys.allow.upload || $store.state.user.is_login)"
-                    bottom
+                    icon
                     color="pink"
-                    dark
-                    fab
-                    fixed
-                    right
+                    class="position-fixed bottom-0 right-0 text-white mr-4"
                     :loading="loading"
                     v-bind="props"
                     style="z-index: 10; margin-bottom: 80px;"
@@ -31,12 +28,9 @@
         <v-btn
             v-else
             v-show="showUploadButtons && ($store.state.sys.allow.upload || $store.state.user.is_login)"
-            bottom
+            icon
             color="pink"
-            dark
-            fab
-            fixed
-            right
+            class="position-fixed bottom-0 right-0 text-white mr-4"
             :loading="loading"
             @click="pickFiles"
             style="z-index: 10; margin-bottom: 80px;"
@@ -47,12 +41,9 @@
         <!-- 添加实体书按钮 -->
         <v-btn
             v-show="showUploadButtons && ($store.state.sys.allow.upload || $store.state.user.is_login) && $store.state.sys.allow.physical_books"
-            bottom
+            icon
             color="green"
-            dark
-            fab
-            fixed
-            right
+            class="position-fixed bottom-0 right-0 text-white mb-4 mr-4"
             @click="isbn_dialog = !isbn_dialog"
             style="z-index: 10;"
         >
@@ -89,12 +80,12 @@
             @dismiss="cancelAddBook"
             @confirm="confirmAddBook"
         >
-                    <v-radio-group v-model="addMode" row hide-details class="mt-0 mb-4">
+                    <v-radio-group v-model="addMode" hide-details class="mt-0 mb-4" inline>
                         <v-radio :label="$t('upload.modeIsbn')" value="isbn" color="green"></v-radio>
                         <v-radio :label="$t('upload.modeManual')" value="manual" color="green"></v-radio>
                     </v-radio-group>
                     <template v-if="addMode === 'manual'">
-                        <p class="body-1">{{ $t('upload.addManualDesc') }}</p>
+                        <p class="text-body-1">{{ $t('upload.addManualDesc') }}</p>
                         <v-text-field key="manual-title" ref="manualTitleField" v-model="manualTitle" :label="$t('upload.titleLabel')" variant="outlined"
                             maxlength="100" counter :rules="manualTitleRules"
                             @keyup.enter="confirmAddBook"></v-text-field>
@@ -107,7 +98,7 @@
                             @keyup.enter="confirmAddBook"></v-text-field>
                     </template>
                     <template v-else>
-                    <p class="body-1">{{ $t('upload.addPhysicalBookDesc') }}</p>
+                    <p class="text-body-1">{{ $t('upload.addPhysicalBookDesc') }}</p>
                     <v-text-field
                         key="isbn-field"
                         ref="isbnField"
@@ -126,8 +117,8 @@
                         <template v-slot:prepend-inner>
                             <v-icon>mdi-barcode</v-icon>
                         </template>
-                        <template v-slot:append>
-                            <v-tooltip bottom>
+                        <template v-slot:append-inner>
+                            <v-tooltip location="bottom">
                                 <template v-slot:activator="{ props }">
                                     <v-btn
                                         icon size="small"
@@ -742,7 +733,7 @@ export default {
    来制造"缺口"效果，浮动标签就放在缺口里。这个 width 由 setLabelWidth() 计算，
    如果在 dialog 过渡期间测量（element 尚未稳定），结果会是 0，缺口就消失了。
    这里给 legend 加一个最小宽度，作为时序竞态下的安全网。 */
-::v-deep .v-text-field--outlined > .v-input__control > .v-input__slot > fieldset > legend {
+:deep(.v-field--variant-outlined .v-field__outline__notch) {
     min-width: 48px;
 }
 </style>

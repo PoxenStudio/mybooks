@@ -15,7 +15,7 @@
         >{{ marker.label }}</span>
 
         <template v-for="(week, wi) in weeksGrid">
-            <v-tooltip v-for="(day, di) in week" :key="`${wi}-${di}`" top :disabled="!day">
+            <v-tooltip v-for="(day, di) in week" :key="`${wi}-${di}`" :disabled="!day" location="top">
                 <template #activator="{ props }">
                     <div
                         class="heatmap-cell"

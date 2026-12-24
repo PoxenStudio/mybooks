@@ -38,10 +38,10 @@
               v-if="resultMsg"
               :type="resultType"
               density="compact"
-              text
+             
               rounded="lg"
               class="mt-6 mb-0"
-            >{{ resultMsg }}</v-alert>
+             variant="text">{{ resultMsg }}</v-alert>
           </transition>
         </v-card>
       </v-col>
@@ -94,7 +94,7 @@ export default {
   margin: 0;
 }
 
-.theme--dark .rcb-desc {
+.v-theme--dark .rcb-desc {
   color: #8892a4;
 }
 

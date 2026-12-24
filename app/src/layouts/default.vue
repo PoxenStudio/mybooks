@@ -13,7 +13,7 @@
 
             <v-dialog v-model="$store.state.alert.show" persistent :width="$vuetify.display.smAndDown?'80%':'40%'">
                 <v-card>
-                    <div class="blue" style="height:36px"></div>
+                    <div class="bg-blue" style="height:36px"></div>
                     <v-card-text class="pt-6">
                         <v-alert variant="outlined" v-model="$store.state.alert.show" :type="$store.state.alert.type">
                             <span style="display: block; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word;">{{ $store.state.alert.msg }}</span>
@@ -52,6 +52,7 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 import AppDialog from "~/components/AppDialog.vue"
 import AppHeader from "~/components/AppHeader.vue"
 import Loading from "~/components/Loading.vue"
@@ -76,13 +77,13 @@ export default {
             cancelText: "",
         },
     }),
-    head() {
-        return {
-            title: this.$store.state.site_title,
-            titleTemplate: this.$store.state.site_title_template,
-        }
-    },
     created() {
+      useHead(() => {
+                  return {
+                      title: this.$store.state.site_title,
+                      titleTemplate: this.$store.state.site_title_template,
+                  }
+              });
         this._desktopDialogResolve = null;
         this._onDesktopDialog = null;
     },

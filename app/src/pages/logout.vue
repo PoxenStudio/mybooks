@@ -2,11 +2,11 @@
     <v-row justify="center" align="center" class="logout-page">
       <v-col cols="12" sm="8" md="4">
         <v-card class="elevation-12">
-            <v-toolbar dark color="blue-grey" class="logout-toolbar" height="42">
+            <v-toolbar color="blue-grey" class="logout-toolbar" height="42" theme="dark">
                 <v-toolbar-title></v-toolbar-title>
             </v-toolbar>
             <v-card-text>
-                <div class="text-center title primary--text">
+                <div class="text-center text-h6 text-primary">
                     <p class="pt-8">{{ $t('logout.message') }}</p>
                 </div>
             </v-card-text>
@@ -21,8 +21,14 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 export default {
     created() {
+      useHead(() => {
+                  return {
+                      title: this.$t('logout.pageTitle'),
+                  };
+              });
         this.$store.commit("navbar", false);
         this.logout();
     },
@@ -30,11 +36,6 @@ export default {
         msg() {
             return this.$t('logout.message'); // Dynamically compute msg using $t
         },
-    },
-    head() {
-        return {
-            title: this.$t('logout.pageTitle'),
-        };
     },
     methods: {
         logout: function() {

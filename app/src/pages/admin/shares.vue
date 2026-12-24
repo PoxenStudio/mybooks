@@ -14,14 +14,14 @@
     >
       <template v-slot:item.title="{ item }">
         <div class="d-flex align-center py-1">
-          <v-img :src="item.thumb" :aspect-ratio="11 / 15" max-width="36" class="flex-grow-0 mr-3" style="border-radius: 4px"></v-img>
+          <v-img :src="item.thumb" :aspect-ratio="11 / 15" max-width="36" class="flex-grow-0 mr-3" style="border-radius: 4px" cover></v-img>
           <nuxt-link :to="`/book/${item.book_id}`">{{ item.title || `#${item.book_id}` }}</nuxt-link>
         </div>
       </template>
 
       <template v-slot:item.permissions="{ item }">
-        <v-chip v-if="item.allow_read" size="x-small" color="primary" text-color="white" class="mr-1">{{ $t('share.manage.read') }}</v-chip>
-        <v-chip v-if="item.allow_download" size="x-small" color="teal" text-color="white">{{ $t('share.manage.download') }}</v-chip>
+        <v-chip v-if="item.allow_read" size="x-small" color="primary" class="mr-1 text-white">{{ $t('share.manage.read') }}</v-chip>
+        <v-chip v-if="item.allow_download" size="x-small" color="teal" class="text-white">{{ $t('share.manage.download') }}</v-chip>
       </template>
 
       <template v-slot:item.expire_time="{ item }">
@@ -33,7 +33,7 @@
       </template>
 
       <template v-slot:item.state="{ item }">
-        <v-chip size="small" :color="stateColor(item.state)" text-color="white">{{ $t('share.state.' + item.state) }}</v-chip>
+        <v-chip size="small" :color="stateColor(item.state)" class="text-white">{{ $t('share.state.' + item.state) }}</v-chip>
       </template>
 
       <template v-slot:item.update_time="{ item }">
@@ -84,10 +84,16 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 import { siteBaseUrl } from '~/utils/siteUrl';
 import { copyText } from '~/utils/clipboard';
 
 export default {
+    created() {
+    useHead(() => {
+            return { title: this.$t('share.manage.title') };
+          });
+    },
   data() {
     return {
       items: [],
@@ -99,9 +105,6 @@ export default {
       cancelDialog: false,
       deleteDialog: false,
     };
-  },
-  head() {
-    return { title: this.$t('share.manage.title') };
   },
   computed: {
     headers() {
@@ -134,7 +137,7 @@ export default {
     stateColor(state) {
       if (state === 'active') return 'success';
       if (state === 'cancelled') return 'grey';
-      return 'orange darken-4';
+      return 'orange-darken-4';
     },
     fetchItems() {
       this.loading = true;

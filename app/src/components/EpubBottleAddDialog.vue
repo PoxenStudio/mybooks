@@ -155,7 +155,7 @@ export default {
     padding-top: 0;
 }
 
-.bottle-consent .bottle-consent__checkbox ::v-deep .v-label {
+.bottle-consent .bottle-consent__checkbox :deep(.v-label) {
     font-size: 13px;
     line-height: 1.4;
     color: var(--ds-secondary);
@@ -190,7 +190,7 @@ export default {
     padding-top: 0;
 }
 
-.bottle-identity ::v-deep .v-label {
+.bottle-identity :deep(.v-label) {
     font-size: 14px;
     color: var(--ds-body);
 }

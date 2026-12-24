@@ -13,23 +13,23 @@
       class="elevation-1"
     >
       <template v-slot:item.memo_type="{ item }">
-        <v-chip size="small" :color="getTypeColor(item.memo_type)" text-color="white">
+        <v-chip size="small" :color="getTypeColor(item.memo_type)" class="text-white">
           {{ getTypeName(item.memo_type) }}
         </v-chip>
       </template>
 
       <template v-slot:item.stage="{ item }">
-        <v-chip size="small" :color="item.stage === 'done' ? 'success' : 'warning'" text-color="white">
+        <v-chip size="small" :color="item.stage === 'done' ? 'success' : 'warning'" class="text-white">
           {{ item.stage === 'done' ? $t('memos.stageDone') : $t('memos.stageNew') }}
         </v-chip>
       </template>
 
       <template v-slot:item.actions="{ item }">
-        <v-btn size="small" color="success" class="white--text mr-2 mb-1" v-if="item.stage !== 'done'" @click="openReplyDialog(item)">
+        <v-btn size="small" color="success" class="text-white mr-2 mb-1" v-if="item.stage !== 'done'" @click="openReplyDialog(item)">
           <v-icon size="small" start>mdi-check</v-icon>
           {{ $t('memos.actionComplete') }}
         </v-btn>
-        <v-btn size="small" color="error" class="white--text mb-1" @click="deleteItem(item)">
+        <v-btn size="small" color="error" class="text-white mb-1" @click="deleteItem(item)">
           <v-icon size="small" start>mdi-delete</v-icon>
           {{ $t('memos.actionDelete') }}
         </v-btn>
@@ -74,7 +74,13 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 export default {
+    created() {
+    useHead(() => {
+            return { title: this.$t('memos.pageTitle') };
+          });
+    },
   data() {
     return {
       items: [],
@@ -87,9 +93,6 @@ export default {
       showDeleteDialog: false,
       deleteTarget: null,
     };
-  },
-  head() {
-    return { title: this.$t('memos.pageTitle') };
   },
   computed: {
     headers() {

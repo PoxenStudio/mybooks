@@ -15,13 +15,14 @@
             ></span>
         </div>
         <div class="startup-task">{{ taskText }}</div>
-        <div v-if="stepIndex > 0" class="text-center grey--text mt-2">
+        <div v-if="stepIndex > 0" class="text-center text-grey mt-2">
             {{ $t('starting.stepProgress', { index: stepIndex, total: steps.length }) }}
         </div>
     </AppDialog>
 </template>
 
 <script>
+import { useHead } from '#app';
 import safeNext from "~/utils/safeNext";
 
 const POLL_INTERVAL = 1500;
@@ -39,9 +40,6 @@ export default {
         spinTimer: null,
         pollTimer: null,
     }),
-    head() {
-        return { title: this.titleText };
-    },
     computed: {
         stepIndex() {
             return this.steps.findIndex((s) => s.name === this.current) + 1;
@@ -56,6 +54,9 @@ export default {
         },
     },
     created() {
+      useHead(() => {
+                  return { title: this.titleText };
+              });
         this.$store.commit("navbar", false);
     },
     mounted() {

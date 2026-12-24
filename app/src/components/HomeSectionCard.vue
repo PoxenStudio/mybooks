@@ -129,7 +129,7 @@ export default {
     }
 }
 
-.theme--dark .home-section-card {
+.v-theme--dark .home-section-card {
     background: rgba(0, 0, 0, 0.8);
 }
 

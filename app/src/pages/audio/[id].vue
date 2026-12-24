@@ -10,8 +10,8 @@
             :aspect-ratio="3/4"
             class="book-cover"
             @click="gotoBookDetail()"
-            contain
-          ></v-img>
+           
+           cover></v-img>
           <div class="book-info">
             <h2 class="book-title">{{ book.title }}</h2>
             <p v-if="shouldShowAuthors" class="book-author">{{ book.authors }}</p>
@@ -29,7 +29,7 @@
             </v-chip>
             <v-btn
               v-if="!isPaid && audioFiles.length > 0" size="small"
-              color="orange darken-4"
+              color="orange-darken-4"
               @click="showPurchaseDialogWithVipInfo"
               class="purchase-btn"
               :loading="purchaseLoading"
@@ -76,9 +76,9 @@
             </div>
             <v-chip
               v-if="!isPaid && index >= 5" size="x-small"
-              color="blue darken-2"
-              text-color="yellow"
-              class="vip-badge"
+              color="blue-darken-2"
+             
+              class="vip-badge text-yellow"
             >
               VIP
             </v-chip>
@@ -182,7 +182,7 @@
           </v-btn>
 
           <!-- 倍速控制 -->
-          <v-menu offset-y>
+          <v-menu>
             <template v-slot:activator="{ props }">
               <v-btn
                 icon size="large"
@@ -205,7 +205,7 @@
           </v-menu>
 
           <!-- 定时关闭 -->
-          <v-menu offset-y>
+          <v-menu>
             <template v-slot:activator="{ props }">
               <v-btn
                 icon size="large"
@@ -268,7 +268,7 @@
       :persistent="false"
       type="confirm"
       :title="$t('audio.confirmPurchase')"
-      color="orange darken-4"
+      color="orange-darken-4"
       confirm-dark
       max-width="400px"
       :confirm-text="$t('audio.confirmPurchase')"
@@ -298,10 +298,18 @@
 </template>
 
 <script>
-import { useNuxtApp, useRoute } from "#app";
+import { useNuxtApp, useRoute, useHead } from '#app';
 import usePageAsyncData from "~/composables/usePageAsyncData";
 
 export default {
+    created() {
+    useHead(() => ({
+          title: `${this.book.title || ''} - ${this.$t('audio.audioBook')}`,
+          bodyAttrs: {
+            class: 'audio-player-page'
+          }
+        }));
+    },
   async setup() {
     const route = useRoute();
     const nuxtApp = useNuxtApp();
@@ -337,15 +345,6 @@ export default {
         }
       }
     );
-  },
-
-  head() {
-    return {
-      title: `${this.book.title || ''} - ${this.$t('audio.audioBook')}`,
-      bodyAttrs: {
-        class: 'audio-player-page'
-      }
-    };
   },
 
   data() {
@@ -1071,11 +1070,11 @@ export default {
   transition: transform 0.3s ease, filter 0.3s ease;
 }
 
-.book-cover >>> .v-image__image {
+.book-cover :deep(.v-img__img) {
   transition: transform 0.3s ease, filter 0.3s ease;
 }
 
-.book-cover:hover >>> .v-image__image {
+.book-cover:hover :deep(.v-img__img) {
   transform: scale(1.02);
   filter: brightness(1.1);
 }

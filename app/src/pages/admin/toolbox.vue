@@ -22,7 +22,7 @@
     </v-row>
 
     <v-row v-else-if="visibleTools.length === 0" justify="center" class="py-10">
-      <v-col cols="auto" class="text-center grey--text">{{ $t('toolbox.noTools') }}</v-col>
+      <v-col cols="auto" class="text-center text-grey">{{ $t('toolbox.noTools') }}</v-col>
     </v-row>
 
     <v-row v-else>
@@ -55,7 +55,7 @@
                 <v-img
                   :src="`/get/tool/${tool.id}/icon`"
                   :alt="tool.name"
-                >
+                 cover>
                   <template #error>
                     <v-icon size="36" color="primary">mdi-tools</v-icon>
                   </template>
@@ -67,28 +67,28 @@
                   <v-chip size="x-small" color="primary" variant="outlined" class="mt-1">v{{ tool.revision }}</v-chip>
                   <v-chip size="x-small" variant="outlined" class="mt-1">{{ $t(`toolbox.type.${tool.type}`) }}</v-chip>
                   <v-chip v-if="tool.type !== 'builtin'" size="x-small" variant="outlined" class="mt-1">{{ $t(`toolbox.source.${tool.source}`) }}</v-chip>
-                  <v-chip v-if="tool.status === 'disabled'" size="x-small" color="grey" text-color="white" class="mt-1">
+                  <v-chip v-if="tool.status === 'disabled'" size="x-small" color="grey" class="mt-1 text-white">
                     {{ $t('toolbox.status.disabled') }}
                   </v-chip>
-                  <v-chip v-if="tool.status === 'error'" size="x-small" color="error" text-color="white" class="mt-1">
+                  <v-chip v-if="tool.status === 'error'" size="x-small" color="error" class="mt-1 text-white">
                     {{ $t('toolbox.status.error') }}
                   </v-chip>
-                  <v-chip v-if="tool.pending_restart" size="x-small" color="warning" text-color="white" class="mt-1">
+                  <v-chip v-if="tool.pending_restart" size="x-small" color="warning" class="mt-1 text-white">
                     {{ $t('toolbox.pendingRestart') }}
                   </v-chip>
                 </div>
               </div>
             </div>
-            <div class="tool-desc text-body-2 grey--text text--darken-1 mb-3">
+            <div class="tool-desc text-body-2 text-grey-darken-1 mb-3">
               {{ tool.description }}
             </div>
             <div v-if="tool.status === 'error'" class="d-flex align-center justify-space-between mb-3">
-              <span class="text-caption error--text">{{ $t('toolbox.loadError') }}</span>
+              <span class="text-caption text-error">{{ $t('toolbox.loadError') }}</span>
               <v-btn size="x-small" variant="text" color="error" @click.stop="openErrorDialog(tool)">
                 {{ $t('toolbox.viewError') }}
               </v-btn>
             </div>
-            <div class="d-flex justify-space-between align-center text-caption grey--text mt-auto mb-2">
+            <div class="d-flex justify-space-between align-center text-caption text-grey mt-auto mb-2">
               <span><v-icon size="x-small">mdi-account-outline</v-icon> {{ tool.author }}</span>
               <span v-if="tool.publish_date"><v-icon size="x-small">mdi-calendar-outline</v-icon> {{ tool.publish_date }}</span>
             </div>
@@ -140,7 +140,7 @@
         <v-progress-circular indeterminate color="primary" size="32" />
       </v-row>
       <v-row v-else-if="storeTools.length === 0" justify="center" class="py-6">
-        <v-col cols="auto" class="text-center grey--text">{{ $t('toolbox.storeEmpty') }}</v-col>
+        <v-col cols="auto" class="text-center text-grey">{{ $t('toolbox.storeEmpty') }}</v-col>
       </v-row>
       <v-row v-else>
         <v-col v-for="entry in storeTools" :key="entry.tool_id" cols="12" md="4">
@@ -148,7 +148,7 @@
             <v-icon
               v-if="entry.favorite"
               class="store-favorite-badge"
-              color="amber darken-2"
+              color="amber-darken-2"
               :title="$t('toolbox.storeFavorite')"
             >
               mdi-star
@@ -156,7 +156,7 @@
             <v-card-text>
               <div class="d-flex align-center mb-2">
                 <v-avatar size="32" class="mr-2" rounded>
-                  <v-img :src="entry.icon_url" :alt="entry.name">
+                  <v-img :src="entry.icon_url" :alt="entry.name" cover>
                     <template v-slot:placeholder>
                       <v-icon>mdi-toolbox-outline</v-icon>
                     </template>
@@ -164,7 +164,7 @@
                 </v-avatar>
                 <div class="text-subtitle-1 font-weight-bold">{{ entry.name }}</div>
               </div>
-              <div class="tool-desc text-body-2 grey--text text--darken-1 mb-2">{{ entry.description }}</div>
+              <div class="tool-desc text-body-2 text-grey-darken-1 mb-2">{{ entry.description }}</div>
               <div class="d-flex align-center justify-space-between">
                 <div class="d-flex align-center">
                   <v-btn
@@ -177,7 +177,7 @@
                   >
                     <v-icon size="small">mdi-link</v-icon>
                   </v-btn>
-                  <span v-if="entry.author" class="text-caption grey--text mr-2">
+                  <span v-if="entry.author" class="text-caption text-grey mr-2">
                     <v-icon size="x-small">mdi-account-outline</v-icon> {{ entry.author }}
                   </span>
                   <v-chip size="x-small" variant="outlined">v{{ entry.latest_revision }}</v-chip>
@@ -273,7 +273,7 @@
       :persistent="false"
       type="confirm"
       :title="$t('toolbox.restartRequiredTitle')"
-      color="orange darken-4"
+      color="orange-darken-4"
       confirm-dark
       max-width="420"
       :dismiss-label="$t('toolbox.restartLater')"
@@ -287,6 +287,7 @@
 </template>
 
 <script>
+import { useHead } from '#app';
 const PINNED_TOOLS_KEY = "toolbox_pinned_tools";
 
 export default {
@@ -332,10 +333,10 @@ export default {
       return [...pinnedTools, ...restTools];
     },
   },
-  head() {
-    return { title: this.$t('toolbox.pageTitle') };
-  },
   created() {
+    useHead(() => {
+            return { title: this.$t('toolbox.pageTitle') };
+          });
     this.$store.commit("navbar", true);
   },
   mounted() {
@@ -582,10 +583,10 @@ export default {
   right: 2px;
   z-index: 1;
 }
-.store-subtitle >>> a {
+.store-subtitle :deep(a) {
   text-decoration: underline;
 }
-.theme--dark .store-subtitle >>> a {
+.v-theme--dark .store-subtitle :deep(a) {
   color: yellow
 }
 .tool-error-detail {
