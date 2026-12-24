@@ -1461,6 +1461,12 @@ export default {
     margin: 0 !important;
 }
 
+/* 首页书卡封面仅右侧圆角，固定 8px，不跟随外观圆角设置 */
+.home-section-slot .book-card > .v-card,
+.home-section-slot .book-card .book-img-container {
+    border-radius: 0 8px 8px 0 !important;
+}
+
 /* Release Notes Dialog card font size */
 .release-notes-card {
     font-size: 16px;
