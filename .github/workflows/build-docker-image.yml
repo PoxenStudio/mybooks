@@ -1,0 +1,136 @@
+name: Build and Push Docker Image
+
+on:
+  workflow_dispatch:
+    inputs:
+      myreader_branch:
+        description: "MyReader 分支（留空使用最新 release tag；没有 release 时使用最新 tag）"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: build-docker-image
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ghcr.io/poxenstudio/mybooks
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out MyBooks
+        uses: actions/checkout@v4
+
+      - name: Initialize Docker build submodules
+        run: git submodule update --init --depth 1 third-party/edge-tts third-party/foliate-js webserver/epub_to_audio
+
+      - name: Resolve MyReader ref
+        id: myreader
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MYREADER_BRANCH: ${{ inputs.myreader_branch }}
+        run: |
+          if [ -n "$MYREADER_BRANCH" ]; then
+            if ! git check-ref-format "refs/heads/$MYREADER_BRANCH"; then
+              echo "Invalid MyReader branch: $MYREADER_BRANCH" >&2
+              exit 1
+            fi
+            ref="refs/heads/$MYREADER_BRANCH"
+          else
+            tag=$(gh api 'repos/PoxenStudio/myreader/releases?per_page=100' --jq '[.[] | select(.draft == false and .prerelease == false)][0].tag_name // empty')
+            if [ -z "$tag" ]; then
+              tag=$(gh api 'repos/PoxenStudio/myreader/tags?per_page=1' --jq '.[0].name // empty')
+            fi
+            if [ -z "$tag" ]; then
+              echo "No MyReader release or tag was found." >&2
+              exit 1
+            fi
+            ref="refs/tags/$tag"
+          fi
+          echo "Building MyReader from $ref"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+      - name: Check out MyReader
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+          REF: ${{ steps.myreader.outputs.ref }}
+        run: |
+          mkdir -p .upstream/myreader
+          cd .upstream/myreader
+          git init -q .
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/PoxenStudio/myreader.git"
+          git fetch --depth 1 origin "$REF"
+          git checkout -q --detach FETCH_HEAD
+          git submodule update --init --recursive
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: .upstream/myreader/pnpm-lock.yaml
+
+      - name: Install MyReader dependencies
+        working-directory: .upstream/myreader
+        run: pnpm install --frozen-lockfile
+
+      - name: Build MyReader Docker distribution
+        working-directory: .upstream/myreader/app
+        run: pnpm build-docker-dist
+
+      - name: Copy MyReader distribution
+        run: rsync -a --delete .upstream/myreader/app/myreader-dist/ myreader-dist/
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=latest
+            type=sha,prefix=sha-
+            type=ref,event=branch
+            type=ref,event=tag
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          target: production
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: |
+            BASE_IMAGE=poxenstudio/mybooks_base:latest
+            BUILD_COUNTRY=CN
+            GIT_VERSION=${{ github.ref_name }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
