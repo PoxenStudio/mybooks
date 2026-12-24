@@ -2,7 +2,7 @@
     <div>
         <!-- ═══════════ 阅读统计仪表盘 ═══════════ -->
         <template v-if="dashboard && dashboard.enabled">
-            <div class="dash-header" :class="{ 'is-dark': isDark }">
+            <div class="dash-header">
                 <div class="dash-header-main">
                     <div>
                         <div class="dash-total">{{ totalDurationText }}</div>
@@ -16,7 +16,7 @@
                 </div>
             </div>
 
-            <div class="dash-cards" :class="{ 'is-dark': isDark }">
+            <div class="dash-cards">
                 <client-only>
                     <draggable
                         v-model="visibleCards"
@@ -164,7 +164,7 @@
                 </client-only>
 
                 <!-- 编辑模式：重新添加被移除的卡片 -->
-                <div v-if="editMode" class="dash-add-row" :class="{ 'is-dark': isDark }">
+                <div v-if="editMode" class="dash-add-row">
                     <template v-if="hiddenCardDefs.length">
                         <span class="dash-add-label">{{ $t('history.dashboard.addCards') }}</span>
                         <v-chip
@@ -189,7 +189,7 @@
             </div>
 
             <!-- 周 / 月 / 年 / 总 -->
-            <div class="dash-range" :class="{ 'is-dark': isDark }">
+            <div class="dash-range">
                 <div class="range-head">
                     <v-btn-toggle v-model="rangeView" mandatory density="compact" rounded class="range-toggle">
                         <v-btn size="small" value="week">{{ $t('history.dashboard.viewWeek') }}</v-btn>
@@ -310,6 +310,7 @@ import ReadingMonthCalendar from '~/components/ReadingMonthCalendar.vue';
 import ReadingHistoryManageDialog from '~/components/ReadingHistoryManageDialog.vue';
 import { intlLocale } from '~/utils/intlLocale';
 import { siteTodayDate } from '~/utils/siteTime';
+import { chartThemeTokens } from '~/utils/designTokens';
 
 // 卡片目录：默认全部展示；用户移除的卡片保存在 localStorage，可随时重新添加
 const CARD_DEFS = [
@@ -410,11 +411,10 @@ export default {
             return theme.primary || '#1976d2';
         },
         ghostColor() {
-            return hexToRgba(this.primaryColor, this.isDark ? 0.28 : 0.1);
+            return `color-mix(in srgb, var(--at-color-primary) ${this.isDark ? 28 : 10}%, transparent)`;
         },
-        // 排行榜里"我自己"那一行跟主色淡背景
         lbMeStyle() {
-            return { background: hexToRgba(this.primaryColor, this.isDark ? 0.22 : 0.12) };
+            return { background: `color-mix(in srgb, var(--at-color-primary) ${this.isDark ? 22 : 12}%, transparent)` };
         },
         // ---------- 卡片 ----------
         // 榜单里出现过的不同读者数（三档并集）。判据用"榜上有没有第二个人"而非
@@ -481,8 +481,7 @@ export default {
         },
         ringGradient() {
             const percent = Math.max(0, Math.min(100, this.nearFinishAvg));
-            const track = this.isDark ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.08)';
-            return `conic-gradient(${this.primaryColor} ${percent}%, ${track} 0)`;
+            return `conic-gradient(var(--at-color-primary) ${percent}%, var(--at-bg-subtle-strong) 0)`;
         },
         weekRatioPercent() {
             // 与排行"本周"同口径：本周至今 vs 上周同期跨度（周一至相同星期几）
@@ -576,11 +575,15 @@ export default {
                 }],
             };
         },
+        themeTokens() {
+            void this.isDark;
+            return chartThemeTokens();
+        },
         chartTickColor() {
-            return this.isDark ? '#eee' : '#333';
+            return this.themeTokens.text;
         },
         chartGridColor() {
-            return this.isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)';
+            return this.themeTokens.grid;
         },
         weekChartOptions() {
             const self = this;
@@ -590,6 +593,11 @@ export default {
                 plugins: {
                     legend: { display: false },
                     tooltip: {
+                        backgroundColor: this.themeTokens.tooltipBg,
+                        titleColor: this.themeTokens.tooltipText,
+                        bodyColor: this.themeTokens.tooltipText,
+                        borderColor: this.themeTokens.tooltipBorder,
+                        borderWidth: 1,
                         callbacks: {
                             label: (ctx) => self.formatDuration(ctx.parsed.y),
                         },
@@ -899,24 +907,17 @@ export default {
 }
 
 .dash-total {
-    font-size: 34px;
-    font-weight: bold;
+    font-size: var(--at-font-4xl);
+    font-weight: 600;
     line-height: 1.2;
-    color: rgba(0, 0, 0, 0.87);
-}
-
-.dash-header.is-dark .dash-total {
-    color: rgba(255, 255, 255, 0.92);
+    letter-spacing: var(--at-letter-tight);
+    color: var(--at-text-primary);
 }
 
 .dash-since {
     font-size: 13px;
-    color: rgba(0, 0, 0, 0.5);
+    color: var(--at-text-tertiary);
     margin-top: 2px;
-}
-
-.dash-header.is-dark .dash-since {
-    color: rgba(255, 255, 255, 0.55);
 }
 
 /* ═══ 卡片网格 ═══ */
@@ -936,11 +937,11 @@ export default {
     min-width: 158px;
     max-width: 100%;
     min-height: 132px;
-    background: #ffffff;
-    border: 1px solid rgba(0, 0, 0, 0.06);
-    border-radius: 16px;
+    background: var(--at-bg-surface);
+    border: 1px solid var(--at-border);
+    border-radius: var(--at-radius-card, 12px);
     padding: 14px 16px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    box-shadow: var(--at-shadow-subtle);
     overflow: hidden;
     cursor: grab;
 }
@@ -951,11 +952,6 @@ export default {
 
 .dash-card.wide {
     flex: 2 1 calc(50% - 12px);
-}
-
-.dash-cards.is-dark .dash-card {
-    background: rgba(0, 0, 0, 0.82);
-    border-color: transparent;
 }
 
 /* draggable 排序时的占位样式 */
@@ -974,52 +970,36 @@ export default {
     display: flex;
     align-items: center;
     font-size: 12px;
-    color: rgba(0, 0, 0, 0.55);
+    color: var(--at-text-secondary);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-.dash-cards.is-dark .card-label {
-    color: rgba(255, 255, 255, 0.65);
-}
-
 .card-number {
-    font-size: 26px;
-    font-weight: bold;
-    color: rgba(0, 0, 0, 0.87);
+    font-size: var(--at-font-3xl);
+    font-weight: 600;
+    color: var(--at-text-primary);
     margin-top: 8px;
     line-height: 1.25;
 }
 
 .card-number-sm {
-    font-size: 22px;
-}
-
-.dash-cards.is-dark .card-number {
-    color: rgba(255, 255, 255, 0.92);
+    font-size: var(--at-font-2xl);
 }
 
 .card-sub {
     font-size: 12px;
-    color: rgba(0, 0, 0, 0.5);
+    color: var(--at-text-tertiary);
     margin-top: 4px;
-}
-
-.dash-cards.is-dark .card-sub {
-    color: rgba(255, 255, 255, 0.55);
 }
 
 .ratio-bar {
     height: 6px;
     border-radius: 3px;
-    background: rgba(0, 0, 0, 0.08);
+    background: var(--at-bg-subtle-strong);
     margin-top: 8px;
     overflow: hidden;
-}
-
-.dash-cards.is-dark .ratio-bar {
-    background: rgba(255, 255, 255, 0.12);
 }
 
 .ratio-bar-fill {
@@ -1029,7 +1009,7 @@ export default {
 }
 
 .streak-flame {
-    color: #f57c00 !important;
+    color: var(--at-color-warning) !important;
 }
 
 .streak-motivation {
@@ -1058,8 +1038,8 @@ export default {
     width: 48px;
     min-width: 48px;
     height: 72px;
-    border-radius: 4px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+    border-radius: var(--at-radius-xs);
+    box-shadow: var(--at-shadow-subtle);
     flex: none;
 }
 
@@ -1073,7 +1053,7 @@ export default {
 .current-book-title {
     font-size: 13px;
     font-weight: 600;
-    color: rgba(0, 0, 0, 0.87);
+    color: var(--at-text-primary);
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -1081,21 +1061,13 @@ export default {
     line-height: 1.4;
 }
 
-.dash-cards.is-dark .current-book-title {
-    color: rgba(255, 255, 255, 0.92);
-}
-
 .current-book-author {
     font-size: 11px;
-    color: rgba(0, 0, 0, 0.5);
+    color: var(--at-text-tertiary);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     margin-top: 2px;
-}
-
-.dash-cards.is-dark .current-book-author {
-    color: rgba(255, 255, 255, 0.55);
 }
 
 /* 即将读完 */
@@ -1120,36 +1092,24 @@ export default {
     width: 48px;
     height: 48px;
     border-radius: 50%;
-    background: #ffffff;
+    background: var(--at-bg-surface);
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
 }
 
-.dash-cards.is-dark .ring-inner {
-    background: rgba(0, 0, 0, 0.9);
-}
-
 .ring-number {
     font-size: 13px;
     font-weight: bold;
-    color: rgba(0, 0, 0, 0.87);
+    color: var(--at-text-primary);
     line-height: 1;
-}
-
-.dash-cards.is-dark .ring-number {
-    color: rgba(255, 255, 255, 0.92);
 }
 
 .ring-label {
     font-size: 8px;
-    color: rgba(0, 0, 0, 0.5);
+    color: var(--at-text-tertiary);
     margin-top: 2px;
-}
-
-.dash-cards.is-dark .ring-label {
-    color: rgba(255, 255, 255, 0.55);
 }
 
 .near-finish-list {
@@ -1168,15 +1128,11 @@ export default {
 }
 
 .near-finish-title {
-    color: rgba(0, 0, 0, 0.75);
+    color: var(--at-text-body);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     min-width: 0;
-}
-
-.dash-cards.is-dark .near-finish-title {
-    color: rgba(255, 255, 255, 0.75);
 }
 
 .near-finish-percent {
@@ -1214,13 +1170,9 @@ export default {
 
 .lb-col-head {
     font-size: 11px;
-    color: rgba(0, 0, 0, 0.5);
+    color: var(--at-text-tertiary);
     margin-bottom: 2px;
     white-space: nowrap;
-}
-
-.dash-cards.is-dark .lb-col-head {
-    color: rgba(255, 255, 255, 0.5);
 }
 
 .lb-row {
@@ -1230,7 +1182,7 @@ export default {
     gap: 4px;
     font-size: 12px;
     line-height: 1.5;
-    border-radius: 6px;
+    border-radius: var(--at-radius-sm);
     padding: 0 2px;
 }
 
@@ -1243,29 +1195,24 @@ export default {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: rgba(0, 0, 0, 0.06);
-    color: rgba(0, 0, 0, 0.6);
+    background: var(--at-bg-subtle-strong);
+    color: var(--at-text-secondary);
     flex: none;
 }
 
-.dash-cards.is-dark .lb-rank {
-    background: rgba(255, 255, 255, 0.1);
-    color: rgba(255, 255, 255, 0.7);
-}
-
 .lb-rank-1 {
-    background: #f2c14e;
-    color: #5d430c;
+    background: var(--at-bg-tint-yellow-bold);
+    color: var(--at-color-brand-brown);
 }
 
 .lb-rank-2 {
-    background: #c8c9cc;
-    color: #46464a;
+    background: var(--at-bg-subtle-strong);
+    color: var(--at-text-body);
 }
 
 .lb-rank-3 {
-    background: #d9a066;
-    color: #5a3a1c;
+    background: var(--at-bg-tint-peach);
+    color: var(--at-color-brand-orange-deep);
 }
 
 .lb-name {
@@ -1273,31 +1220,19 @@ export default {
     overflow: hidden;
     text-overflow: ellipsis;
     min-width: 0;
-    color: rgba(0, 0, 0, 0.75);
-}
-
-.dash-cards.is-dark .lb-name {
-    color: rgba(255, 255, 255, 0.75);
+    color: var(--at-text-body);
 }
 
 .lb-sec {
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
-    color: rgba(0, 0, 0, 0.55);
+    color: var(--at-text-tertiary);
     font-size: 11px;
 }
 
-.dash-cards.is-dark .lb-sec {
-    color: rgba(255, 255, 255, 0.55);
-}
-
 .lb-empty {
-    color: rgba(0, 0, 0, 0.35);
+    color: var(--at-text-muted);
     justify-content: center;
-}
-
-.dash-cards.is-dark .lb-empty {
-    color: rgba(255, 255, 255, 0.35);
 }
 
 @media (max-width: 600px) {
@@ -1331,22 +1266,14 @@ export default {
     flex-wrap: wrap;
     margin-top: 12px;
     padding: 8px 12px;
-    border-radius: 10px;
-    background: rgba(0, 0, 0, 0.04);
-}
-
-.dash-add-row.is-dark {
-    background: rgba(255, 255, 255, 0.08);
+    border-radius: var(--at-radius-md);
+    background: var(--at-bg-subtle);
 }
 
 .dash-add-label {
     font-size: 12px;
-    color: rgba(0, 0, 0, 0.55);
+    color: var(--at-text-tertiary);
     margin-right: 8px;
-}
-
-.dash-cards.is-dark .dash-add-label {
-    color: rgba(255, 255, 255, 0.55);
 }
 
 /* 空状态卡 */
@@ -1363,48 +1290,31 @@ export default {
 
 .empty-kaomoji {
     font-size: 30px;
-    color: rgba(0, 0, 0, 0.35);
+    color: var(--at-text-muted);
     letter-spacing: 2px;
-}
-
-.dash-cards.is-dark .empty-kaomoji {
-    color: rgba(255, 255, 255, 0.4);
 }
 
 .empty-title {
     font-size: 14px;
     font-weight: 500;
-    color: rgba(0, 0, 0, 0.75);
+    color: var(--at-text-body);
     margin-top: 8px;
-}
-
-.dash-cards.is-dark .empty-title {
-    color: rgba(255, 255, 255, 0.8);
 }
 
 .empty-sub {
     font-size: 12px;
-    color: rgba(0, 0, 0, 0.45);
+    color: var(--at-text-tertiary);
     margin-top: 4px;
-}
-
-.dash-cards.is-dark .empty-sub {
-    color: rgba(255, 255, 255, 0.5);
 }
 
 /* ═══ 周/月/年/总 ═══ */
 .dash-range {
-    background: #ffffff;
-    border: 1px solid rgba(0, 0, 0, 0.06);
-    border-radius: 16px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    background: var(--at-bg-surface);
+    border: 1px solid var(--at-border);
+    border-radius: var(--at-radius-card, 12px);
+    box-shadow: var(--at-shadow-subtle);
     padding: 14px 16px;
     margin-bottom: 16px;
-}
-
-.dash-range.is-dark {
-    background: rgba(0, 0, 0, 0.82);
-    border-color: transparent;
 }
 
 .range-head {
@@ -1417,12 +1327,8 @@ export default {
 }
 
 .range-toggle {
-    background: rgba(0, 0, 0, 0.04);
-    border-radius: 20px;
-}
-
-.dash-range.is-dark .range-toggle {
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--at-bg-subtle);
+    border-radius: var(--at-radius-pill);
 }
 
 .range-nav {
@@ -1434,13 +1340,9 @@ export default {
 .range-title {
     font-size: 14px;
     font-weight: 500;
-    color: rgba(0, 0, 0, 0.75);
+    color: var(--at-text-body);
     min-width: 110px;
     text-align: center;
-}
-
-.dash-range.is-dark .range-title {
-    color: rgba(255, 255, 255, 0.8);
 }
 
 .range-title-single {
@@ -1489,52 +1391,52 @@ export default {
 
 /* ═══ 原 4 张统计卡（保留在折叠区） ═══ */
 .stats-card {
-    border-radius: 16px;
+    border-radius: var(--at-radius-card, 12px);
     border: none;
     min-height: 120px;
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    box-shadow: var(--at-shadow-subtle);
 }
 
 .stats-card:hover {
     transform: translateY(-4px);
-    box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+    box-shadow: var(--at-shadow-panel);
 }
 
 .stat-number-badge {
-    background: rgba(0,0,0,0.3);
-    color: #ffffff;
+    background: color-mix(in srgb, var(--at-text-emphasis) 30%, transparent);
+    color: var(--at-color-on-primary);
     padding: 8px 16px;
-    border-radius: 20px;
+    border-radius: var(--at-radius-pill);
     font-weight: bold;
     font-size: 18px;
     min-width: 50px;
     text-align: center;
-    box-shadow: inset 0 2px 4px rgba(0,0,0,0.2);
+    box-shadow: none;
     display: inline-block;
 }
 
 .stat-label-text {
-    color: white !important;
+    color: var(--at-color-on-primary) !important;
     font-weight: 500;
     font-size: 14px;
     padding-top: 8px;
 }
 
 .gradient-bg-primary {
-    background: linear-gradient(135deg, #1976d2 0%, #42a5f5 100%);
+    background: linear-gradient(135deg, var(--at-color-primary) 0%, color-mix(in srgb, var(--at-color-primary) 60%, var(--at-text-inverse)) 100%);
 }
 
 .gradient-bg-success {
-    background: linear-gradient(135deg, #388e3c 0%, #66bb6a 100%);
+    background: linear-gradient(135deg, var(--at-color-success) 0%, color-mix(in srgb, var(--at-color-success) 60%, var(--at-text-inverse)) 100%);
 }
 
 .gradient-bg-info {
-    background: linear-gradient(135deg, #0288d1 0%, #29b6f6 100%);
+    background: linear-gradient(135deg, var(--at-color-info) 0%, color-mix(in srgb, var(--at-color-info) 60%, var(--at-text-inverse)) 100%);
 }
 
 .gradient-bg-orange {
-    background: linear-gradient(135deg, #f57c00 0%, #ffb74d 100%);
+    background: linear-gradient(135deg, var(--at-color-warning) 0%, color-mix(in srgb, var(--at-color-warning) 60%, var(--at-text-inverse)) 100%);
 }
 
 .book-card {
@@ -1550,7 +1452,7 @@ export default {
     top: 8px;
     left: 8px;
     z-index: 1;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+    box-shadow: var(--at-shadow-subtle);
 }
 
 .done-chip {
@@ -1558,7 +1460,7 @@ export default {
     top: 8px;
     left: 8px;
     z-index: 1;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+    box-shadow: var(--at-shadow-subtle);
 }
 
 @media (max-width: 960px) {
@@ -1574,7 +1476,7 @@ export default {
     }
 
     .dash-total {
-        font-size: 28px;
+        font-size: var(--at-font-3xl);
     }
 }
 </style>

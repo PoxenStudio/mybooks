@@ -20,7 +20,7 @@
       :items-length="total"
       v-model:options="tableOptions"
       :items-per-page-options="[20, 50, 100]"
-      class="elevation-1"
+
     >
       <template v-slot:item.status="{ item }">
         <v-chip size="small" :color="statusColor(item.status)" class="text-white">

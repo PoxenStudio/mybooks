@@ -38,10 +38,8 @@
                                     <v-icon size="small">mdi-hexagram</v-icon>
                                 </span>
                                 <template v-for="(file, index) in book.files?.slice(0, 3)" :key="'format-' + index">
-                                    <v-chip rounded size="x-small" class="ma-1 text-white"
+                                    <v-chip rounded size="x-small" class="ma-1 text-white format-chip"
                                         color="cyan"
-                                       
-                                        style="padding: 0px 2px; font-weight: bold; margin: 1px !important;"
                                     >{{ file.format }}</v-chip>
                                 </template>
                             </div>
@@ -119,9 +117,9 @@ export default {
          */
         coverBadge(book) {
             if (!book) return null;
-            if (this.isAudioPage || book.has_audio) return { icon: 'mdi-headphones', color: '#9C27B0' };
-            if (book.book_type === 1) return { icon: 'mdi-bookshelf', color: '#2196F3' };
-            if (book.shared) return { icon: 'mdi-cloud-outline', color: '#009688' };
+            if (this.isAudioPage || book.has_audio) return { icon: 'mdi-headphones', color: 'var(--at-color-brand-purple)' };
+            if (book.book_type === 1) return { icon: 'mdi-bookshelf', color: 'var(--at-color-info)' };
+            if (book.shared) return { icon: 'mdi-cloud-outline', color: 'var(--at-color-brand-teal)' };
             return null;
         },
         /** 一行元信息：作者 · 分类 · 位置 · 格式。缺哪个就跳过哪个，不留空分隔符。 */
@@ -175,12 +173,10 @@ export default {
             if (!el) {
                 el = document.createElement('div');
                 el.id = 'bc-global-tooltip';
+                el.className = 'bc-global-tooltip';
                 el.style.cssText = [
                     'position:fixed',
                     'z-index:9999',
-                    'background:#003153',
-                    'color:#fff',
-                    'border-radius:4px',
                     'padding:6px 10px',
                     'font-size:12px',
                     'line-height:1.5',
@@ -188,7 +184,6 @@ export default {
                     'white-space:normal',
                     'word-break:break-word',
                     'pointer-events:none',
-                    'box-shadow:0 2px 12px rgba(0,0,0,0.3)',
                     'display:none',
                 ].join(';');
                 document.body.appendChild(el);
@@ -239,6 +234,12 @@ export default {
 </script>
 
 <style scoped>
+.format-chip {
+    padding: 0 2px !important;
+    font-weight: bold;
+    margin: 1px !important;
+}
+
 .book-title {
     display: block;
     overflow: hidden;
@@ -272,7 +273,7 @@ export default {
     width: 100%;
     height: 100%;
     overflow: hidden;
-    border-radius: var(--app-radius, 4px);
+    border-radius: var(--at-radius-control, 8px);
     transition: transform 200ms cubic-bezier(0.22, 0.61, 0.36, 1), box-shadow 200ms ease;
 }
 .book-select-badge {
@@ -280,26 +281,20 @@ export default {
     top: 4px;
     right: 4px;
     z-index: 4;
-    background: rgba(255, 255, 255, 0.9);
+    background: color-mix(in srgb, var(--at-bg-surface) 90%, transparent);
     border-radius: 50%;
     width: 24px;
     height: 24px;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    box-shadow: var(--at-shadow-subtle);
     cursor: pointer;
 }
-/* 与首页其它区块书卡（index.vue 的 .home-section-slot .book-card）保持同一套手感：
-   上浮 3px + 阴影，原来只有 1px 且没有过渡，和书单卡切换时会明显不一致 */
 @media (hover: hover) and (pointer: fine) {
     .book-list-card .v-card:hover {
         transform: translateY(-3px);
-        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.14);
-    }
-
-    .v-theme--dark .book-list-card .v-card:hover {
-        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+        box-shadow: var(--at-shadow-panel);
     }
 }
 
@@ -354,11 +349,11 @@ export default {
     margin: 4px 0;
     flex: 0 0 auto;
     border-radius: 50%;
-    background-color: #FA9200;
+    background-color: var(--at-color-warning);
 }
 
 .ai-available-badge .v-icon {
-    color: #FFFFFF !important;
+    color: var(--at-color-on-primary) !important;
     font-size: 14px !important;
 }
 
@@ -382,14 +377,14 @@ export default {
     flex: 1 1 auto;
     width: 100%;
     aspect-ratio: 3/4;
-    /* 半径跟随 --app-radius：容器写死更大会成为封面的最小圆角 */
-    border-radius: var(--app-radius, 4px);
+    /* 半径跟随 --at-radius-control：容器写死更大会成为封面的最小圆角 */
+    border-radius: var(--at-radius-control, 8px);
     overflow: hidden;
 }
 .book-img-container .v-img {
     width: 100%;
     height: 100%;
-    border-radius: var(--app-radius, 4px);
+    border-radius: var(--at-radius-control, 8px);
     overflow: hidden;
 }
 /* 封面角标：全卡只有这一个，颜色由 coverBadge() 决定（有声书紫 / 实体书蓝 / 分享青） */
@@ -403,7 +398,7 @@ export default {
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+    box-shadow: var(--at-shadow-subtle);
     z-index: 3;
 }
 .cover-badge--paired {
@@ -422,6 +417,20 @@ export default {
     overflow: clip;
     transform: scale(1.06);
     z-index: 2;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+    box-shadow: var(--at-shadow-panel);
+}
+</style>
+
+<style>
+.bc-global-tooltip {
+    background: var(--at-text-body);
+    color: var(--at-text-inverse);
+    border-radius: var(--at-radius-sm);
+    box-shadow: var(--at-shadow-dialog);
+}
+
+html[data-appearance-dark="1"] .bc-global-tooltip,
+.v-theme--dark .bc-global-tooltip {
+    background: var(--at-bg-subtle-strong);
 }
 </style>

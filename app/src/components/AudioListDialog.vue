@@ -1,7 +1,7 @@
 <template>
     <v-dialog :model-value="open" @update:model-value="$emit('update:open', $event)" persistent width="480">
         <v-card class="dialog-border">
-            <v-toolbar flat height="42" color="#003153" class="dialog-toolbar" theme="dark">
+            <v-toolbar flat height="42" class="dialog-toolbar audio-dialog-toolbar" theme="dark">
                 {{ $t('book.audioList') }}
                 <span v-if="audios.status === audioStatus.PROCESSING && audios.progress && audios.progress.converted_chapters !== undefined"
                       class="ml-2 text-caption">
@@ -12,7 +12,7 @@
             </v-toolbar>
             <div style="height: 16px;"></div>
             <v-card-text v-if="audios.status === audioStatus.PROCESSING">
-                <p style="color: orange-darken-4; font-weight: bold;">{{ $t('book.conversionInProgress') }}</p>
+                <p class="audio-status-text audio-status-text--warning">{{ $t('book.conversionInProgress') }}</p>
                 <v-progress-linear
                     v-if="audios.progress && audios.progress.total_chapters > 0"
                     :model-value="(audios.progress.converted_chapters / audios.progress.total_chapters) * 100"
@@ -21,14 +21,14 @@
                 ></v-progress-linear>
             </v-card-text>
             <v-card-text v-if="audios.status === audioStatus.FAILED">
-                <p style="color: red; font-weight: bold;">{{ $t('book.conversionFailed') }}</p>
-                <p style="color: red; font-weight: bold;">
+                <p class="audio-status-text audio-status-text--error">{{ $t('book.conversionFailed') }}</p>
+                <p class="audio-status-text audio-status-text--error">
                     {{ audios.progress && audios.progress.error_message ? audios.progress.error_message : $t('book.defaultFailedReason') }}
                 </p>
             </v-card-text>
             <v-card-text>
                 <p>{{ $t('book.convertToAudioNote') }}</p>
-                <div class="audio-scroll-container" style="max-height: 200px; overflow-y: auto; overflow-x: hidden; padding: 12px 12px 0 12px;">
+                <div class="audio-scroll-container">
                     <v-row v-for="(audio_item, idx) in audios.audios" :key="'audio-' + idx" class="mb-2">
                         <v-col class='py-0'>
                             <v-btn
@@ -133,3 +133,28 @@ export default {
     },
 };
 </script>
+
+<style scoped>
+.audio-dialog-toolbar {
+    background-color: var(--at-color-nav-bg) !important;
+}
+
+.audio-status-text {
+    font-weight: bold;
+}
+
+.audio-status-text--warning {
+    color: var(--at-color-warning);
+}
+
+.audio-status-text--error {
+    color: var(--at-color-danger);
+}
+
+.audio-scroll-container {
+    max-height: 200px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 12px 12px 0 12px;
+}
+</style>

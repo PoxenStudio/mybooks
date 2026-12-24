@@ -41,7 +41,7 @@
             <div v-if="searching" class="text-center py-6">
               <v-progress-circular indeterminate color="primary" size="32" />
             </div>
-            <div v-else-if="books.length === 0 && searched" class="text-center py-4 text-grey">
+            <div v-else-if="books.length === 0 && searched" class="text-center py-4 text-medium-emphasis">
               {{ $t('textReplace.noResults') }}
             </div>
             <v-list v-else-if="books.length > 0" density="compact" class="tr-list pa-0">
@@ -94,7 +94,7 @@
                 />
               </v-radio-group>
             </div>
-            <div v-else-if="bookFormats.length === 1" class="text-caption text-grey mb-3">
+            <div v-else-if="bookFormats.length === 1" class="text-caption text-medium-emphasis mb-3">
               {{ $t('textReplace.formatOnly', { format: bookFormats[0] }) }}
             </div>
 
@@ -191,7 +191,7 @@
                     rounded="lg"
                     class="mb-3"
                    variant="text">{{ $t('textReplace.previewTruncated') }}</v-alert>
-                  <div v-if="previewResult.matches === 0" class="text-caption text-grey">
+                  <div v-if="previewResult.matches === 0" class="text-caption text-medium-emphasis">
                     {{ $t('textReplace.previewZero') }}
                   </div>
                   <div
@@ -199,7 +199,7 @@
                     :key="i"
                     class="tr-sample mb-2"
                   >
-                    <div class="text-caption text-grey mb-1">{{ $t('textReplace.sampleIndex', { index: sample.index }) }}</div>
+                    <div class="text-caption text-medium-emphasis mb-1">{{ $t('textReplace.sampleIndex', { index: sample.index }) }}</div>
                     <v-sheet border rounded="lg" class="pa-2 tr-sample-text">
                       <span>{{ sample.pre }}</span>
                       <mark class="tr-mark">{{ sample.match }}</mark>
@@ -231,7 +231,7 @@
                 rounded
                 class="mb-2"
               />
-              <div class="text-center text-caption text-grey">
+              <div class="text-center text-caption text-medium-emphasis">
                 {{ progressMsg }}
               </div>
             </div>

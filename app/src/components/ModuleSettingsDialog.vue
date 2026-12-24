@@ -4,7 +4,7 @@
         type="action"
         :title="$t('settings.module_dialog_title')"
         icon="mdi-puzzle-outline"
-        color="#003153"
+        color="primary"
         max-width="560"
         :persistent="false"
         dismiss-icon
@@ -21,7 +21,7 @@
                 class="mt-0"
                 @update:model-value="onToggle(mod.id, $event)"
             ></v-checkbox>
-            <div class="text-caption text-grey ml-8">{{ $t(mod.tips) }}</div>
+            <div class="text-caption text-medium-emphasis ml-8">{{ $t(mod.tips) }}</div>
         </div>
     </AppDialog>
 </template>

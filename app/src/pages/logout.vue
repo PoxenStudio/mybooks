@@ -1,7 +1,7 @@
 <template>
     <v-row justify="center" align="center" class="logout-page">
       <v-col cols="12" sm="8" md="4">
-        <v-card class="elevation-12">
+        <v-card class="auth-card">
             <v-toolbar color="blue-grey" class="logout-toolbar" height="42" theme="dark">
                 <v-toolbar-title></v-toolbar-title>
             </v-toolbar>

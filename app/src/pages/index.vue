@@ -273,7 +273,7 @@
             <v-card-title class="text-h5 text-center">
                 {{ $t('index.versionChanges') }}
                 <v-spacer></v-spacer>
-                <span class="text-body-2 text-grey">{{ countdown }}s</span>
+                <span class="text-body-2 text-medium-emphasis">{{ countdown }}s</span>
             </v-card-title>
             <v-card-text class="release-notes-card">
                 <!-- Render HTML content for release notes -->
@@ -947,12 +947,12 @@ export default {
 
 /* 书库统计标题栏样式 */
 .library-stats-bar {
-    background: #55655f;
-    color: white;
+    background: var(--at-color-nav-bg);
+    color: var(--at-color-on-primary);
     padding: 2px;
     margin: 0;
-    border-radius: 5px;
-    box-shadow: 0 8px 12px rgba(0,0,0,0.15);
+    border-radius: var(--at-radius-sm);
+    box-shadow: var(--at-shadow-subtle);
 }
 
 .library-stats-bar > .v-col--cols-12 {
@@ -1001,28 +1001,27 @@ export default {
 
 .stat-label {
     font-size: 14px;
-    color: #e3f2fd;
+    color: color-mix(in srgb, var(--at-color-on-primary) 88%, transparent);
     white-space: nowrap;
 }
 
 .stat-value {
     /* 数字滚动时逐帧改文本，等宽字形避免整条统计栏宽度抖动 */
     font-variant-numeric: tabular-nums;
-    background: rgba(0,0,0,0.3);
-    color: #ffffff;
+    background: color-mix(in srgb, var(--at-text-emphasis) 30%, transparent);
+    color: var(--at-color-on-primary);
     padding: 4px 12px;
-    border-radius: 16px;
+    border-radius: var(--at-radius-pill);
     font-weight: bold;
     font-size: 14px;
     min-width: 40px;
     text-align: center;
-    box-shadow: inset 0 2px 4px rgba(0,0,0,0.2);
+    box-shadow: none;
 }
 
 .stat-value.month-new {
-    /* 原来是绿色底：绿色在这套界面里代表「成功/已完成」，用在一个中性计数上会误读 */
-    background: rgba(255, 255, 255, 0.22);
-    border: 1px solid rgba(255, 255, 255, 0.35);
+    background: color-mix(in srgb, var(--at-color-on-primary) 22%, transparent);
+    border: 1px solid color-mix(in srgb, var(--at-color-on-primary) 35%, transparent);
 }
 
 /* 数据未到时的骨架：在胶囊里放一条半透明占位条。
@@ -1040,9 +1039,9 @@ export default {
     vertical-align: -0.12em;
     background: linear-gradient(
         90deg,
-        rgba(255, 255, 255, 0.14) 25%,
-        rgba(255, 255, 255, 0.30) 37%,
-        rgba(255, 255, 255, 0.14) 63%
+        color-mix(in srgb, var(--at-color-on-primary) 14%, transparent) 25%,
+        color-mix(in srgb, var(--at-color-on-primary) 30%, transparent) 37%,
+        color-mix(in srgb, var(--at-color-on-primary) 14%, transparent) 63%
     );
     background-size: 400% 100%;
     animation: stat-skeleton-shimmer 1.4s ease infinite;
@@ -1054,7 +1053,7 @@ export default {
 }
 
 .stat-separator {
-    color: rgba(255,255,255,0.6);
+    color: color-mix(in srgb, var(--at-color-on-primary) 60%, transparent);
     font-size: 16px;
     margin: 0 4px;
 }
@@ -1094,13 +1093,9 @@ export default {
 }
 
 .home-empty-state {
-    background: rgba(245, 255, 248, 0.8);
-    border-radius: 10px;
+    background: color-mix(in srgb, var(--at-bg-surface) 80%, transparent);
+    border-radius: var(--at-radius-card, 12px);
     margin-top: 5px;
-}
-
-.v-theme--dark .home-empty-state {
-    background: rgba(0, 0, 0, 0.8);
 }
 
 .home-section-slot {
@@ -1235,7 +1230,7 @@ export default {
 
 .refresh-icon:hover {
     transform: rotate(180deg) scale(1.12);
-    color: #1976d2 !important;
+    color: var(--at-color-primary) !important;
 }
 
 /* #140-2 「换一批」请求在途时的自旋反馈。这是功能性加载指示（与
@@ -1252,7 +1247,7 @@ export default {
 }
 
 .refresh-icon:focus-visible {
-    outline: 2px solid var(--primary-color, #1976D2);
+    outline: 2px solid var(--at-color-primary, #1976D2);
     outline-offset: 2px;
 }
 
@@ -1271,11 +1266,7 @@ export default {
     aspect-ratio: 11 / 15;
     overflow: hidden;
     /* #140-3 封面加载期间的占位底色，弱网下不再是一片空白 */
-    background: rgba(0, 0, 0, 0.05);
-}
-
-.v-theme--dark .book-img-container {
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--at-bg-subtle-strong);
 }
 
 .book-img-container > .v-img {
@@ -1314,14 +1305,14 @@ export default {
     position: absolute;
     top: 6px;
     left: 6px;
-    background-color: #2196F3;
+    background-color: var(--at-color-info);
     border-radius: 50%;
     width: 24px;
     height: 24px;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 2px 8px rgba(33, 150, 243, 0.4);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--at-color-info) 40%, transparent);
     z-index: 3;
 }
 
@@ -1334,9 +1325,9 @@ export default {
     justify-content: center;
     line-height: 0;
     border-radius: 50%;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+    box-shadow: var(--at-shadow-subtle);
     z-index: 3;
-    border: 2px solid white;
+    border: 2px solid var(--at-color-on-primary);
 }
 
 .book-img-hover {
@@ -1379,7 +1370,7 @@ export default {
     height: min(46cqw, 46cqh);
     transform: translate(-50%, -50%) scale(0.85);
     border-radius: 50%;
-    background: rgba(0, 87, 179, 0.75);
+    background: color-mix(in srgb, var(--at-color-primary) 80%, transparent);
     box-sizing: border-box;
     padding: 1px;
     display: flex;
@@ -1398,11 +1389,11 @@ export default {
 }
 
 .reading-hover-overlay:hover {
-    background: rgba(0, 87, 179, 0.95);
+    background: color-mix(in srgb, var(--at-color-primary) 95%, transparent);
 }
 
 .reading-hover-icon.v-icon {
-    color: #ffffff !important;
+    color: var(--at-color-on-primary) !important;
     font-size: min(40cqw, 40cqh) !important;
 }
 
@@ -1428,7 +1419,7 @@ export default {
 .book-img-hover:hover {
     transform: translateY(-50%) scale(1.1);
     z-index: 2;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+    box-shadow: var(--at-shadow-panel);
 }
 
 /* 确保书籍卡片在路由切换时正确渲染 */
@@ -1508,11 +1499,7 @@ export default {
 
     .home-section-slot .book-card .v-card:hover {
         transform: translateY(var(--card-hover-lift));
-        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.14);
-    }
-
-    .v-theme--dark .home-section-slot .book-card .v-card:hover {
-        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+        box-shadow: var(--at-shadow-panel);
     }
 
     /* 在读卡片的封面上盖着 .reading-hover-overlay 圆形按钮，指针落在按钮上而不是图片上，
@@ -1523,7 +1510,7 @@ export default {
     }
 
     .library-stats-bar:hover {
-        box-shadow: 0 10px 18px rgba(0, 0, 0, 0.2);
+        box-shadow: var(--at-shadow-panel);
     }
 }
 

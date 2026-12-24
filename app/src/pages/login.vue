@@ -1,11 +1,11 @@
 <template>
     <v-row justify="center" class="fill-center">
         <v-col xs="12" sm="8">
-            <v-card v-if="show_login" class="elevation-12 login-card">
+            <v-card v-if="show_login" class="login-card">
                 <v-toolbar :theme="navIsDark ? 'dark' : 'light'" :color="navBgColor" class="login-toolbar">
                     <v-toolbar-title>{{ $t('login.welcome') }}</v-toolbar-title>
                     <v-spacer></v-spacer>
-                    <v-btn v-if="$store.state.sys && $store.state.sys.allow && $store.state.sys.allow.register" rounded color="green" to="/signup">{{ $t('login.register') }}</v-btn>
+                    <v-btn v-if="$store.state.sys && $store.state.sys.allow && $store.state.sys.allow.register" variant="text" color="primary" to="/signup">{{ $t('login.register') }}</v-btn>
                 </v-toolbar>
                 <v-card-text>
                     <v-form @submit.prevent="do_login">
@@ -35,7 +35,7 @@
                 <v-alert v-if="alert.msg" :type="alert.type" class="login-alert">{{ alert.msg }}</v-alert>
             </v-card>
 
-            <v-card v-else class="elevation-12 login-card">
+            <v-card v-else class="login-card">
                 <v-toolbar :theme="navIsDark ? 'dark' : 'light'" :color="navBgColor" class="login-toolbar">
                     <v-toolbar-title>{{ resetToken ? $t('login.set_new_password') : $t('login.reset_password') }}</v-toolbar-title>
                 </v-toolbar>
@@ -317,6 +317,7 @@ export default {
     max-width: 480px;
     width: calc(100% - 32px);
     margin: 0 auto;
+    box-shadow: var(--at-shadow-dialog) !important;
     transition: width 0.3s ease, max-width 0.3s ease;
 }
 @media (max-width: 960px) {
@@ -335,6 +336,8 @@ export default {
 }
 .v-application .v-toolbar.login-toolbar,
 .v-application .v-toolbar.login-toolbar > .v-toolbar__content {
+    border-top-left-radius: var(--at-radius-dialog, 12px) !important;
+    border-top-right-radius: var(--at-radius-dialog, 12px) !important;
     border-bottom-left-radius: 0px !important;
     border-bottom-right-radius: 0px !important;
     overflow: hidden;

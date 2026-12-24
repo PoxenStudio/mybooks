@@ -60,7 +60,7 @@
                       </v-btn>
                     </v-col>
                   </v-row>
-                  <div class="text-caption text-grey mt-2" v-if="targetCategory">
+                  <div class="text-caption text-medium-emphasis mt-2" v-if="targetCategory">
                     {{ $t('listBook.setCategoryForTagBooks', { category: targetCategory || '...', tag: currentTag }) }}
                   </div>
                 </v-card-text>
@@ -90,12 +90,10 @@
           <!-- Pinned Tags -->
           <div v-if="pins && pins.length > 0" class="mb-2">
             <v-chip
-              class="ma-1"
+              class="ma-1 pinned-chip"
               v-for="pin in pins"
               :key="'pin-' + pin.name"
-              color="#01847F"
               @click="selectTag(pin.name)"
-              style="cursor: pointer; color: white;"
             >
               {{ pin.name }}
               <v-icon
@@ -465,3 +463,11 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+.pinned-chip {
+    cursor: pointer;
+    background-color: var(--at-color-brand-teal) !important;
+    color: var(--at-color-on-primary) !important;
+}
+</style>

@@ -599,10 +599,10 @@ export default {
   display: flex;
   justify-content: center;
   align-items: center;
-  border: 1px solid #eee;
-  border-radius: 4px;
+  border: 1px solid var(--at-border);
+  border-radius: var(--at-radius-xs);
   overflow: hidden;
-  background-color: #f5f5f5;
+  background-color: var(--at-bg-subtle);
 }
 
 .cropper-container :deep(.cropper-container) {

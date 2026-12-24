@@ -13,7 +13,7 @@
         @confirm="handleConfirm"
     >
         <p class="mb-4">
-            <span v-if="!hasMultipleEmailFormats" class="text-caption text-grey">
+            <span v-if="!hasMultipleEmailFormats" class="text-caption text-medium-emphasis">
                 ({{ $t('book.willSendFormat', { format: selected_email_format.toUpperCase() }) }})
             </span>
         </p>

@@ -79,7 +79,7 @@ export default {
 .admin-book-card__author {
     margin-top: 2px;
     font-size: 13px;
-    color: var(--ds-secondary, #757575);
+    color: var(--at-text-secondary, #757575);
 }
 .admin-book-card__category {
     margin-top: 6px;
@@ -99,12 +99,12 @@ export default {
     display: block;
 }
 .admin-book-card__img {
-    border-radius: 4px;
+    border-radius: var(--at-radius-xs);
 }
 .admin-book-card__id {
     margin-top: 4px;
     font-size: 12px;
-    color: var(--ds-secondary, #757575);
+    color: var(--at-text-secondary, #757575);
     text-decoration: none;
 }
 </style>

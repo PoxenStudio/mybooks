@@ -396,9 +396,9 @@ export default {
 <style>
 /* 标题栏沿用顶栏品牌色（可由外观设置改成任意颜色），前景色随之切换 */
 .v-application .ai-chat-toolbar.v-toolbar {
-    background-color: var(--app-nav-bg, #003153) !important;
-    border-color: var(--app-nav-bg, #003153) !important;
-    color: var(--app-nav-fg, rgba(255, 255, 255, 0.87)) !important;
+    background-color: var(--at-color-nav-bg, #003153) !important;
+    border-color: var(--at-color-nav-bg, #003153) !important;
+    color: var(--at-color-nav-fg, rgba(255, 255, 255, 0.87)) !important;
 }
 </style>
 
@@ -418,12 +418,12 @@ export default {
 }
 
 .ai-chat-messages::-webkit-scrollbar-thumb {
-    background: rgba(128, 128, 128, 0.35);
-    border-radius: 4px;
+    background: color-mix(in srgb, var(--at-text-body) 30%, transparent);
+    border-radius: var(--at-radius-xs);
 }
 
 .ai-chat-messages::-webkit-scrollbar-thumb:hover {
-    background: rgba(128, 128, 128, 0.55);
+    background: color-mix(in srgb, var(--at-text-body) 45%, transparent);
 }
 
 .ai-chat-empty {
@@ -450,7 +450,7 @@ export default {
 .ai-chat-bubble {
     max-width: 86%;
     padding: 10px 14px;
-    border-radius: 14px;
+    border-radius: var(--at-radius-lg);
     font-size: 14px;
     line-height: 1.6;
     overflow-wrap: anywhere;
@@ -458,19 +458,17 @@ export default {
 
 /* 气泡使用主色的低透明度叠加，跟随外观设置里的主色，而不是写死蓝色 */
 .ai-chat-message.is-user .ai-chat-bubble {
-    /* 不支持 color-mix 的旧内核回退，否则气泡会全透明 */
-    background-color: rgba(25, 118, 210, 0.14);
-    background-color: color-mix(in srgb, var(--primary-color, #1976d2) 16%, transparent);
-    border-bottom-right-radius: 4px;
+    background-color: color-mix(in srgb, var(--at-color-primary, #1976d2) 16%, transparent);
+    border-bottom-right-radius: var(--at-radius-xs);
 }
 
 .ai-chat-message.is-assistant .ai-chat-bubble {
-    background-color: rgba(128, 128, 128, 0.12);
-    border-bottom-left-radius: 4px;
+    background-color: color-mix(in srgb, var(--at-text-body) 12%, transparent);
+    border-bottom-left-radius: var(--at-radius-xs);
 }
 
 .ai-chat-message .ai-chat-bubble.is-error {
-    background-color: rgba(244, 67, 54, 0.14);
+    background-color: color-mix(in srgb, var(--at-color-danger) 14%, transparent);
 }
 
 .ai-chat-error {
@@ -530,7 +528,7 @@ export default {
     /* v-card-actions 自带 8px/16px 内边距，这里抵消掉，让分隔线铺满整宽 */
     margin: -8px -16px;
     padding: 12px 16px 8px;
-    border-top: 1px solid rgba(128, 128, 128, 0.24);
+    border-top: 1px solid var(--at-border);
 }
 
 .ai-chat-composer .v-btn {

@@ -1,7 +1,7 @@
 <template>
     <v-row justify="center" class="fill-center">
         <v-col cols="12" sm="8" md="5" lg="4">
-            <v-card class="elevation-12">
+            <v-card class="auth-card">
                 <v-toolbar flat color="primary" theme="dark">
                     <v-icon class="mr-2">mdi-cloud-outline</v-icon>
                     <v-toolbar-title>{{ toolbarTitle }}</v-toolbar-title>
@@ -14,7 +14,7 @@
                 <v-card-text v-if="err !== 'ok'" class="text-center py-8">
                     <v-icon size="48" color="grey">mdi-link-off</v-icon>
                     <div class="text-h6 mt-3">{{ $t('share.invalidTitle') }}</div>
-                    <p class="mt-2 mb-0 text-grey">{{ $t('share.invalidDesc') }}</p>
+                    <p class="mt-2 mb-0 text-medium-emphasis">{{ $t('share.invalidDesc') }}</p>
                 </v-card-text>
 
                 <template v-else>
@@ -25,8 +25,8 @@
                             </v-col>
                             <v-col>
                                 <div class="text-h6">{{ title }}</div>
-                                <div class="text-grey mb-2">{{ author }}</div>
-                                <div v-if="expire_time" class="text-caption text-grey">{{ $t('share.expireAt', { time: expireText }) }}</div>
+                                <div class="text-medium-emphasis mb-2">{{ author }}</div>
+                                <div v-if="expire_time" class="text-caption text-medium-emphasis">{{ $t('share.expireAt', { time: expireText }) }}</div>
                             </v-col>
                         </v-row>
                         <div v-if="comments" class="mt-4 share-comments" v-html="comments"></div>

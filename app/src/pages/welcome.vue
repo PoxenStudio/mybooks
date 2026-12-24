@@ -1,7 +1,7 @@
 <template>
 <v-row justify=center class='fill-center'>
     <v-col xs=12 sm=8 md=4>
-        <v-card class="elevation-12">
+        <v-card class="auth-card">
             <v-toolbar color="primary" theme="dark">
                 <v-toolbar-title align-center >{{ $t('welcome.enterPassword') }}</v-toolbar-title>
             </v-toolbar>
@@ -15,7 +15,7 @@
 
             <v-card-actions>
                 <v-spacer></v-spacer>
-                <v-btn @click="access_login" color="blue-darken-2" class="text-white">{{ $t('welcome.loginButton') }}</v-btn>
+                <v-btn @click="access_login" color="primary">{{ $t('welcome.loginButton') }}</v-btn>
                 <v-spacer></v-spacer>
             </v-card-actions>
 
@@ -86,4 +86,5 @@ export default {
     },
 }
 </script>
+
 

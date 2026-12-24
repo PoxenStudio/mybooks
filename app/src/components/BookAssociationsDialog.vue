@@ -13,7 +13,7 @@
         >
             <v-progress-linear v-if="loading" indeterminate></v-progress-linear>
             <template v-else>
-                <div v-if="!rows.length && !pending.length" class="text-center text-grey py-4">
+                <div v-if="!rows.length && !pending.length" class="text-center text-medium-emphasis py-4">
                     {{ $t('book.association.empty') }}
                 </div>
 
@@ -35,8 +35,8 @@
                     <v-img :src="row.thumb" class="assoc-cover"></v-img>
                     <div class="assoc-info">
                         <div class="assoc-title text-truncate">{{ row.title }}</div>
-                        <div class="text-caption text-grey text-truncate">{{ row.author }}</div>
-                        <div class="text-caption text-grey text-truncate">
+                        <div class="text-caption text-medium-emphasis text-truncate">{{ row.author }}</div>
+                        <div class="text-caption text-medium-emphasis text-truncate">
                             {{ row.publisher }}<span v-if="row.pubdate"> · {{ row.pubdate }}</span>
                         </div>
                     </div>

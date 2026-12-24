@@ -22,7 +22,7 @@
                     <template v-if="bulkStatus">
                         <v-btn
                             :disabled="loading || bulkDeleting"
-                            color="#2d6d4b"
+                            color="success"
                             @click="importBooks"
                             class="flex-shrink-0"
                             :icon="$vuetify.display.xs"
@@ -34,7 +34,7 @@
                     <template v-else-if="selected.length > 0">
                         <v-btn
                             :disabled="loading || bulkDeleting"
-                            color="#2d6d4b"
+                            color="success"
                             @click="importBooks"
                             class="flex-shrink-0"
                             :icon="$vuetify.display.xs"
@@ -46,7 +46,7 @@
                     <template v-else>
                         <v-btn
                             :disabled="loading || bulkDeleting"
-                            color="#2d6d4b"
+                            color="success"
                             @click="importBooks"
                             class="flex-shrink-0"
                             :icon="$vuetify.display.xs"
@@ -183,7 +183,7 @@
         </v-tabs>
         <v-data-table-server
             density="compact"
-            class="elevation-1 text-body-2"
+            class="text-body-2"
             show-select
             v-model="selected"
             item-value="hash"
@@ -207,10 +207,10 @@
                 <v-chip size="small" v-else-if="item.status == 'exist'" color="grey-lighten-3">{{ $t('imports.status.exist') }}</v-chip>
                 <v-chip size="small" v-else-if="item.status == 'imported'" color="primary">{{ $t('imports.status.imported') }}</v-chip>
                 <v-chip size="small" v-else-if="item.status == 'new'" color="grey">{{ $t('imports.status.new') }}</v-chip>
-                <v-chip size="small" v-else-if="item.status == 'drop'" color="warning" style="color:black;">{{ $t('imports.status.drop') }}</v-chip>
-                <v-chip size="small" v-else-if="item.status == 'invalid'" color="error" style="color:black;">{{ item.path.startsWith('/') ? $t('imports.status.invalid') : $t('imports.status.isbn_invalid') }}</v-chip>
-                <v-chip size="small" v-else-if="item.status == 'missed'" color="error" style="color:black;">{{ $t('imports.status.missed') }}</v-chip>
-                <v-chip size="small" v-else-if="item.status == 'permission'" color="error" style="color:black;">{{ $t('imports.status.permission') }}</v-chip>
+                <v-chip size="small" v-else-if="item.status == 'drop'" color="warning" class="status-chip-contrast">{{ $t('imports.status.drop') }}</v-chip>
+                <v-chip size="small" v-else-if="item.status == 'invalid'" color="error" class="status-chip-contrast">{{ item.path.startsWith('/') ? $t('imports.status.invalid') : $t('imports.status.isbn_invalid') }}</v-chip>
+                <v-chip size="small" v-else-if="item.status == 'missed'" color="error" class="status-chip-contrast">{{ $t('imports.status.missed') }}</v-chip>
+                <v-chip size="small" v-else-if="item.status == 'permission'" color="error" class="status-chip-contrast">{{ $t('imports.status.permission') }}</v-chip>
                 <v-chip size="small" v-else color="info">{{ item.status }}</v-chip>
             </template>
             <template v-slot:item.path="{ item }">
@@ -316,7 +316,7 @@
                 class="mt-0"
             ></v-checkbox>
             <p v-if="bulkDeleteFiles" class="text-error mb-0">{{ $t('imports.bulk_delete_files_warn') }}</p>
-            <p v-else class="text-grey mb-0">{{ $t('imports.bulk_delete_records_only') }}</p>
+            <p v-else class="text-medium-emphasis mb-0">{{ $t('imports.bulk_delete_records_only') }}</p>
         </AppDialog>
 
         <!-- Baidu pan import dialog -->
@@ -1203,5 +1203,9 @@ export default {
     .v-btn--icon .v-icon {
         font-size: 24px !important;
     }
+}
+
+.status-chip-contrast {
+    color: var(--at-text-emphasis) !important;
 }
 </style>

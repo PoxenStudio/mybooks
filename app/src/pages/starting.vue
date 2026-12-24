@@ -15,7 +15,7 @@
             ></span>
         </div>
         <div class="startup-task">{{ taskText }}</div>
-        <div v-if="stepIndex > 0" class="text-center text-grey mt-2">
+        <div v-if="stepIndex > 0" class="text-center text-medium-emphasis mt-2">
             {{ $t('starting.stepProgress', { index: stepIndex, total: steps.length }) }}
         </div>
     </AppDialog>

@@ -55,7 +55,7 @@ DEFAULT_APPEARANCE = {
     "darkMode": True,
     "brandColor": None,
     "accent": "#1976D2",
-    "radius": "4px",
+    "radius": "8px",
     "background": "default",
     "sidebarIconMode": "multi",
     "sidebarIconColor": None,

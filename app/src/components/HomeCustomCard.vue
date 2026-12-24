@@ -20,12 +20,12 @@
     </v-row>
     <v-row v-else-if="error">
       <v-col cols="12">
-        <p class="text-grey text-body-2 mb-0">{{ $t("index.customCardError") }}</p>
+        <p class="text-medium-emphasis text-body-2 mb-0">{{ $t("index.customCardError") }}</p>
       </v-col>
     </v-row>
     <v-row v-else-if="books.length === 0">
       <v-col cols="12">
-        <p class="text-grey text-body-2 mb-0">{{ $t("index.customCardEmpty") }}</p>
+        <p class="text-medium-emphasis text-body-2 mb-0">{{ $t("index.customCardEmpty") }}</p>
       </v-col>
     </v-row>
     <v-row v-else>

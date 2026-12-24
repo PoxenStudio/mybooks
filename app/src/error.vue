@@ -83,7 +83,7 @@ export default {
   font-size: 72px;
   font-weight: 700;
   line-height: 1;
-  color: var(--primary-color, #1976D2);
+  color: var(--at-color-primary, #1976D2);
 }
 
 .error-divider {
@@ -92,10 +92,10 @@ export default {
 }
 
 .error-title {
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 400;
   margin: 0 0 32px;
-  opacity: 0.87;
+  color: var(--at-text-primary);
 }
 
 .error-btn {

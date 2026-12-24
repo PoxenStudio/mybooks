@@ -23,7 +23,7 @@
                         class="d-block mx-auto my-4"
                     ></v-progress-circular>
                     <template v-else>
-                        <p v-if="reviews.length === 0" class="text-grey text-center my-4">
+                        <p v-if="reviews.length === 0" class="text-medium-emphasis text-center my-4">
                             {{ $t('book.noReviews') }}
                         </p>
                         <div v-else>
@@ -149,6 +149,6 @@ export default {
 
 <style scoped>
 .review-row + .review-row {
-    border-top: 1px solid rgba(128, 128, 128, 0.15);
+    border-top: 1px solid var(--at-border);
 }
 </style>

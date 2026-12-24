@@ -26,7 +26,7 @@
         <book-cards :books="books" :isAudioPage="isAudioPage" :selectable="multiSelectMode"
                     :selectedIds="selectedIds" @toggle-select="toggleSelect">
           <template v-if="isVisitsPage" v-slot:introduce="{ book }">
-            <div v-if="book.visit_time" class="text-caption text-grey">
+            <div v-if="book.visit_time" class="text-caption text-medium-emphasis">
               <v-icon size="x-small">mdi-clock-outline</v-icon> {{ formatVisitTime(book.visit_time) }}
             </div>
           </template>

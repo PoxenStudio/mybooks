@@ -2,7 +2,7 @@
   <v-card>
     <v-card-title>{{ $t('adminTrash.pageTitle') }}</v-card-title>
     <v-card-text class="pt-0">
-      <p class="text-body-2 text-grey">{{ $t('adminTrash.description') }}</p>
+      <p class="text-body-2 text-medium-emphasis">{{ $t('adminTrash.description') }}</p>
     </v-card-text>
     <v-card-actions class="pa-4">
       <v-row no-gutters>
@@ -31,7 +31,7 @@
           </v-btn>
           <v-btn
             v-if="!loading && selected.length > 0"
-            color="#9f353a"
+            color="error"
             @click="purgeConfirmDialog = true"
             class="flex-shrink-0 mr-2 mb-2"
             :icon="$vuetify.display.xs"
@@ -40,7 +40,7 @@
             <v-icon>mdi-delete</v-icon>
             <span v-if="!$vuetify.display.xs">{{ $t('adminTrash.purgeSelected') }}</span>
           </v-btn>
-          <span v-if="selected.length > 0" class="text-caption text-grey flex-shrink-0">
+          <span v-if="selected.length > 0" class="text-caption text-medium-emphasis flex-shrink-0">
             {{ $t('adminTrash.selectedCount', { count: selected.length }) }}
           </span>
         </v-col>
@@ -49,7 +49,7 @@
 
     <v-data-table
       density="compact"
-      class="elevation-1 text-body-2"
+      class="text-body-2"
       show-select
       v-model="selected"
       item-value="book_id"

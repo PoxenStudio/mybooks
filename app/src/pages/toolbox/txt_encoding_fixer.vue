@@ -41,7 +41,7 @@
             <div v-if="searching" class="text-center py-6">
               <v-progress-circular indeterminate color="primary" size="32" />
             </div>
-            <div v-else-if="books.length === 0 && searched" class="text-center py-4 text-grey">
+            <div v-else-if="books.length === 0 && searched" class="text-center py-4 text-medium-emphasis">
               {{ $t('txtEncodingFixer.noResults') }}
             </div>
             <v-list v-else-if="books.length > 0" density="compact" class="tef-list pa-0">
@@ -138,7 +138,7 @@
                    variant="text">{{ $t('txtEncodingFixer.replacementAlert', { n: report.replacement_chars }) }}</v-alert>
 
                   <div v-if="report.reasons && report.reasons.length" class="mb-3">
-                    <div class="text-caption text-grey mb-1">{{ $t('txtEncodingFixer.reasons') }}</div>
+                    <div class="text-caption text-medium-emphasis mb-1">{{ $t('txtEncodingFixer.reasons') }}</div>
                     <div
                       v-for="(reason, i) in report.reasons"
                       :key="i"
@@ -175,7 +175,7 @@
                 rounded
                 class="mb-2"
               />
-              <div class="text-center text-caption text-grey">
+              <div class="text-center text-caption text-medium-emphasis">
                 {{ progressMsg }}
               </div>
             </div>

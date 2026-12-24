@@ -9,7 +9,7 @@
       <v-col cols="12" v-if="searching">
         <v-container class="text-center py-8">
           <v-progress-circular indeterminate color="primary" size="64"></v-progress-circular>
-          <p class="mt-4 text-grey">{{ searchStatus }}</p>
+          <p class="mt-4 text-medium-emphasis">{{ searchStatus }}</p>
         </v-container>
       </v-col>
 
@@ -20,7 +20,7 @@
       <v-col cols="12" v-if="extendedSearching">
         <v-container class="text-center py-4">
           <v-progress-circular indeterminate color="primary" size="32"></v-progress-circular>
-          <span class="ml-3 text-grey">{{ searchStatus }}</span>
+          <span class="ml-3 text-medium-emphasis">{{ searchStatus }}</span>
         </v-container>
       </v-col>
 

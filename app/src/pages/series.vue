@@ -52,7 +52,7 @@
                       </v-btn>
                     </v-col>
                   </v-row>
-                  <div class="text-caption text-grey mt-2" v-if="targetCategory">
+                  <div class="text-caption text-medium-emphasis mt-2" v-if="targetCategory">
                     {{ $t('listBook.setCategoryForSeriesBooks', { category: targetCategory || '...', series: currentSeries }) }}
                   </div>
                 </v-card-text>

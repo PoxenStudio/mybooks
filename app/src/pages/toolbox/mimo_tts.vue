@@ -36,7 +36,7 @@
             <div v-if="searching" class="text-center py-6">
               <v-progress-circular indeterminate color="primary" size="32" />
             </div>
-            <div v-else-if="books.length === 0 && searched" class="text-center py-4 text-grey">
+            <div v-else-if="books.length === 0 && searched" class="text-center py-4 text-medium-emphasis">
               {{ $t('mimoTts.noResults') }}
             </div>
             <v-list v-else-if="books.length > 0" density="compact" class="mt-list pa-0">
@@ -170,7 +170,7 @@
                     <v-icon size="small" start>{{ playingSample === presetVoiceId ? 'mdi-stop' : 'mdi-play' }}</v-icon>
                     {{ playingSample === presetVoiceId ? $t('mimoTts.voiceStopSample') : $t('mimoTts.voicePlaySample') }}
                   </v-btn>
-                  <span class="text-caption text-grey ml-2">{{ presetVoiceLang }}</span>
+                  <span class="text-caption text-medium-emphasis ml-2">{{ presetVoiceLang }}</span>
                 </div>
               </div>
 
@@ -209,7 +209,7 @@
                   </v-btn>
                 </div>
                 <div class="text-subtitle-2 mb-1 mt-3">{{ $t('mimoTts.promptList') }}</div>
-                <div v-if="prompts.length === 0" class="text-caption text-grey mb-1">
+                <div v-if="prompts.length === 0" class="text-caption text-medium-emphasis mb-1">
                   {{ $t('mimoTts.promptEmpty') }}
                 </div>
                 <v-list v-else density="compact" class="pa-0">
@@ -221,7 +221,7 @@
                   >
 
                       <v-list-item-title class="mt-book-title">{{ p.name }}</v-list-item-title>
-                      <v-list-item-subtitle class="text-caption text-grey text-truncate">{{ p.desc }}</v-list-item-subtitle>
+                      <v-list-item-subtitle class="text-caption text-medium-emphasis text-truncate">{{ p.desc }}</v-list-item-subtitle>
 
                     <template #append>
                       <v-icon size="small" class="mr-2" @click.stop="deletePrompt(p.name)">mdi-delete</v-icon>
@@ -253,7 +253,7 @@
                     <v-icon start size="small">mdi-paperclip</v-icon>{{ $t('mimoTts.cloneChooseBtn') }}
                   </v-btn>
                 </div>
-                <div class="text-caption text-grey mb-2">
+                <div class="text-caption text-medium-emphasis mb-2">
                   {{ selectedCloneFile ? selectedCloneFile.name : $t('mimoTts.cloneChooseFile') }}
                 </div>
                 <v-btn
@@ -269,7 +269,7 @@
                 <v-divider class="my-3" />
 
                 <div class="text-subtitle-2 mb-2">{{ $t('mimoTts.cloneList') }}</div>
-                <div v-if="clones.length === 0" class="text-caption text-grey mb-2">
+                <div v-if="clones.length === 0" class="text-caption text-medium-emphasis mb-2">
                   {{ $t('mimoTts.cloneEmpty') }}
                 </div>
                 <v-list v-else density="compact" class="pa-0">
@@ -282,7 +282,7 @@
 
                       <v-list-item-title class="mt-book-title">
                         {{ c.name }}
-                        <span class="text-caption text-grey">({{ c.ext }}, {{ formatSize(c.size) }})</span>
+                        <span class="text-caption text-medium-emphasis">({{ c.ext }}, {{ formatSize(c.size) }})</span>
                       </v-list-item-title>
 
                     <template #append>

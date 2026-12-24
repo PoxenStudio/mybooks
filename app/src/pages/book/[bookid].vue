@@ -21,13 +21,13 @@
                 v-model="dialog_epub2audio"
                 type="action"
                 :title="$t('book.convertToAudio')"
-                color="#003153"
+                color="primary"
                 confirm-dark
                 width="380"
                 :confirm-text="$t('common.start')"
                 @confirm="generateAudio()"
             >
-                <p v-if="audios.status === AUDIO_STATUS.FAILED" style="color: red; font-weight: bold;">{{ $t('book.conversionFailed') }} <br/>
+                <p v-if="audios.status === AUDIO_STATUS.FAILED" class="audio-error-text">{{ $t('book.conversionFailed') }} <br/>
                     {{ audios.progress && audios.progress.error_message ? audios.progress.error_message : $t('book.defaultFailedReason') }}
                 </p>
                 <p style="margin: 16px 0 10px 0;">{{ $t('book.convertToAudioNote') }}</p>
@@ -101,14 +101,13 @@
                                 }}KB
                             </v-list-item-subtitle>
                     </v-list-item>
-                    <p v-if="noReadableFormat" class="text-caption text-grey mb-0 mt-2 px-4">{{ $t('book.noReadableFormat') }}</p>
+                    <p v-if="noReadableFormat" class="text-caption text-medium-emphasis mb-0 mt-2 px-4">{{ $t('book.noReadableFormat') }}</p>
                 </v-list>
                 <p v-else><br/>{{ $t('book.noDownloadableFiles') }}</p>
             </AppDialog>
 
             <v-card v-if="dialog_refer">
-                <v-toolbar flat height="42" color="primary" class="app-dialog-toolbar"
-                           style="border-radius: var(--app-radius, 4px) var(--app-radius, 4px) 0 0 !important" theme="dark">
+                <v-toolbar flat height="42" color="primary" class="app-dialog-toolbar refer-dialog-toolbar" theme="dark">
                     <v-toolbar-title>{{ $t('book.syncBookInfo') }}</v-toolbar-title>
                     <v-spacer></v-spacer>
                     <v-btn variant="text" :disabled="!!referSettingId" @click="dialog_refer = false">{{ $t('common.cancel') }}</v-btn>
@@ -136,11 +135,10 @@
                                 <v-divider></v-divider>
                                 <v-card-actions>
                                     <v-chip size="small"
-                                       
                                         :href="book.website"
                                         target="__blank"
-                                        :color="['douban', 'amazon', 'douban_v2'].includes(book.provider_key) ? '#064420' : '#003153'"
-                                     class="text-white">{{ book.source }}
+                                        :class="['text-white', ['douban', 'amazon', 'douban_v2'].includes(book.provider_key) ? 'provider-chip--green' : 'provider-chip--nav']"
+                                    >{{ book.source }}
                                     </v-chip
                                     >
                                     <v-spacer></v-spacer>
@@ -382,8 +380,7 @@
                 <v-row>
                     <v-col class="mx-auto" cols="8" sm="4">
                         <div style="position: relative; display: inline-block; width: 100%;">
-                            <v-img class="book-img" :src="book.img" :aspect-ratio="11 / 15" max-height="500px"
-                                   style="border-radius: 4px;"></v-img>
+                            <v-img class="book-img book-cover-img" :src="book.img" :aspect-ratio="11 / 15" max-height="500px"></v-img>
                             <div v-if="book.state && book.state.read_state === READING_STATE.FINISHED" class="finished-mark">
                                 <img src="/icons/done.svg" :alt="$t('readingState.finished')" :title="$t('readingState.finished')" />
                             </div>
@@ -561,12 +558,11 @@
                                 </span>
                                 <template v-for="(file, index) in book.files.slice(0, 3)" :key="'file-size-' + index">
                                     <span
-                                        class="text-grey"
-                                        style="font-weight: bold"
+                                        class="text-medium-emphasis font-weight-bold"
                                     >{{ '&nbsp;&nbsp;' }}[{{ file.format }} - {{ file.size >= 1048576 ? parseInt(file.size / 1048576) + 'MB' : parseInt(file.size / 1024) + 'KB' }}]</span>
                                 </template>
                             </div>
-                            <span class="text-grey"> {{ book.collector }} @ {{ book.timestamp }}</span>
+                            <span class="text-medium-emphasis"> {{ book.collector }} @ {{ book.timestamp }}</span>
                             <!-- 阅读信息：在读/收藏/推荐人数，三项都为 0 时组件本身不渲染 -->
                             <book-social-info
                                 :book-id="book.id"
@@ -835,7 +831,7 @@
                             >{{ associationBadge(book).char }}</div>
                         </template>
                         <template #introduce="{ book }">
-                            <div class="text-caption text-grey mt-1">
+                            <div class="text-caption text-medium-emphasis mt-1">
                                 {{ book.author }}
                             </div>
                         </template>
@@ -865,7 +861,7 @@
                     ></v-progress-circular>
                     <book-cards v-else :books="suggestionBooks">
                         <template #introduce="{ book }">
-                            <div class="text-caption text-grey mt-1 text-truncate">
+                            <div class="text-caption text-medium-emphasis mt-1 text-truncate">
                                 {{ book.author }}
                             </div>
                             <div v-if="similarReasonText(book)" class="text-caption text-primary text-truncate">
@@ -903,7 +899,7 @@
                     ></v-progress-circular>
                     <book-cards v-else :books="sameNameBooks">
                         <template #introduce="{ book }">
-                            <div class="text-caption text-grey mt-1">
+                            <div class="text-caption text-medium-emphasis mt-1">
                                 {{ book.author }}
                             </div>
                         </template>
@@ -1067,7 +1063,7 @@
                     :disabled="hasBookFormat(fmt)"
                 >
                     <template v-slot:label>
-                        {{ fmt.toUpperCase() }}<span v-if="hasBookFormat(fmt)" class="text-grey ml-1">{{ $t('book.convertFormatExists') }}</span>
+                        {{ fmt.toUpperCase() }}<span v-if="hasBookFormat(fmt)" class="text-medium-emphasis ml-1">{{ $t('book.convertFormatExists') }}</span>
                     </template>
                 </v-radio>
             </v-radio-group>
@@ -3384,11 +3380,11 @@ export default {
         },
         associationBadge(book) {
             const map = {
-                original: { char: this.$t('book.association.badgeOriginal'), color: '#E53935', label: this.$t('book.association.original') },
-                translation: { char: this.$t('book.association.badgeTranslation'), color: '#1E88E5', label: this.$t('book.association.translation') },
-                translator: { char: this.$t('book.association.badgeTranslator'), color: '#8E24AA', label: this.$t('book.association.translator') },
-                publisher: { char: this.$t('book.association.badgePublisher'), color: '#00897B', label: this.$t('book.association.publisher') },
-                pubdate: { char: this.$t('book.association.badgePubdate'), color: '#FB8C00', label: this.$t('book.association.pubdate') },
+                original: { char: this.$t('book.association.badgeOriginal'), color: 'var(--at-color-danger)', label: this.$t('book.association.original') },
+                translation: { char: this.$t('book.association.badgeTranslation'), color: 'var(--at-color-info)', label: this.$t('book.association.translation') },
+                translator: { char: this.$t('book.association.badgeTranslator'), color: 'var(--at-color-brand-purple)', label: this.$t('book.association.translator') },
+                publisher: { char: this.$t('book.association.badgePublisher'), color: 'var(--at-color-brand-teal)', label: this.$t('book.association.publisher') },
+                pubdate: { char: this.$t('book.association.badgePubdate'), color: 'var(--at-color-warning)', label: this.$t('book.association.pubdate') },
             };
             return map[book && book.association_category] || map.translation;
         },
@@ -3707,11 +3703,8 @@ export default {
     gap: 4px 10px;
     font-size: 0.75rem;
     line-height: 1.4;
-    color: rgba(0, 0, 0, 0.6);
+    color: var(--at-text-secondary);
     padding: 2px 0;
-}
-.v-theme--dark .reading-stats-row {
-    color: rgba(255, 255, 255, 0.7);
 }
 .reading-stats-item {
     display: inline-flex;
@@ -3739,11 +3732,7 @@ export default {
 /* Scrollbar for audio list, matching the app-navigation-drawer scrollbar in AppHeader.vue */
 .audio-scroll-container {
     scrollbar-width: thin;
-    scrollbar-color: rgba(102, 126, 234, 0.55) #F7FAF7;
-}
-
-.v-theme--dark .audio-scroll-container {
-    scrollbar-color: rgba(102, 126, 234, 0.55) #363636;
+    scrollbar-color: color-mix(in srgb, var(--at-color-primary) 55%, transparent) var(--at-bg-subtle);
 }
 
 .audio-scroll-container::-webkit-scrollbar {
@@ -3756,14 +3745,14 @@ export default {
 }
 
 .audio-scroll-container::-webkit-scrollbar-thumb {
-    background: linear-gradient(135deg, rgba(102, 126, 234, 0.55) 0%, rgba(118, 75, 162, 0.55) 100%);
-    border-radius: 6px;
+    background: color-mix(in srgb, var(--at-color-primary) 55%, transparent);
+    border-radius: var(--at-radius-sm);
     transition: all 0.3s ease;
 }
 
 .audio-scroll-container::-webkit-scrollbar-thumb:hover {
-    background: linear-gradient(135deg, rgba(118, 75, 162, 0.55) 0%, rgba(102, 126, 234, 0.55) 100%);
-    box-shadow: 0 0 10px rgba(102, 126, 234, 0.425);
+    background: color-mix(in srgb, var(--at-color-primary) 75%, transparent);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--at-color-primary) 42%, transparent);
 }
 
 .audio-scroll-container::-webkit-scrollbar-corner {
@@ -3818,23 +3807,44 @@ h1.book-detail-title {
 .v-application .v-btn.read-format-btn.read-format-btn.read-format-btn.read-format-btn {
     border-top-left-radius: 0 !important;
     border-bottom-left-radius: 0 !important;
-    border-left: 1px solid rgba(255, 255, 255, 0.3);
+    border-left: 1px solid color-mix(in srgb, var(--at-color-on-primary) 30%, transparent);
 }
 
 /* Dialog border styles */
 .dialog-border {
     border: 0px solid;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15) !important;
-    border-radius: 8px !important;
+    box-shadow: var(--at-shadow-dialog) !important;
+    border-radius: var(--at-radius-dialog, 12px) !important;
 }
 
 .dialog-border .v-card-title {
-    border-bottom: 1px solid #e0e0e0;
+    border-bottom: 1px solid var(--at-border);
 }
 
 .dialog-toolbar.dialog-toolbar {
-    border-radius: 6px 6px 0 0 !important;
+    border-radius: var(--at-radius-dialog, 12px) var(--at-radius-dialog, 12px) 0 0 !important;
     overflow: hidden;
+}
+
+.refer-dialog-toolbar {
+    border-radius: var(--at-radius-dialog, 12px) var(--at-radius-dialog, 12px) 0 0 !important;
+}
+
+.audio-error-text {
+    color: var(--at-color-danger);
+    font-weight: bold;
+}
+
+.book-cover-img {
+    border-radius: var(--at-radius-xs);
+}
+
+.provider-chip--green {
+    background-color: var(--at-color-brand-green);
+}
+
+.provider-chip--nav {
+    background-color: var(--at-color-nav-bg);
 }
 
 .chip-ellipsis {
@@ -3899,22 +3909,23 @@ h1.book-detail-title {
     max-width: 100%;
     padding: 4px;
     margin: 0 auto 2px;
-    border-radius: 12px;
-    background: rgba(128, 128, 128, 0.3);
+    border-radius: var(--at-radius-lg);
+    background: var(--at-bg-subtle-strong);
 }
 .mynexus-section-tabs button {
     min-width: 120px;
     padding: 1px 16px;
     border: 0;
-    border-radius: 9px;
+    border-radius: var(--at-radius-md);
     color: inherit;
     background: transparent;
     cursor: pointer;
     transition: background-color 0.2s ease, box-shadow 0.2s ease;
 }
 .mynexus-section-tabs button.active {
-    background: var(--primary-color);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+    background: var(--at-color-primary);
+    color: var(--at-color-on-primary);
+    box-shadow: var(--at-shadow-subtle);
 }
 
 .mynexus-reading-guide {
@@ -3962,11 +3973,11 @@ h1.book-detail-title {
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #fff;
+    color: var(--at-color-on-primary);
     font-size: 11px;
     font-weight: 600;
     line-height: 1;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+    box-shadow: var(--at-shadow-subtle);
     z-index: 2;
 }
 </style>

@@ -31,11 +31,7 @@ export default {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(255, 255, 255, 0.72);
+    background: color-mix(in srgb, var(--at-bg-page) 72%, transparent);
     backdrop-filter: blur(2px);
-}
-
-.v-theme--dark .loading-page {
-    background: rgba(18, 18, 18, 0.72);
 }
 </style>

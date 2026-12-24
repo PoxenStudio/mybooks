@@ -14,7 +14,7 @@
       :loading="loading"
       v-model:sort-by="sortBy"
       :items-per-page-options="[10, 50, 100]"
-      class="elevation-1"
+
     >
       <template v-slot:item.actions="{ item }">
         <v-btn size="small" color="error" class="text-white" @click="deleteItem(item)">

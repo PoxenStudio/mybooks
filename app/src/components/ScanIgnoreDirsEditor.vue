@@ -21,7 +21,7 @@
     </v-card-title>
     <v-expand-transition>
       <v-card-text v-show="expanded" class="pt-0">
-        <div class="text-caption text-grey mb-3">
+        <div class="text-caption text-medium-emphasis mb-3">
           {{ $t("settings.scan_ignore_dirs_hint") }}
         </div>
         <v-row

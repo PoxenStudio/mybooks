@@ -223,11 +223,11 @@ export default {
     align-items: center;
     gap: 8px;
     padding: 24px 0;
-    color: var(--ds-secondary);
+    color: var(--at-text-secondary);
 }
 
 .bottle-empty__icon {
-    color: var(--ds-muted);
+    color: var(--at-text-muted);
 }
 
 .bottle-empty__text {
@@ -248,7 +248,7 @@ export default {
 
 .bottle-list::-webkit-scrollbar-thumb {
     border-radius: 3px;
-    background: var(--ds-hairline);
+    background: var(--at-border);
 }
 
 .bottle-row {
@@ -259,15 +259,15 @@ export default {
 }
 
 .bottle-row + .bottle-row {
-    border-top: 1px solid var(--ds-hairline-soft);
+    border-top: 1px solid var(--at-border-soft);
 }
 
 .bottle-row.pending {
     margin-bottom: 8px;
     padding: 12px;
-    border: 1px solid var(--ds-hairline);
-    border-radius: var(--ds-radius-md);
-    background: var(--ds-surface-soft);
+    border: 1px solid var(--at-border);
+    border-radius: var(--at-radius-md);
+    background: var(--at-bg-subtle-soft);
 }
 
 .bottle-row.pending + .bottle-row:not(.pending) {
@@ -276,14 +276,14 @@ export default {
 
 .bottle-avatar {
     flex-shrink: 0;
-    border: 1px solid var(--ds-hairline);
-    background: var(--ds-surface-strong);
+    border: 1px solid var(--at-border);
+    background: var(--at-bg-subtle-strong);
 }
 
 .bottle-avatar__initial {
     font-size: 14px;
     font-weight: 600;
-    color: var(--ds-secondary);
+    color: var(--at-text-secondary);
 }
 
 .bottle-row__content {
@@ -294,7 +294,7 @@ export default {
     font-size: 14px;
     font-weight: 500;
     line-height: 1.5;
-    color: var(--ds-body);
+    color: var(--at-text-body);
 }
 
 .bottle-row__chip {
@@ -304,13 +304,13 @@ export default {
 .bottle-row__text {
     font-size: 14px;
     line-height: 1.5;
-    color: var(--ds-body);
+    color: var(--at-text-body);
     overflow-wrap: anywhere;
 }
 
 .bottle-row__address,
 .bottle-row__sep {
-    color: var(--ds-secondary);
+    color: var(--at-text-secondary);
 }
 
 .bottle-row__sep {
@@ -322,7 +322,7 @@ export default {
     margin-left: 12px;
     font-size: 13px;
     line-height: 1.4;
-    color: var(--ds-secondary);
+    color: var(--at-text-secondary);
     white-space: nowrap;
 }
 </style>

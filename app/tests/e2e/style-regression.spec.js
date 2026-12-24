@@ -140,14 +140,14 @@ test("AI toggle button changes color between unfocused and focused search", asyn
     const aiButton = page.locator(".desktop-search-field button").filter({ hasText: /^AI$/ });
     await expect(aiButton).toBeVisible();
     const blurredColor = await aiButton.evaluate((el) => getComputedStyle(el).color);
-    expect(blurredColor).toBe("rgb(0, 0, 0)");
+    expect(blurredColor).toBe("rgb(237, 237, 237)");
 
     const input = page.locator(".desktop-search-field input");
     await input.focus();
-    await expect.poll(() => aiButton.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(158, 158, 158)");
+    await expect.poll(() => aiButton.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(138, 135, 128)");
 
     await input.blur();
-    await expect.poll(() => aiButton.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(0, 0, 0)");
+    await expect.poll(() => aiButton.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(237, 237, 237)");
 });
 
 test("admin settings single-line fields keep labels non-floating", async ({ page }) => {
@@ -197,7 +197,7 @@ test("author chips keep solid backgrounds", async ({ page }) => {
             flat: el.classList.contains("v-chip--variant-flat"),
         };
     }));
-    expect(styles[0].bg).toBe("rgb(1, 132, 127)");
+    expect(styles[0].bg).toBe("rgb(42, 157, 153)");
     expect(styles[1].bg).toBe("rgb(25, 118, 210)");
     for (const style of styles) {
         expect(style.bg).not.toBe("rgba(0, 0, 0, 0)");
@@ -403,7 +403,7 @@ test("admin imports actions keep solid buttons and flat pagination select", asyn
         .filter((el) => ["刷新", "扫描并导入书籍", "导入有声书"].some((text) => el.textContent.includes(text)))
         .map((el) => ({ bg: getComputedStyle(el).backgroundColor, elevated: el.classList.contains("v-btn--variant-elevated") })));
     expect(buttonColors).toHaveLength(3);
-    expect(buttonColors.map((item) => item.bg)).toEqual(["rgb(25, 118, 210)", "rgb(45, 109, 75)", "rgb(142, 36, 170)"]);
+    expect(buttonColors.map((item) => item.bg)).toEqual(["rgb(25, 118, 210)", "rgb(70, 194, 95)", "rgb(142, 36, 170)"]);
     expect(buttonColors.every((item) => item.elevated)).toBe(true);
 
     const footerField = page.locator(".v-data-table-footer__items-per-page .v-field").first();

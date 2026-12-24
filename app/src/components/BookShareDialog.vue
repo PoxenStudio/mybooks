@@ -41,7 +41,7 @@
                                     </v-btn>
                                 </template>
                             </v-text-field>
-                            <div class="mb-4 text-caption text-grey">
+                            <div class="mb-4 text-caption text-medium-emphasis">
                                 {{ viewsText }}
                                 <v-chip v-if="share.state !== 'active'" size="x-small" color="orange-darken-4" class="ml-2 text-white">{{ $t('share.state.' + share.state) }}</v-chip>
                             </div>

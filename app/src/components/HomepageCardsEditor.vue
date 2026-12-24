@@ -56,7 +56,7 @@
       </v-list-item>
     </v-list>
 
-    <p class="text-caption text-grey mt-2 mb-0">
+    <p class="text-caption text-medium-emphasis mt-2 mb-0">
       {{ $t("settings.homepage_order_hint") }}
     </p>
 
@@ -155,7 +155,7 @@
             item-title="text" ></v-select>
           </v-col>
         </v-row>
-        <p v-if="draft.type === 'keyword'" class="text-caption text-grey mt-2 mb-0">
+        <p v-if="draft.type === 'keyword'" class="text-caption text-medium-emphasis mt-2 mb-0">
           {{ $t("settings.homepage_card_keyword_hint") }}
         </p>
       </v-card-text>
@@ -518,7 +518,7 @@ export default {
 }
 
 .homepage-section-drag-over {
-  outline: 2px dashed #1976d2;
+  outline: 2px dashed var(--at-color-primary);
   outline-offset: -2px;
 }
 

@@ -1,7 +1,7 @@
 <template>
     <v-row justify=center class="fill-center">
       <v-col xs=12 sm=8 md=4>
-        <v-card class="elevation-12">
+        <v-card class="auth-card">
             <v-toolbar color="primary" theme="dark">
                 <v-toolbar-title>{{ $t('signup.title') }}</v-toolbar-title>
             </v-toolbar>
@@ -14,7 +14,7 @@
                     <v-text-field required prepend-inner-icon="mdi-email"  v-model="email"     :label="$t('signup.email')"      type="text"     autocomplete="new-email"     :rules="[rules.email]"            ></v-text-field>
                 </v-form>
                 <div align="center">
-                    <v-btn size="large" rounded color="red-darken-2" @click="signup" class="text-white">{{ $t('signup.registerButton') }}</v-btn>
+                    <v-btn size="large" rounded color="primary" @click="signup">{{ $t('signup.registerButton') }}</v-btn>
                 </div>
             </v-card-text>
 

@@ -95,7 +95,7 @@
         :items-per-page-options="[20, 50, 100]"
         item-value="id"
         show-select
-        class="elevation-1"
+
       >
         <template v-slot:item.data-table-select="{ item, internalItem, isSelected, toggleSelect }">
           <v-checkbox-btn
@@ -106,14 +106,14 @@
         </template>
         <template v-slot:item.attachment_name="{ item }">
           <div class="font-weight-medium">{{ item.attachment_name || '-' }}</div>
-          <div class="text-caption text-grey">{{ item.subject || '' }}</div>
+          <div class="text-caption text-medium-emphasis">{{ item.subject || '' }}</div>
         </template>
         <template v-slot:item.size="{ item }">{{ formatSize(item.size) }}</template>
         <template v-slot:item.status="{ item }">
           <v-chip size="small" :color="statusColor(item.status)" class="text-white">
             {{ statusText(item.status) }}
           </v-chip>
-          <div v-if="item.reason" class="text-caption text-grey">{{ reasonText(item.reason) }}</div>
+          <div v-if="item.reason" class="text-caption text-medium-emphasis">{{ reasonText(item.reason) }}</div>
         </template>
         <template v-slot:item.actions="{ item }">
           <v-btn

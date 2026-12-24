@@ -69,7 +69,7 @@ test("loads the selected locale with Chinese fallback and applies cached appeara
         page.evaluate(() => document.documentElement.getAttribute("data-appearance-dark"))
     ).toBe("0");
     await expect.poll(() =>
-        page.evaluate(() => document.documentElement.style.getPropertyValue("--primary-color"))
+        page.evaluate(() => document.documentElement.style.getPropertyValue("--at-color-primary"))
     ).toBe("#123456");
     await expect.poll(() => localeAssets.includes("en.json")).toBe(true);
     await expect.poll(() => localeAssets.includes("zh.json")).toBe(true);
@@ -107,7 +107,7 @@ test("switching appearance syncs Vuetify theme and CSS variables", async ({ page
     await expect(page.locator(".v-application")).toHaveClass(/v-theme--dark/);
     await expect.poll(() =>
         page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--v-theme-background").trim())
-    ).toBe("18,18,18");
+    ).toBe("25,25,25");
     await expect.poll(() =>
         page.evaluate(() => JSON.parse(localStorage.getItem("appearance_settings") || "{}").darkMode)
     ).toBe(true);

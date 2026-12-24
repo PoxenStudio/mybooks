@@ -1,7 +1,6 @@
 <template>
     <div
         class="heatmap-inner"
-        :class="{ 'is-dark': $vuetify.theme.global.current.dark }"
         :style="{
             gridTemplateColumns: `repeat(${weeksGrid.length}, 1fr)`,
             gridTemplateRows: `${monthRowSize}px repeat(7, 1fr)`,
@@ -122,12 +121,8 @@ export default {
 
 .heatmap-month-label {
     grid-row: 1;
-    color: rgba(0, 0, 0, 0.6);
+    color: var(--at-text-tertiary);
     white-space: nowrap;
     line-height: 1;
-}
-
-.heatmap-inner.is-dark .heatmap-month-label {
-    color: rgba(255, 255, 255, 0.7);
 }
 </style>

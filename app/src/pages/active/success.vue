@@ -1,7 +1,7 @@
 <template>
 <v-row justify=center class='fill-center'>
     <v-col xs=12 sm=8 md=4>
-        <v-card class="elevation-12">
+        <v-card class="auth-card">
             <v-toolbar color="primary" theme="dark">
                 <v-toolbar-title align-center >{{ $t('activation.successTitle') }}</v-toolbar-title>
             </v-toolbar>

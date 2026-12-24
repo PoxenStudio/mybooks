@@ -1,6 +1,6 @@
 <template>
   <div class="cover-background-manager">
-    <p class="text-caption text-grey mb-3">{{ $t("settings.cover_background_hint") }}</p>
+    <p class="text-caption text-medium-emphasis mb-3">{{ $t("settings.cover_background_hint") }}</p>
 
     <div class="d-flex align-center flex-wrap mb-3">
       <v-btn size="small" color="primary" :loading="uploading" :disabled="!canUpload" @click="pickFile">
@@ -14,7 +14,7 @@
         style="display: none"
         @change="onFileChange"
       />
-      <span class="ml-3 text-caption text-grey">{{ count }} / {{ max }}</span>
+      <span class="ml-3 text-caption text-medium-emphasis">{{ count }} / {{ max }}</span>
     </div>
 
     <v-alert v-if="error" type="error" density="compact" class="mb-3" variant="text">{{ error }}</v-alert>
@@ -29,7 +29,7 @@
               </v-row>
             </template>
           </v-img>
-          <div class="text-caption text-grey text-center pt-1">
+          <div class="text-caption text-medium-emphasis text-center pt-1">
             {{ $t("settings.cover_background_default") }}
           </div>
           <div class="d-flex align-center justify-space-between">
@@ -75,7 +75,7 @@
         </v-card>
       </v-col>
     </v-row>
-    <p v-if="!items.length" class="text-caption text-grey mt-2">
+    <p v-if="!items.length" class="text-caption text-medium-emphasis mt-2">
       {{ $t("settings.cover_background_empty") }}
     </p>
 
@@ -101,8 +101,7 @@
       v-if="previewSrc"
       :src="previewSrc"
       max-width="240"
-      class="mt-2"
-      style="border: 1px solid #ddd"
+      class="mt-2 cover-preview"
      cover></v-img>
 
     <v-dialog v-model="dialog" max-width="480">
@@ -294,3 +293,9 @@ export default {
   },
 };
 </script>
+
+<style scoped>
+.cover-preview {
+  border: 1px solid var(--at-border);
+}
+</style>

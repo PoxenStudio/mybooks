@@ -10,7 +10,7 @@
       :loading="loading"
       v-model:sort-by="sortBy"
       :items-per-page-options="[100, 500, 1000]"
-      class="elevation-1"
+
     >
       <template v-slot:item.memo_type="{ item }">
         <v-chip size="small" :color="getTypeColor(item.memo_type)" class="text-white">

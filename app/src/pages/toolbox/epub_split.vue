@@ -40,7 +40,7 @@
             <div v-if="searching" class="text-center py-6">
               <v-progress-circular indeterminate color="primary" size="32" />
             </div>
-            <div v-else-if="books.length === 0 && searched" class="text-center py-4 text-grey">
+            <div v-else-if="books.length === 0 && searched" class="text-center py-4 text-medium-emphasis">
               {{ $t('epubSplit.noResults') }}
             </div>
             <v-list v-else-if="books.length > 0" density="compact" class="es-list pa-0">

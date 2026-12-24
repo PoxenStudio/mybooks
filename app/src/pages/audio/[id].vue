@@ -1,5 +1,5 @@
 <template>
-  <div class="audio-player-container">
+  <div class="audio-player-container v-theme--dark">
     <!-- 上方区域 60% -->
     <div class="audio-upper-section">
       <!-- 左侧封面区域 -->
@@ -224,7 +224,7 @@
           </v-menu>
         </div>
         <div>
-          <v-btn color="error" @click="openDeleteDialog" class="delete-btn" style="margin-top: 10px;">
+          <v-btn color="error" @click="openDeleteDialog" class="delete-btn mt-2">
             <v-icon>mdi-delete</v-icon>{{ $t('audio.audioDelete') }}
           </v-btn>
         </div>
@@ -1028,8 +1028,8 @@ export default {
 <style scoped>
 .audio-player-container {
   height: 100vh;
-  background: linear-gradient(135deg, #2c2c2c 0%, #1a1a1a 100%);
-  color: #ffffff;
+  background: linear-gradient(135deg, var(--at-bg-subtle-strong) 0%, var(--at-bg-page) 100%);
+  color: var(--at-text-primary);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1056,8 +1056,8 @@ export default {
 }
 
 .book-cover {
-  border-radius: 12px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  border-radius: var(--at-radius-lg);
+  box-shadow: var(--at-shadow-dialog);
   margin-bottom: 20px;
   cursor: pointer;
   transition: transform 0.3s ease, filter 0.3s ease;
@@ -1076,7 +1076,7 @@ export default {
   font-size: 1.5rem;
   font-weight: bold;
   margin-bottom: 8px;
-  color: #ffffff;
+  color: var(--at-text-emphasis);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1085,7 +1085,7 @@ export default {
 
 .book-author {
   font-size: 1rem;
-  color: #cccccc;
+  color: var(--at-text-body);
   margin: 0;
 }
 
@@ -1103,7 +1103,7 @@ export default {
   justify-content: space-between;
   margin-bottom: 16px;
   padding-bottom: 8px;
-  border-bottom: 1px solid #404040;
+  border-bottom: 1px solid var(--at-border);
   flex-wrap: wrap;
   gap: 8px;
   min-height: 48px;
@@ -1111,7 +1111,7 @@ export default {
 
 .playlist-header h3 {
   margin: 0;
-  color: #ffffff;
+  color: var(--at-text-emphasis);
   flex-shrink: 1;
   min-width: 0;
   overflow: hidden;
@@ -1129,18 +1129,18 @@ export default {
 }
 
 .close-btn {
-  background-color: #404040 !important;
-  color: white !important;
-  border-color: #666666 !important;
+  background-color: var(--at-bg-subtle-strong) !important;
+  color: var(--at-text-primary) !important;
+  border-color: var(--at-border-strong) !important;
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .delete-btn {
-  background: linear-gradient(135deg, #e53935 0%, #c62828 100%) !important;
-  color: white !important;
-  border: 1px solid #b71c1c !important;
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  background: linear-gradient(135deg, var(--at-color-danger) 0%, color-mix(in srgb, var(--at-color-danger) 75%, var(--at-bg-page)) 100%) !important;
+  color: var(--at-color-on-primary) !important;
+  border: 1px solid color-mix(in srgb, var(--at-color-danger) 75%, var(--at-bg-page)) !important;
+  box-shadow: var(--at-shadow-subtle);
   white-space: nowrap;
   flex-shrink: 0;
   transition: all 0.3s ease;
@@ -1148,45 +1148,45 @@ export default {
 }
 
 .delete-btn:hover {
-  background: linear-gradient(135deg, #c62828 0%, #b71c1c 100%) !important;
-  box-shadow: 0 6px 8px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--at-color-danger) 85%, var(--at-bg-page)) 0%, color-mix(in srgb, var(--at-color-danger) 65%, var(--at-bg-page)) 100%) !important;
+  box-shadow: var(--at-shadow-panel);
   transform: translateY(-1px);
 }
 
 .delete-btn:active {
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  box-shadow: var(--at-shadow-subtle);
   transform: translateY(0);
 }
 
 .download-btn {
-  background-color: #404040 !important;
-  color: white !important;
-  border-color: #666666 !important;
+  background-color: var(--at-bg-subtle-strong) !important;
+  color: var(--at-text-primary) !important;
+  border-color: var(--at-border-strong) !important;
   white-space: nowrap;
   flex-shrink: 0;
   margin-right: 8px;
 }
 
 .download-btn:hover {
-  background-color: #9C27B0 !important;
+  background-color: var(--at-color-brand-purple) !important;
 }
 
 .download-btn:disabled {
-  background-color: #2a2a2a !important;
-  color: #666666 !important;
+  background-color: var(--at-bg-subtle-soft) !important;
+  color: var(--at-text-disabled) !important;
 }
 
 .chapter-info {
   background-color: transparent !important;
-  color: white !important;
-  border-color: #666666 !important;
+  color: var(--at-text-primary) !important;
+  border-color: var(--at-border-strong) !important;
   margin-right: 8px;
   white-space: nowrap;
   font-weight: 500;
 }
 
 .chapter-info .v-chip__content {
-  color: white !important;
+  color: var(--at-text-primary) !important;
   font-size: 13px;
 }
 
@@ -1195,7 +1195,7 @@ export default {
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: thin;
-  scrollbar-color: #555555 #2c2c2c;
+  scrollbar-color: var(--at-border-strong) var(--at-bg-subtle-strong);
 }
 
 .playlist-container::-webkit-scrollbar {
@@ -1203,11 +1203,11 @@ export default {
 }
 
 .playlist-container::-webkit-scrollbar-track {
-  background: #2c2c2c;
+  background: var(--at-bg-subtle-strong);
 }
 
 .playlist-container::-webkit-scrollbar-thumb {
-  background: #555555;
+  background: var(--at-border-strong);
   border-radius: 3px;
 }
 
@@ -1216,25 +1216,25 @@ export default {
   align-items: center;
   padding: 12px;
   cursor: pointer;
-  border-radius: 8px;
+  border-radius: var(--at-radius-control, 8px);
   margin-bottom: 4px;
   transition: all 0.2s;
   min-width: 0;
 }
 
 .playlist-item:hover {
-  background-color: #404040;
+  background-color: var(--at-bg-subtle-strong);
 }
 
 .playlist-item.active {
-  background-color: #9C27B0;
+  background-color: var(--at-color-brand-purple);
 }
 
 .track-number {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background-color: #555555;
+  background-color: var(--at-border-strong);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1244,12 +1244,12 @@ export default {
 }
 
 .playlist-item.active .track-number {
-  background-color: rgba(255, 255, 255, 0.2);
+  background-color: color-mix(in srgb, var(--at-color-on-primary) 20%, transparent);
 }
 
 .playlist-item.locked {
   opacity: 0.5;
-  color: #aaa;
+  color: var(--at-text-tertiary);
   cursor: not-allowed;
 }
 
@@ -1285,19 +1285,19 @@ export default {
 
 .track-duration {
   font-size: 0.875rem;
-  color: #cccccc;
+  color: var(--at-text-body);
 }
 
 .no-audio-message {
   text-align: center;
   padding: 40px 20px;
-  color: #888888;
+  color: var(--at-text-muted);
 }
 
 .audio-controls-section {
   height: 40%;
-  background: #1a1a1a;
-  border-top: 1px solid #404040;
+  background: var(--at-bg-page);
+  border-top: 1px solid var(--at-border);
   padding: 10px;
   display: flex;
   flex-direction: column;
@@ -1311,7 +1311,7 @@ export default {
   display: flex;
   justify-content: space-between;
   font-size: 0.875rem;
-  color: #cccccc;
+  color: var(--at-text-body);
   margin-bottom: 8px;
 }
 
@@ -1333,9 +1333,9 @@ export default {
 .subtitle-text {
   font-size: 1rem;
   line-height: 1.5;
-  color: #e0e0e0;
-  background: rgba(0, 0, 0, 0.45);
-  border-radius: 8px;
+  color: var(--at-text-body);
+  background: color-mix(in srgb, var(--at-bg-page) 70%, transparent);
+  border-radius: var(--at-radius-control, 8px);
   padding: 6px 14px;
   text-align: center;
   white-space: pre-wrap;
@@ -1346,7 +1346,7 @@ export default {
 }
 
 .subtitle-text:hover {
-  background: rgba(156, 39, 176, 0.35);
+  background: color-mix(in srgb, var(--at-color-brand-purple) 35%, transparent);
 }
 
 .controls-section {
@@ -1365,22 +1365,22 @@ export default {
 }
 
 .control-btn {
-  background-color: #404040 !important;
+  background-color: var(--at-bg-subtle-strong) !important;
 }
 
 .nav-btn:not(:disabled) {
-  background-color: #404040 !important;
-  color: white !important;
+  background-color: var(--at-bg-subtle-strong) !important;
+  color: var(--at-text-primary) !important;
 }
 
 .nav-btn:disabled {
-  background-color: #2a2a2a !important;
-  color: #666666 !important;
+  background-color: var(--at-bg-subtle-soft) !important;
+  color: var(--at-text-disabled) !important;
 }
 
 .play-btn {
-  background-color: #9C27B0 !important;
-  color: white !important;
+  background-color: var(--at-color-brand-purple) !important;
+  color: var(--at-color-on-primary) !important;
 }
 
 .secondary-controls {
@@ -1394,8 +1394,8 @@ export default {
 .speed-btn,
 .timer-btn,
 .subtitle-btn {
-  background-color: #404040 !important;
-  color: white !important;
+  background-color: var(--at-bg-subtle-strong) !important;
+  color: var(--at-text-primary) !important;
   position: relative;
 }
 
@@ -1404,7 +1404,7 @@ export default {
   bottom: -2px;
   right: -2px;
   font-size: 10px;
-  background-color: #9C27B0;
+  background-color: var(--at-color-brand-purple);
   border-radius: 50%;
   width: 16px;
   height: 16px;
@@ -1465,7 +1465,7 @@ export default {
   .playlist-header {
     position: sticky;
     top: 0;
-    background: #2c2c2c;
+    background: var(--at-bg-subtle-strong);
     z-index: 10;
     margin-bottom: 8px;
     padding: 8px 0;
@@ -1572,11 +1572,11 @@ export default {
 
 /* 全局样式覆盖 */
 :global(body.audio-player-page) {
-  background: #1a1a1a !important;
+  background: #191919 !important;
 }
 
 :global(.audio-player-page .v-application) {
-  background: #1a1a1a !important;
+  background: #191919 !important;
 }
 
 :global(.audio-player-page .v-navigation-drawer),

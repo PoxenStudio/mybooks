@@ -1,8 +1,8 @@
 <template>
     <v-row align-center justify=center>
         <v-col xs=12 sm=8 md=4>
-            <v-card class="elevation-12">
-                <v-toolbar color="#003153" theme="dark">
+            <v-card class="auth-card">
+                <v-toolbar class="install-toolbar" theme="dark">
                     <v-toolbar-title>{{ $t('install.title') }}</v-toolbar-title>
                 </v-toolbar>
                 <v-card-text>
@@ -38,7 +38,7 @@
                                 prepend-icon="mdi-bookshelf" hide-details class="mt-0"></v-checkbox>
                             <v-checkbox v-model="moduleAi" :label="$t('install.moduleAi')"
                                 prepend-icon="mdi-robot-outline" hide-details class="mt-0"></v-checkbox>
-                            <p class="text-caption text-grey mt-2 mb-0">{{ $t('install.modulesHint') }}</p>
+                            <p class="text-caption text-medium-emphasis mt-2 mb-0">{{ $t('install.modulesHint') }}</p>
                         </v-sheet>
                     </v-form>
                     <v-alert type="info" v-if="tips"><span v-html="tips"></span></v-alert>
@@ -46,7 +46,7 @@
 
                 <v-card-actions>
                     <v-spacer></v-spacer>
-                    <v-btn ref="install_btn" @click="do_install" color="blue" style="color: white;" :disabled="installing" :loading="installing">{{ $t('install.completeSetup') }}</v-btn>
+                    <v-btn ref="install_btn" @click="do_install" color="primary" :disabled="installing" :loading="installing">{{ $t('install.completeSetup') }}</v-btn>
                     <v-spacer></v-spacer>
                 </v-card-actions>
             </v-card>
@@ -200,3 +200,9 @@ export default {
     },
 }
 </script>
+
+<style>
+.install-toolbar {
+    background-color: var(--at-color-nav-bg, #003153) !important;
+}
+</style>

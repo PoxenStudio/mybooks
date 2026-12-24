@@ -2,7 +2,7 @@
     <div>
         <div class="d-flex align-center">
             <template v-for="(part, idx) in parts" :key="'input' + idx">
-                <span v-if="idx > 0" class="mx-1 text-h6 text-grey">.</span>
+                <span v-if="idx > 0" class="mx-1 text-h6 text-medium-emphasis">.</span>
                 <v-text-field
                     :ref="'input' + idx"
                     :model-value="part"
@@ -20,7 +20,7 @@
                 ></v-text-field>
             </template>
         </div>
-        <div class="text-caption text-grey mt-1">{{ $t('folder.editorHint') }}</div>
+        <div class="text-caption text-medium-emphasis mt-1">{{ $t('folder.editorHint') }}</div>
         <div v-if="visibleCandidates.length" class="mt-2">
             <v-chip
                 v-for="item in visibleCandidates"

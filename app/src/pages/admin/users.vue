@@ -46,7 +46,7 @@
             item-value="id"
             show-select
             :expanded="expandedItems"
-            class="elevation-1"
+
         >
             <template v-slot:item.total_reading_seconds="{ item }">
                 {{ (item.total_reading_seconds / 3600).toFixed(1) }}
@@ -88,7 +88,7 @@
             <template v-slot:item.actions="{ item }">
                 <v-menu location="bottom end">
                     <template v-slot:activator="{ props }">
-                        <v-btn color="#1B813E" class="text-white rounded-btn" size="small" v-bind="props">{{ $t('admin.users.modify_permissions') }} <v-icon size="small">mdi-dots-vertical</v-icon></v-btn>
+                        <v-btn color="primary" class="text-white rounded-btn" size="small" v-bind="props">{{ $t('admin.users.modify_permissions') }} <v-icon size="small">mdi-dots-vertical</v-icon></v-btn>
                     </template>
                     <v-list density="compact">
                         <template v-for="perm in permissions">
@@ -130,7 +130,7 @@
                     </v-list>
                 </v-menu>
                 <v-btn size="small" color="primary" class="text-white rounded-btn" @click="openReadingRangeDialog(item)" v-if="allowReadRangeSetting">{{ $t('admin.users.set_reading_range') }}</v-btn>
-                <v-btn size="small" color="#1B813E" class="text-white rounded-btn" v-if="enableDownloadQuota" @click="openDownloadQuotaMenu(item, $event)">{{ $t('admin.users.set_download_quota') }}</v-btn>
+                <v-btn size="small" color="primary" class="text-white rounded-btn" v-if="enableDownloadQuota" @click="openDownloadQuotaMenu(item, $event)">{{ $t('admin.users.set_download_quota') }}</v-btn>
                 <v-menu
                     v-if="enableDownloadQuota"
                     v-model="item._quotaMenuOpen"

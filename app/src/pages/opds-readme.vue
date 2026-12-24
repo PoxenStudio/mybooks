@@ -134,9 +134,9 @@ li {
 code {
   padding: 2px 6px;
   margin-right: 8px;
-  border-radius: var(--ds-radius-xs);
-  background: var(--ds-surface-strong);
-  color: var(--ds-body);
+  border-radius: var(--at-radius-xs);
+  background: var(--at-bg-subtle-strong);
+  color: var(--at-text-body);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.875em;
   word-break: break-all;

@@ -21,7 +21,7 @@
                         <template v-slot:activator="{ props }">
                             <v-btn
                                 :disabled="loading || scraping"
-                                color="#2d6d4b"
+                                color="success"
                                 class="flex-shrink-0 text-white"
                                 :icon="$vuetify.display.xs"
                                 :size="$vuetify.display.xs ? 'small' : undefined"
@@ -125,7 +125,7 @@
                     </v-btn>
                     <v-btn
                         v-if="!loading && books_selected.length > 0"
-                        color="#9f353a"
+                        color="error"
                         @click="showDeleteSelectedBooksDialog"
                         class="flex-shrink-0 text-white"
                         :icon="$vuetify.display.xs"
@@ -195,7 +195,7 @@
         </v-progress-linear>
         <v-data-table-server
             density="compact"
-            class="elevation-1 text-body-2 admin-books-table"
+            class="text-body-2 admin-books-table"
             show-select
             v-model="books_selected"
             item-value="id"
@@ -215,7 +215,7 @@
                     :items-per-page-options="[10, 50, 100, 200, 500, 1000]"
                 >
                     <template v-slot:prepend>
-                        <span v-if="books_selected.length > 0 && !$vuetify.display.xs" class="text-caption text-grey mx-2">
+                        <span v-if="books_selected.length > 0 && !$vuetify.display.xs" class="text-caption text-medium-emphasis mx-2">
                             {{ $t('admin.books.selectedCount', { count: books_selected.length }) }}
                         </span>
                         <div class="d-flex align-center" style="gap: 4px;">
@@ -473,7 +473,7 @@
 
             <template v-slot:item.actions="{ item }">
                 <v-btn
-                    color="#9f353a"
+                    color="error"
                     class="text-white"
                     :size="!$vuetify.display.xs ? 'small' : undefined"
                     @click="showDeleteBookDialog(item)"

@@ -2,13 +2,13 @@
   <div>
     <v-row>
       <v-col cols="12" class="d-flex align-center flex-wrap">
-        <v-chip :color="path ? '#003153' : 'amber-darken-3'" class="mr-1 text-white" @click="goTo('')">
+        <v-chip :color="path ? 'primary' : 'warning'" class="mr-1 text-white" @click="goTo('')">
           <v-icon>mdi-home</v-icon>
         </v-chip>
         <template v-for="(crumb, idx) in crumbs" :key="crumb.path">
           <v-icon size="small">mdi-chevron-right</v-icon>
           <v-chip
-            :color="idx === crumbs.length - 1 ? 'amber-darken-3' : '#003153'"
+            :color="idx === crumbs.length - 1 ? 'warning' : 'primary'"
            
             class="mx-1 text-white"
             @click="goTo(crumb.path)"
@@ -32,14 +32,14 @@
         >
           <v-icon start color="amber-darken-3">mdi-folder</v-icon>
           {{ item.name }}
-          <span class="ml-2 text-grey">{{ item.count }}</span>
+          <span class="ml-2 text-medium-emphasis">{{ item.count }}</span>
         </v-chip>
       </v-col>
 
       <v-col v-if="books.length" cols="12">
         <book-cards :books="books"></book-cards>
       </v-col>
-      <v-col v-else-if="loaded && !subFolders.length" cols="12" class="text-center text-grey py-8">
+      <v-col v-else-if="loaded && !subFolders.length" cols="12" class="text-center text-medium-emphasis py-8">
         {{ $t('folder.empty') }}
       </v-col>
 

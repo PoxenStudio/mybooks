@@ -191,13 +191,9 @@ export default {
 
 <style scoped>
 .device-item {
-  border: 1.5px dashed rgba(0, 0, 0, 0.8);
-  border-radius: 6px;
+  border: 1.5px dashed var(--at-border-strong);
+  border-radius: var(--at-radius-sm);
   padding: 15px 4px 15px;
-}
-
-.v-theme--dark .device-item {
-  border-color: rgba(255, 255, 255, 0.8);
 }
 
 .device-delete-wrap {

@@ -10,7 +10,7 @@
 
         <v-card-text class="pb-2">
             <div class="d-flex align-start">
-                <div class="flex-grow-1" style="min-width: 0">
+                <div class="flex-grow-1 min-w-0">
                     <div class="d-flex align-center flex-wrap">
                         <span class="booklist-name text-truncate">{{ booklist.name }}</span>
                         <v-icon v-if="!booklist.is_public" size="small" class="ml-1" color="grey">mdi-lock-outline</v-icon>
@@ -26,7 +26,7 @@
                         <v-img v-if="booklist.owner && booklist.owner.avatar" :src="booklist.owner.avatar" cover></v-img>
                         <v-icon v-else>mdi-account-circle</v-icon>
                     </v-avatar>
-                    <span class="text-grey text-caption text-truncate" style="max-width: 90px">{{ booklist.owner && booklist.owner.username }}</span>
+                    <span class="text-medium-emphasis text-caption text-truncate owner-name">{{ booklist.owner && booklist.owner.username }}</span>
                 </div>
             </div>
 
@@ -122,7 +122,7 @@
                      cover></v-img>
                 </div>
             </template>
-            <div v-else class="booklist-covers-empty text-grey text-caption">{{ $t('booklist.noBooks') }}</div>
+            <div v-else class="booklist-covers-empty text-medium-emphasis text-caption">{{ $t('booklist.noBooks') }}</div>
         </div>
     </v-card>
 </template>
@@ -354,7 +354,7 @@ export default {
 }
 .booklist-description {
     font-size: 13px;
-    color: var(--ds-secondary, #757575);
+    color: var(--at-text-secondary, #757575);
     margin-top: 2px;
 }
 .text-truncate-2 {
@@ -370,7 +370,13 @@ export default {
     cursor: pointer;
 }
 .booklist-like--active {
-    color: red;
+    color: var(--at-color-danger);
+}
+.owner-name {
+    max-width: 90px;
+}
+.min-w-0 {
+    min-width: 0;
 }
 .booklist-color-menu {
     max-width: 160px;
@@ -420,7 +426,7 @@ export default {
     flex: 0 0 auto;
     width: 60px;
     margin-right: 4px;
-    border-radius: 4px;
+    border-radius: var(--at-radius-xs);
     position: relative;
     z-index: 1;
     transition: transform 200ms cubic-bezier(0.22, 0.61, 0.36, 1), box-shadow 200ms ease;
@@ -430,7 +436,7 @@ export default {
 @media (hover: hover) and (pointer: fine) {
     .booklist-cover-item:hover {
         transform: scale(1.15);
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        box-shadow: var(--at-shadow-panel);
         z-index: 4;
     }
 }

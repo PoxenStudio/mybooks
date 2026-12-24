@@ -3,7 +3,7 @@
     <v-row align="center" class="mb-2">
       <v-col>
         <span class="text-h6">{{ $t('syslog.title') }}</span>
-        <span class="ml-2 text-caption text-grey">{{ $t('syslog.subtitle') }}</span>
+        <span class="ml-2 text-caption text-medium-emphasis">{{ $t('syslog.subtitle') }}</span>
       </v-col>
       <v-col cols="auto">
         <v-btn size="small" color="primary" class="mr-2" :loading="loading" @click="fetchLog">
@@ -49,17 +49,14 @@ export default {
     logText() {
       return this.lines.length ? this.lines.join("\n") : this.$t('syslog.empty');
     },
-    isDark() {
-      return this.$vuetify.theme.global.current.dark;
-    },
     containerStyle() {
       return {
-        background: this.isDark ? '#1e1e1e' : '#f5f5f5',
+        background: 'var(--at-bg-subtle)',
       };
     },
     contentStyle() {
       return {
-        color: this.isDark ? '#d4d4d4' : '#1e1e1e',
+        color: 'var(--at-text-body)',
       };
     },
   },

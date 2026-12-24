@@ -7,10 +7,10 @@
         :scrollable="scrollable"
         :transition="transition"
     >
-        <v-card :class="cardClass" style="border-radius: var(--app-dialog-radius, 8px) !important">
+        <v-card :class="['app-dialog-card', cardClass]">
             <template v-if="type !== 'progress'">
                 <!-- 显式设置 toolbar 主题以保证文字对比；浅色自定义品牌色需传 light-header。 -->
-                <v-toolbar flat height="42" class="app-dialog-toolbar" :theme="lightHeader ? 'light' : 'dark'" :color="color" :class="toolbarClass" style="border-radius: var(--app-dialog-radius, 8px) var(--app-dialog-radius, 8px) 0px 0px !important">
+                <v-toolbar flat height="42" class="app-dialog-toolbar" :theme="lightHeader ? 'light' : 'dark'" :color="color" :class="toolbarClass">
                     <v-icon v-if="icon" class="mr-2">{{ icon }}</v-icon>
                     <v-toolbar-title>{{ title }}</v-toolbar-title>
                     <v-spacer></v-spacer>
@@ -118,3 +118,13 @@ export default {
     },
 };
 </script>
+
+<style scoped>
+.app-dialog-card {
+    border-radius: var(--at-radius-dialog, 12px) !important;
+}
+
+.app-dialog-toolbar {
+    border-radius: var(--at-radius-dialog, 12px) var(--at-radius-dialog, 12px) 0 0 !important;
+}
+</style>

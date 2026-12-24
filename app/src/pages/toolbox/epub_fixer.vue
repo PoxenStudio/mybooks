@@ -40,7 +40,7 @@
             <div v-if="searching" class="text-center py-6">
               <v-progress-circular indeterminate color="primary" size="32" />
             </div>
-            <div v-else-if="books.length === 0 && searched" class="text-center py-4 text-grey">
+            <div v-else-if="books.length === 0 && searched" class="text-center py-4 text-medium-emphasis">
               {{ $t('epubFixer.noResults') }}
             </div>
             <v-list v-else-if="books.length > 0" density="compact" class="ef-list pa-0">
@@ -76,7 +76,7 @@
               </v-list-item>
             </v-list>
           </div>
-          <div v-if="pickedCount" class="mb-4 text-grey-darken-1 ef-picked-hint">
+          <div v-if="pickedCount" class="mb-4 text-medium-emphasis ef-picked-hint">
             {{ $t('epubFixer.pickedCount', { n: pickedEpubCount, total: pickedCount }) }}
           </div>
 
@@ -106,7 +106,7 @@
               <span class="ef-finding-title">{{ r.title || ('ID ' + r.book_id) }}</span>
               <span v-if="r.error" class="text-error ef-finding-detail">{{ r.error }}</span>
               <span v-else-if="r.drm" class="text-warning ef-finding-detail">{{ $t('epubFixer.findingsDrm') }}</span>
-              <span v-else-if="totalFindings(r) === 0" class="text-grey ef-finding-detail">{{ $t('epubFixer.findingsNone') }}</span>
+              <span v-else-if="totalFindings(r) === 0" class="text-medium-emphasis ef-finding-detail">{{ $t('epubFixer.findingsNone') }}</span>
               <span v-else class="ef-finding-detail">
                 <v-tooltip max-width="420" location="bottom">
                   <template #activator="{ props }">
@@ -166,7 +166,7 @@
             >
               <template #label>
                 <span>{{ $t('epubFixer.reconvertLabel') }}
-                  <span class="text-grey ef-option-hint">{{ $t('epubFixer.reconvertHint') }}</span>
+                  <span class="text-medium-emphasis ef-option-hint">{{ $t('epubFixer.reconvertHint') }}</span>
                 </span>
               </template>
             </v-checkbox>
@@ -206,8 +206,8 @@
           <div v-if="running || progress" class="mb-4">
             <div class="d-flex align-center mb-1">
               <span class="text-subtitle-2">{{ $t('epubFixer.progressBook', { i: progress.book_index, n: progress.book_total }) }}</span>
-              <span class="ml-2 text-grey ef-stage-text">{{ stageText }}</span>
-              <span class="ml-2 text-grey ef-stage-text">{{ progress.current_title }}</span>
+              <span class="ml-2 text-medium-emphasis ef-stage-text">{{ stageText }}</span>
+              <span class="ml-2 text-medium-emphasis ef-stage-text">{{ progress.current_title }}</span>
             </div>
             <v-progress-linear :value="progress.progress || 0" rounded height="8" />
             <div v-for="(r, i) in (progress.results || [])" :key="i" class="ef-result-row">
@@ -216,7 +216,7 @@
               </v-icon>
               <span class="ef-result-title">{{ r.title }}</span>
               <span v-if="!r.ok" class="text-error ef-result-detail">{{ r.error }}</span>
-              <span v-else class="text-grey ef-result-detail">
+              <span v-else class="text-medium-emphasis ef-result-detail">
                 {{ resultSummary(r) }}
               </span>
             </div>

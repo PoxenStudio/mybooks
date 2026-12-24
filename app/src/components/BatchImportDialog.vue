@@ -182,7 +182,7 @@ export default {
 
 <style scoped>
 .batch-progress-text {
-    color: var(--ds-on-dark);
+    color: var(--at-text-inverse);
     font-size: 12px;
     font-weight: 500;
 }
@@ -193,10 +193,10 @@ export default {
     max-width: 380px;
 }
 .upload-dialog-card {
-    border-radius: var(--app-dialog-radius, 8px) !important;
+    border-radius: var(--at-radius-dialog, 12px) !important;
 }
 .upload-dialog-toolbar {
-    border-radius: var(--app-dialog-radius, 8px) var(--app-dialog-radius, 8px) 0 0 !important;
+    border-radius: var(--at-radius-dialog, 12px) var(--at-radius-dialog, 12px) 0 0 !important;
     overflow: hidden;
 }
 </style>

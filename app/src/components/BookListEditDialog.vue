@@ -25,7 +25,7 @@
                     rows="3"
                 ></v-textarea>
 
-                <div class="mb-2 text-grey text-caption">{{ $t('booklist.fieldColor') }}</div>
+                <div class="mb-2 text-medium-emphasis text-caption">{{ $t('booklist.fieldColor') }}</div>
                 <div class="d-flex flex-wrap mb-4">
                     <v-btn
                         v-for="c in colors"

@@ -131,7 +131,7 @@ export default {
     font-family: 'Times New Roman', serif;
     font-size: clamp(2rem, 5vw, 3rem);    /* 在 2rem–3rem 之间，按屏幕宽度自适应 */
     font-weight: bold;
-    color: var(--ds-muted);
+    color: var(--at-text-muted);
     opacity: 0.35;
     pointer-events: none;
     z-index: 0;
@@ -140,7 +140,7 @@ export default {
 }
 
 .version-info {
-    color: var(--ds-tertiary);
+    color: var(--at-text-tertiary);
     font-size: 12px;
     margin-top: 8px;
     margin-bottom: 8px;
@@ -152,7 +152,7 @@ export default {
 }
 
 .cursor-pointer:hover {
-    color: var(--ds-ink);
+    color: var(--at-text-primary);
 }
 
 /* Release Notes Dialog card font size */

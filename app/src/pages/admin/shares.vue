@@ -10,11 +10,11 @@
       v-model:options="tableOptions"
       :items-per-page-options="[10, 50, 100]"
       item-value="id"
-      class="elevation-1"
+
     >
       <template v-slot:item.title="{ item }">
         <div class="d-flex align-center py-1">
-          <v-img :src="item.thumb" :aspect-ratio="11 / 15" max-width="36" class="flex-grow-0 mr-3" style="border-radius: 4px" cover></v-img>
+          <v-img :src="item.thumb" :aspect-ratio="11 / 15" max-width="36" class="flex-grow-0 mr-3 share-thumb" cover></v-img>
           <nuxt-link :to="`/book/${item.book_id}`">{{ item.title || `#${item.book_id}` }}</nuxt-link>
         </div>
       </template>
@@ -205,3 +205,9 @@ export default {
   },
 };
 </script>
+
+<style scoped>
+.share-thumb {
+    border-radius: var(--at-radius-xs);
+}
+</style>

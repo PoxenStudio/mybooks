@@ -49,7 +49,7 @@
           <!-- 稳定的 live region：chips 是 v-if/v-else 互换的节点，直接挂 aria-live 不保证播报 -->
           <span v-if="dirtyCount > 0" class="settings-status-chip-wrap" role="status" aria-live="polite">
             <v-chip
-              color="orange"
+              color="warning"
               size="small"
               class="settings-status-chip settings-status-chip-clickable text-white"
               role="button"
@@ -107,13 +107,13 @@
 
     <v-card
       v-if="settingsLoaded && !searchQuery && activeGroup === 'ops'"
-      class="my-2 elevation-4"
+      class="my-2"
     >
-      <v-card-text class="d-flex align-center flex-wrap" style="gap: 12px">
+      <v-card-text class="d-flex align-center flex-wrap settings-module-row">
         <v-icon color="primary" size="large">mdi-puzzle-outline</v-icon>
         <div class="flex-grow-1">
           <div class="text-subtitle-1">{{ $t("settings.module_entry_title") }}</div>
-          <div class="text-caption text-grey">{{ $t("settings.module_entry_desc") }}</div>
+          <div class="text-caption text-medium-emphasis">{{ $t("settings.module_entry_desc") }}</div>
         </div>
         <v-btn color="primary" @click="moduleDialog = true">
           <v-icon start>mdi-cog-outline</v-icon>{{ $t("settings.module_entry_button") }}
@@ -128,10 +128,10 @@
       @confirm="applyModuleSettings"
     />
 
-    <v-card v-if="searchQuery" class="my-2 elevation-4">
+    <v-card v-if="searchQuery" class="my-2">
       <v-card-title>{{ $t('settings.search_results', { n: results.length }) }}</v-card-title>
-      <v-card-text style="padding: 0 16px 16px">
-        <p v-if="results.length === 0" class="text-grey">{{ $t('settings.search_no_results') }}</p>
+      <v-card-text class="settings-search-body">
+        <p v-if="results.length === 0" class="text-medium-emphasis">{{ $t('settings.search_no_results') }}</p>
         <template v-else>
           <div
             v-for="r in results"
@@ -143,12 +143,12 @@
             @keydown.enter="jumpTo(r)"
             @keydown.space.prevent="jumpTo(r)"
           >
-            <v-icon size="small" class="mr-3" :color="r.red ? 'red' : 'grey'">{{ r.icon }}</v-icon>
+            <v-icon size="small" class="mr-3" :class="r.red ? 'text-error' : 'text-medium-emphasis'">{{ r.icon }}</v-icon>
             <div class="flex-grow-1">
               <div>{{ r.label }}</div>
-              <div class="text-caption text-grey">{{ r.path }}</div>
+              <div class="text-caption text-medium-emphasis">{{ r.path }}</div>
             </div>
-            <v-icon size="small" color="grey">mdi-chevron-right</v-icon>
+            <v-icon size="small" class="text-medium-emphasis">mdi-chevron-right</v-icon>
           </div>
         </template>
       </v-card-text>
@@ -166,13 +166,13 @@
           v-for="s in g.sections"
           :key="g.id + '-' + s.id"
           :id="'sec-' + g.id + '-' + s.id"
-          class="my-2 elevation-4"
+          class="my-2"
         >
           <v-card-title>
             <v-icon size="small" color="primary" class="mr-2">{{ s.icon }}</v-icon>
             {{ $t(s.title) }}
           </v-card-title>
-          <v-card-text style="padding: 8px 20px 20px">
+          <v-card-text class="settings-section-body">
             <p v-if="s.desc">{{ $t(s.desc) }}</p>
             <template v-if="s.tips">
               <p v-for="t in s.tips" :key="t.text">
@@ -199,7 +199,7 @@
                     <v-icon :color="f.color">{{ f.icon }}</v-icon>
                   </template>
                 </v-checkbox>
-                <div v-if="f.tips" class="text-caption text-grey ml-8">{{ $t(f.tips) }}</div>
+                <div v-if="f.tips" class="text-caption text-medium-emphasis ml-8">{{ $t(f.tips) }}</div>
                 <div
                   v-if="f.expand === 'cover_backgrounds' && settings[f.key]"
                   class="mt-4 ml-8"
@@ -216,7 +216,7 @@
                   <v-icon class="mr-2" :color="f.color">{{ f.icon }}</v-icon>
                   <span class="text-body-1">{{ $t(f.label) }}</span>
                 </div>
-                <div v-if="f.tips" class="text-caption text-grey ml-8">{{ $t(f.tips) }}</div>
+                <div v-if="f.tips" class="text-caption text-medium-emphasis ml-8">{{ $t(f.tips) }}</div>
                 <div class="pl-8">
                   <v-row density="compact">
                     <v-col
@@ -551,7 +551,7 @@
                     :label="$t(f.label)"
                     type="text"
                   ></v-text-field>
-                  <div v-if="f.tips" class="text-caption text-grey ml-8">{{ $t(f.tips) }}</div>
+                  <div v-if="f.tips" class="text-caption text-medium-emphasis ml-8">{{ $t(f.tips) }}</div>
                   </div>
                 </template>
                 </div>
@@ -717,7 +717,7 @@
               </div>
               <v-btn
                 :disabled="!settings['AI_ENABLED'] || testingAI"
-                color="green"
+                color="success"
                 class="text-white mt-3"
                 @click="testAISettings"
               >
@@ -763,7 +763,7 @@
                 >
                   <v-icon start>mdi-refresh</v-icon>{{ $t("settings.ai_fill_prompt_reset") }}
                 </v-btn>
-                <span class="text-caption text-grey ml-3">
+                <span class="text-caption text-medium-emphasis ml-3">
                   {{ settings['AI_FILL_PROMPT'] ? $t("settings.ai_fill_prompt_custom") : $t("settings.ai_fill_prompt_effective") }}
                 </span>
               </div>
@@ -828,7 +828,7 @@
                 <template v-slot:chip="{ props, item }">
                   <v-chip
                     v-bind="props"
-                    color="green-lighten-3"
+                    color="success"
                     label
                     size="small"
                   >
@@ -886,27 +886,26 @@
             <template v-if="s.special === 'trash'">
               <div class="text-center">
                 <p v-html="$t('settings.trash_description')"></p>
-                <div style="font-size: 1.2em; margin-bottom: 8px">
+                <div class="settings-trash-size-row">
                   {{ $t("settings.trash_calibre_size") }}
-                  <span style="font-weight: bold; color: #1976d2">{{
+                  <span class="settings-trash-size-value">{{
                     trashSizeTexts.trash
                   }}</span>
                 </div>
-                <div style="font-size: 1.2em; margin-bottom: 16px">
+                <div class="settings-trash-size-row settings-trash-size-row--last">
                   {{ $t("settings.trash_upload_size") }}
-                  <span style="font-weight: bold; color: #1976d2">{{
+                  <span class="settings-trash-size-value">{{
                     trashSizeTexts.upload
                   }}</span>
                 </div>
                 <v-btn
-                  color="red"
+                  color="error"
                  
                   @click="trashConfirmDialog = true"
-                  style="margin-bottom: 24px"
+                  class="text-white mb-6"
                   :disabled="
                     trashSizes.trash + trashSizes.upload <= 10 * 1048576
-                  "
-                 class="text-white">
+                  ">
                   <v-icon>mdi-delete</v-icon>{{ $t("settings.trash_clear_button") }}
                 </v-btn>
                 <p class="mt-2">
@@ -983,14 +982,14 @@
                         :src="stampPreviewUrl"
                         width="200"
                         height="200"
-                        style="border: 1px solid #ddd;">
+                        class="settings-stamp-preview">
                         <template v-slot:placeholder>
                           <v-row
                             class="fill-height ma-0"
                             align="center"
                             justify="center"
                           >
-                            <v-icon size="80" color="grey-lighten-2">mdi-image</v-icon>
+                            <v-icon size="80" class="text-disabled">mdi-image</v-icon>
                           </v-row>
                         </template>
                       </v-img>
@@ -1031,7 +1030,7 @@
     </template>
 
     <v-card
-      class="my-2 elevation-4"
+      class="my-2"
       v-if="!searchQuery && activeGroup === 'ops' && thanksToNames.length > 0"
     >
       <v-card-title
@@ -1047,9 +1046,9 @@
             thanksToShow ? "mdi-chevron-down" : "mdi-chevron-up"
           }}</v-icon>
         </v-btn>
-        <v-icon color="red" size="small" class="thanks-heart-icon mr-1">mdi-heart</v-icon>
+        <v-icon color="error" size="small" class="thanks-heart-icon mr-1">mdi-heart</v-icon>
         {{ $t("settings.thanksTo") }}
-        <v-icon color="red" size="small" class="thanks-heart-icon ml-1">mdi-heart</v-icon>
+        <v-icon color="error" size="small" class="thanks-heart-icon ml-1">mdi-heart</v-icon>
       </v-card-title>
       <v-expand-transition>
         <v-card-text v-show="thanksToShow" style="padding: 0">
@@ -1082,7 +1081,7 @@
       v-model="restartConfirmDialog"
       type="confirm"
       :title="$t('settings.restart_confirm_title')"
-      color="orange-darken-4"
+      color="warning"
       confirm-dark
       max-width="400"
       :confirm-text="$t('settings.restart_confirm_button')"
@@ -1095,7 +1094,7 @@
       v-model="unsavedLeaveDialog"
       type="confirm"
       :title="$t('settings.unsaved_leave_title')"
-      color="orange-darken-4"
+      color="warning"
       confirm-dark
       max-width="420"
       :confirm-text="$t('settings.unsaved_leave_confirm_button')"
@@ -1123,12 +1122,12 @@
         :aria-describedby="dirtyCount > 0 ? 'settings-dirty-jump-tip' : null"
         @click="jumpToNextDirty"
       >
-        <v-icon size="small" :color="dirtyCount > 0 ? 'orange' : 'green'" class="mr-2">
+        <v-icon size="small" :color="dirtyCount > 0 ? 'warning' : 'success'" class="mr-2">
           {{ dirtyCount > 0 ? "mdi-pencil-box-outline" : "mdi-check-circle" }}
         </v-icon>
         <span
           class="text-caption"
-          :class="dirtyCount > 0 ? 'text-orange font-weight-bold' : 'text-grey'"
+          :class="dirtyCount > 0 ? 'text-warning font-weight-bold' : 'text-medium-emphasis'"
         >
           {{
             dirtyCount > 0
@@ -1137,7 +1136,7 @@
           }}
         </span>
       </button>
-      <span class="text-caption text-grey ml-4 hidden-sm-and-down">{{ $t("settings.save_hints") }}</span>
+      <span class="text-caption text-medium-emphasis ml-4 hidden-sm-and-down">{{ $t("settings.save_hints") }}</span>
       <div class="settings-savebar-actions">
         <v-btn
           color="primary"
@@ -1146,7 +1145,7 @@
         >
           <v-icon start>mdi-content-save</v-icon>{{ $t("settings.save") }}
         </v-btn>
-        <v-btn color="orange-darken-4" @click="restartConfirmDialog = true" class="ml-8 text-white">
+        <v-btn color="warning" @click="restartConfirmDialog = true" class="ml-8 text-white">
           <v-icon start>mdi-restart</v-icon>{{ $t("settings.restart_server") }}
         </v-btn>
       </div>
@@ -4516,7 +4515,7 @@ export default {
   flex-wrap: wrap;
 }
 /* iOS 分段式分组条（形态借鉴 uiverse Zanina 分段 tab，样式为本仓 clean-room 实现）：
-   灰底容器 + 激活项高亮 + 品牌主色条；8 个按钮均分整行，圆角跟随 --app-radius
+   灰底容器 + 激活项高亮 + 品牌主色条；8 个按钮均分整行，圆角跟随 --at-radius-control
   （与右上角外观菜单的按钮圆角同一变量） */
 .settings-seg {
   position: relative;
@@ -4526,8 +4525,8 @@ export default {
   gap: 4px 2px;
   flex: 1 1 auto;
   min-width: 0;
-  background: #e8e8e8;
-  border-radius: var(--app-radius, 4px);
+  background: var(--at-bg-subtle-strong);
+  border-radius: var(--at-radius-control, 8px);
   padding: 4px;
 }
 @media (max-width: 1100px) {
@@ -4546,9 +4545,9 @@ export default {
   left: 0;
   z-index: 0;
   height: 100%;
-  background: var(--ds-surface-card, #fff);
-  border-radius: var(--app-radius, 4px);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+  background: var(--at-bg-surface, #fff);
+  border-radius: var(--at-radius-control, 8px);
+  box-shadow: var(--at-shadow-subtle);
   transition: transform 0.32s cubic-bezier(0.4, 0, 0.2, 1),
     width 0.32s cubic-bezier(0.4, 0, 0.2, 1),
     height 0.32s cubic-bezier(0.4, 0, 0.2, 1);
@@ -4567,7 +4566,7 @@ export default {
   gap: 4px;
   border: 0;
   background: transparent;
-  border-radius: var(--app-radius, 4px);
+  border-radius: var(--at-radius-control, 8px);
   padding: 6px 8px 9px;
   line-height: 1.4;
   color: inherit;
@@ -4575,19 +4574,15 @@ export default {
   white-space: nowrap;
 }
 .settings-seg-btn:hover {
-  background: rgba(0, 0, 0, 0.06);
+  background: color-mix(in srgb, var(--at-text-body) 6%, transparent);
 }
 .settings-seg-btn.is-active {
   font-weight: 500;
-  color: #212121;
+  color: var(--at-text-primary);
 }
 .settings-seg-btn:focus-visible {
-  outline: 2px solid #1976d2;
+  outline: 2px solid var(--at-color-primary-text);
   outline-offset: 1px;
-}
-/* 暗色底上 #1976d2 对比度不足 3:1，换浅一档的蓝 */
-.v-theme--dark .settings-seg-btn:focus-visible {
-  outline-color: #90caf9;
 }
 .settings-seg-btn .v-icon {
   margin-right: 2px;
@@ -4613,18 +4608,6 @@ export default {
   border-radius: 2px;
   margin-right: 2px;
 }
-.v-theme--dark .settings-seg {
-  background: #2b2b2b;
-}
-.v-theme--dark .settings-seg-indicator {
-  background: #424242;
-}
-.v-theme--dark .settings-seg-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
-}
-.v-theme--dark .settings-seg-btn.is-active {
-  color: #fafafa;
-}
 /* 右侧：状态 chip + 搜索图标/展开框 */
 .settings-bar-right {
   display: flex;
@@ -4646,11 +4629,8 @@ export default {
   filter: brightness(1.08);
 }
 .settings-status-chip-clickable:focus-visible {
-  outline: 2px solid #ef6c00;
+  outline: 2px solid var(--at-color-primary-text);
   outline-offset: 2px;
-}
-.v-theme--dark .settings-status-chip-clickable:focus-visible {
-  outline-color: #90caf9;
 }
 /* 状态 chip 的 live region 外壳（保持与原来一致的 flex 占位） */
 .settings-status-chip-wrap {
@@ -4697,7 +4677,7 @@ export default {
   }
 }
 .settings-result {
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid var(--at-border);
   cursor: pointer;
 }
 /* 含 half 字段的小节：half 项两列排布（对标 checkbox_list 的 sm=6），其余项独占整行 */
@@ -4748,23 +4728,12 @@ export default {
   }
 }
 .settings-result:hover {
-  background: #f5f5f5;
+  background: var(--at-bg-subtle);
 }
-/* 键盘焦点要给可见轮廓：原来 :focus 上写 outline:none 会抹掉焦点指示 */
 .settings-result:focus-visible {
-  background: #f5f5f5;
-  outline: 2px solid #1976d2;
+  background: var(--at-bg-subtle);
+  outline: 2px solid var(--at-color-primary-text);
   outline-offset: -2px;
-}
-.v-theme--dark .settings-result {
-  border-bottom-color: #424242;
-}
-.v-theme--dark .settings-result:hover {
-  background: #303030;
-}
-.v-theme--dark .settings-result:focus-visible {
-  background: #303030;
-  outline-color: #90caf9;
 }
 [id^="f-"],
 [id^="sec-"] {
@@ -4772,7 +4741,7 @@ export default {
 }
 @keyframes field-flash {
   0% {
-    background: color-mix(in srgb, var(--primary-color, #1976D2) 18%, transparent);
+    background: color-mix(in srgb, var(--at-color-primary, #1976D2) 18%, transparent);
   }
   100% {
     background: transparent;
@@ -4780,7 +4749,7 @@ export default {
 }
 .field-flash {
   animation: field-flash 1.4s ease-out 2;
-  border-radius: 6px;
+  border-radius: var(--at-radius-sm);
 }
 .settings-savebar {
   position: sticky;
@@ -4792,8 +4761,8 @@ export default {
   flex-wrap: wrap;
   min-height: 56px;
   padding: 8px 24px;
-  background: var(--ds-canvas, #fff);
-  border-top: 1px solid var(--ds-hairline, #e0e0e0);
+  background: var(--at-bg-page, #fff);
+  border-top: 1px solid var(--at-border, #e0e0e0);
 }
 .settings-savebar-status {
   display: inline-flex;
@@ -4802,7 +4771,7 @@ export default {
   margin-left: -6px;
   padding: 4px 6px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--at-radius-sm);
   background: transparent;
   font: inherit;
   color: inherit;
@@ -4812,14 +4781,11 @@ export default {
   cursor: pointer;
 }
 .settings-savebar-status.is-clickable:hover {
-  background: rgba(255, 152, 0, 0.12);
+  background: color-mix(in srgb, var(--at-color-warning) 12%, transparent);
 }
 .settings-savebar-status:focus-visible {
-  outline: 2px solid #1976d2;
+  outline: 2px solid var(--at-color-primary-text);
   outline-offset: 2px;
-}
-.v-theme--dark .settings-savebar-status:focus-visible {
-  outline-color: #90caf9;
 }
 .settings-savebar-actions {
   flex: 0 0 100%;
@@ -4828,15 +4794,11 @@ export default {
   align-items: center;
   justify-content: center;
 }
-.v-theme--dark .settings-savebar {
-  background: #1e1e1e;
-  border-top-color: #424242;
-}
 .settings-page-root {
   padding-bottom: 24px;
 }
 .settings-page-root .v-card {
-  border-radius: 16px;
+  border-radius: var(--at-radius-card, 12px);
 }
 
 /* 设置页提示按钮 - 自定义背景色 + 大圆角，覆盖 Vuetify 默认样式 */
@@ -4845,12 +4807,12 @@ export default {
 .settings-hint-btn.v-btn--variant-flat,
 .settings-hint-btn.v-btn--variant-elevated,
 .settings-hint-btn:not(.v-btn--variant-text):not(.v-btn--variant-outlined) {
-  background-color: #003153 !important;
-  background: #003153 !important;
-  border-radius: 9999px !important;
-  -webkit-border-radius: 9999px !important;
-  border-color: #003153 !important;
-  color: #ffffff !important;
+  background-color: var(--at-color-nav-bg) !important;
+  background: var(--at-color-nav-bg) !important;
+  border-radius: var(--at-radius-pill) !important;
+  -webkit-border-radius: var(--at-radius-pill) !important;
+  border-color: var(--at-color-nav-bg) !important;
+  color: var(--at-color-on-primary) !important;
   padding-left: 24px !important;
   padding-right: 24px !important;
   box-shadow: none !important;
@@ -4866,13 +4828,13 @@ export default {
 .settings-hint-btn .v-btn__content::after {
   background-color: transparent !important;
   background: transparent !important;
-  border-radius: 9999px !important;
+  border-radius: var(--at-radius-pill) !important;
 }
 
 /* 覆盖 Vuetify 按钮背景层 */
 .settings-hint-btn .v-btn__overlay {
   background-color: transparent !important;
-  border-radius: 9999px !important;
+  border-radius: var(--at-radius-pill) !important;
 }
 
 /* 交互状态也强制使用同样的背景和圆角 */
@@ -4881,17 +4843,17 @@ export default {
 .settings-hint-btn:active,
 .settings-hint-btn:focus-within,
 .settings-hint-btn.is-active {
-  background-color: #001e34 !important;
-  background: #001e34 !important;
-  border-radius: 9999px !important;
-  border-color: #001e34 !important;
-  color: #ffffff !important;
+  background-color: var(--at-color-brand-navy-deep) !important;
+  background: var(--at-color-brand-navy-deep) !important;
+  border-radius: var(--at-radius-pill) !important;
+  border-color: var(--at-color-brand-navy-deep) !important;
+  color: var(--at-color-on-primary) !important;
 }
 
 /* 内部图标和文字颜色保持白色 */
 .settings-hint-btn .v-btn__content,
 .settings-hint-btn .v-btn__content * {
-  color: #ffffff !important;
+  color: var(--at-color-on-primary) !important;
 }
 
 .thanks-heart-icon {
@@ -4906,8 +4868,8 @@ export default {
 .thanks-to-section {
   position: relative;
   padding: 12px 10px;
-  border-radius: 14px;
-  background-color: rgba(223, 219, 214, 0.25);
+  border-radius: var(--at-radius-lg);
+  background-color: var(--at-bg-subtle);
   text-align: center;
   overflow: hidden;
 }
@@ -4932,7 +4894,7 @@ export default {
 
 .thanks-to-desc {
   margin-bottom: 8px;
-  color: #ff7300;
+  color: var(--at-color-warning);
   font-weight: bold;
 }
 
@@ -4946,11 +4908,41 @@ export default {
 .thanks-to-chip {
   display: inline-block;
   padding: 2px 10px;
-  border-radius: 999px;
-  background: #005692e0;
+  border-radius: var(--at-radius-pill);
+  background: var(--at-color-nav-bg);
   font-size: 13px;
-  color: #fff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+  color: var(--at-color-on-primary);
+  box-shadow: var(--at-shadow-subtle);
+}
+
+.settings-module-row {
+  gap: 12px;
+}
+
+.settings-search-body {
+  padding: 0 16px 16px;
+}
+
+.settings-section-body {
+  padding: 8px 20px 20px;
+}
+
+.settings-trash-size-row {
+  font-size: 1.2em;
+  margin-bottom: 8px;
+}
+
+.settings-trash-size-row--last {
+  margin-bottom: 16px;
+}
+
+.settings-trash-size-value {
+  font-weight: bold;
+  color: var(--at-color-primary-text);
+}
+
+.settings-stamp-preview {
+  border: 1px solid var(--at-border);
 }
 
 </style>

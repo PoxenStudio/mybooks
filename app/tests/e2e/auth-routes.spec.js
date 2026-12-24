@@ -487,7 +487,7 @@ test("book category autocomplete updates category", async ({ page }) => {
     await page.locator(".v-list-item:visible").filter({ hasText: "Cat2" }).first().click();
 
     await expect.poll(() => categoryPosts).toEqual([{ category: "Cat2" }]);
-    await expect(page.locator("span.text-grey").filter({ hasText: /EPUB - 2KB/ })).toBeVisible();
+    await expect(page.locator("span.text-medium-emphasis").filter({ hasText: /EPUB - 2KB/ })).toBeVisible();
 });
 
 test("homepage library charts render canvases when expanded", async ({ page }) => {

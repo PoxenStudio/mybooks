@@ -81,7 +81,7 @@
                       </v-btn>
                     </v-col>
                   </v-row>
-                  <div class="text-caption text-grey mt-2" v-if="targetCategory">
+                  <div class="text-caption text-medium-emphasis mt-2" v-if="targetCategory">
                     {{ $t('listBook.setCategoryForAuthorBooks', { category: targetCategory || '...', author: currentAuthor }) }}
                   </div>
                 </v-card-text>
@@ -111,12 +111,10 @@
           <!-- Pinned Authors -->
           <div v-if="pins && pins.length > 0" class="mb-2">
             <v-chip
-              class="ma-1"
+              class="ma-1 pinned-chip"
               v-for="pin in pins"
               :key="'pin-' + pin.name"
-              color="#01847F"
               @click="selectAuthor(pin.name)"
-              style="cursor: pointer; color: white;"
             >
               {{ pin.name }}
               <span>&nbsp;({{ pin.count }})</span>
@@ -133,12 +131,11 @@
 
           <!-- Regular Authors -->
           <v-chip
-            class="ma-1"
+            class="ma-1 author-chip"
             v-for="item in visibleMetaItems"
             :key="item.name"
             color="primary"
             @click="selectAuthor(item.name)"
-            style="cursor: pointer"
           >
             {{ item.name }}
             <span v-if="item.count">&nbsp;({{ item.count }})</span>
@@ -596,8 +593,8 @@ export default {
     position: relative;
     cursor: pointer;
     display: inline-block;
-    border-radius: 4px;
-    background-color: #424242;
+    border-radius: var(--at-radius-xs);
+    background-color: var(--at-bg-subtle-strong);
 }
 .avatar-overlay {
     position: absolute;
@@ -605,7 +602,7 @@ export default {
     left: 0;
     right: 0;
     bottom: 0;
-    background-color: rgba(0, 0, 0, 0.5);
+    background-color: color-mix(in srgb, var(--at-text-emphasis) 50%, transparent);
     border-radius: 20px;
     display: flex;
     align-items: center;
@@ -629,5 +626,15 @@ export default {
     max-height: 8em;
     line-height: 1.6em;
     white-space: pre-wrap;
+}
+
+.pinned-chip {
+    cursor: pointer;
+    background-color: var(--at-color-brand-teal) !important;
+    color: var(--at-color-on-primary) !important;
+}
+
+.author-chip {
+    cursor: pointer;
 }
 </style>

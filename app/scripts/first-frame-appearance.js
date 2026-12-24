@@ -1,7 +1,7 @@
 module.exports = `(function () {
   var BRAND_FALLBACK = '#003153';
   var ACCENT_FALLBACK = '#1976D2';
-  var RADIUS_FALLBACK = '4px';
+  var RADIUS_FALLBACK = '8px';
   var BACKGROUNDS = ['default', 'cross', 'left-diagonal', 'right-diagonal', 'aurora', 'horizon', 'glow', 'mesh', 'repeat-image-1', 'repeat-image-2', 'repeat-image-3', 'repeat-image-4'];
   var RADII = ['0px', '4px', '8px', '16px'];
   var HEX = /^#[0-9a-fA-F]{6}$/;
@@ -25,12 +25,12 @@ module.exports = `(function () {
     var iconMode = (s.sidebarIconMode === 'multi' || s.sidebarIconMode === 'custom') ? s.sidebarIconMode : 'theme';
     var iconColor = iconMode === 'multi' ? null : (cleanHex(s.sidebarIconColor) || accent);
 
-    root.style.setProperty('--app-nav-bg', brand);
-    root.style.setProperty('--app-nav-fg', isLight(brand) ? 'rgba(0, 0, 0, 0.87)' : 'rgba(255, 255, 255, 0.87)');
-    root.style.setProperty('--primary-color', accent);
-    root.style.setProperty('--app-radius', radius);
-    root.style.setProperty('--dot-color', dark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.12)');
-    if (iconColor) root.style.setProperty('--app-sidebar-icon', iconColor);
+    root.style.setProperty('--at-color-nav-bg', brand);
+    root.style.setProperty('--at-color-nav-fg', isLight(brand) ? 'rgba(0, 0, 0, 0.87)' : 'rgba(255, 255, 255, 0.87)');
+    root.style.setProperty('--at-color-primary', accent);
+    root.style.setProperty('--at-radius-control', radius);
+    root.style.setProperty('--at-bg-pattern-dot', dark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.12)');
+    if (iconColor) root.style.setProperty('--at-sidebar-icon-color', iconColor);
     root.setAttribute('data-sidebar-icon', iconMode);
     root.setAttribute('data-bg-pattern', pattern);
     root.setAttribute('data-appearance-dark', dark ? '1' : '0');

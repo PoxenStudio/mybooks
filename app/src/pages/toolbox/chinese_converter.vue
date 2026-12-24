@@ -41,7 +41,7 @@
             <div v-if="searching" class="text-center py-6">
               <v-progress-circular indeterminate color="primary" size="32" />
             </div>
-            <div v-else-if="books.length === 0 && searched" class="text-center py-4 text-grey">
+            <div v-else-if="books.length === 0 && searched" class="text-center py-4 text-medium-emphasis">
               {{ $t('chineseConverter.noResults') }}
             </div>
             <v-list v-else-if="books.length > 0" density="compact" class="cc-list pa-0">
@@ -153,7 +153,7 @@
                 rounded
                 class="mb-2"
               />
-              <div class="text-center text-caption text-grey">
+              <div class="text-center text-caption text-medium-emphasis">
                 {{ progressMsg }}
               </div>
             </div>

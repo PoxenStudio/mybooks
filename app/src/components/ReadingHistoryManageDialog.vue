@@ -1,5 +1,5 @@
 <template>
-    <div :class="{ 'is-dark': isDark }">
+    <div>
         <AppDialog
             v-model="visible"
             type="action"
@@ -365,8 +365,8 @@ export default {
 
 <style scoped>
 .summary-box {
-    background: rgba(0, 0, 0, 0.04);
-    border-radius: 8px;
+    background: var(--at-bg-subtle);
+    border-radius: var(--at-radius-md);
     padding: 12px 16px;
     margin-bottom: 12px;
 }
@@ -376,7 +376,7 @@ export default {
 }
 .summary-sub {
     font-size: 12px;
-    color: rgba(0, 0, 0, 0.6);
+    color: var(--at-text-secondary);
     margin-top: 4px;
 }
 .book-list {
@@ -385,7 +385,7 @@ export default {
     padding-right: 4px;
 }
 .book-item {
-    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+    border-bottom: 1px solid var(--at-border);
 }
 .book-row {
     display: flex;
@@ -395,14 +395,14 @@ export default {
 }
 .book-cover {
     flex: 0 0 auto;
-    border-radius: 3px;
+    border-radius: var(--at-radius-xs);
     object-fit: cover;
 }
 .book-cover-empty {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(0, 0, 0, 0.05);
+    background: var(--at-bg-subtle-strong);
 }
 .book-meta {
     flex: 1 1 auto;
@@ -417,61 +417,38 @@ export default {
 }
 .book-sub {
     font-size: 12px;
-    color: rgba(0, 0, 0, 0.6);
+    color: var(--at-text-secondary);
     margin-top: 2px;
 }
 .detail-box {
-    background: rgba(0, 0, 0, 0.03);
-    border-radius: 6px;
+    background: var(--at-bg-subtle-soft);
+    border-radius: var(--at-radius-sm);
     padding: 4px 12px 8px;
     margin-bottom: 8px;
 }
 .detail-empty {
     font-size: 12px;
-    color: rgba(0, 0, 0, 0.5);
+    color: var(--at-text-tertiary);
     padding: 8px 0;
 }
 .danger-zone {
-    border: 1px solid rgba(198, 40, 40, 0.35);
-    border-radius: 8px;
+    border: 1px solid color-mix(in srgb, var(--at-color-danger) 35%, transparent);
+    border-radius: var(--at-radius-md);
     padding: 12px 16px;
 }
 .danger-title {
     font-size: 14px;
     font-weight: 600;
-    color: #c62828;
+    color: var(--at-color-danger);
 }
 .danger-hint {
     font-size: 12px;
-    color: rgba(0, 0, 0, 0.6);
+    color: var(--at-text-secondary);
     margin: 4px 0 10px;
 }
 .empty-state {
     text-align: center;
     padding: 24px 0;
-    color: rgba(0, 0, 0, 0.6);
-}
-.is-dark .summary-box {
-    background: rgba(255, 255, 255, 0.08);
-}
-.is-dark .summary-sub,
-.is-dark .book-sub,
-.is-dark .detail-empty,
-.is-dark .danger-hint,
-.is-dark .empty-state {
-    color: rgba(255, 255, 255, 0.7);
-}
-.is-dark .book-item {
-    border-bottom-color: rgba(255, 255, 255, 0.12);
-}
-.is-dark .book-cover-empty,
-.is-dark .detail-box {
-    background: rgba(255, 255, 255, 0.06);
-}
-.is-dark .danger-zone {
-    border-color: rgba(239, 83, 80, 0.6);
-}
-.is-dark .danger-title {
-    color: #ef5350;
+    color: var(--at-text-secondary);
 }
 </style>

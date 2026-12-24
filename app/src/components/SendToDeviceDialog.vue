@@ -14,7 +14,7 @@
     >
         <p class="mb-4">
             {{ $t('book.selectDevice') }}:
-            <span class="text-caption text-grey">
+            <span class="text-caption text-medium-emphasis">
                 ({{ $t('message.willSendFormat', { format: selectedFormat }) }})
             </span>
         </p>
@@ -112,7 +112,7 @@
 
         <div v-if="devices.length === 0 && selectedDeviceOption !== 'temporary'" class="text-center py-4">
             <v-icon size="48" color="grey">mdi-help-rhombus-outline</v-icon>
-            <p class="mt-2 text-grey">
+            <p class="mt-2 text-medium-emphasis">
                 {{ $t('book.noDevices') }}<br>
                 {{ $t('book.configDeviceDesc') }}
             </p>

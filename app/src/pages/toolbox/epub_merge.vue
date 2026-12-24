@@ -41,7 +41,7 @@
             <div v-if="searching" class="text-center py-6">
               <v-progress-circular indeterminate color="primary" size="32" />
             </div>
-            <div v-else-if="books.length === 0 && searched" class="text-center py-4 text-grey">
+            <div v-else-if="books.length === 0 && searched" class="text-center py-4 text-medium-emphasis">
               {{ $t('epubMerge.noResults') }}
             </div>
             <v-list v-else-if="books.length > 0" density="compact" class="pa-0" style="background: transparent;">
@@ -178,7 +178,7 @@
           <template v-if="flatCount >= 2">
             <div v-if="previewLoading" class="text-center py-6">
               <v-progress-circular indeterminate color="primary" size="32" />
-              <div class="mt-2 text-grey text-caption">{{ $t('epubMerge.previewLoading') }}</div>
+              <div class="mt-2 text-medium-emphasis text-caption">{{ $t('epubMerge.previewLoading') }}</div>
             </div>
             <template v-else-if="preview">
               <v-alert
@@ -225,7 +225,7 @@
                 @update:model-value="dirty.title = true"
               />
               <div class="mb-3">
-                <div class="text-caption text-grey mb-1">{{ $t('epubMerge.authorsLabel') }}</div>
+                <div class="text-caption text-medium-emphasis mb-1">{{ $t('epubMerge.authorsLabel') }}</div>
                 <v-chip v-for="a in form.authors" :key="a" size="small" label class="mr-1 mb-1">{{ a }}</v-chip>
               </div>
 
@@ -309,7 +309,7 @@
                 </v-col>
               </v-row>
 
-              <div class="text-caption text-grey mb-1">{{ $t('epubMerge.coverLabel') }}</div>
+              <div class="text-caption text-medium-emphasis mb-1">{{ $t('epubMerge.coverLabel') }}</div>
               <v-radio-group v-model="coverType" density="compact" class="mt-0 mb-1">
                 <v-radio value="first" :label="$t('epubMerge.coverFirst')" />
                 <v-radio value="grid" :label="$t('epubMerge.coverGrid')" />
@@ -353,7 +353,7 @@
               </v-row>
               <div v-if="coverPreviewUrl" class="mb-3 text-center">
                 <img :src="coverPreviewUrl" alt="cover" style="max-height: 160px; border-radius: 8px;" />
-                <div class="text-caption text-grey">{{ $t('epubMerge.coverUploaded') }}</div>
+                <div class="text-caption text-medium-emphasis">{{ $t('epubMerge.coverUploaded') }}</div>
               </div>
 
               <v-row density="compact" class="mb-1">
@@ -454,7 +454,7 @@
               class="mb-4"
              variant="text">{{ previewError }}</v-alert>
           </template>
-          <div v-else-if="selected.length > 0" class="text-center py-4 text-grey text-caption">
+          <div v-else-if="selected.length > 0" class="text-center py-4 text-medium-emphasis text-caption">
             {{ $t('epubMerge.needTwoBooks') }}
           </div>
         </v-card>

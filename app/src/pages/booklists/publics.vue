@@ -3,7 +3,7 @@
         <h2 class="mb-4">{{ $t('booklist.publicBooklistsTitle') }}</h2>
 
         <v-progress-circular v-if="loading && booklists.length === 0" indeterminate color="primary" class="d-block mx-auto my-6"></v-progress-circular>
-        <p v-else-if="booklists.length === 0" class="text-grey text-center my-6">{{ $t('booklist.noPublicBooklists') }}</p>
+        <p v-else-if="booklists.length === 0" class="text-medium-emphasis text-center my-6">{{ $t('booklist.noPublicBooklists') }}</p>
         <template v-else>
             <v-row>
                 <v-col v-for="b in booklists" :key="b.id" cols="12" md="6">

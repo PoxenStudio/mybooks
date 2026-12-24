@@ -52,9 +52,7 @@
           <v-chip
             v-for="(tag, tIdx) in cat.tags"
             :key="tag + '-' + tIdx"
-            class="ma-1"
-            color="#003153"
-            style="color: #fff"
+            class="ma-1 book-nav-tag"
             close
             close-icon="mdi-close"
             @click:close="cat.tags.splice(tIdx, 1)"
@@ -63,12 +61,10 @@
           </v-chip>
           <v-chip
             v-if="!cat.addingTag"
-            class="ma-1"
-            color="#003153"
-            style="color: #fff; cursor: pointer"
+            class="ma-1 book-nav-tag book-nav-tag--add"
             @click="startAddTag(cat)"
           >
-            <v-icon size="small" color="white">mdi-plus</v-icon>
+            <v-icon size="small">mdi-plus</v-icon>
           </v-chip>
           <v-text-field
             v-else
@@ -211,7 +207,16 @@ export default {
 }
 
 .book-nav-card--drag-over {
-  outline: 2px dashed #1976d2;
+  outline: 2px dashed var(--at-color-primary);
   outline-offset: 2px;
+}
+
+.book-nav-tag {
+  background-color: var(--at-color-nav-bg) !important;
+  color: var(--at-color-on-primary) !important;
+}
+
+.book-nav-tag--add {
+  cursor: pointer;
 }
 </style>

@@ -14,14 +14,14 @@
         @confirm="doImport"
     >
         <div class="d-flex align-center flex-wrap mb-2">
-            <v-chip :color="path ? '#003153' : 'amber-darken-3'" size="small" class="mr-1 text-white" @click="goTo('')">
+            <v-chip :color="path ? 'primary' : 'warning'" size="small" class="mr-1 text-white" @click="goTo('')">
                 <v-icon size="small">mdi-home</v-icon>
                 <span class="ml-1">/data</span>
             </v-chip>
             <template v-for="(crumb, idx) in crumbs" :key="crumb.path">
                 <v-icon size="small">mdi-chevron-right</v-icon>
                 <v-chip
-                    :color="idx === crumbs.length - 1 ? 'amber-darken-3' : '#003153'"
+                    :color="idx === crumbs.length - 1 ? 'warning' : 'primary'"
                     size="small"
                     class="mx-1 text-white"
                     @click="goTo(crumb.path)"
@@ -78,10 +78,10 @@
                     <div class="d-flex align-center">
                         <span class="text-truncate">{{ item.name }}</span>
                         <v-spacer></v-spacer>
-                        <span class="text-grey text-caption ml-2 flex-shrink-0">{{ formatTime(item.mtime) }}</span>
+                        <span class="text-medium-emphasis text-caption ml-2 flex-shrink-0">{{ formatTime(item.mtime) }}</span>
                     </div>
                 </v-list-item>
-                <div v-if="!loading && !sortedEntries.length" class="text-center text-grey py-6">
+                <div v-if="!loading && !sortedEntries.length" class="text-center text-medium-emphasis py-6">
                     {{ $t('upload.serverBrowseEmpty') }}
                 </div>
             </div>

@@ -5,7 +5,7 @@
       <span class="text-body-1">{{ $t("settings.reader_dicts") }}</span>
       <v-icon class="ml-1">{{ expanded ? "mdi-chevron-down" : "mdi-chevron-right" }}</v-icon>
     </div>
-    <div class="text-caption text-grey ml-8">{{ $t("settings.reader_dicts_tips") }}</div>
+    <div class="text-caption text-medium-emphasis ml-8">{{ $t("settings.reader_dicts_tips") }}</div>
     <v-expand-transition>
     <div v-show="expanded" class="pl-8">
       <v-checkbox

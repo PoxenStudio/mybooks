@@ -6,7 +6,7 @@
             <v-card class="booklist-header-card mb-4" :style="{ borderLeftColor: borderColor }">
                 <v-card-text>
                     <div class="d-flex align-start flex-wrap">
-                        <div class="flex-grow-1" style="min-width: 0">
+                        <div class="flex-grow-1 min-w-0">
                             <div class="d-flex align-center flex-wrap">
                                 <span class="booklist-header-name">{{ booklist.name }}</span>
                                 <v-icon v-if="!booklist.is_public" size="small" class="ml-2" color="grey">mdi-lock-outline</v-icon>
@@ -15,13 +15,13 @@
                                 </v-chip>
                             </div>
                             <p class="mt-2 mb-2">{{ booklist.description }}</p>
-                            <div class="d-flex align-center flex-wrap" style="gap: 16px">
+                            <div class="d-flex align-center flex-wrap booklist-header-meta">
                                 <div class="d-flex align-center">
                                     <v-avatar size="28" class="mr-1">
                                         <v-img v-if="booklist.owner && booklist.owner.avatar" :src="booklist.owner.avatar" cover></v-img>
                                         <v-icon v-else>mdi-account-circle</v-icon>
                                     </v-avatar>
-                                    <span class="text-grey text-caption">{{ booklist.owner && booklist.owner.username }}</span>
+                                    <span class="text-medium-emphasis text-caption">{{ booklist.owner && booklist.owner.username }}</span>
                                 </div>
                                 <span><v-icon size="x-small" class="mr-1">mdi-bookmark-outline</v-icon>{{ booklist.book_count }}</span>
                                 <span><v-icon size="x-small" class="mr-1">mdi-eye-outline</v-icon>{{ booklist.view_count }}</span>
@@ -122,13 +122,13 @@
                 :hide-footer-button="!share_card_image_url || share_card_generating"
                 @confirm="downloadShareCard"
             >
-                <div class="text-center" style="min-height: 200px; display: flex; align-items: center; justify-content: center; flex-direction: column;">
+                <div class="text-center share-loading">
                     <div v-if="share_card_generating" class="d-flex flex-column align-center">
                         <v-progress-circular indeterminate color="primary" size="48"></v-progress-circular>
-                        <p class="mt-4 text-grey">{{ $t('booklist.shareCardGenerating') }}</p>
+                        <p class="mt-4 text-medium-emphasis">{{ $t('booklist.shareCardGenerating') }}</p>
                     </div>
                     <div v-else-if="share_card_image_url"
-                         style="background: #0f0f12; border-radius: 24px; display: inline-block; line-height: 0;">
+                         class="share-card-preview">
                         <img :src="share_card_image_url"
                              style="max-width: 100%; display: block;"
                              :alt="booklist.name" />
@@ -159,7 +159,7 @@
                 {{ $t('booklist.deleteConfirmText', { name: booklist.name }) }}
             </AppDialog>
 
-            <div class="d-flex align-center mb-3 flex-wrap" style="gap: 8px">
+            <div class="d-flex align-center mb-3 flex-wrap booklist-toolbar">
                 <v-select
                     v-model="order"
                     :items="orderOptions"
@@ -168,7 +168,7 @@
                     density="compact"
                     variant="outlined"
                     hide-details
-                    style="max-width: 200px"
+                    class="booklist-search"
                     @update:model-value="reload"
                 ></v-select>
                 <v-spacer></v-spacer>
@@ -201,14 +201,14 @@
                 </v-col>
                 <v-col v-if="booklist.is_owner" cols="4" xs="4" sm="3" md="2" lg="2" xl="1">
                     <v-card class="booklist-add-tile d-flex align-center justify-center" height="100%" @click="addDialog = true">
-                        <div class="text-center text-grey">
+                        <div class="text-center text-medium-emphasis">
                             <v-icon size="large">mdi-plus</v-icon>
                             <div class="text-caption mt-1">{{ $t('booklist.addBooksTitle') }}</div>
                         </div>
                     </v-card>
                 </v-col>
             </v-row>
-            <p v-else class="text-grey text-center my-6">{{ $t('booklist.noBooks') }}</p>
+            <p v-else class="text-medium-emphasis text-center my-6">{{ $t('booklist.noBooks') }}</p>
 
             <div class="text-center mt-4" v-if="hasMore">
                 <v-btn variant="text" :loading="loading" @click="loadMore">{{ $t('common.loadMore') }}</v-btn>
@@ -223,7 +223,7 @@
             />
         </template>
 
-        <p v-else class="text-grey text-center my-6">{{ $t('booklist.notFound') }}</p>
+        <p v-else class="text-medium-emphasis text-center my-6">{{ $t('booklist.notFound') }}</p>
 
         <!-- Remove Book Confirm Dialog -->
         <AppDialog
@@ -905,15 +905,47 @@ export default {
     max-width: 160px;
 }
 .booklist-header-name {
-    font-size: 28px;
-    font-weight: 700;
+    font-size: var(--at-font-3xl);
+    font-weight: 600;
+    line-height: var(--at-line-heading);
+}
+
+.min-w-0 {
+    min-width: 0;
+}
+
+.booklist-header-meta {
+    gap: 16px;
+}
+
+.share-loading {
+    min-height: 200px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+}
+
+.share-card-preview {
+    background: var(--at-color-brand-navy-deep);
+    border-radius: var(--at-radius-xxxl);
+    display: inline-block;
+    line-height: 0;
+}
+
+.booklist-toolbar {
+    gap: 8px;
+}
+
+.booklist-search {
+    max-width: 200px;
 }
 .booklist-like {
     cursor: pointer;
 }
 .booklist-add-tile {
     cursor: pointer;
-    border: 2px dashed rgba(128, 128, 128, 0.4);
+    border: 2px dashed var(--at-border-strong);
     min-height: 140px;
 }
 .position-relative {
@@ -923,6 +955,6 @@ export default {
     position: absolute;
     top: 1px;
     right: 1px;
-    background: rgba(0, 0, 0, 0.5);
+    background: color-mix(in srgb, var(--at-text-emphasis) 50%, transparent);
 }
 </style>

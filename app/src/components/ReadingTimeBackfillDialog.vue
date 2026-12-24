@@ -23,7 +23,7 @@
             <v-date-picker v-model="date" :max="today" @update:model-value="onDatePicked"></v-date-picker>
         </v-menu>
 
-        <div class="text-grey text-body-2 mb-2">
+        <div class="text-medium-emphasis text-body-2 mb-2">
             {{ $t('book.readingTimeDateRecorded', { minutes: dateRecordedMinutes }) }}
             &nbsp;·&nbsp;
             {{ $t('book.readingTimeManualRecorded', { minutes: manualRecordedMinutes }) }}

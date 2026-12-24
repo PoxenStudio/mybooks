@@ -3,7 +3,7 @@
     <v-row v-if="show_press" >
         <v-col cols=12>
             <v-alert variant="outlined" closable @click:close="close"
-               border="start" color="deep-purple-accent-4" type="info">
+               border="start" color="info" type="info">
                 <div v-html="press_message"></div>
             </v-alert>
         </v-col>

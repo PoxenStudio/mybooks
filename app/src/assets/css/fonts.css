@@ -54,15 +54,14 @@
 
 /* 全局字体设置 */
 :root {
-  --font-family-sans-serif: 'Notion Sans', 'Inter', 'MiSans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', Helvetica, sans-serif;
-  --font-family-base: var(--font-family-sans-serif);
+  --at-font-family: 'Notion Sans', 'Inter', 'MiSans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', Helvetica, sans-serif;
 }
 
 /* 应用到全局 */
 html,
 body,
 .v-application {
-  font-family: var(--font-family-base) !important;
+  font-family: var(--at-font-family) !important;
 }
 
 /* 确保Vuetify组件使用自定义字体 */
@@ -80,5 +79,5 @@ body,
 .v-textarea,
 .v-data-table,
 .v-toolbar-title {
-  font-family: var(--font-family-base) !important;
+  font-family: var(--at-font-family) !important;
 }

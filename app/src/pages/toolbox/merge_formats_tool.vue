@@ -39,7 +39,7 @@
             <div v-if="leftLoading" class="text-center py-6">
               <v-progress-circular indeterminate color="primary" size="32" />
             </div>
-            <div v-else-if="leftBooks.length === 0 && leftSearched" class="text-center py-6 text-grey">
+            <div v-else-if="leftBooks.length === 0 && leftSearched" class="text-center py-6 text-medium-emphasis">
               {{ $t('mergeFormats.noResults') }}
             </div>
             <v-list v-else density="compact" class="mft-list pa-0">
@@ -103,7 +103,7 @@
             <div v-if="rightLoading" class="text-center py-6">
               <v-progress-circular indeterminate color="primary" size="32" />
             </div>
-            <div v-else-if="rightBooks.length === 0 && rightSearched" class="text-center py-6 text-grey">
+            <div v-else-if="rightBooks.length === 0 && rightSearched" class="text-center py-6 text-medium-emphasis">
               {{ $t('mergeFormats.noResults') }}
             </div>
             <v-list v-else density="compact" class="mft-list pa-0">
@@ -152,13 +152,13 @@
             <div class="mft-summary-item" :class="leftSelected ? 'mft-summary-active' : 'mft-summary-empty'">
               <v-icon size="small" class="mr-1">mdi-book-arrow-right-outline</v-icon>
               <span v-if="leftSelected">{{ leftSelected.title }}</span>
-              <span v-else class="text-grey">{{ $t('mergeFormats.noSourceSelected') }}</span>
+              <span v-else class="text-medium-emphasis">{{ $t('mergeFormats.noSourceSelected') }}</span>
             </div>
             <v-icon color="primary">mdi-arrow-right</v-icon>
             <div class="mft-summary-item" :class="rightSelected ? 'mft-summary-active' : 'mft-summary-empty'">
               <v-icon size="small" class="mr-1">mdi-book-check-outline</v-icon>
               <span v-if="rightSelected">{{ rightSelected.title }}</span>
-              <span v-else class="text-grey">{{ $t('mergeFormats.noTargetSelected') }}</span>
+              <span v-else class="text-medium-emphasis">{{ $t('mergeFormats.noTargetSelected') }}</span>
             </div>
           </div>
         </v-card>
@@ -186,7 +186,7 @@
           {{ $t('mergeFormats.mergeBtn') }}
         </v-btn>
 
-        <p class="text-caption text-grey text-center mt-3">
+        <p class="text-caption text-medium-emphasis text-center mt-3">
           {{ $t('mergeFormats.hint') }}
         </p>
       </v-col>

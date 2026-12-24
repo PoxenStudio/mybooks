@@ -55,20 +55,20 @@
                         @click:clear="tagSuggestions = []"
                     ></v-text-field>
                     <!-- Tag suggestions list -->
-                    <v-list density="compact" class="mb-2" v-if="tagSuggestions.length > 0" style="max-height:160px;overflow-y:auto;border:1px solid #ddd;border-radius:4px;">
+                    <v-list density="compact" class="mb-2 tag-suggestion-list" v-if="tagSuggestions.length > 0">
                         <v-list-item
                             v-for="tag in tagSuggestions"
                             :key="tag.name"
                             @click="addTag(tag.name)"
                             :disabled="range.selectedTags.includes(tag.name)"
                         >
-                            <v-list-item-title>{{ tag.name }} <span class="text-grey text-caption">({{ tag.count }})</span></v-list-item-title>
+                            <v-list-item-title>{{ tag.name }} <span class="text-medium-emphasis text-caption">({{ tag.count }})</span></v-list-item-title>
                             <template #append>
                                 <v-icon size="small" color="primary">mdi-plus</v-icon>
                             </template>
                         </v-list-item>
                         <v-list-item v-if="tagSuggestions.length === 0 && tagSearchInput">
-                            <v-list-item-title class="text-grey">{{ $t('admin.users.reading_range_tags_no_result') }}</v-list-item-title>
+                            <v-list-item-title class="text-medium-emphasis">{{ $t('admin.users.reading_range_tags_no_result') }}</v-list-item-title>
                         </v-list-item>
                     </v-list>
                 </template>
@@ -164,3 +164,12 @@ export default {
     },
 };
 </script>
+
+<style scoped>
+.tag-suggestion-list {
+    max-height: 160px;
+    overflow-y: auto;
+    border: 1px solid var(--at-border);
+    border-radius: var(--at-radius-xs);
+}
+</style>

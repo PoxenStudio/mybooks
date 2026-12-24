@@ -24,7 +24,7 @@
                 <!-- Accent Colors -->
                 <div class="mb-4">
                     <div class="text-caption text-medium-emphasis mb-2">{{ $t('appearance.accent') }}</div>
-                    <div class="d-flex flex-wrap" style="gap: 8px;">
+                    <div class="d-flex flex-wrap swatch-row">
                         <div
                             v-for="color in accentColors"
                             :key="color.value"
@@ -39,10 +39,10 @@
                             @keydown.enter.prevent="update({ accent: color.value })"
                             @keydown.space.prevent="update({ accent: color.value })"
                         >
-                            <v-icon v-if="isSameColor(settings.accent, color.value)" size="small" color="white" style="text-shadow: 0 1px 2px rgba(0,0,0,0.5);">mdi-check</v-icon>
+                            <v-icon v-if="isSameColor(settings.accent, color.value)" size="small" class="swatch-check">mdi-check</v-icon>
                         </div>
                     </div>
-                    <div class="d-flex align-center mt-2" style="gap: 10px;">
+                    <div class="d-flex align-center mt-2 color-field-row">
                         <label class="custom-color-field text-medium-emphasis">
                             <input type="color" :value="settings.accent" @input="update({ accent: $event.target.value })" />
                             <span>{{ $t('appearance.custom') }}</span>
@@ -54,7 +54,7 @@
                 <!-- Top bar / brand color -->
                 <div class="mb-4">
                     <div class="text-caption text-medium-emphasis mb-2">{{ $t('appearance.brandColor') }}</div>
-                    <div class="d-flex flex-wrap" style="gap: 8px;">
+                    <div class="d-flex flex-wrap swatch-row">
                         <div
                             v-for="color in brandColors"
                             :key="color.value"
@@ -70,10 +70,10 @@
                             @keydown.enter.prevent="update({ brandColor: color.value })"
                             @keydown.space.prevent="update({ brandColor: color.value })"
                         >
-                            <v-icon v-if="isBrandColorSelected(color.value)" size="small" color="white" style="text-shadow: 0 1px 2px rgba(0,0,0,0.5);">mdi-check</v-icon>
+                            <v-icon v-if="isBrandColorSelected(color.value)" size="small" class="swatch-check">mdi-check</v-icon>
                         </div>
                     </div>
-                    <div class="d-flex align-center mt-2" style="gap: 10px;">
+                    <div class="d-flex align-center mt-2 color-field-row">
                         <label class="custom-color-field text-medium-emphasis">
                             <input type="color" :value="currentBrandColor" @input="update({ brandColor: $event.target.value })" />
                             <span>{{ $t('appearance.custom') }}</span>
@@ -91,7 +91,7 @@
                             {{ $t(mode.label) }}
                         </v-btn>
                     </v-btn-toggle>
-                    <div v-if="iconMode !== 'multi'" class="d-flex align-center mt-2" style="gap: 10px;">
+                    <div v-if="iconMode !== 'multi'" class="d-flex align-center mt-2 color-field-row">
                         <label class="custom-color-field text-medium-emphasis">
                             <input type="color" :value="currentIconColor" @input="update({ sidebarIconMode: 'custom', sidebarIconColor: $event.target.value })" />
                             <span>{{ $t('appearance.iconColor') }}</span>
@@ -116,9 +116,8 @@
                         <v-btn
                             v-for="bg in bgOptions"
                             :key="bg.value" size="x-small"
-                           
                             :color="settings.background === bg.value ? 'primary' : ''"
-                            :class="settings.background === bg.value ? 'text-white' : 'bg-name-btn'"
+                            :class="settings.background === bg.value ? 'bg-name-btn--active' : 'bg-name-btn'"
                             @click="update({ background: bg.value })"
                          variant="flat">{{ bg.label }}</v-btn>
                     </div>
@@ -126,7 +125,7 @@
 
                 <!-- Sync actions -->
                 <div class="sync-block mt-3 pt-3">
-                    <div class="d-flex align-center justify-end" style="gap: 4px;">
+                    <div class="d-flex align-center justify-end sync-actions">
                         <v-btn v-if="canUpload" size="x-small" variant="text" color="primary" @click="pushToServer">{{ $t('appearance.sync.upload') }}</v-btn>
                         <v-btn size="x-small" variant="text" @click="resetAll">{{ $t('appearance.reset') }}</v-btn>
                     </div>
@@ -408,11 +407,11 @@ export default {
 }
 /* 色块是 role=button 的 div（与既有 accent 色块一致），键盘聚焦时需要有可见的焦点环 */
 .color-swatch:focus-visible {
-    outline: 2px solid var(--primary-color, #1976D2);
+    outline: 2px solid var(--at-color-primary, #1976D2);
     outline-offset: 2px;
 }
 .selected-swatch {
-    box-shadow: 0 0 0 2px var(--ds-canvas, #fff), 0 0 0 4px currentColor;
+    box-shadow: 0 0 0 2px var(--at-bg-page, #fff), 0 0 0 4px currentColor;
 }
 
 .custom-color-field {
@@ -427,7 +426,7 @@ export default {
     width: 24px;
     height: 24px;
     padding: 0;
-    border: 1px solid rgba(128, 128, 128, 0.4);
+    border: 1px solid var(--at-border-strong);
     border-radius: 50%;
     background: none;
     cursor: pointer;
@@ -457,7 +456,28 @@ export default {
     font-size: 10px;
 }
 
+.swatch-row {
+    gap: 8px;
+}
+
+.color-field-row {
+    gap: 10px;
+}
+
+.sync-actions {
+    gap: 4px;
+}
+
+.swatch-check {
+    color: var(--at-color-on-primary);
+    text-shadow: 0 1px 2px color-mix(in srgb, var(--at-text-emphasis) 50%, transparent);
+}
+
+.bg-name-btn--active {
+    color: var(--at-color-on-primary) !important;
+}
+
 .sync-block {
-    border-top: 1px solid rgba(128, 128, 128, 0.25);
+    border-top: 1px solid var(--at-border);
 }
 </style>

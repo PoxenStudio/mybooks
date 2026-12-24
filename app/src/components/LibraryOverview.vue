@@ -1,5 +1,5 @@
 <template>
-    <div class="lib-overview" :class="{ 'is-dark': isDark }">
+    <div class="lib-overview">
         <!-- 空间占用 -->
         <div class="ov-size">
             <v-icon size="small" class="mr-1">mdi-database-outline</v-icon>
@@ -64,6 +64,7 @@
 
 <script>
 import { defineAsyncComponent } from "vue";
+import { chartThemeTokens } from "~/utils/designTokens";
 
 const PALETTE = [
     '#1976D2', '#42A5F5', '#26C6DA', '#26A69A', '#66BB6A', '#FFB74D',
@@ -91,11 +92,15 @@ export default {
         isDark() {
             return this.$vuetify.theme.global.current.dark;
         },
+        themeTokens() {
+            void this.isDark;
+            return chartThemeTokens();
+        },
         tickColor() {
-            return this.isDark ? '#eee' : '#333';
+            return this.themeTokens.text;
         },
         gridColor() {
-            return this.isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)';
+            return this.themeTokens.grid;
         },
         canvasStyle() {
             return { position: 'relative', width: '100%', height: '100%' };
@@ -198,7 +203,11 @@ export default {
                 plugins: {
                     legend: { display: false },
                     tooltip: {
-                        backgroundColor: 'rgba(17, 24, 39, 0.92)',
+                        backgroundColor: this.themeTokens.tooltipBg,
+                        titleColor: this.themeTokens.tooltipText,
+                        bodyColor: this.themeTokens.tooltipText,
+                        borderColor: this.themeTokens.tooltipBorder,
+                        borderWidth: 1,
                         padding: 10,
                         cornerRadius: 8,
                         displayColors: false,
@@ -246,19 +255,15 @@ export default {
     align-items: center;
     font-size: 13px;
     margin-bottom: 8px;
-    color: rgba(0, 0, 0, 0.65);
-}
-
-.lib-overview.is-dark .ov-size {
-    color: rgba(255, 255, 255, 0.75);
+    color: var(--at-text-secondary);
 }
 
 .ov-size-value {
     margin-left: 8px;
     font-weight: bold;
     padding: 2px 10px;
-    border-radius: 12px;
-    background: rgba(85, 101, 95, 0.15);
+    border-radius: var(--at-radius-lg);
+    background: var(--at-bg-subtle-strong);
 }
 
 .ov-cards {
@@ -271,19 +276,14 @@ export default {
     flex: 1 1 240px;
     min-width: 0;
     height: 230px;
-    background: rgba(255, 255, 255, 0.9);
-    border: 1px solid rgba(0, 0, 0, 0.08);
-    border-radius: 16px;
+    background: var(--at-bg-surface);
+    border: 1px solid var(--at-border);
+    border-radius: var(--at-radius-card, 12px);
     padding: 8px 12px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    box-shadow: var(--at-shadow-subtle);
     display: flex;
     flex-direction: column;
     overflow: hidden;
-}
-
-.lib-overview.is-dark .ov-card {
-    background: rgba(0, 0, 0, 0.82);
-    border-color: transparent;
 }
 
 .ov-tags {
@@ -300,12 +300,8 @@ export default {
 
 .ov-card-title {
     font-size: 12px;
-    color: rgba(0, 0, 0, 0.65);
+    color: var(--at-text-secondary);
     margin-bottom: 4px;
-}
-
-.lib-overview.is-dark .ov-card-title {
-    color: rgba(255, 255, 255, 0.7);
 }
 
 .ov-card-body {
@@ -344,23 +340,15 @@ export default {
     font-size: 20px;
     font-weight: 600;
     line-height: 1.1;
-    color: rgba(0, 0, 0, 0.87);
+    color: var(--at-text-primary);
     font-variant-numeric: tabular-nums;
 }
 
 .ov-donut-caption {
     font-size: 9px;
     letter-spacing: 0.3px;
-    color: rgba(0, 0, 0, 0.5);
+    color: var(--at-text-tertiary);
     white-space: nowrap;
-}
-
-.lib-overview.is-dark .ov-donut-total {
-    color: rgba(255, 255, 255, 0.92);
-}
-
-.lib-overview.is-dark .ov-donut-caption {
-    color: rgba(255, 255, 255, 0.55);
 }
 
 .ov-legend {
@@ -380,11 +368,7 @@ export default {
 
 .ov-legend::-webkit-scrollbar-thumb {
     border-radius: 2px;
-    background: rgba(0, 0, 0, 0.15);
-}
-
-.lib-overview.is-dark .ov-legend::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.2);
+    background: color-mix(in srgb, var(--at-text-body) 24%, transparent);
 }
 
 .ov-legend-item {
@@ -409,29 +393,20 @@ export default {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: rgba(0, 0, 0, 0.75);
+    color: var(--at-text-body);
 }
 
 .ov-legend-count,
 .ov-legend-pct {
     flex: 0 0 auto;
     font-size: 11px;
-    color: rgba(0, 0, 0, 0.45);
+    color: var(--at-text-tertiary);
     font-variant-numeric: tabular-nums;
 }
 
 .ov-legend-pct {
     min-width: 32px;
     text-align: right;
-}
-
-.lib-overview.is-dark .ov-legend-name {
-    color: rgba(255, 255, 255, 0.8);
-}
-
-.lib-overview.is-dark .ov-legend-count,
-.lib-overview.is-dark .ov-legend-pct {
-    color: rgba(255, 255, 255, 0.5);
 }
 
 .ov-center {

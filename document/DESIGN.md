@@ -819,3 +819,12 @@ Notion's geometry is sober-editorial — `{rounded.md}` (8px) buttons distinguis
 - Animation/transition timings not extracted; recommend 150–200ms ease
 - Form validation success state not explicitly captured
 - Pastel-tint mapping (which feature uses which tint) is observation-based — the actual brand library may have more entries
+
+## Product Adaptation (MyBooks)
+
+MyBooks WebUI adopts this design system with the following product-specific decisions:
+
+- **Primary color**: keep `{colors.primary}` `#1976D2` as the product primary. Pressed/deep variants are derived from `#1976D2`; the purple `primary-pressed` / `primary-deep` values above are not used.
+- **Top navigation**: keep the configurable brand-color app bar (default `#003153`, foreground auto-contrast) instead of the white marketing nav; internal controls, typography, borders and radii follow this design system.
+- **Token naming**: CSS custom properties follow `document/Coding_Standards.md` (`--at-` prefix + semantic names). Values come from this design system; dark-mode values use the same semantic neutrals as the light tokens.
+- **Layout boundary**: page layout, grid, spacing rhythm and container width remain product-defined; component sizes (button/input heights, touch targets, typography scale) follow this design system where they do not break existing layout constraints.

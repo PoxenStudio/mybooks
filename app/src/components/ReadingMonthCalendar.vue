@@ -1,5 +1,5 @@
 <template>
-    <div class="month-calendar" :class="{ 'is-dark': $vuetify.theme.global.current.dark }">
+    <div class="month-calendar">
         <div class="month-weekdays">
             <span v-for="label in weekdayLabels" :key="'wd-' + label" class="month-weekday">{{ label }}</span>
         </div>
@@ -79,10 +79,6 @@ export default {
         todayStr() {
             return siteTodayStr((this.$store.state.sys && this.$store.state.sys.timezone) || '');
         },
-        primaryColor() {
-            const theme = (this.$vuetify && this.$vuetify.theme && this.$vuetify.theme.currentTheme) || {};
-            return theme.primary || '#1976d2';
-        },
     },
     methods: {
         dayNumber(day) {
@@ -94,7 +90,7 @@ export default {
         cellStyle(day) {
             const style = { background: this.cellColor(day) };
             if (this.isToday(day)) {
-                style.boxShadow = `inset 0 0 0 2px ${this.primaryColor}`;
+                style.boxShadow = 'inset 0 0 0 2px var(--at-color-primary)';
             }
             return style;
         },
@@ -131,11 +127,7 @@ export default {
 .month-weekday {
     text-align: center;
     font-size: 11px;
-    color: rgba(0, 0, 0, 0.55);
-}
-
-.month-calendar.is-dark .month-weekday {
-    color: rgba(255, 255, 255, 0.65);
+    color: var(--at-text-tertiary);
 }
 
 .month-grid {
@@ -146,17 +138,13 @@ export default {
 
 .month-cell {
     aspect-ratio: 1 / 1;
-    border-radius: 4px;
+    border-radius: var(--at-radius-xs);
     display: flex;
     align-items: center;
     justify-content: center;
     font-size: 11px;
-    color: rgba(0, 0, 0, 0.65);
+    color: var(--at-text-body);
     min-height: 28px;
-}
-
-.month-calendar.is-dark .month-cell {
-    color: rgba(255, 255, 255, 0.75);
 }
 
 .month-cell.is-blank {

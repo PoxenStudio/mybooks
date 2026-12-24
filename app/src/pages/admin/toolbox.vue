@@ -22,7 +22,7 @@
     </v-row>
 
     <v-row v-else-if="visibleTools.length === 0" justify="center" class="py-10">
-      <v-col cols="auto" class="text-center text-grey">{{ $t('toolbox.noTools') }}</v-col>
+      <v-col cols="auto" class="text-center text-medium-emphasis">{{ $t('toolbox.noTools') }}</v-col>
     </v-row>
 
     <v-row v-else>
@@ -34,17 +34,17 @@
       >
         <v-card
           class="tool-card pa-2 d-flex flex-column"
+          :class="{ 'tool-card--error': tool.status === 'error' }"
           rounded="xl"
           variant="outlined"
           @click="goToTool(tool)"
-          :style="{ cursor: tool.status === 'error' ? 'default' : 'pointer', border: `2px solid ${tool.status === 'error' ? '#EF9A9A' : '#90CAF9'}`, height: '100%', position: 'relative' }"
         >
           <v-btn
             icon size="small"
             class="pin-badge"
             :title="$t(isPinned(tool) ? 'toolbox.unpin' : 'toolbox.pin')"
             @click.stop="togglePin(tool)" variant="text">
-            <v-icon :color="isPinned(tool) ? 'primary' : 'grey'">
+            <v-icon :class="isPinned(tool) ? 'text-primary' : 'text-medium-emphasis'">
               {{ isPinned(tool) ? 'mdi-pin-outline' : 'mdi-pin-off-outline' }}
             </v-icon>
           </v-btn>
@@ -62,11 +62,11 @@
               </v-avatar>
               <div class="flex-grow-1">
                 <div class="text-subtitle-1 font-weight-bold">{{ tool.name }}</div>
-                <div class="d-flex align-center flex-wrap" style="gap: 4px;">
+                <div class="d-flex align-center flex-wrap tool-chips">
                   <v-chip size="x-small" color="primary" variant="outlined" class="mt-1">v{{ tool.revision }}</v-chip>
                   <v-chip size="x-small" variant="outlined" class="mt-1">{{ $t(`toolbox.type.${tool.type}`) }}</v-chip>
                   <v-chip v-if="tool.type !== 'builtin'" size="x-small" variant="outlined" class="mt-1">{{ $t(`toolbox.source.${tool.source}`) }}</v-chip>
-                  <v-chip v-if="tool.status === 'disabled'" size="x-small" color="grey" class="mt-1 text-white">
+                  <v-chip v-if="tool.status === 'disabled'" size="x-small" class="mt-1 tool-disabled-chip">
                     {{ $t('toolbox.status.disabled') }}
                   </v-chip>
                   <v-chip v-if="tool.status === 'error'" size="x-small" color="error" class="mt-1 text-white">
@@ -78,7 +78,7 @@
                 </div>
               </div>
             </div>
-            <div class="tool-desc text-body-2 text-grey-darken-1 mb-3">
+            <div class="tool-desc text-body-2 text-medium-emphasis mb-3">
               {{ tool.description }}
             </div>
             <div v-if="tool.status === 'error'" class="d-flex align-center justify-space-between mb-3">
@@ -87,13 +87,13 @@
                 {{ $t('toolbox.viewError') }}
               </v-btn>
             </div>
-            <div class="d-flex justify-space-between align-center text-caption text-grey mt-auto mb-2">
+            <div class="d-flex justify-space-between align-center text-caption text-medium-emphasis mt-auto mb-2">
               <span><v-icon size="x-small">mdi-account-outline</v-icon> {{ tool.author }}</span>
               <span v-if="tool.publish_date"><v-icon size="x-small">mdi-calendar-outline</v-icon> {{ tool.publish_date }}</span>
             </div>
 
             <v-divider class="mb-2" />
-            <div class="d-flex align-center" style="gap: 4px;" @click.stop>
+            <div class="d-flex align-center tool-chips" @click.stop>
               <v-switch
                 v-if="tool.type === 'tool' && tool.status !== 'error'"
                 :model-value="tool.status === 'enabled'"
@@ -139,11 +139,11 @@
         <v-progress-circular indeterminate color="primary" size="32" />
       </v-row>
       <v-row v-else-if="storeTools.length === 0" justify="center" class="py-6">
-        <v-col cols="auto" class="text-center text-grey">{{ $t('toolbox.storeEmpty') }}</v-col>
+        <v-col cols="auto" class="text-center text-medium-emphasis">{{ $t('toolbox.storeEmpty') }}</v-col>
       </v-row>
       <v-row v-else>
         <v-col v-for="entry in storeTools" :key="entry.tool_id" cols="12" md="4">
-          <v-card class="store-card pa-2 fill-height" rounded="xl" variant="outlined" style="position: relative;">
+          <v-card class="store-card pa-2 fill-height" rounded="xl" variant="outlined">
             <v-icon
               v-if="entry.favorite"
               class="store-favorite-badge"
@@ -163,7 +163,7 @@
                 </v-avatar>
                 <div class="text-subtitle-1 font-weight-bold">{{ entry.name }}</div>
               </div>
-              <div class="tool-desc text-body-2 text-grey-darken-1 mb-2">{{ entry.description }}</div>
+              <div class="tool-desc text-body-2 text-medium-emphasis mb-2">{{ entry.description }}</div>
               <div class="d-flex align-center justify-space-between">
                 <div class="d-flex align-center">
                   <v-btn
@@ -175,7 +175,7 @@
                     rel="noopener noreferrer" variant="text">
                     <v-icon size="small">mdi-link</v-icon>
                   </v-btn>
-                  <span v-if="entry.author" class="text-caption text-grey mr-2">
+                  <span v-if="entry.author" class="text-caption text-medium-emphasis mr-2">
                     <v-icon size="x-small">mdi-account-outline</v-icon> {{ entry.author }}
                   </span>
                   <v-chip size="x-small" variant="outlined">v{{ entry.latest_revision }}</v-chip>
@@ -555,17 +555,33 @@ export default {
 
 <style scoped>
 .tool-card {
+  position: relative;
+  height: 100%;
+  cursor: pointer;
+  border-color: color-mix(in srgb, var(--at-color-primary) 45%, transparent) !important;
   transition: box-shadow 0.2s, transform 0.2s;
 }
+.tool-card--error {
+  cursor: default;
+  border-color: color-mix(in srgb, var(--at-color-danger) 45%, transparent) !important;
+}
 .tool-card:hover {
-  box-shadow: 0 6px 20px rgba(144, 202, 249, 0.45) !important;
+  box-shadow: var(--at-shadow-panel) !important;
   transform: translateY(-2px);
 }
+.tool-chips {
+  gap: 4px;
+}
+.tool-disabled-chip {
+  background-color: var(--at-bg-subtle-strong);
+  color: var(--at-text-secondary);
+}
 .store-card {
+  position: relative;
   transition: box-shadow 0.2s, transform 0.2s;
 }
 .store-card:hover {
-  box-shadow: 0 6px 20px rgba(224, 49, 49, 0.45) !important;
+  box-shadow: var(--at-shadow-panel) !important;
   transform: translateY(-2px);
 }
 /* 商店卡片右上角的精选星标 */
