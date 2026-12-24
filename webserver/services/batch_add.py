@@ -11,6 +11,7 @@ import traceback
 
 from webserver import loader
 from webserver.base import modules as feature_modules
+from webserver.base.html_sanitize import sanitize_book_comments
 from webserver.base.image_helper import ImageHelper
 from webserver.constants import CALIBRE_COLUMN_BOOK_TYPE, CALIBRE_COLUMN_PHY_COUNT
 from webserver.constants import CALIBRE_COLUMN_LOCATION
@@ -237,6 +238,8 @@ class BatchAddService(AsyncService):
 
             # 通过 BookSearch 查询ISBN的图书信息（依次尝试豆瓣、新华书店兜底）
             book_data = BookSearch.find_physical_book_by_isbn(isbn)
+            if book_data is not None and getattr(book_data, "comments", None):
+                book_data.comments = sanitize_book_comments(book_data.comments)
 
             if not book_data:
                 logging.error("No book data found for ISBN: %s", isbn)

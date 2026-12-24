@@ -6,6 +6,7 @@ import time
 from webserver.i18n import _
 
 from webserver import loader, utils
+from webserver.base.html_sanitize import sanitize_book_comments
 from webserver.base.meta_helper import guess_authors
 from webserver.plugins.meta.bookbarn_tags import BookBarnTags
 from webserver.services import AsyncService
@@ -154,6 +155,7 @@ class AutoFillService(AsyncService):
 
                     if refer_mi and refer_mi.cover_data is not None and refer_mi.title and refer_mi.title != "验证":
                         # 准备更新数据
+                        refer_mi = self._sanitize_refer_comments(refer_mi)
                         self.do_fill_tags(book_id, refer_mi, need_commit=False)
                         if len(refer_mi.tags) == 0 and len(mi.tags) == 0:
                             refer_mi.tags = self.guess_tags(refer_mi)
@@ -226,6 +228,18 @@ class AutoFillService(AsyncService):
         if only_tags:
             return mi
         return BookSearch.search_best_book(mi)
+
+    @staticmethod
+    def _sanitize_refer_comments(refer_mi):
+        """写入前对候选简介做白名单清洗（防外部信息源存储型 XSS）。"""
+        if refer_mi is None:
+            return refer_mi
+        if isinstance(refer_mi, dict):
+            if refer_mi.get("comments"):
+                refer_mi["comments"] = sanitize_book_comments(refer_mi["comments"])
+        elif getattr(refer_mi, "comments", None):
+            refer_mi.comments = sanitize_book_comments(refer_mi.comments)
+        return refer_mi
 
     def _apply_ext_link(self, book_id, mi, refer_mi):
         website = (getattr(refer_mi, "website", None) or "").strip()
@@ -347,6 +361,7 @@ class AutoFillService(AsyncService):
             logging.info(_("忽略更新书籍 id=%d : 无法获取封面"), book_id)
             return False
 
+        refer_mi = self._sanitize_refer_comments(refer_mi)
         # 自动填充tag
         self.do_fill_tags(book_id, refer_mi, need_commit=False)
         if len(refer_mi.tags) == 0 and len(mi.tags) == 0:

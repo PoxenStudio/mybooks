@@ -16,6 +16,7 @@ from typing import Callable, List, Optional
 
 from webserver.i18n import _
 from webserver.base.book_data_cascade import cascade_delete_book_data
+from webserver.base.html_sanitize import sanitize_book_comments
 from webserver.models import Item
 from webserver.services import AsyncService
 from webserver.services.background_service import BackgroundService, BackgroundTask
@@ -204,6 +205,9 @@ class BaseTool(AsyncService):
             )
             mi = Metadata(clean_title, clean_authors)
 
+        # 书内元数据简介是富文本 HTML，入库前统一白名单清洗（防存储型 XSS）
+        if getattr(mi, "comments", None):
+            mi.comments = sanitize_book_comments(mi.comments)
         mi.title_sort = utils.get_title_sort(mi.title)
 
         logging.info("[%s] Importing file: %s", self.__class__.__name__, file_path)

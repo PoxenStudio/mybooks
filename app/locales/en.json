@@ -914,7 +914,7 @@
     "restart_confirm_button": "Restart Now",
     "restart_error": "Restart failed!",
     "restart_success": "The server is restarting, please refresh the page shortly!",
-    "sns_config_message": "Please visit the configuration page of {text} <a href='{link}' target='_blank'>here</a> to obtain the key and set the callback URL to <code>{site_url}/auth/complete/{value}.do</code>",
+    "sns_config_message": "Please visit the configuration page of {text} ({link}) to obtain the key and set the callback URL to {site_url}/auth/complete/{value}.do",
     "internet_book_sources": "Book Info from Internet",
     "auto_fill_meta": "Fetch book information from internet services",
     "auto_fill_qpm": "Auto-fill requests per minute (qpm)",

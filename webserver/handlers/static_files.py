@@ -80,6 +80,66 @@ def get_author_hash(author):
     return hashlib.md5(author.encode('utf-8')).hexdigest()
 
 
+_EPUB_MEMBER_TYPES = {
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".jfif": "image/jpeg",
+    ".png": "image/png",
+    ".apng": "image/apng",
+    ".gif": "image/gif",
+    ".webp": "image/webp",
+    ".bmp": "image/bmp",
+    ".ico": "image/x-icon",
+    ".tif": "image/tiff",
+    ".tiff": "image/tiff",
+    ".avif": "image/avif",
+    ".css": "text/css; charset=utf-8",
+    ".woff": "font/woff",
+    ".woff2": "font/woff2",
+    ".ttf": "font/ttf",
+    ".otf": "font/otf",
+    ".eot": "application/vnd.ms-fontobject",
+    ".mp3": "audio/mpeg",
+    ".m4a": "audio/mp4",
+    ".m4b": "audio/mp4",
+    ".aac": "audio/aac",
+    ".ogg": "audio/ogg",
+    ".oga": "audio/ogg",
+    ".opus": "audio/ogg",
+    ".wav": "audio/wav",
+    ".flac": "audio/flac",
+    ".mp4": "video/mp4",
+    ".m4v": "video/mp4",
+    ".webm": "video/webm",
+    ".ogv": "video/ogg",
+    ".mov": "video/quicktime",
+    ".html": "application/xhtml+xml; charset=utf-8",
+    ".htm": "application/xhtml+xml; charset=utf-8",
+    ".xhtml": "application/xhtml+xml; charset=utf-8",
+    ".xht": "application/xhtml+xml; charset=utf-8",
+    ".svg": "image/svg+xml",
+    ".smil": "application/smil+xml",
+    ".opf": "application/oebps-package+xml",
+    ".ncx": "application/x-dtbncx+xml",
+    ".xml": "application/xml; charset=utf-8",
+}
+_EPUB_DOCUMENT_EXTS = frozenset(
+    {".html", ".htm", ".xhtml", ".xht", ".svg", ".opf", ".ncx", ".xml"}
+)
+_EPUB_DOCUMENT_CSP = (
+    "default-src 'none'; script-src 'none'; object-src 'none'; frame-src 'none'; "
+    "form-action 'none'; base-uri 'none'; connect-src 'none'; "
+    "style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+    "font-src 'self' data:; media-src 'self'; frame-ancestors 'self'; "
+    "sandbox allow-same-origin"
+)
+
+
+def _epub_member_content_type(path):
+    ext = os.path.splitext(str(path))[1].lower()
+    return _EPUB_MEMBER_TYPES.get(ext, "application/octet-stream")
+
+
 _SENSITIVE_CONFIG_SEGMENTS = frozenset({
     "password", "passwd", "pwd", "pass", "passphrase", "secret", "secrets",
     "token", "tokens", "credential", "credentials", "cookie", "cookies",
@@ -429,10 +489,14 @@ class ProgressHandler(BaseHandler):
         path = ConverterService().get_path_progress(book_id)
         if not os.path.exists(path):
             raise web.HTTPError(404, log_message="nothing")
-        txt = open(path).read()
+        with open(path, encoding="utf-8", errors="replace") as f:
+            txt = f.read()
 
         # erase all settings values from txt content
         txt = _redact_settings_values(txt)
+        self.set_header("Content-Type", "text/plain; charset=utf-8")
+        self.set_header("Cache-Control", "no-store")
+        self.set_header("X-Content-Type-Options", "nosniff")
         self.write(txt)
 
     def _check_read_access(self, book_id):
@@ -487,12 +551,15 @@ class EpubReader(BaseHandler):
                 if path not in zf.namelist():
                     raise web.HTTPError(404)
 
-            content_type = mimetypes.guess_type(path)[0]
-            if content_type:
-                self.set_header("Content-Type", content_type)
-
             with zf.open(path) as f:
-                self.write(f.read())
+                data = f.read()
+            ext = os.path.splitext(str(path))[1].lower()
+            self.set_header("Content-Type", _epub_member_content_type(path))
+            self.set_header("Content-Length", str(len(data)))
+            self.set_header("X-Content-Type-Options", "nosniff")
+            if ext in _EPUB_DOCUMENT_EXTS:
+                self.set_header("Content-Security-Policy", _EPUB_DOCUMENT_CSP)
+            self.write(data)
 
 
 class ToolIconHandler(BaseHandler):

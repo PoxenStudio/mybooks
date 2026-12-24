@@ -7,6 +7,7 @@ from webserver.i18n import _
 
 from webserver import loader, utils
 from webserver.base import modules as feature_modules
+from webserver.base.html_sanitize import sanitize_book_comments
 from webserver.assistant.book_ai_client import AIBookInfo, BookAIClient
 from webserver.constants import CALIBRE_COLUMN_CATEGORY
 from webserver.services import AsyncService
@@ -98,10 +99,10 @@ class AIFillInfoService(AsyncService):
             if info.tags:
                 mi.tags = info.tags
             if info.summary:
-                mi.comments = info.comments
+                mi.comments = sanitize_book_comments(info.comments)
             elif info.author_intro and not (mi.comments or "").strip():
                 # 只有作者简介时，不用它覆盖已有的原书简介
-                mi.comments = info.comments
+                mi.comments = sanitize_book_comments(info.comments)
             if info.category and allow_category:
                 mi.set(CALIBRE_COLUMN_CATEGORY, info.category)
             if info.authors:

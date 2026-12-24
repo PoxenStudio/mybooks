@@ -36,6 +36,7 @@ from webserver.constants import (
 )
 from webserver.handlers.base import BaseHandler, is_hide_all_visibility
 from webserver.base import modules as feature_modules
+from webserver.base.html_sanitize import sanitize_book_comments
 
 CONF = loader.get_settings()
 
@@ -298,8 +299,10 @@ def ACQUISITION_ENTRY(item, db, updated, CFM, CKEYS, prefix):
 
     comments = item[FM["comments"]]
     if comments:
-        comments = comments_to_html(comments)
-        extra.append(comments)
+        comments = sanitize_book_comments(comments)
+        if comments:
+            comments = comments_to_html(comments)
+            extra.append(comments)
     if extra:
         extra = html_to_lxml("\n".join(extra))
     idm = "uuid"

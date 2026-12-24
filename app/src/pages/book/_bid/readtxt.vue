@@ -50,8 +50,11 @@
             <v-progress-circular color="primary" indeterminate size="28" style="margin-right: 10px"/>
             {{ $t('reader.loading') }}
           </div>
-          <div style="word-wrap: break-word" v-html="novelContent" v-show="!loading"/>
-          <div class="d-flex justify-space-between" v-show="novelContent && !loading">
+          <div v-show="!loading">
+            <h3 v-if="chapterTitle" class="txt-chapter-title">{{ chapterTitle }}</h3>
+            <div v-if="chapterContent" class="txt-chapter-content">{{ chapterContent }}</div>
+          </div>
+          <div class="d-flex justify-space-between" v-show="hasContent && !loading">
             <v-btn color="info" elevation="0" :disabled="!tocReady || selected<=0"
                    @click="getNovelContent(selected-1)">
               {{ $t('reader.previous') }}
@@ -90,7 +93,8 @@ export default {
       pollTimer: null,
       hintText: '',
       name: null,
-      novelContent: '',
+      chapterTitle: '',
+      chapterContent: '',
       selected: -1,
       loading: true,
       tip: {
@@ -103,6 +107,9 @@ export default {
     // 目录就绪前显示的非阻塞提示（队列/超时/错误优先，否则为“解析中”）
     tocHint() {
       return this.hintText || this.$t('reader.tocParsing');
+    },
+    hasContent() {
+      return Boolean(this.chapterTitle || this.chapterContent);
     }
   },
   created() {
@@ -126,7 +133,8 @@ export default {
       return this.$backend(`/read/txt/${this.bookid}?start=0&end=${PREVIEW_BYTES}`)
         .then(res => {
           if (res.err === "ok" && res.content) {
-            this.novelContent = res.content;
+            this.chapterTitle = "";
+            this.chapterContent = res.content;
             this.inited = true;
           } else if (!this.inited) {
             this.showError(res && res.msg);
@@ -208,15 +216,22 @@ export default {
     getNovelContent(i) {
       if (this.selected === i) return;
       this.selected = i;
-      const {title, start, end} = {...this.content[i]};
+      const item = this.content[i] || {};
+      const title = item.title || "";
+      const start = Number(item.start);
+      const end = item.end === undefined || item.end === null ? -1 : Number(item.end);
       this.loading = true;
-      this.$backend(`/read/txt/${this.bookid}?start=${start}&end=${end}`)
+      this.chapterTitle = title;
+      this.chapterContent = "";
+      this.$backend(`/read/txt/${this.bookid}?start=${Number.isFinite(start) ? start : 0}&end=${Number.isFinite(end) ? end : -1}`)
         .then(res => {
           if (res.err !== "ok") {
-            this.novelContent = this.$t('reader.contentError', { msg: res.msg });
+            this.chapterTitle = "";
+            this.chapterContent = this.$t('reader.contentError', { msg: res.msg });
             return;
           }
-          this.novelContent = title + "<br>" + res.content;
+          this.chapterTitle = title;
+          this.chapterContent = res.content || "";
           this.inited = true;
         }).finally(() => {
         this.loading = false;
@@ -229,5 +244,16 @@ export default {
 </script>
 
 <style scoped>
+.txt-chapter-title {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin-bottom: 12px;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
 
+.txt-chapter-content {
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
 </style>

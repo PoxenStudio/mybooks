@@ -33,6 +33,7 @@ from typing import Any, Callable, Dict, List, Optional, Protocol, runtime_checka
 
 from webserver import loader
 from webserver.base.formatter import SimpleBookFormatter
+from webserver.base.html_sanitize import sanitize_book_comments
 from webserver.base.global_state import get_global_state
 from webserver.i18n import _
 
@@ -165,6 +166,8 @@ class CalibreAPI(_NamespaceBase):
             force_changes: 是否强制写入未显式标记为"已修改"的字段（对齐 Calibre 原生
                 `set_metadata` 的同名参数）；默认 True，保证调用方直接改属性即可生效。
         """
+        if getattr(mi, "comments", None):
+            mi.comments = sanitize_book_comments(mi.comments)
         self._owner.db.set_metadata(book_id, mi, force_changes=force_changes)
 
     def get_data_as_dict(self, ids: List[int]) -> List[dict]:
@@ -213,6 +216,8 @@ class CalibreAPI(_NamespaceBase):
         Returns:
             新书的 book_id；入库失败时返回 None。
         """
+        if getattr(mi, "comments", None):
+            mi.comments = sanitize_book_comments(mi.comments)
         return self._owner.db.import_book(mi, formats)
 
     def search_ids(self, query: str) -> List[int]:

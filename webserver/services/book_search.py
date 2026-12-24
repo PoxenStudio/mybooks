@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from webserver.i18n import _
 
 from webserver import loader
+from webserver.base.html_sanitize import sanitize_book_comments
 from webserver.base.image_helper import ImageHelper
 from webserver.constants import META_SELECTED_SOURCES
 from webserver.plugins.meta.douban import DoubanMetaPlugin, has_proper_book
@@ -144,6 +145,16 @@ class BookSearch:
         for plugin in plugins:
             books.extend(results.get(plugin, []))
 
+        for book in books:
+            try:
+                if isinstance(book, dict):
+                    if book.get("comments"):
+                        book["comments"] = sanitize_book_comments(book["comments"])
+                elif getattr(book, "comments", None):
+                    book.comments = sanitize_book_comments(book.comments)
+            except Exception as err:
+                logging.warning("[Meta]清洗搜索结果失败: %s", err)
+
         logging.info("搜索完成，找到 %d 本书" % len(books))
         return books
 
@@ -178,6 +189,7 @@ class BookSearch:
                 if book:
                     # 信息源可能返回防盗链 HTML/损坏图片，写库前统一校验
                     book.cover_data = ImageHelper.sanitize_cover_data(book.cover_data)
+                    BookSearch._sanitize_metadata_comments(book)
                     logging.info("[Meta]search_best 采用信息源[%s]的结果：%s", plugin.name, title)
                     return book
                 logging.info("[Meta]信息源[%s]未找到 %s，尝试下一个信息源", plugin.name, title)
@@ -195,6 +207,18 @@ class BookSearch:
         return ImageHelper.sanitize_cover_data(plugin.get_cover(cover_url) if plugin else None)
 
     @staticmethod
+    def _sanitize_metadata_comments(metadata):
+        """外部信息源返回的简介写入/输出前统一白名单清洗。"""
+        if metadata is None:
+            return metadata
+        if isinstance(metadata, dict):
+            if metadata.get("comments"):
+                metadata["comments"] = sanitize_book_comments(metadata["comments"])
+        elif getattr(metadata, "comments", None):
+            metadata.comments = sanitize_book_comments(metadata.comments)
+        return metadata
+
+    @staticmethod
     def get_metadata_by_provider(provider_key, provider_value, mi):
         plugin = BookSearch._find_plugin_by_provider_key(provider_key)
         if plugin is None:
@@ -202,7 +226,11 @@ class BookSearch:
         metadata = plugin.get_metadata_by_provider(provider_value, mi)
         if metadata is None:
             return mi
-        metadata.cover_data = ImageHelper.sanitize_cover_data(metadata.cover_data)
+        if isinstance(metadata, dict):
+            metadata["cover_data"] = ImageHelper.sanitize_cover_data(metadata.get("cover_data"))
+        else:
+            metadata.cover_data = ImageHelper.sanitize_cover_data(metadata.cover_data)
+        BookSearch._sanitize_metadata_comments(metadata)
         return metadata
 
     @staticmethod
@@ -248,4 +276,4 @@ class BookSearch:
                 logging.error(f"Xhsd API error for ISBN {isbn}: {e}")
                 book_data = None
 
-        return book_data
+        return BookSearch._sanitize_metadata_comments(book_data)

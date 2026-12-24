@@ -26,6 +26,7 @@ from webserver.constants import CALIBRE_COLUMN_CATEGORY, COLUMN_CATEGORY, AUTO_F
 from webserver.constants import CALIBRE_ERROR_FLAG, CALIBRE_COLUMN_BOOK_TYPE, BOOK_TYPE_EBOOK, BOOK_TYPE_PHYSICAL
 from webserver.handlers.base import BaseHandler
 from webserver.base.formatter import MCPBookFormatter
+from webserver.base.html_sanitize import sanitize_book_comments
 from webserver.services.book_search import BookSearch
 from webserver.services.autofill import AutoFillService
 from webserver import loader, utils
@@ -597,6 +598,8 @@ class MCPService:
                         val = [str(author).strip() for author in val if str(author).strip()]
                     elif key == COLUMN_CATEGORY:
                         val = str(val).strip()
+                    elif key == "comments":
+                        val = sanitize_book_comments(val)
 
                     mi.set(key, val)
                     updated_fields.append(f"{key}: {val}")
@@ -684,6 +687,9 @@ class MCPService:
             # 格式化返回结果
             formatted_books = []
             for book in books:
+                comments = book.get("comments", "")
+                if comments:
+                    comments = sanitize_book_comments(comments)
                 book_info = {
                     "title": book.get("title", ""),
                     "authors": book.get("authors", []),
@@ -691,7 +697,7 @@ class MCPService:
                     "publisher": book.get("publisher", ""),
                     "isbn": book.get("isbn", ""),
                     "isbn13": book.get("isbn13", ""),
-                    "comments": book.get("comments", ""),
+                    "comments": comments,
                     "tags": book.get("tags", []),
                     "rating": book.get("rating", 0),
                     "pubdate": str(book.get("pubdate", "")) if book.get("pubdate") else "",
@@ -1165,6 +1171,9 @@ class MCPService:
                         "status": "error",
                         "message": "Cannot recognize this ebook file or it is DRM protected"
                     }))]
+
+                if mi.comments:
+                    mi.comments = sanitize_book_comments(mi.comments)
 
                 # 对于PDF格式的特殊处理
                 if fmt == "pdf":

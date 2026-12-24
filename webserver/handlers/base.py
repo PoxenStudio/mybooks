@@ -13,6 +13,7 @@ import logging
 import os
 import random
 import re
+import secrets
 import time
 import traceback
 from collections import defaultdict
@@ -312,12 +313,8 @@ def js(func):
             if result is not None:
                 rsp["msg"] = result
         except Exception as e:
-            logging.error(traceback.format_exc())
-            msg = (
-                'Exception:<br><pre style="white-space:pre-wrap;word-break:keep-all">%s</pre>'
-                % traceback.format_exc()
-            )
-            rsp = {"err": "exception", "msg": msg}
+            logging.exception("Unhandled exception in API handler")
+            rsp = {"err": "exception", "msg": _("系统异常")}
             if isinstance(e, web.Finish):
                 rsp = ""
         origin = self.request.headers.get("origin", "*")
@@ -1492,7 +1489,7 @@ class BaseHandler(web.RequestHandler):
         if not env:
             logging.debug("create template env for [%s]" % template_path)
             _loader = FileSystemLoader(template_path)
-            env = Environment(loader=_loader)
+            env = Environment(loader=_loader, autoescape=True)
             env.filters["day"] = day_format
             env.filters["website"] = website_format
             # env.globals['gettext'] = _
@@ -1587,6 +1584,29 @@ class BaseHandler(web.RequestHandler):
         vals.update(page_vars)
         vals.update(vars())
         del vals["self"]
+        # 阅读器页面（resources/book/*）使用带随机 nonce 的 CSP：只允许同源脚本与
+        # 带 nonce 的内联脚本，禁止对象嵌入、外部 base 与任意 form 提交。
+        template_name = template if isinstance(template, str) else ""
+        if template_name.replace("\\", "/").startswith("book/"):
+            nonce = secrets.token_urlsafe(16)
+            vals["csp_nonce"] = nonce
+            self.set_header(
+                "Content-Security-Policy",
+                "default-src 'self'; "
+                "script-src 'self' 'nonce-%s'; "
+                "style-src 'self' 'unsafe-inline' data: blob:; "
+                "img-src 'self' data: blob:; "
+                "font-src 'self' data: blob:; "
+                "media-src 'self' blob:; "
+                "connect-src 'self'; "
+                "frame-src 'self'; "
+                "worker-src 'self' blob:; "
+                "object-src 'none'; "
+                "base-uri 'self'; "
+                "form-action 'self'; "
+                "frame-ancestors 'self'" % nonce,
+            )
+            self.set_header("X-Content-Type-Options", "nosniff")
         self.write(self.render_string(template, **vals))
 
     async def run_calibre_read_async(self, func, *args, **kwargs):
