@@ -432,7 +432,7 @@
                                                 :loading="favoriteLoading"
                                                 :color="isFavorite ? 'red' : 'grey'"
                                                 v-bind="props" variant="text">
-                                                <v-icon>
+                                                <v-icon size="24">
                                                     {{ isFavorite ? 'mdi-heart' : 'mdi-heart-outline' }}
                                                 </v-icon>
                                             </v-btn>
@@ -447,7 +447,7 @@
                                                 @click="openReviewDialog"
                                                 :color="hasOwnReview ? 'primary' : 'grey'"
                                                 v-bind="props" variant="text">
-                                                <v-icon>
+                                                <v-icon size="24">
                                                     {{ hasOwnReview ? 'mdi-thumb-up' : 'mdi-thumb-up-outline' }}
                                                 </v-icon>
                                             </v-btn>
@@ -463,7 +463,7 @@
                                                 :loading="wantsLoading"
                                                 :color="isWants ? 'orange' : 'grey'"
                                                 v-bind="props" variant="text">
-                                                <v-icon>
+                                                <v-icon size="24">
                                                     {{ isWants ? 'mdi-bookmark-plus' : 'mdi-bookmark-plus-outline' }}
                                                 </v-icon>
                                             </v-btn>
@@ -471,13 +471,13 @@
                                         <span>{{ $t('readingState.wantsHint') }}</span>
                                     </v-tooltip>
                                     <BookListQuickAddMenu v-if="$store.state.user?.is_login && sharedReadingModuleOn" :book-id="book.id">
-                                        <template #activator="{ props }">
+                                        <template #activator="{ props, containsBook }">
                                             <v-tooltip location="bottom">
                                                 <template #activator="{ props: tooltipProps }">
-                                                    <v-btn icon size="small" class="ml-1" color="grey"
+                                                    <v-btn icon size="small" class="ml-1" :color="containsBook ? 'primary' : 'grey'"
                                                         :aria-label="$t('booklist.addToBooklist')"
                                                         v-bind="mergeActivatorProps(props, tooltipProps)" variant="text">
-                                                        <v-icon>mdi-playlist-plus</v-icon>
+                                                        <v-icon size="24">mdi-playlist-plus</v-icon>
                                                     </v-btn>
                                                 </template>
                                                 <span>{{ $t('booklist.addToBooklist') }}</span>

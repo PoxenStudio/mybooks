@@ -2,7 +2,7 @@
     <div class="d-inline-block">
         <v-menu v-model="menu" :close-on-content-click="false" location="bottom" @update:model-value="onMenuToggle">
             <template #activator="{ props }">
-                <slot name="activator" :props="props">
+                <slot name="activator" :props="props" :contains-book="containsBook">
                     <v-btn icon v-bind="props" :aria-label="$t('booklist.addToBooklist')" variant="text">
                         <v-icon>mdi-playlist-plus</v-icon>
                     </v-btn>
@@ -69,23 +69,29 @@ export default {
         };
     },
     computed: {
+        containsBook() {
+            return this.booklists.some(b => b.contains_book);
+        },
         filteredBooklists() {
             const kw = (this.filter || '').trim().toLowerCase();
             if (!kw) return this.booklists;
             return this.booklists.filter(b => b.name.toLowerCase().includes(kw));
         },
     },
+    mounted() {
+        this.fetchBooklists(true);
+    },
     methods: {
         onMenuToggle(open) {
             if (open) this.fetchBooklists();
         },
-        async fetchBooklists() {
+        async fetchBooklists(silent = false) {
             this.loading = true;
             try {
                 const rsp = await this.$backend(`/book/${this.bookId}/booklists`);
                 this.booklists = (rsp && rsp.booklists) || [];
             } catch (e) {
-                this.$alert('error', this.$t('message.networkError'));
+                if (!silent) this.$alert('error', this.$t('message.networkError'));
             } finally {
                 this.loading = false;
             }
