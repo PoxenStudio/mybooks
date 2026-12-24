@@ -75,6 +75,16 @@ export default defineNuxtConfig({
         },
         vuetifyOptions: {
             icons: false,
+            defaults: {
+                VChip: { variant: "flat" },
+                VTextField: { singleLine: true },
+                VTextarea: { singleLine: true },
+                VSelect: { singleLine: true },
+                VAutocomplete: { singleLine: true },
+                VCombobox: { singleLine: true },
+                VFileInput: { singleLine: true },
+                VDataTableFooter: { VSelect: { variant: "underlined" } },
+            },
             localeMessages: ["en", "zhHans", "zhHant"],
             theme: {
                 defaultTheme: "dark",

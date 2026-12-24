@@ -43,14 +43,13 @@
             color="error"
             class="homepage-section-delete"
             :title="$t('settings.homepage_card_delete')"
-            @click.stop="removeCardBySection(section)"
-          >
+            @click.stop="removeCardBySection(section)" variant="text">
             <v-icon size="small">mdi-delete-outline</v-icon>
           </v-btn>
-          <v-btn icon size="x-small" :disabled="idx === 0" :title="$t('settings.homepage_move_up')" @click="moveSection(section, -1)">
+          <v-btn icon size="x-small" :disabled="idx === 0" :title="$t('settings.homepage_move_up')" @click="moveSection(section, -1)" variant="text">
             <v-icon size="small">mdi-chevron-up</v-icon>
           </v-btn>
-          <v-btn icon size="x-small" :disabled="idx === visibleOrder.length - 1" :title="$t('settings.homepage_move_down')" @click="moveSection(section, 1)">
+          <v-btn icon size="x-small" :disabled="idx === visibleOrder.length - 1" :title="$t('settings.homepage_move_down')" @click="moveSection(section, 1)" variant="text">
             <v-icon size="small">mdi-chevron-down</v-icon>
           </v-btn>
         </div>

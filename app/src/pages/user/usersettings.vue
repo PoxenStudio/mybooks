@@ -352,7 +352,7 @@
                   </v-col>
                 </template>
                 <v-col class="py-1" cols="auto" align-self="center">
-                  <v-btn icon size="small" :aria-label="$t('common.delete')" @click="userDevices.splice(idx, 1)">
+                  <v-btn icon size="small" :aria-label="$t('common.delete')" @click="userDevices.splice(idx, 1)" variant="text">
                     <v-icon>mdi-delete</v-icon>
                   </v-btn>
                 </v-col>

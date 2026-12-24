@@ -19,11 +19,23 @@
     border-radius: 0 !important;
 }
 
-.v-application .v-field--variant-outlined .v-field__outline__start,
-.v-application .v-field--variant-outlined .v-field__outline__notch::before,
-.v-application .v-field--variant-outlined .v-field__outline__notch::after,
+.v-application .v-field--variant-outlined .v-field__outline__start {
+    border-start-start-radius: var(--app-radius, 4px) !important;
+    border-end-start-radius: var(--app-radius, 4px) !important;
+    border-start-end-radius: 0 !important;
+    border-end-end-radius: 0 !important;
+}
+
 .v-application .v-field--variant-outlined .v-field__outline__end {
-    border-radius: var(--app-radius, 4px) !important;
+    border-start-end-radius: var(--app-radius, 4px) !important;
+    border-end-end-radius: var(--app-radius, 4px) !important;
+    border-start-start-radius: 0 !important;
+    border-end-start-radius: 0 !important;
+}
+
+.v-application .v-field--variant-outlined .v-field__outline__notch::before,
+.v-application .v-field--variant-outlined .v-field__outline__notch::after {
+    border-radius: 0 !important;
 }
 
 /* =====================================================

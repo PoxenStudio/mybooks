@@ -197,7 +197,7 @@
 
             <v-tooltip location="bottom" v-if="$store.state.nav">
                 <template #activator="{ props }">
-                    <v-btn icon @click="toggleMiniVariant" :aria-label="user.is_login ? user.username : $t('appHeader.not_login')" v-bind="props">
+                    <v-btn icon variant="text" class="avatar-toggle" @click="toggleMiniVariant" :aria-label="user.is_login ? user.username : $t('appHeader.not_login')" v-bind="props">
                         <v-avatar color="primary" class="avatar-round" size="36">
                             <img :src="user.is_login ? user.avatar : getGuestAvatar()" :alt="user.is_login ? user.username : $t('appHeader.not_login')" @error="handleAvatarError" class="avatar-img" />
                         </v-avatar>
@@ -276,11 +276,11 @@
                 <v-spacer></v-spacer>
             </template>
 
-            <v-btn v-else icon class="d-flex d-sm-none" :aria-label="$t('appHeader.search')" @click="btn_search = !btn_search"> <v-icon>mdi-magnify</v-icon> </v-btn>
+            <v-btn v-else icon class="d-flex d-sm-none" :aria-label="$t('appHeader.search')" @click="btn_search = !btn_search" variant="text"> <v-icon>mdi-magnify</v-icon> </v-btn>
 
             <v-menu v-model="languageMenu" :offset="[0, 6]" location="bottom start">
                 <template #activator="{ props }">
-                    <v-btn icon class="mx-1" v-bind="props" :title="$t('language.menuTitle')">
+                    <v-btn icon class="mx-1" v-bind="props" :title="$t('language.menuTitle')" variant="text">
                         <v-icon>mdi-translate</v-icon>
                     </v-btn>
                 </template>
@@ -304,7 +304,7 @@
             <template v-if="err == 'ok' && user.is_login">
                 <v-menu :close-on-content-click="false" v-if="runningTasks.length > 0" location="bottom end">
                     <template #activator="{ props }">
-                        <v-btn v-bind="props" icon class="mx-2" width="48px" height="48px" :aria-label="$t('appHeader.backgroundTasks')">
+                        <v-btn v-bind="props" icon class="mx-2" width="48px" height="48px" :aria-label="$t('appHeader.backgroundTasks')" variant="text">
                             <v-img src="/icons/running.svg" style="margin:8px 8px;" width="32px" height="32px" cover></v-img>
                         </v-btn>
                     </template>
@@ -340,7 +340,7 @@
 
                 <v-menu :close-on-content-click="false" v-if="messages.length > 0" location="bottom end">
                     <template #activator="{ props }">
-                        <v-btn v-bind="props" icon color="yellow" class="mx-1" :aria-label="$t('appHeader.message_notification')">
+                        <v-btn v-bind="props" icon color="yellow" class="mx-1" :aria-label="$t('appHeader.message_notification')" variant="text">
                             <v-badge color="red" class="blink" :content="unreadCount > 99 ? '...' : String(unreadCount)" overlap>
                                 <v-icon>mdi-bell</v-icon>
                             </v-badge>
@@ -378,7 +378,7 @@
                     </v-card>
                 </v-menu>
 
-                <v-btn icon v-if="user.is_login" :to="'/logout'" class="mx-1" :title="$t('appHeader.logout')">
+                <v-btn icon v-if="user.is_login" :to="'/logout'" class="mx-1" :title="$t('appHeader.logout')" variant="text">
                     <v-icon>mdi-logout</v-icon>
                 </v-btn>
 
@@ -403,8 +403,7 @@
                             src="/logo/link_qq_group.jpg"
                             max-width="160"
                             class="mx-auto rounded elevation-2 mb-3"
-                           
-                         cover></v-img>
+                         ></v-img>
                         <p class="text-body-1 font-weight-medium mb-1">{{ $t('appHeader.feedbackScanQrCodeQQ') }}</p>
                     </v-col>
                     <v-col cols="6">
@@ -412,8 +411,7 @@
                             src="/logo/link_gongzhonghao.jpg"
                             max-width="160"
                             class="mx-auto rounded elevation-2 mb-3"
-                           
-                         cover></v-img>
+                         ></v-img>
                         <p class="text-body-1 font-weight-medium mb-1">{{ $t('appHeader.feedbackScanQrCode') }}</p>
                     </v-col>
                 </v-row>
@@ -1244,6 +1242,12 @@ export default {
 </script>
 
 <style>
+.avatar-toggle {
+    position: relative;
+    left: 12px;
+    overflow: visible !important;
+}
+
 .avatar-round {
     border-radius: 55% !important;
     overflow: hidden;
@@ -1341,6 +1345,7 @@ html[data-appearance-dark="1"] .v-application .v-navigation-drawer.app-navigatio
     border-radius: 0 12px 12px 0 !important;
     margin: 3px 0 !important;
     padding: 3px !important;
+    min-height: 46px !important;
     color: var(--ds-on-primary, #ffffff) !important;
 }
 
@@ -1373,33 +1378,27 @@ html[data-appearance-dark="1"] .v-application .v-navigation-drawer.app-navigatio
     line-height: 1.25rem !important;
 }
 
+.app-navigation-drawer {
+    --v-list-prepend-gap: 8px;
+}
+
 .app-navigation-drawer .v-list-item__prepend,
 .app-navigation-drawer .v-list-item__append {
     background: transparent;
-    border-radius: var(--ds-radius-sm, 6px);
-    padding: 8px !important;
+    border-radius: 0;
+    padding: 0 !important;
     box-shadow: none;
-    transition: background-color 0.2s ease !important;
-}
-
-.app-navigation-drawer .v-list-item:hover > .v-list-item__prepend,
-.app-navigation-drawer .v-list-item:hover > .v-list-item__append {
-    background: color-mix(in srgb, var(--primary-color, #1976D2) 8%, transparent);
-    box-shadow: none;
-    transform: none;
-}
-
-.app-navigation-drawer .v-list-item--active > .v-list-item__prepend,
-.app-navigation-drawer .v-list-item--active > .v-list-item__append {
-    background: color-mix(in srgb, var(--primary-color, #1976D2) 14%, transparent);
-    box-shadow: none;
-    transform: none;
 }
 
 .app-navigation-drawer .v-list-item--icon-only {
+    display: flex;
     justify-content: center;
     padding: 2px 0 !important;
     min-height: 36px !important;
+}
+
+.app-navigation-drawer .v-list-item--icon-only .v-list-item__spacer {
+    display: none;
 }
 
 .app-navigation-drawer .v-list-item--icon-only .v-icon {
@@ -1418,7 +1417,7 @@ html[data-appearance-dark="1"] .v-application .v-navigation-drawer.app-navigatio
 }
 
 .app-navigation-drawer .v-list-group__header > .v-list-item__prepend {
-    margin-right: 16px !important;
+    margin-right: 0 !important;
     min-width: auto !important;
 }
 
@@ -1444,7 +1443,7 @@ html[data-appearance-dark="1"] .v-application .v-navigation-drawer.app-navigatio
 }
 
 .app-navigation-drawer .v-list-group__items > .v-list-item--group-child .v-list-item__prepend {
-    margin-right: 12px !important;
+    margin-right: 0 !important;
 }
 
 .app-navigation-drawer .v-list-group__items {

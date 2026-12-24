@@ -170,6 +170,106 @@ test("admin settings single-line fields keep labels non-floating", async ({ page
     await expect(section.locator("label")).toHaveCount(0);
 });
 
+test("author chips keep solid backgrounds", async ({ page }) => {
+    await mockApi(page, makeSession(), {
+        "/api/author": {
+            err: "ok",
+            meta: "author",
+            title: "全部作者",
+            items: [
+                { id: 1, name: "东野圭吾", count: 46 },
+                { id: 2, name: "余华", count: 23 },
+            ],
+            pins: [{ name: "东野圭吾", count: 46 }],
+        },
+        "/api/admin/settings": { err: "ok", settings: {}, sns: [] },
+        "/api/categories": { err: "ok", categories: [] },
+    });
+
+    await page.goto("/author");
+    const chips = page.locator(".v-chip");
+    await expect(chips).toHaveCount(3);
+    const styles = await chips.evaluateAll((els) => els.map((el) => {
+        const cs = getComputedStyle(el);
+        return {
+            bg: cs.backgroundColor,
+            color: cs.color,
+            flat: el.classList.contains("v-chip--variant-flat"),
+        };
+    }));
+    expect(styles[0].bg).toBe("rgb(1, 132, 127)");
+    expect(styles[1].bg).toBe("rgb(25, 118, 210)");
+    for (const style of styles) {
+        expect(style.bg).not.toBe("rgba(0, 0, 0, 0)");
+        expect(style.color).toBe("rgb(255, 255, 255)");
+        expect(style.flat).toBe(true);
+    }
+});
+
+test("admin settings meta source options render a single title", async ({ page }) => {
+    await mockApi(page, makeSession({ isAdmin: true }), {
+        "/api/admin/settings": {
+            err: "ok",
+            settings: {
+                META_SELECTED_SOURCES: ["douban"],
+                META_ALL_SOURCES: ["douban", "baidu", "google"],
+                BOOK_NAV: "",
+                FRIENDS: [],
+                SOCIALS: [],
+                DEVICES: [],
+                READER_MYDICTS: [],
+                HOMEPAGE_CONFIG: {},
+            },
+            sns: [],
+        },
+        "/api/categories": { err: "ok", categories: [] },
+    });
+
+    await page.goto("/admin/settings");
+    await page.locator('[role="tab"]').filter({ hasText: /刮削与AI/ }).click();
+    const field = page.locator("#f-META_SELECTED_SOURCES");
+    await expect(field).toBeVisible();
+    await field.locator(".v-select").click();
+    const options = page.locator(".v-overlay-container .v-list-item");
+    await expect(options).toHaveCount(3);
+    const texts = await options.evaluateAll((els) => els.map((el) => el.textContent.replace(/\s+/g, " ").trim()));
+    expect(texts).toEqual(["豆瓣", "百度百科", "Google"]);
+    const titleCounts = await options.evaluateAll((els) => els.map((el) => el.querySelectorAll(".v-list-item-title").length));
+    expect(titleCounts).toEqual([1, 1, 1]);
+});
+
+test("admin settings text fields keep labels inline without floating", async ({ page }) => {
+    await mockApi(page, makeSession({ isAdmin: true }), {
+        "/api/admin/settings": {
+            err: "ok",
+            settings: {
+                auto_fill_qpm: 12,
+                META_SELECTED_SOURCES: ["douban"],
+                META_ALL_SOURCES: ["douban"],
+                BOOK_NAV: "",
+                FRIENDS: [],
+                SOCIALS: [],
+                DEVICES: [],
+                READER_MYDICTS: [],
+                HOMEPAGE_CONFIG: {},
+            },
+            sns: [],
+        },
+        "/api/categories": { err: "ok", categories: [] },
+    });
+
+    await page.goto("/admin/settings");
+    await page.locator('[role="tab"]').filter({ hasText: /刮削与AI/ }).click();
+    const field = page.locator("#f-auto_fill_qpm .v-field");
+    await expect(field).toHaveClass(/v-field--single-line/);
+    await expect(field.locator(".v-field-label--floating")).toHaveCount(0);
+
+    await field.locator("input").focus();
+    await expect(field).toHaveClass(/v-field--active/);
+    const labelVisibility = await field.locator(".v-field-label").evaluate((el) => getComputedStyle(el).visibility);
+    expect(labelVisibility).toBe("hidden");
+});
+
 test("admin search bar uses placeholder and keeps category text visible", async ({ page }) => {
     await mockApi(page, makeSession({ isAdmin: true }), {
         "/api/admin/book/list": { err: "ok", items: [], total: 0 },
@@ -271,4 +371,93 @@ test("homepage recommendation cards keep compact spacing", async ({ page }) => {
     expect(metrics.cardWidth).toBeGreaterThanOrEqual(98);
     expect(metrics.cardWidth).toBeLessThanOrEqual(107);
     expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.innerWidth + 1);
+});
+
+test("admin imports actions keep solid buttons and flat pagination select", async ({ page }) => {
+    await mockApi(page, makeSession({ isAdmin: true }), {
+        "/api/admin/import/list": {
+            err: "ok",
+            scan_dir: "/tmp/imports",
+            summary: { done: 0, todo: 1, counts: {} },
+            importing: false,
+            ignored_errors: [],
+            items: [{
+                hash: "hash-1",
+                path: "/tmp/imports/book.epub",
+                title: "Import Book",
+                author: "Author",
+                format: "epub",
+                status: "todo",
+                size: 1024,
+            }],
+            total: 1,
+        },
+        "/api/admin/import/status": { err: "ok", importing: false, summary: { done: 0, todo: 1 } },
+        "/api/admin/settings": { err: "ok", settings: { BOOK_NAV: "", DEVICES: [] }, sns: [] },
+        "/api/categories": { err: "ok", categories: [] },
+    });
+
+    await page.goto("/admin/imports");
+    await expect(page.locator(".v-data-table tbody").getByText("Import Book", { exact: true })).toBeVisible();
+    const buttonColors = await page.locator(".v-card-actions .v-btn").evaluateAll((els) => els
+        .filter((el) => ["刷新", "扫描并导入书籍", "导入有声书"].some((text) => el.textContent.includes(text)))
+        .map((el) => ({ bg: getComputedStyle(el).backgroundColor, elevated: el.classList.contains("v-btn--variant-elevated") })));
+    expect(buttonColors).toHaveLength(3);
+    expect(buttonColors.map((item) => item.bg)).toEqual(["rgb(25, 118, 210)", "rgb(45, 109, 75)", "rgb(142, 36, 170)"]);
+    expect(buttonColors.every((item) => item.elevated)).toBe(true);
+
+    const footerField = page.locator(".v-data-table-footer__items-per-page .v-field").first();
+    await expect(footerField).toHaveClass(/v-field--variant-underlined/);
+    await expect(footerField).not.toHaveClass(/v-field--variant-outlined/);
+
+    const outlineRadii = await page.locator(".v-card-actions .v-select .v-field__outline").first().evaluate((el) => {
+        const start = getComputedStyle(el.querySelector(".v-field__outline__start"));
+        const end = getComputedStyle(el.querySelector(".v-field__outline__end"));
+        return [
+            start.borderStartEndRadius,
+            start.borderEndEndRadius,
+            end.borderStartStartRadius,
+            end.borderEndStartRadius,
+        ];
+    });
+    expect(outlineRadii).toEqual(["0px", "0px", "0px", "0px"]);
+});
+
+test("admin settings scan ignore dirs title keeps expand button on one line", async ({ page }) => {
+    await mockApi(page, makeSession({ isAdmin: true }), {
+        "/api/admin/settings": {
+            err: "ok",
+            settings: {
+                SCAN_IGNORE_DIRS: ["@eaDir"],
+                BOOK_NAV: "",
+                FRIENDS: [],
+                SOCIALS: [],
+                DEVICES: [],
+                READER_MYDICTS: [],
+                HOMEPAGE_CONFIG: {},
+            },
+            sns: [],
+        },
+        "/api/categories": { err: "ok", categories: [] },
+    });
+
+    await page.goto("/admin/settings");
+    await page.locator('[role="tab"]').filter({ hasText: /导入与存储/ }).click();
+    const title = page.locator("#f-SCAN_IGNORE_DIRS .v-card-title");
+    await expect(title).toBeVisible();
+
+    const metrics = await title.evaluate((el) => {
+        const icon = el.querySelector(".v-icon").getBoundingClientRect();
+        const button = el.querySelector("button").getBoundingClientRect();
+        return {
+            display: getComputedStyle(el).display,
+            iconCenterY: icon.y + icon.height / 2,
+            buttonCenterY: button.y + button.height / 2,
+            buttonRight: button.right,
+            titleRight: el.getBoundingClientRect().right,
+        };
+    });
+    expect(metrics.display).toBe("flex");
+    expect(Math.abs(metrics.iconCenterY - metrics.buttonCenterY)).toBeLessThan(2);
+    expect(metrics.buttonRight).toBeLessThanOrEqual(metrics.titleRight + 1);
 });

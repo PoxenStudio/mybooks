@@ -5,7 +5,7 @@
             <v-row class="library-stats-bar">
                 <v-col cols="12">
                     <div class="stats-container">
-                        <v-btn icon size="x-small" class="stats-toggle text-white" :title="showDetail ? $t('index.detailHideDetail') : $t('index.detailShowDetail')" @click="showDetail = !showDetail">
+                        <v-btn icon variant="text" size="x-small" class="stats-toggle text-white" :title="showDetail ? $t('index.detailHideDetail') : $t('index.detailShowDetail')" @click="showDetail = !showDetail">
                             <v-icon>{{ showDetail ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
                         </v-btn>
                         <div class="stats-content">
@@ -970,6 +970,18 @@ export default {
 
 .stats-toggle {
     margin-left: 8px;
+    width: 20px !important;
+    height: 20px !important;
+    min-width: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+.stats-toggle .v-icon {
+    font-size: 16px !important;
+    width: 16px;
+    height: 16px;
 }
 
 .stats-content {
@@ -1294,6 +1306,8 @@ export default {
 
 .reason-line {
     margin: 2px 4px;
+    font-size: 12px;
+    line-height: 20px;
 }
 
 .physical-book-badge {

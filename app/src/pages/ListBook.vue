@@ -6,17 +6,17 @@
         <template v-if="isSelectablePage">
           <v-btn icon :color="multiSelectMode ? 'primary' : undefined" class="ml-2"
                  :title="multiSelectMode ? $t('listBook.exitMultiSelect') : $t('listBook.multiSelect')"
-                 @click="toggleMultiSelectMode">
+                 @click="toggleMultiSelectMode" variant="text">
             <v-icon>mdi-checkbox-multiple-marked-outline</v-icon>
           </v-btn>
           <v-btn v-if="multiSelectMode && selectedIds.length > 0" icon color="red" class="ml-1 text-white"
                  :title="$t('listBook.deleteSelected', { count: selectedIds.length })"
-                 @click="confirmDialog = true">
+                 @click="confirmDialog = true" variant="text">
             <v-icon>mdi-delete</v-icon>
           </v-btn>
         </template>
         <v-btn v-if="isVisitsPage && books.length > 0" icon class="ml-2"
-               :title="$t('listBook.clearVisits')" @click="clearDialog = true">
+               :title="$t('listBook.clearVisits')" @click="clearDialog = true" variant="text">
           <v-icon>mdi-delete-sweep-outline</v-icon>
         </v-btn>
         <v-divider class="mt-3 mb-0"></v-divider>

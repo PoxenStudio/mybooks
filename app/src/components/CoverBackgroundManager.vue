@@ -68,8 +68,7 @@
               icon size="x-small"
               color="error"
               :disabled="selecting"
-              @click.stop="askDelete(item)"
-            >
+              @click.stop="askDelete(item)" variant="text">
               <v-icon size="small">mdi-delete</v-icon>
             </v-btn>
           </div>

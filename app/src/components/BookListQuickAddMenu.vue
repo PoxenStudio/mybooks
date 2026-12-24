@@ -3,7 +3,7 @@
         <v-menu v-model="menu" :close-on-content-click="false" location="bottom" @update:model-value="onMenuToggle">
             <template #activator="{ props }">
                 <slot name="activator" :props="props">
-                    <v-btn icon v-bind="props" :aria-label="$t('booklist.addToBooklist')">
+                    <v-btn icon v-bind="props" :aria-label="$t('booklist.addToBooklist')" variant="text">
                         <v-icon>mdi-playlist-plus</v-icon>
                     </v-btn>
                 </slot>

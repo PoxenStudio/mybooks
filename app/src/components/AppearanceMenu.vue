@@ -1,7 +1,7 @@
 <template>
     <v-menu v-model="menu" :close-on-content-click="false" min-width="336" max-width="336" location="bottom start">
         <template v-slot:activator="{ props }">
-            <v-btn icon class="mx-1" v-bind="props" :title="$t('appearance.title')">
+            <v-btn icon class="mx-1" v-bind="props" :title="$t('appearance.title')" variant="text">
                 <v-icon>mdi-palette-outline</v-icon>
             </v-btn>
         </template>

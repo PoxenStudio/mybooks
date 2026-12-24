@@ -54,8 +54,7 @@
                                     icon
                                     size="small"
                                     @click.stop="playSampleVoice(item)"
-                                    :loading="playing_sample === item.voice_name"
-                                >
+                                    :loading="playing_sample === item.voice_name" variant="text">
                                     <v-icon>mdi-play</v-icon>
                                 </v-btn>
                             </template>
@@ -182,15 +181,15 @@
             <v-card v-if="!dialog_refer">
                 <v-toolbar flat density="compact">
                     <!-- back -->
-                    <v-btn v-if="!tiny && canGoBack" icon size="small" :aria-label="$t('common.back')" @click="$router.back()">
+                    <v-btn v-if="!tiny && canGoBack" icon size="small" :aria-label="$t('common.back')" @click="$router.back()" variant="text">
                         <v-icon>mdi-arrow-left-circle</v-icon>
                     </v-btn>
                     <!-- download -->
                     <div class="book-action-btns">
-                        <v-btn icon size="small" :aria-label="$t('book.downloadBook')" @click="downloadBook" :disabled="!hasDownloadableFiles">
+                        <v-btn icon size="small" :aria-label="$t('book.downloadBook')" @click="downloadBook" :disabled="!hasDownloadableFiles" variant="text">
                             <v-icon>mdi-download</v-icon>
                         </v-btn>
-                        <v-btn icon size="small" :to="'/book/' + book.id + '/edit'" :aria-label="$t('common.edit')">
+                        <v-btn icon size="small" :to="'/book/' + book.id + '/edit'" :aria-label="$t('common.edit')" variant="text">
                             <v-icon>mdi-pencil-circle-outline</v-icon>
                         </v-btn>
                     </div>
@@ -384,7 +383,7 @@
                     <v-col class="mx-auto" cols="8" sm="4">
                         <div style="position: relative; display: inline-block; width: 100%;">
                             <v-img class="book-img" :src="book.img" :aspect-ratio="11 / 15" max-height="500px"
-                                   style="border-radius: 4px;" cover></v-img>
+                                   style="border-radius: 4px;"></v-img>
                             <div v-if="book.state && book.state.read_state === READING_STATE.FINISHED" class="finished-mark">
                                 <img src="/icons/done.svg" :alt="$t('readingState.finished')" :title="$t('readingState.finished')" />
                             </div>
@@ -435,8 +434,7 @@
                                                 @click="toggleFavorite"
                                                 :loading="favoriteLoading"
                                                 :color="isFavorite ? 'red' : 'grey'"
-                                                v-bind="props"
-                                            >
+                                                v-bind="props" variant="text">
                                                 <v-icon>
                                                     {{ isFavorite ? 'mdi-heart' : 'mdi-heart-outline' }}
                                                 </v-icon>
@@ -451,8 +449,7 @@
                                                 class="ml-1"
                                                 @click="openReviewDialog"
                                                 :color="hasOwnReview ? 'primary' : 'grey'"
-                                                v-bind="props"
-                                            >
+                                                v-bind="props" variant="text">
                                                 <v-icon>
                                                     {{ hasOwnReview ? 'mdi-thumb-up' : 'mdi-thumb-up-outline' }}
                                                 </v-icon>
@@ -468,8 +465,7 @@
                                                 @click="toggleWants"
                                                 :loading="wantsLoading"
                                                 :color="isWants ? 'orange' : 'grey'"
-                                                v-bind="props"
-                                            >
+                                                v-bind="props" variant="text">
                                                 <v-icon>
                                                     {{ isWants ? 'mdi-bookmark-plus' : 'mdi-bookmark-plus-outline' }}
                                                 </v-icon>
@@ -483,8 +479,7 @@
                                                 <template #activator="{ props: tooltipProps }">
                                                     <v-btn icon size="small" class="ml-1" color="grey"
                                                         :aria-label="$t('booklist.addToBooklist')"
-                                                        v-bind="mergeActivatorProps(props, tooltipProps)"
-                                                    >
+                                                        v-bind="mergeActivatorProps(props, tooltipProps)" variant="text">
                                                         <v-icon>mdi-playlist-plus</v-icon>
                                                     </v-btn>
                                                 </template>
@@ -494,7 +489,7 @@
                                     </BookListQuickAddMenu>
                                     <v-tooltip v-if="book.sole" location="bottom">
                                         <template v-slot:activator="{ props }">
-                                            <v-btn icon size="small" class="ml-1" :aria-label="$t('book.soledBooks')" v-bind="props">
+                                            <v-btn icon size="small" class="ml-1" :aria-label="$t('book.soledBooks')" v-bind="props" variant="text">
                                                 <v-icon :color="book.sole ? 'red' : 'green'" class="mr-2">
                                                     {{ book.sole ? 'mdi-earth-off' : 'mdi-earth' }}
                                                 </v-icon>
@@ -986,8 +981,7 @@
                                     :loading="recognizing_barcode"
                                     :disabled="recognizing_barcode"
                                     color="primary"
-                                    v-bind="props"
-                                >
+                                    v-bind="props" variant="text">
                                     <v-icon>mdi-camera</v-icon>
                                 </v-btn>
                             </template>

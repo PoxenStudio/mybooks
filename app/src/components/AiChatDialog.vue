@@ -60,8 +60,7 @@
                         class="ai-chat-copy"
                         icon size="x-small"
                         :aria-label="message.copied ? $t('common.copied') : $t('common.copy')"
-                        @click="copyMessage(message)"
-                    >
+                        @click="copyMessage(message)" variant="text">
                         <v-icon size="16">{{ message.copied ? "mdi-check" : "mdi-content-copy" }}</v-icon>
                     </v-btn>
                 </div>
@@ -93,8 +92,7 @@
                     :loading="thinking"
                     :disabled="!connected || !input.trim() || thinking"
                     :aria-label="$t('common.send')"
-                    @click="sendMessage"
-                >
+                    @click="sendMessage" variant="text">
                     <v-icon>mdi-send</v-icon>
                 </v-btn>
             </div>

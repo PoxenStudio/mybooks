@@ -45,8 +45,7 @@
                         icon
                         size="small"
                         :title="row.removed ? $t('book.association.undo') : $t('book.association.remove')"
-                        @click="row.removed = !row.removed"
-                    >
+                        @click="row.removed = !row.removed" variant="text">
                         <v-icon :color="row.removed ? 'success' : 'grey'">
                             {{ row.removed ? 'mdi-undo' : 'mdi-close' }}
                         </v-icon>
@@ -81,7 +80,7 @@
                         @update:model-value="onPick(row)"
                     >
                         <template #item="{ props, item }">
-                            <v-list-item v-bind="props">
+                            <v-list-item v-bind="props" :title="null">
                                 <v-list-item-title>{{ item.title }}</v-list-item-title>
                                 <v-list-item-subtitle>
                                     {{ [item.author, item.publisher, item.pubdate].filter(Boolean).join(' · ') }}
@@ -89,7 +88,7 @@
                             </v-list-item>
                         </template>
                     </v-autocomplete>
-                    <v-btn icon size="small" @click="removePending(idx)">
+                    <v-btn icon size="small" @click="removePending(idx)" variant="text">
                         <v-icon>mdi-close</v-icon>
                     </v-btn>
                 </div>

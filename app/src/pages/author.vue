@@ -48,7 +48,7 @@
               @keydown.enter.prevent="showBatch = !showBatch"
               @keydown.space.prevent="showBatch = !showBatch"
             >
-              <v-btn icon aria-hidden="true" tabindex="-1">
+              <v-btn icon aria-hidden="true" tabindex="-1" variant="text">
                 <v-icon>{{ showBatch ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
               </v-btn>
               <span class="text-subtitle-1 font-weight-bold">{{ $t('listBook.batchSetCategory') }}</span>

@@ -10,7 +10,7 @@
                             {{ firstReadingDate }} {{ $t('history.dashboard.since') }}
                         </div>
                     </div>
-                    <v-btn icon size="small" class="dash-edit-btn" :color="editMode ? 'primary' : ''" :aria-label="$t('history.dashboard.editLayout')" :aria-pressed="editMode" @click="editMode = !editMode">
+                    <v-btn icon size="small" class="dash-edit-btn" :color="editMode ? 'primary' : ''" :aria-label="$t('history.dashboard.editLayout')" :aria-pressed="editMode" @click="editMode = !editMode" variant="text">
                         <v-icon>mdi-pencil</v-icon>
                     </v-btn>
                 </div>
@@ -35,8 +35,7 @@
                                 icon size="x-small"
                                 class="card-remove"
                                 :aria-label="$t('history.dashboard.removeCard')"
-                                @click.stop="removeCard(cardId)"
-                            ><v-icon size="small">mdi-close-circle</v-icon></v-btn>
+                                @click.stop="removeCard(cardId)" variant="text"><v-icon size="small">mdi-close-circle</v-icon></v-btn>
 
                             <!-- 阅读天数 -->
                             <template v-if="cardId === 'totalDays'">
@@ -200,9 +199,9 @@
                     </v-btn-toggle>
                     <div class="range-nav">
                         <template v-if="rangeView !== 'all'">
-                            <v-btn icon size="small" :aria-label="$t('history.dashboard.prevRange')" @click="navRange(-1)"><v-icon>mdi-chevron-left</v-icon></v-btn>
+                            <v-btn icon size="small" :aria-label="$t('history.dashboard.prevRange')" @click="navRange(-1)" variant="text"><v-icon>mdi-chevron-left</v-icon></v-btn>
                             <span class="range-title">{{ rangeTitle }}</span>
-                            <v-btn icon size="small" :disabled="!canGoNext" :aria-label="$t('history.dashboard.nextRange')" @click="navRange(1)"><v-icon>mdi-chevron-right</v-icon></v-btn>
+                            <v-btn icon size="small" :disabled="!canGoNext" :aria-label="$t('history.dashboard.nextRange')" @click="navRange(1)" variant="text"><v-icon>mdi-chevron-right</v-icon></v-btn>
                         </template>
                         <span v-else class="range-title range-title-single">{{ $t('history.dashboard.allTime') }}</span>
                     </div>

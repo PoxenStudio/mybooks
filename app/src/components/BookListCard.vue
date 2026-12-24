@@ -55,7 +55,7 @@
 
                 <v-menu v-if="showManage" location="bottom" @click.stop.prevent>
                     <template #activator="{ props }">
-                        <v-btn icon size="x-small" v-bind="props" :aria-label="$t('common.more')" @click.stop.prevent>
+                        <v-btn icon size="x-small" v-bind="props" :aria-label="$t('common.more')" @click.stop.prevent variant="text">
                             <v-icon size="small">mdi-dots-vertical</v-icon>
                         </v-btn>
                     </template>
@@ -83,8 +83,7 @@
                                     size="small"
                                     class="ma-1"
                                     :style="{ backgroundColor: dark ? c.dark : c.light }"
-                                    @click="$emit('change-color', { booklist, color: c.key })"
-                                >
+                                    @click="$emit('change-color', { booklist, color: c.key })" variant="text">
                                     <v-icon v-if="booklist.color === c.key" size="small" color="white">mdi-check</v-icon>
                                 </v-btn>
                             </v-list>

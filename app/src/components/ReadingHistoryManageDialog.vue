@@ -52,10 +52,10 @@
                                         · {{ book.first_date }} ~ {{ book.last_date }}
                                     </div>
                                 </div>
-                                <v-btn icon size="small" :title="$t('history.manage.expand')" @click="toggleDetail(book)">
+                                <v-btn icon size="small" :title="$t('history.manage.expand')" @click="toggleDetail(book)" variant="text">
                                     <v-icon size="small">{{ expanded[book.book_id] ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
                                 </v-btn>
-                                <v-btn icon size="small" color="error" :title="$t('history.manage.deleteBook')" @click="askDeleteBook(book)">
+                                <v-btn icon size="small" color="error" :title="$t('history.manage.deleteBook')" @click="askDeleteBook(book)" variant="text">
                                     <v-icon size="small">mdi-delete-outline</v-icon>
                                 </v-btn>
                             </div>
@@ -79,7 +79,7 @@
                                             <td>{{ row.date }}</td>
                                             <td>{{ formatDuration(row.duration) }}</td>
                                             <td class="text-right">
-                                                <v-btn icon size="small" color="error" :title="$t('history.manage.deleteDay')" @click="askDeleteDay(book, row)">
+                                                <v-btn icon size="small" color="error" :title="$t('history.manage.deleteDay')" @click="askDeleteDay(book, row)" variant="text">
                                                     <v-icon size="small">mdi-delete-outline</v-icon>
                                                 </v-btn>
                                             </td>

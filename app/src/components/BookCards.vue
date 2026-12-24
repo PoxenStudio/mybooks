@@ -47,7 +47,7 @@
                             </div>
                             <slot name="introduce" :book="book"></slot>
                             <div class="book-comments">
-                                <p v-if="book.comments && shouldShowCommentTooltip(book.comments)"
+                                <div v-if="book.comments && shouldShowCommentTooltip(book.comments)"
                                     v-html="book.comments"
                                     class="comment-tooltip-activator"
                                     tabindex="0"
@@ -55,9 +55,9 @@
                                     @mouseleave="hideTooltip"
                                     @focus="showTooltip($event, book.comments)"
                                     @blur="hideTooltip"
-                                ></p>
-                                <p v-else-if="book.comments" v-html="book.comments"></p>
-                                <p v-else>{{ $t('bookCards.browseDetails') }}</p>
+                                ></div>
+                                <div v-else-if="book.comments" v-html="book.comments"></div>
+                                <div v-else>{{ $t('bookCards.browseDetails') }}</div>
                             </div>
                         </v-card-text>
                     </v-col>
@@ -328,9 +328,14 @@ export default {
     overflow: hidden;
     flex: 0 0 auto;
     line-height: 1.375rem;
-    max-height: 2.75rem;
 }
-.book-comments p {
+.book-comments > div {
+    font-size: small;
+    line-height: inherit;
+    margin: 0;
+}
+
+.book-comments :deep(p) {
     font-size: small;
     line-height: inherit;
     margin: 0;
@@ -359,6 +364,8 @@ export default {
 
 .book-list-card .v-row {
     margin-bottom: 0px;
+    --v-col-gap-x: 0px;
+    --v-col-gap-y: 0px;
 }
 .page-title {
     font-weight: bold;
@@ -372,6 +379,7 @@ export default {
 .book-img-container {
     position: relative;
     display: flex;
+    flex: 1 1 auto;
     width: 100%;
     aspect-ratio: 3/4;
     /* 半径跟随 --app-radius：容器写死更大会成为封面的最小圆角 */

@@ -41,13 +41,13 @@
       </template>
 
       <template v-slot:item.actions="{ item }">
-        <v-btn icon size="small" :title="$t('share.copyLink')" @click="copyLink(item)">
+        <v-btn icon size="small" :title="$t('share.copyLink')" @click="copyLink(item)" variant="text">
           <v-icon size="small">mdi-content-copy</v-icon>
         </v-btn>
-        <v-btn v-if="item.status === 1" icon size="small" :title="$t('share.cancelShare')" @click="askCancel(item)">
+        <v-btn v-if="item.status === 1" icon size="small" :title="$t('share.cancelShare')" @click="askCancel(item)" variant="text">
           <v-icon size="small">mdi-link-off</v-icon>
         </v-btn>
-        <v-btn icon size="small" :title="$t('common.delete')" @click="askDelete(item)">
+        <v-btn icon size="small" :title="$t('common.delete')" @click="askDelete(item)" variant="text">
           <v-icon size="small">mdi-delete-outline</v-icon>
         </v-btn>
       </template>

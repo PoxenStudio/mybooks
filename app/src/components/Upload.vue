@@ -11,8 +11,7 @@
                     class="position-fixed bottom-0 right-0 text-white mr-4"
                     :loading="loading"
                     v-bind="props"
-                    style="z-index: 10; margin-bottom: 80px;"
-                >
+                    style="z-index: 10; margin-bottom: 80px;" variant="text">
                     <v-icon>mdi-upload</v-icon>
                 </v-btn>
             </template>
@@ -33,8 +32,7 @@
             class="position-fixed bottom-0 right-0 text-white mr-4"
             :loading="loading"
             @click="pickFiles"
-            style="z-index: 10; margin-bottom: 80px;"
-        >
+            style="z-index: 10; margin-bottom: 80px;" variant="text">
             <v-icon>mdi-upload</v-icon>
         </v-btn>
 
@@ -45,8 +43,7 @@
             color="green"
             class="position-fixed bottom-0 right-0 text-white mb-4 mr-4"
             @click="isbn_dialog = !isbn_dialog"
-            style="z-index: 10;"
-        >
+            style="z-index: 10;" variant="text">
             <v-icon>mdi-book-plus</v-icon>
         </v-btn>
 
@@ -126,8 +123,7 @@
                                         :loading="recognizing_barcode"
                                         :disabled="recognizing_barcode"
                                         color="primary"
-                                        v-bind="props"
-                                    >
+                                        v-bind="props" variant="text">
                                         <v-icon>mdi-camera</v-icon>
                                     </v-btn>
                                 </template>

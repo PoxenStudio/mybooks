@@ -16,7 +16,7 @@
             {{ crumb.name }}
           </v-chip>
         </template>
-        <v-btn v-if="isAdmin && path" icon size="small" :title="$t('folder.rename')" @click="openRename">
+        <v-btn v-if="isAdmin && path" icon size="small" :title="$t('folder.rename')" @click="openRename" variant="text">
           <v-icon size="small">mdi-pencil</v-icon>
         </v-btn>
         <v-divider class="mt-3 mb-0 mx-2"></v-divider>

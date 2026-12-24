@@ -45,7 +45,7 @@
                 <div v-if="booklist.is_owner" class="booklist-header-actions d-flex align-center">
                     <v-menu>
                         <template v-slot:activator="{ props }">
-                            <v-btn icon size="small" v-bind="props" :aria-label="$t('common.more')">
+                            <v-btn icon size="small" v-bind="props" :aria-label="$t('common.more')" variant="text">
                                 <v-icon size="small">mdi-dots-vertical</v-icon>
                             </v-btn>
                         </template>
@@ -74,8 +74,7 @@
                                         :aria-label="$t(c.labelKey)"
                                         :aria-pressed="booklist.color === c.key"
                                         :style="{ backgroundColor: $vuetify.theme.global.current.dark ? c.dark : c.light }"
-                                        @click="changeColor(c.key)"
-                                    >
+                                        @click="changeColor(c.key)" variant="text">
                                         <v-icon v-if="booklist.color === c.key" size="small" color="white">mdi-check</v-icon>
                                     </v-btn>
                                 </v-list>
@@ -89,7 +88,7 @@
                     </v-menu>
                     <v-menu>
                         <template v-slot:activator="{ props }">
-                            <v-btn icon size="small" v-bind="props" :aria-label="$t('booklist.shareMenu')">
+                            <v-btn icon size="small" v-bind="props" :aria-label="$t('booklist.shareMenu')" variant="text">
                                 <v-icon size="small">mdi-share-variant</v-icon>
                             </v-btn>
                         </template>
@@ -192,8 +191,7 @@
                                     v-if="booklist.is_owner"
                                     icon
                                     class="booklist-remove-btn"
-                                    @click="confirmRemove(b)"
-                                >
+                                    @click="confirmRemove(b)" variant="text">
                                     <v-icon color="white">mdi-close-circle</v-icon>
                                 </v-btn>
                             </v-card>

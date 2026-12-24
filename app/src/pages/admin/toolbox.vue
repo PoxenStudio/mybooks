@@ -43,8 +43,7 @@
             icon size="small"
             class="pin-badge"
             :title="$t(isPinned(tool) ? 'toolbox.unpin' : 'toolbox.pin')"
-            @click.stop="togglePin(tool)"
-          >
+            @click.stop="togglePin(tool)" variant="text">
             <v-icon :color="isPinned(tool) ? 'primary' : 'grey'">
               {{ isPinned(tool) ? 'mdi-pin-outline' : 'mdi-pin-off-outline' }}
             </v-icon>
@@ -130,7 +129,7 @@
     <v-row class="mt-6 mb-2" align="center">
         <v-col>
           <span class="text-h6 font-weight-bold">{{ $t('toolbox.storeTitle') }}</span>
-          <v-btn icon size="small" class="ml-1" :title="$t('toolbox.storeRefresh')" :loading="storeLoading" @click="fetchStore(true)">
+          <v-btn icon size="small" class="ml-1" :title="$t('toolbox.storeRefresh')" :loading="storeLoading" @click="fetchStore(true)" variant="text">
             <v-icon size="small">mdi-refresh</v-icon>
           </v-btn>
           <div class="text-caption mt-1 store-subtitle" v-html="$t('toolbox.storeSubtitle')"></div>
@@ -173,8 +172,7 @@
                     class="ml-1"
                     :href="entry.repo_url"
                     target="_blank"
-                    rel="noopener noreferrer"
-                  >
+                    rel="noopener noreferrer" variant="text">
                     <v-icon size="small">mdi-link</v-icon>
                   </v-btn>
                   <span v-if="entry.author" class="text-caption text-grey mr-2">

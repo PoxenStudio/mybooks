@@ -155,19 +155,19 @@
                 >
                   <v-icon size="x-small" start>mdi-arrow-expand-vertical</v-icon>{{ $t('epubMerge.expandGroup') }}
                 </v-btn>
-                <v-btn icon size="x-small" :disabled="index === 0" :title="$t('epubMerge.moveTop')" @click="moveTop(index)">
+                <v-btn icon size="x-small" :disabled="index === 0" :title="$t('epubMerge.moveTop')" @click="moveTop(index)" variant="text">
                   <v-icon size="x-small">mdi-chevron-double-up</v-icon>
                 </v-btn>
-                <v-btn icon size="x-small" :disabled="index === 0" :title="$t('epubMerge.moveUp')" @click="moveUp(index)">
+                <v-btn icon size="x-small" :disabled="index === 0" :title="$t('epubMerge.moveUp')" @click="moveUp(index)" variant="text">
                   <v-icon size="x-small">mdi-chevron-up</v-icon>
                 </v-btn>
-                <v-btn icon size="x-small" :disabled="index === selected.length - 1" :title="$t('epubMerge.moveDown')" @click="moveDown(index)">
+                <v-btn icon size="x-small" :disabled="index === selected.length - 1" :title="$t('epubMerge.moveDown')" @click="moveDown(index)" variant="text">
                   <v-icon size="x-small">mdi-chevron-down</v-icon>
                 </v-btn>
-                <v-btn icon size="x-small" :disabled="index === selected.length - 1" :title="$t('epubMerge.moveBottom')" @click="moveBottom(index)">
+                <v-btn icon size="x-small" :disabled="index === selected.length - 1" :title="$t('epubMerge.moveBottom')" @click="moveBottom(index)" variant="text">
                   <v-icon size="x-small">mdi-chevron-double-down</v-icon>
                 </v-btn>
-                <v-btn icon size="x-small" :title="unit.kind === 'group' ? $t('epubMerge.removeGroup') : $t('epubMerge.remove')" @click="removeBook(index)">
+                <v-btn icon size="x-small" :title="unit.kind === 'group' ? $t('epubMerge.removeGroup') : $t('epubMerge.remove')" @click="removeBook(index)" variant="text">
                   <v-icon size="x-small">mdi-close</v-icon>
                 </v-btn>
               </div>

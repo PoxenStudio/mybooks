@@ -10,8 +10,7 @@
             :aspect-ratio="3/4"
             class="book-cover"
             @click="gotoBookDetail()"
-           
-           cover></v-img>
+           ></v-img>
           <div class="book-info">
             <h2 class="book-title">{{ book.title }}</h2>
             <p v-if="shouldShowAuthors" class="book-author">{{ book.authors }}</p>
@@ -143,8 +142,7 @@
             icon size="large"
             @click="previousTrack"
             :disabled="currentTrackIndex <= 0"
-            class="control-btn nav-btn"
-          >
+            class="control-btn nav-btn" variant="text">
             <v-icon>mdi-skip-previous</v-icon>
           </v-btn>
 
@@ -153,8 +151,7 @@
             icon size="x-large"
             @click="togglePlay"
             :disabled="!currentAudio"
-            class="play-btn"
-          >
+            class="play-btn" variant="text">
             <v-icon>{{ isPlaying ? 'mdi-pause' : 'mdi-play' }}</v-icon>
           </v-btn>
 
@@ -162,9 +159,8 @@
           <v-btn
             icon size="large"
             @click="nextTrack"
-            :disabled="currentTrackIndex >= audioFiles.length - 1"
-            class="control-btn nav-btn"
-          >
+            :disabled="currentTrackIndex>= audioFiles.length - 1"
+            class="control-btn nav-btn" variant="text">
             <v-icon>mdi-skip-next</v-icon>
           </v-btn>
         </div>
@@ -176,8 +172,7 @@
             icon size="large"
             @click="toggleSubtitle"
             class="subtitle-btn"
-            :color="showSubtitle ? 'primary' : ''"
-          >
+            :color="showSubtitle ? 'primary' : ''" variant="text">
             <v-icon>{{ showSubtitle ? 'mdi-subtitles' : 'mdi-subtitles-outline' }}</v-icon>
           </v-btn>
 
@@ -187,8 +182,7 @@
               <v-btn
                 icon size="large"
                 v-bind="props"
-                class="speed-btn"
-              >
+                class="speed-btn" variant="text">
                 <v-icon>mdi-speedometer</v-icon>
                 <span class="speed-text">{{ playbackRate }}x</span>
               </v-btn>
@@ -211,8 +205,7 @@
                 icon size="large"
                 v-bind="props"
                 class="timer-btn"
-                :color="sleepTimer ? 'primary' : ''"
-              >
+                :color="sleepTimer ? 'primary' : ''" variant="text">
                 <v-icon>{{ sleepTimer ? 'mdi-timer' : 'mdi-timer-outline' }}</v-icon>
               </v-btn>
             </template>

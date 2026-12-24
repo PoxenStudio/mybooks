@@ -14,7 +14,7 @@
                     <v-icon v-if="icon" class="mr-2">{{ icon }}</v-icon>
                     <v-toolbar-title>{{ title }}</v-toolbar-title>
                     <v-spacer></v-spacer>
-                    <v-btn v-if="dismissIcon" icon :aria-label="$t('common.close')" :theme="lightHeader ? 'light' : 'dark'" :disabled="dismissDisabled" @click="onDismiss">
+                    <v-btn v-if="dismissIcon" icon :aria-label="$t('common.close')" :theme="lightHeader ? 'light' : 'dark'" :disabled="dismissDisabled" @click="onDismiss" variant="text">
                         <v-icon>mdi-close</v-icon>
                     </v-btn>
                     <v-btn v-else variant="text" :theme="lightHeader ? 'light' : 'dark'" :disabled="dismissDisabled" @click="onDismiss">

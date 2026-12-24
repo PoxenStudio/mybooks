@@ -8,7 +8,7 @@
                     <v-spacer></v-spacer>
                     <v-tooltip v-if="!loading && !hasOwnReview && canSubmit" location="bottom">
                         <template v-slot:activator="{ props }">
-                            <v-btn icon color="primary" class="ml-2" :aria-label="$t('book.reviewAddHint')" v-bind="props" @click="$emit('add')">
+                            <v-btn icon color="primary" class="ml-2" :aria-label="$t('book.reviewAddHint')" v-bind="props" @click="$emit('add')" variant="text">
                                 <v-icon>mdi-plus-circle-outline</v-icon>
                             </v-btn>
                         </template>

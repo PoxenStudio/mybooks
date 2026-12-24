@@ -13,7 +13,7 @@
       <span class="text-subtitle-1">{{ $t("settings.scan_ignore_dirs") }}</span>
       <v-chip v-if="names.length" size="x-small" class="ml-2">{{ names.length }}</v-chip>
       <v-spacer></v-spacer>
-      <v-btn icon size="small" aria-hidden="true" tabindex="-1" @click.stop="expanded = !expanded">
+      <v-btn icon size="small" aria-hidden="true" tabindex="-1" @click.stop="expanded = !expanded" variant="text">
         <v-icon>{{
           expanded ? "mdi-chevron-up" : "mdi-chevron-down"
         }}</v-icon>
@@ -44,7 +44,7 @@
             ></v-text-field>
           </v-col>
           <v-col cols="auto" class="ml-1">
-            <v-btn :aria-label="$t('common.delete')" icon size="small" @click="removeAt(idx)">
+            <v-btn :aria-label="$t('common.delete')" icon size="small" @click="removeAt(idx)" variant="text">
               <v-icon size="small">mdi-delete</v-icon>
             </v-btn>
           </v-col>

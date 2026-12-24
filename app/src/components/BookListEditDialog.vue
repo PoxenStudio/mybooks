@@ -33,8 +33,7 @@
                         icon
                         class="ma-1 booklist-color-swatch"
                         :style="{ backgroundColor: dark ? c.dark : c.light }"
-                        @click="form.color = c.key"
-                    >
+                        @click="form.color = c.key" variant="text">
                         <v-icon v-if="form.color === c.key" color="white">mdi-check</v-icon>
                     </v-btn>
                 </div>

@@ -79,8 +79,7 @@
             icon
             class="settings-search-btn"
             :aria-label="$t('settings.search_placeholder')"
-            @click="openSearch"
-          >
+            @click="openSearch" variant="text">
             <v-icon>mdi-magnify</v-icon>
           </v-btn>
           <v-expand-x-transition>
@@ -286,7 +285,7 @@
                   <v-icon :color="f.color">{{ f.icon }}</v-icon>
                 </template>
                 <template v-slot:item="{ item, props }">
-                  <v-list-item v-bind="props">
+                  <v-list-item v-bind="props" :title="null">
                     <template v-if="item.icon" v-slot:prepend>
                       <v-icon :color="item.color">{{ item.icon }}</v-icon>
                     </template>
@@ -345,7 +344,7 @@
                     </span>
                   </template>
                   <template v-slot:item="{ item, props }">
-                    <v-list-item v-bind="props">
+                    <v-list-item v-bind="props" :title="null">
                       <template v-slot:prepend>
                         <v-checkbox-btn
                           :model-value="(settings.META_SELECTED_SOURCES || []).includes(item.value)"
@@ -715,7 +714,7 @@
                       </v-col>
                     </template>
                     <v-col class="py-1" cols="auto" align-self="center">
-                      <v-btn icon size="small" :aria-label="$t('common.delete')" @click="settings.DEVICES.splice(idx, 1)">
+                      <v-btn icon size="small" :aria-label="$t('common.delete')" @click="settings.DEVICES.splice(idx, 1)" variant="text">
                         <v-icon>mdi-delete</v-icon>
                       </v-btn>
                     </v-col>
@@ -1137,8 +1136,7 @@
                         :src="stampPreviewUrl"
                         width="200"
                         height="200"
-                        style="border: 1px solid #ddd;"
-                       cover>
+                        style="border: 1px solid #ddd;">
                         <template v-slot:placeholder>
                           <v-row
                             class="fill-height ma-0"
@@ -1155,8 +1153,7 @@
                         color="primary"
                         class="position-absolute bottom-0 right-0"
                         @click="openStampFileDialog"
-                        style="margin: 8px;"
-                      >
+                        style="margin: 8px;" variant="text">
                         <v-icon>mdi-upload</v-icon>
                       </v-btn>
                       <input
@@ -1198,7 +1195,7 @@
         @keydown.enter.prevent="thanksToShow = !thanksToShow"
         @keydown.space.prevent="thanksToShow = !thanksToShow"
       >
-        <v-btn @click.once="thanksToShow = !thanksToShow" icon aria-hidden="true" tabindex="-1">
+        <v-btn @click.once="thanksToShow = !thanksToShow" icon aria-hidden="true" tabindex="-1" variant="text">
           <v-icon>{{
             thanksToShow ? "mdi-chevron-down" : "mdi-chevron-up"
           }}</v-icon>

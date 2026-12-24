@@ -38,10 +38,10 @@
           @focus="cat.expanded = true"
          variant="solo"></v-text-field>
         <v-spacer></v-spacer>
-        <v-btn icon size="small" :aria-label="$t('common.delete')" @click="removeCategory(idx)">
+        <v-btn icon size="small" :aria-label="$t('common.delete')" @click="removeCategory(idx)" variant="text">
           <v-icon size="small">mdi-delete</v-icon>
         </v-btn>
-        <v-btn icon :aria-label="cat.expanded ? $t('common.collapse') : $t('common.expand')" :aria-expanded="cat.expanded" @click="cat.expanded = !cat.expanded">
+        <v-btn icon :aria-label="cat.expanded ? $t('common.collapse') : $t('common.expand')" :aria-expanded="cat.expanded" @click="cat.expanded = !cat.expanded" variant="text">
           <v-icon>{{
             cat.expanded ? "mdi-chevron-up" : "mdi-chevron-down"
           }}</v-icon>

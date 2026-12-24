@@ -35,8 +35,7 @@
                                 icon size="small"
                                 @click="playAudioFile(audio_item, idx)"
                                 :loading="playing_audio_index === idx && audio_loading"
-                                :color="playing_audio_index === idx ? 'primary' : 'default'"
-                            >
+                                :color="playing_audio_index === idx ? 'primary' : 'default'" variant="text">
                                 <v-icon>{{ playing_audio_index === idx && !audio_paused ? 'mdi-pause' : 'mdi-play' }}</v-icon>
                             </v-btn>
                             <span class="ml-2">{{ audio_item.filename }}</span>

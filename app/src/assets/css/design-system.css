@@ -143,6 +143,109 @@ html[data-appearance-dark="1"],
     font-size: 1.1rem !important;
 }
 
+.v-application .v-card-title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.v-application .v-divider {
+    flex: 1 1 0px;
+}
+
+.v-application .text-h1 {
+    font-size: 6rem;
+    font-weight: 300;
+    line-height: 6rem;
+    letter-spacing: -0.015625em;
+}
+
+.v-application .text-h2 {
+    font-size: 3.75rem;
+    font-weight: 300;
+    line-height: 3.75rem;
+    letter-spacing: -0.0083333333em;
+}
+
+.v-application .text-h3 {
+    font-size: 3rem;
+    font-weight: 400;
+    line-height: 3.125rem;
+    letter-spacing: normal;
+}
+
+.v-application .text-h4 {
+    font-size: 2.125rem;
+    font-weight: 400;
+    line-height: 2.5rem;
+    letter-spacing: 0.0073529412em;
+}
+
+.v-application .text-h5 {
+    font-size: 1.5rem;
+    font-weight: 400;
+    line-height: 2rem;
+    letter-spacing: normal;
+}
+
+.v-application .text-h6 {
+    font-size: 1.25rem;
+    font-weight: 500;
+    line-height: 2rem;
+    letter-spacing: 0.0125em;
+}
+
+.v-application .text-subtitle-1 {
+    font-size: 1rem;
+    font-weight: 400;
+    line-height: 1.75rem;
+    letter-spacing: 0.009375em;
+}
+
+.v-application .text-subtitle-2 {
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.375rem;
+    letter-spacing: 0.0071428571em;
+}
+
+.v-application .text-body-1 {
+    font-size: 1rem;
+    font-weight: 400;
+    line-height: 1.5rem;
+    letter-spacing: 0.03125em;
+}
+
+.v-application .text-body-2 {
+    font-size: 0.875rem;
+    font-weight: 400;
+    line-height: 1.25rem;
+    letter-spacing: 0.0178571429em;
+}
+
+.v-application .text-button {
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 2.25rem;
+    letter-spacing: 0.0892857143em;
+    text-transform: uppercase;
+}
+
+.v-application .text-caption {
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 1.25rem;
+    letter-spacing: 0.0333333333em;
+}
+
+.v-application .text-overline {
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 2rem;
+    letter-spacing: 0.1666666667em;
+    text-transform: uppercase;
+}
+
 .v-application .text-medium-emphasis {
     color: var(--ds-secondary) !important;
 }
