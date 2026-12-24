@@ -49,7 +49,7 @@
           hide-details
           style="max-width: 220px"
           class="mr-2 mb-2"
-          @change="onFilterChange"
+          @update:model-value="onFilterChange"
         ></v-select>
         <v-spacer></v-spacer>
         <v-checkbox
@@ -103,11 +103,11 @@
         class="elevation-1"
       >
         <template v-slot:item.data-table-select="{ item, isSelected, select }">
-          <v-simple-checkbox
-            :value="isSelected"
+          <v-checkbox-btn
+            :model-value="isSelected"
             :disabled="!isSelectable(item.status)"
-            @input="select($event)"
-          ></v-simple-checkbox>
+            @update:model-value="select($event)"
+          ></v-checkbox-btn>
         </template>
         <template v-slot:item.attachment_name="{ item }">
           <div class="font-weight-medium">{{ item.attachment_name || '-' }}</div>

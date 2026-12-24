@@ -14,27 +14,25 @@
         @dragleave="onSectionDragLeave(section)"
         @drop.prevent="onSectionDrop(section)"
       >
-        <v-list-item-action class="mr-1">
-          <v-icon
-            size="small"
-            class="homepage-section-handle"
-            draggable="true"
-            @click.stop
-            @dragstart="onSectionDragStart(section, $event)"
-            @dragend="onSectionDragEnd"
-          >mdi-drag</v-icon>
-        </v-list-item-action>
-        <v-list-item-action class="mr-2">
-          <v-checkbox
-            :model-value="isEnabled(section)"
-            hide-details
-            density="compact"
-            class="mt-0"
-            @update:model-value="toggleSection(section)"
-          ></v-checkbox>
-        </v-list-item-action>
         <template #prepend>
-          <v-icon size="small" class="mr-2">{{ sectionIcon(section) }}</v-icon>
+          <div class="d-flex align-center">
+            <v-icon
+              size="small"
+              class="homepage-section-handle mr-1"
+              draggable="true"
+              @click.stop
+              @dragstart="onSectionDragStart(section, $event)"
+              @dragend="onSectionDragEnd"
+            >mdi-drag</v-icon>
+            <v-checkbox
+              :model-value="isEnabled(section)"
+              hide-details
+              density="compact"
+              class="mt-0 mr-2"
+              @update:model-value="toggleSection(section)"
+            ></v-checkbox>
+            <v-icon size="small" class="mr-2">{{ sectionIcon(section) }}</v-icon>
+          </div>
         </template>
         <v-list-item-title class="text--secondary">{{ sectionTitle(section) }}</v-list-item-title>
         <div class="homepage-section-actions">
@@ -194,7 +192,7 @@ const TYPE_ICONS = {
 export default {
   name: "HomepageCardsEditor",
   props: {
-    value: {
+    modelValue: {
       type: Object,
       default: null,
     },
@@ -207,7 +205,7 @@ export default {
   },
   data() {
     return {
-      local: normalizeHomepageConfig(this.value),
+      local: normalizeHomepageConfig(this.modelValue),
       emitting: false,
       dragSection: null,
       dragOverSection: null,
@@ -274,7 +272,7 @@ export default {
     },
   },
   watch: {
-    value: {
+    modelValue: {
       deep: true,
       handler(val) {
         if (this.emitting) return;
@@ -287,9 +285,9 @@ export default {
     local: {
       deep: true,
       handler(val) {
-        if (JSON.stringify(val) === JSON.stringify(this.value)) return;
+        if (JSON.stringify(val) === JSON.stringify(this.modelValue)) return;
         this.emitting = true;
-        this.$emit("input", JSON.parse(JSON.stringify(val)));
+        this.$emit("update:modelValue", JSON.parse(JSON.stringify(val)));
         this.$nextTick(() => {
           this.emitting = false;
         });

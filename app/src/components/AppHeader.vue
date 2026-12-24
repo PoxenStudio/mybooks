@@ -12,7 +12,7 @@
             class="app-navigation-drawer"
         >
             <div class="drawer-click-area">
-                <v-list density="compact" @click.stop>
+                <v-list v-model:opened="openedGroups" density="compact" @click.stop>
                     <template v-for="(item, idx) in items">
                         <v-list-subheader v-if="item.heading" :key="'heading-' + idx" v-show="!miniVariant">{{ $t(item.heading) }}</v-list-subheader>
 
@@ -33,17 +33,16 @@
 
                         <v-list-group
                             v-else-if="item.groups && item.groups.length > 0"
-                            no-action
-                            :value="isGroupExpanded(idx, item)"
-                            :append-icon="isGroupExpanded(idx, item) ? 'mdi-chevron-down' : 'mdi-chevron-right'"
-                            @input="toggleGroup(idx, item)"
+                            :value="item.text"
+                            :collapse-icon="'mdi-chevron-down'"
+                            :expand-icon="'mdi-chevron-right'"
                             :key="'group-' + idx"
                         >
                             <template v-slot:activator="{ props }">
                                 <v-list-item v-bind="props" density="compact">
-                                    <v-list-item-action class="mt-1 mb-1 mr-2">
+                                    <template #prepend>
                                         <v-icon class="pa-0 ma-0" :class="iconClass(item)" :color="iconColor(item)">{{ item.icon }}</v-icon>
-                                    </v-list-item-action>
+                                    </template>
                                     <v-list-item-title>{{ $t(item.text) }}</v-list-item-title>
                                 </v-list-item>
                             </template>
@@ -57,10 +56,10 @@
                                 class="v-list-item--group-child"
                                 @click="link.action ? handleLinkAction(link.action) : undefined"
                             >
-                                <v-list-item-action class="mt-1 mb-1 mr-2">
+                                <template #prepend>
                                     <img v-if="link.favicon" :src="link.favicon" alt="" class="friend-favicon" @error="$event.target.style.display='none'" />
                                     <v-icon v-else class="pa-0 ma-0" :class="iconClass(link)" :color="iconColor(link)">{{ link.icon }}</v-icon>
-                                </v-list-item-action>
+                                </template>
                                 <v-list-item-title>
                                     {{ $t(link.text) }}
                                 </v-list-item-title>
@@ -91,11 +90,14 @@
                             :class="{ 'v-list-item--icon-only': miniVariant, 'login-button': item.text === 'appHeader.please_login' }"
                             @click="item.action ? handleLinkAction(item.action) : undefined"
                         >
-                            <v-list-item-action class="mt-1 mb-1 mr-2" v-if="!miniVariant">
-                                <v-icon class="pa-0 ma-0" :class="iconClass(item)" :color="iconColor(item, 'white')">{{ item.icon }}</v-icon>
-                            </v-list-item-action>
-                            <template v-else>
-                                <v-tooltip bottom>
+                            <template #prepend>
+                                <v-icon
+                                    v-if="!miniVariant"
+                                    class="pa-0 ma-0"
+                                    :class="iconClass(item)"
+                                    :color="iconColor(item, 'white')"
+                                >{{ item.icon }}</v-icon>
+                                <v-tooltip v-else bottom>
                                     <template #activator="{ props }">
                                         <v-icon v-bind="props" :class="iconClass(item)" :color="iconColor(item)" size="24">{{ item.icon }}</v-icon>
                                     </template>
@@ -105,9 +107,9 @@
                             <v-list-item-title v-if="!miniVariant">
                                 {{ $t(item.text) }}
                             </v-list-item-title>
-                            <v-list-item-action class="mt-1 mb-1 mr-2" v-if="item.count && !miniVariant">
+                            <template #append v-if="item.count && !miniVariant">
                                 <v-chip size="small" variant="outlined">{{ item.count }}</v-chip>
-                            </v-list-item-action>
+                            </template>
                         </v-list-item>
                     </template>
                 </v-list>
@@ -116,15 +118,15 @@
                 <div @click.stop>
                     <v-divider></v-divider>
                     <v-list-item density="compact" to="/logout" :class="{ 'v-list-item--icon-only': miniVariant }" :aria-label="$t('appHeader.logout')">
-                        <v-list-item-action v-if="!miniVariant" class="mt-1 mb-1 mr-2">
-                            <v-icon>mdi-logout</v-icon>
-                        </v-list-item-action>
-                        <v-tooltip v-else bottom>
-                            <template #activator="{ props }">
-                                <v-icon v-bind="props" size="24">mdi-logout</v-icon>
-                            </template>
-                            {{ $t('appHeader.logout') }}
-                        </v-tooltip>
+                        <template #prepend>
+                            <v-icon v-if="!miniVariant">mdi-logout</v-icon>
+                            <v-tooltip v-else bottom>
+                                <template #activator="{ props }">
+                                    <v-icon v-bind="props" size="24">mdi-logout</v-icon>
+                                </template>
+                                {{ $t('appHeader.logout') }}
+                            </v-tooltip>
+                        </template>
                         <v-list-item-title v-if="!miniVariant">{{ $t('appHeader.logout') }}</v-list-item-title>
                     </v-list-item>
                 </div>
@@ -371,9 +373,9 @@
                                     <span>{{ msg.create_time }}</span>
                                 </p>
 
-                                <v-list-item-action>
+                                <template #append>
                                     <v-btn rounded color='primary' @click.prevent="hideMsg(idx, msg.id)">{{ $t('appHeader.ok') }}</v-btn>
-                                </v-list-item-action>
+                                </template>
                             </v-list-item>
                         </v-list>
                     </v-card>
@@ -522,7 +524,7 @@ export default {
         right: null,
         btn_search: false,
         search: "",
-        searchCategory: 'all',
+        searchCategory: 'title',
         searchCategories: [
             { value: 'title', label: 'appHeader.searchTitle' },
             { value: 'title_sort', label: 'appHeader.searchTitleSort' },
@@ -599,6 +601,23 @@ export default {
         /** 顶栏是否按「深色底」渲染：品牌色偏亮时自动转深色字，避免白字看不清 */
         navIsDark() {
             return !isLightBackground(this.navBgColor);
+        },
+        openedGroups: {
+            get() {
+                return this.items.reduce((opened, item, idx) => {
+                    if (item.groups && item.groups.length > 0 && this.isGroupExpanded(idx, item)) {
+                        opened.push(item.text);
+                    }
+                    return opened;
+                }, []);
+            },
+            set(opened) {
+                this.items.forEach((item, idx) => {
+                    if (item.groups && item.groups.length > 0) {
+                        this.expandedGroups[idx] = opened.includes(item.text);
+                    }
+                });
+            },
         },
         /** 侧栏图标是否处于「统一着色」模式（此时颜色由 --app-sidebar-icon 驱动） */
         unifiedIconActive() {
@@ -1170,9 +1189,6 @@ export default {
             }
             return item.expand || false;
         },
-        toggleGroup(idx, item) {
-            this.expandedGroups[idx] = !this.isGroupExpanded(idx, item);
-        },
         handleMiniVariantGroupClick(idx, _item) {
             this.miniVariant = false;
             this.expandedGroups[idx] = true;
@@ -1356,7 +1372,8 @@ html[data-appearance-dark="1"] .v-application .v-navigation-drawer.app-navigatio
     line-height: 1.25rem !important;
 }
 
-.app-navigation-drawer .v-list-item-action {
+.app-navigation-drawer .v-list-item__prepend,
+.app-navigation-drawer .v-list-item__append {
     background: transparent;
     border-radius: var(--ds-radius-sm, 6px);
     padding: 8px !important;
@@ -1364,13 +1381,15 @@ html[data-appearance-dark="1"] .v-application .v-navigation-drawer.app-navigatio
     transition: background-color 0.2s ease !important;
 }
 
-.app-navigation-drawer .v-list-item:hover .v-list-item-action {
+.app-navigation-drawer .v-list-item:hover > .v-list-item__prepend,
+.app-navigation-drawer .v-list-item:hover > .v-list-item__append {
     background: color-mix(in srgb, var(--primary-color, #1976D2) 8%, transparent);
     box-shadow: none;
     transform: none;
 }
 
-.app-navigation-drawer .v-list-item--active .v-list-item-action {
+.app-navigation-drawer .v-list-item--active > .v-list-item__prepend,
+.app-navigation-drawer .v-list-item--active > .v-list-item__append {
     background: color-mix(in srgb, var(--primary-color, #1976D2) 14%, transparent);
     box-shadow: none;
     transform: none;
@@ -1438,7 +1457,7 @@ html[data-appearance-dark="1"] .v-application .v-navigation-drawer.app-navigatio
     opacity: 1 !important;
 }
 
-.app-navigation-drawer .v-list-group__items > .v-list-item--group-child .v-list-item-action {
+.app-navigation-drawer .v-list-group__items > .v-list-item--group-child .v-list-item__prepend {
     margin-right: 12px !important;
 }
 

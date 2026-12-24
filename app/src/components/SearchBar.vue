@@ -53,9 +53,9 @@ export default {
 
     props: {
         /**
-         * Initial query text (supports v-model via `value`).
+         * Search query text used by v-model.
          */
-        value: {
+        modelValue: {
             type: String,
             default: '',
         },
@@ -79,7 +79,7 @@ export default {
          */
         defaultCategory: {
             type: String,
-            default: 'all',
+            default: 'title',
         },
         /**
          * The function called when the user submits a search.
@@ -96,7 +96,7 @@ export default {
 
     data() {
         return {
-            searchText: this.value || '',
+            searchText: this.modelValue || '',
             searchCategory: this.defaultCategory,
             menuOpen: false,
         };
@@ -111,11 +111,11 @@ export default {
     },
 
     watch: {
-        value(val) {
+        modelValue(val) {
             this.searchText = val;
         },
         searchText(val) {
-            this.$emit('input', val);
+            this.$emit('update:modelValue', val);
         },
     },
 

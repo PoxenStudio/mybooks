@@ -35,7 +35,7 @@
             :disabled="!status.enable_bookbarn || toggling"
             :label="$t('bookbarnAcceptor.enableReceiving')"
             class="mb-4"
-            @change="toggleReceiving"
+            @update:model-value="toggleReceiving"
           ></v-checkbox>
 
           <!-- Collection hour -->
@@ -47,7 +47,7 @@
             :items="hours"
             :label="$t('bookbarnAcceptor.collectionHour')"
             class="mb-4"
-            @change="setCollectionHour"
+            @update:model-value="setCollectionHour"
           ></v-select>
 
           <!-- Token -->

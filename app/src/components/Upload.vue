@@ -121,7 +121,7 @@
                         :hint="$t('upload.isbnHint')"
                         persistent-hint
                         @keyup.enter="confirmAddBook"
-                        @input="clearValidationCache"
+                        @update:model-value="clearValidationCache"
                     >
                         <template v-slot:prepend-inner>
                             <v-icon>mdi-barcode</v-icon>

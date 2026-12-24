@@ -96,7 +96,7 @@
                                 <v-list-item-title>
                                     <v-icon color="success">mdi-account-check</v-icon> {{ $t('admin.users.allowed', { permission: perm.text }) }}
                                 </v-list-item-title>
-                                <v-list-item-action>
+                                <template #append>
                                     <v-btn
                                         text
                                         small
@@ -108,13 +108,13 @@
                                     >
                                         {{ $t('admin.users.disable') }}
                                     </v-btn>
-                                </v-list-item-action>
+                                </template>
                             </v-list-item>
                             <v-list-item :key="'enable-' + perm.name" v-else>
                                 <v-list-item-title
                                     ><v-icon color="danger">mdi-account-remove</v-icon> {{ $t('admin.users.prohibited', { permission: perm.text }) }}
                                 </v-list-item-title>
-                                <v-list-item-action>
+                                <template #append>
                                     <v-btn
                                         text
                                         small
@@ -126,7 +126,7 @@
                                     >
                                         {{ $t('admin.users.enable') }}
                                     </v-btn>
-                                </v-list-item-action>
+                                </template>
                             </v-list-item>
                         </template>
                     </v-list>
@@ -357,7 +357,7 @@
                 dense
                 hide-details
                 class="batch-permission-checkbox"
-                @change="perm.mixed = false"
+                @update:model-value="perm.mixed = false"
             ></v-checkbox>
         </AppDialog>
     </v-card>

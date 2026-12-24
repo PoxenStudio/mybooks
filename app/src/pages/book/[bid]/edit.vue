@@ -84,7 +84,7 @@
                                         type="text"
                                         inputmode="decimal"
                                         pattern="^\\d+(\\.\\d{0,2})?$"
-                                        @input="onSeriesIndexInput"
+                                        @update:model-value="onSeriesIndexInput"
                                         @blur="onSeriesIndexBlur"
                                     ></v-text-field>
                                 </v-col>
@@ -130,7 +130,7 @@
                                         type="text"
                                         inputmode="numeric"
                                         pattern="^\\d+$"
-                                        @input="onSeriesIndexInput"
+                                        @update:model-value="onSeriesIndexInput"
                                         @blur="onSeriesIndexBlur"
                                     ></v-text-field>
                                 </v-col>

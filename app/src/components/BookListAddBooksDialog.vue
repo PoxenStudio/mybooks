@@ -70,7 +70,7 @@
 export default {
     name: 'BookListAddBooksDialog',
     props: {
-        value: { type: Boolean, default: false },
+        modelValue: { type: Boolean, default: false },
         booklistId: { type: [Number, String], required: true },
         existingBookIds: { type: Array, default: () => [] },
     },
@@ -86,12 +86,12 @@ export default {
     },
     computed: {
         internalValue: {
-            get() { return this.value; },
-            set(v) { this.$emit('input', v); },
+            get() { return this.modelValue; },
+            set(v) { this.$emit('update:modelValue', v); },
         },
     },
     watch: {
-        value(v) {
+        modelValue(v) {
             if (v) {
                 this.addedIds = new Set(this.existingBookIds || []);
             }

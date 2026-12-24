@@ -5,7 +5,7 @@
                 <span v-if="idx > 0" class="mx-1 text-h6 grey--text">.</span>
                 <v-text-field
                     :ref="'input' + idx"
-                    :value="part"
+                    :model-value="part"
                     :label="$t('folder.level', { n: idx + 1 })"
                     :disabled="disabled"
                     :autofocus="autofocus && idx === parts.length - 1"
@@ -14,7 +14,7 @@
                     hide-details="auto"
                     outlined
                     @focus="activeLevel = idx"
-                    @input="onInput(idx, $event)"
+                    @update:model-value="onInput(idx, $event)"
                     @keydown="onKeydown(idx, $event)"
                     @paste="onPaste(idx, $event)"
                 ></v-text-field>
@@ -48,7 +48,7 @@ export const cleanSegment = (text) => (text || '').replace(INVALID_CHARS, '').sl
 export default {
     name: 'FolderEditor',
     props: {
-        value: { type: String, default: '' },
+        modelValue: { type: String, default: '' },
         dense: { type: Boolean, default: false },
         disabled: { type: Boolean, default: false },
         autofocus: { type: Boolean, default: false },
@@ -57,7 +57,7 @@ export default {
         return {
             maxLen: MAX_LEN,
             maxDepth: DEFAULT_MAX_DEPTH,
-            parts: this.splitValue(this.value),
+            parts: this.splitValue(this.modelValue),
             activeLevel: 0,
             candidates: [],
             fetchTimer: null,
@@ -76,13 +76,13 @@ export default {
         },
     },
     watch: {
-        value(newValue) {
+        modelValue(newValue) {
             if (newValue !== this.joined) {
                 this.parts = this.splitValue(newValue);
             }
         },
         joined(newValue) {
-            this.$emit('input', newValue);
+            this.$emit('update:modelValue', newValue);
         },
         isValid: {
             immediate: true,
@@ -115,11 +115,6 @@ export default {
         },
         setPart(idx, text) {
             this.parts[idx] = text;
-            // v-text-field 内部缓存了原始输入，需要手动回写过滤后的文本
-            const refs = this.$refs['input' + idx];
-            if (refs && refs[0]) {
-                refs[0].lazyValue = text;
-            }
         },
         addLevel() {
             if (this.parts.length >= this.maxDepth) {

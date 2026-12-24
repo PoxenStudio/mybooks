@@ -46,14 +46,14 @@
                 :class="['mt-book-item', { 'mt-book-selected': selected && selected.id === book.id }]"
                 @click="selectBook(book)"
               >
-                <v-list-item-avatar tile size="44" class="mr-3">
+                <template #prepend><v-avatar size="44" class="mr-3">
                   <v-img :src="book.thumb" :alt="book.title">
                     <template #error>
                       <v-icon color="grey lighten-1">mdi-book-outline</v-icon>
                     </template>
                   </v-img>
-                </v-list-item-avatar>
-                <v-list-item-content>
+                </v-avatar></template>
+
                   <v-list-item-title class="mt-book-title">{{ book.title }}</v-list-item-title>
                   <v-list-item-subtitle class="mt-book-author">{{ (book.authors || []).join(', ') }}</v-list-item-subtitle>
                   <div class="mt-1">
@@ -66,10 +66,10 @@
                       class="mr-1"
                     >{{ file.format }}</v-chip>
                   </div>
-                </v-list-item-content>
-                <v-list-item-action v-if="selected && selected.id === book.id">
+
+                <template #append v-if="selected && selected.id === book.id">
                   <v-icon color="primary">mdi-check-circle</v-icon>
-                </v-list-item-action>
+                </template>
               </v-list-item>
             </v-list>
           </div>
@@ -222,14 +222,14 @@
                     :class="{ 'mt-clone-selected': promptNameInput === p.name }"
                     @click="applyPrompt(p)"
                   >
-                    <v-list-item-content>
+
                       <v-list-item-title class="mt-book-title">{{ p.name }}</v-list-item-title>
                       <v-list-item-subtitle class="text-caption grey--text text-truncate">{{ p.desc }}</v-list-item-subtitle>
-                    </v-list-item-content>
-                    <v-list-item-action class="flex-row align-center">
+
+                    <template #append>
                       <v-icon small class="mr-2" @click.stop="deletePrompt(p.name)">mdi-delete</v-icon>
                       <v-icon small color="primary" @click.stop="applyPrompt(p)">mdi-application</v-icon>
-                    </v-list-item-action>
+                    </template>
                   </v-list-item>
                 </v-list>
               </div>
@@ -283,13 +283,13 @@
                     :class="{ 'mt-clone-selected': cloneVoice === c.name }"
                     @click="selectClone(c.name)"
                   >
-                    <v-list-item-content>
+
                       <v-list-item-title class="mt-book-title">
                         {{ c.name }}
                         <span class="text-caption grey--text">({{ c.ext }}, {{ formatSize(c.size) }})</span>
                       </v-list-item-title>
-                    </v-list-item-content>
-                    <v-list-item-action class="flex-row align-center">
+
+                    <template #append>
                       <v-icon
                         small
                         :color="playingClone === c.name ? 'primary' : ''"
@@ -306,7 +306,7 @@
                       >
                         {{ cloneVoice === c.name ? 'mdi-check-circle' : 'mdi-circle-outline' }}
                       </v-icon>
-                    </v-list-item-action>
+                    </template>
                   </v-list-item>
                 </v-list>
                 <v-chip v-if="cloneVoice" small color="primary" class="mt-2">

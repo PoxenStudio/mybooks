@@ -45,7 +45,7 @@
 
       <v-col cols="12">
         <v-container class="max-width">
-          <v-pagination v-if="pageCount > 1" v-model="page" :length="pageCount" circle @input="changePage"></v-pagination>
+          <v-pagination v-if="pageCount > 1" v-model="page" :length="pageCount" circle @update:model-value="changePage"></v-pagination>
         </v-container>
       </v-col>
     </v-row>
@@ -69,7 +69,7 @@
         outlined
         autofocus
         hide-details="auto"
-        @input="onRenameInput"
+        @update:model-value="onRenameInput"
         @keydown.enter="renameValid && submitRename(false)"
       ></v-text-field>
     </AppDialog>

@@ -51,17 +51,17 @@
                         </template>
                         <v-list dense>
                             <v-list-item @click="openEdit">
-                                <v-list-item-icon><v-icon small>mdi-pencil</v-icon></v-list-item-icon>
+                                <template #prepend><v-icon small>mdi-pencil</v-icon></template>
                                 <v-list-item-title>{{ $t('common.edit') }}</v-list-item-title>
                             </v-list-item>
                             <v-list-item @click="toggleVisibility">
-                                <v-list-item-icon><v-icon small>{{ booklist.is_public ? 'mdi-lock-outline' : 'mdi-earth' }}</v-icon></v-list-item-icon>
+                                <template #prepend><v-icon small>{{ booklist.is_public ? 'mdi-lock-outline' : 'mdi-earth' }}</v-icon></template>
                                 <v-list-item-title>{{ booklist.is_public ? $t('booklist.makePrivate') : $t('booklist.makePublic') }}</v-list-item-title>
                             </v-list-item>
                             <v-menu offset-x open-on-hover>
                                 <template v-slot:activator="{ props }">
                                     <v-list-item v-bind="props">
-                                        <v-list-item-icon><v-icon small>mdi-palette-outline</v-icon></v-list-item-icon>
+                                        <template #prepend><v-icon small>mdi-palette-outline</v-icon></template>
                                         <v-list-item-title>{{ $t('booklist.changeColor') }}</v-list-item-title>
                                     </v-list-item>
                                 </template>
@@ -83,7 +83,7 @@
                             </v-menu>
                             <v-divider></v-divider>
                             <v-list-item @click="confirmDelete">
-                                <v-list-item-icon><v-icon small color="red">mdi-delete-outline</v-icon></v-list-item-icon>
+                                <template #prepend><v-icon small color="red">mdi-delete-outline</v-icon></template>
                                 <v-list-item-title class="red--text">{{ $t('common.delete') }}</v-list-item-title>
                             </v-list-item>
                         </v-list>
@@ -96,11 +96,11 @@
                         </template>
                         <v-list dense>
                             <v-list-item :disabled="!booklist.is_public" @click="generateShareCard">
-                                <v-list-item-icon><v-icon small>mdi-card-bulleted-outline</v-icon></v-list-item-icon>
+                                <template #prepend><v-icon small>mdi-card-bulleted-outline</v-icon></template>
                                 <v-list-item-title>{{ $t('booklist.generateShareCard') }}</v-list-item-title>
                             </v-list-item>
                             <v-list-item @click="openSendEmailDialog">
-                                <v-list-item-icon><v-icon small>mdi-email-send</v-icon></v-list-item-icon>
+                                <template #prepend><v-icon small>mdi-email-send</v-icon></template>
                                 <v-list-item-title>{{ $t('booklist.sendToEmail') }}</v-list-item-title>
                             </v-list-item>
                         </v-list>
@@ -171,7 +171,7 @@
                     outlined
                     hide-details
                     style="max-width: 200px"
-                    @change="reload"
+                    @update:model-value="reload"
                 ></v-select>
                 <v-spacer></v-spacer>
                 <v-btn v-if="booklist.is_owner" color="primary" @click="addDialog = true">

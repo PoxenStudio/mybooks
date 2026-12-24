@@ -13,9 +13,9 @@
           <v-row align="start">
             <!-- Avatar -->
             <v-col cols="3">
-              <v-subheader class="pa-0 float-right">{{
+              <v-list-subheader class="pa-0 float-right">{{
                 $t("user.avatar")
-              }}</v-subheader>
+              }}</v-list-subheader>
             </v-col>
             <v-col cols="9">
               <div class="d-flex align-center">
@@ -46,7 +46,7 @@
                   accept="image/png,image/jpeg"
                   :label="$t('user.uploadImage')"
                   prepend-icon="mdi-upload"
-                  @change="onAvatarChange"
+                  @update:model-value="onAvatarChange"
                   :disabled="isUploading"
                 ></v-file-input>
 
@@ -71,9 +71,9 @@
 
             <!-- Username -->
             <v-col cols="3">
-              <v-subheader class="pa-0 float-right">{{
+              <v-list-subheader class="pa-0 float-right">{{
                 $t("user.username")
-              }}</v-subheader>
+              }}</v-list-subheader>
             </v-col>
             <v-col cols="9">
               <p class="pt-3 mb-0">{{ user.username }}</p>
@@ -81,9 +81,9 @@
 
             <!-- Email -->
             <v-col cols="3">
-              <v-subheader class="pa-0 float-right">{{
+              <v-list-subheader class="pa-0 float-right">{{
                 $t("user.email")
-              }}</v-subheader>
+              }}</v-list-subheader>
             </v-col>
             <v-col cols="9">
               <p class="pt-3 mb-0">
@@ -131,16 +131,16 @@
 
             <!-- Password -->
             <v-col cols="3">
-              <v-subheader class="pa-0 float-right">{{
+              <v-list-subheader class="pa-0 float-right">{{
                 $t("user.password")
-              }}</v-subheader>
+              }}</v-list-subheader>
             </v-col>
             <v-col cols="9">
-              <v-subheader class="pa-0">
+              <v-list-subheader class="pa-0">
                 <a href="#" @click.stop="show_pass = !show_pass">{{
                   $t("user.modifyPassword")
                 }}</a>
-              </v-subheader>
+              </v-list-subheader>
               <div v-if="show_pass">
                 <v-text-field
                   solo
@@ -171,9 +171,9 @@
 
             <!-- Nickname -->
             <v-col cols="3">
-              <v-subheader class="pa-0 float-right">{{
+              <v-list-subheader class="pa-0 float-right">{{
                 $t("user.nickname")
-              }}</v-subheader>
+              }}</v-list-subheader>
             </v-col>
             <v-col cols="9">
               <v-text-field
@@ -188,9 +188,9 @@
 
             <!-- Podcast Token -->
             <v-col cols="3">
-              <v-subheader class="pa-0 float-right">{{
+              <v-list-subheader class="pa-0 float-right">{{
                 $t("user.podcast_token") || "Podcast Token"
-              }}</v-subheader>
+              }}</v-list-subheader>
             </v-col>
             <v-col cols="9">
               <v-text-field
@@ -214,9 +214,9 @@
 
             <!-- VIP Quota -->
             <v-col cols="3" v-if="user.vipquota !== undefined">
-              <v-subheader class="pa-0 float-right">{{
+              <v-list-subheader class="pa-0 float-right">{{
                 $t("user.vipquota")
-              }}</v-subheader>
+              }}</v-list-subheader>
             </v-col>
             <v-col cols="9" v-if="user.vipquota !== undefined">
               <p class="pt-3 mb-0">{{ user.vipquota }}</p>
@@ -227,9 +227,9 @@
               cols="3"
               v-if="user.vip_expire && user.vip_expire.length > 0"
             >
-              <v-subheader class="pa-0 float-right">{{
+              <v-list-subheader class="pa-0 float-right">{{
                 $t("user.vip_expire")
-              }}</v-subheader>
+              }}</v-list-subheader>
             </v-col>
             <v-col
               cols="9"

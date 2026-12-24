@@ -20,7 +20,7 @@
                     v-bind="props"
                 ></v-text-field>
             </template>
-            <v-date-picker v-model="date" :max="today" @input="onDatePicked"></v-date-picker>
+            <v-date-picker v-model="date" :max="today" @update:model-value="onDatePicked"></v-date-picker>
         </v-menu>
 
         <div class="grey--text text-body-2 mb-2">
@@ -46,7 +46,7 @@
             min="0"
             :max="MAX_MINUTES"
             :label="$t('book.readingTimeDurationMinutes')"
-            @change="onDurationChange"
+            @update:model-value="onDurationChange"
         ></v-text-field>
     </AppDialog>
 </template>

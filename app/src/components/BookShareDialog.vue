@@ -103,7 +103,7 @@ const DEFAULT_EXPIRE_DAYS = 7;
 export default {
     name: 'BookShareDialog',
     props: {
-        value: { type: Boolean, default: false },
+        modelValue: { type: Boolean, default: false },
         book: { type: Object, required: true },
     },
     data() {
@@ -124,8 +124,8 @@ export default {
     },
     computed: {
         internalValue: {
-            get() { return this.value; },
-            set(v) { this.$emit('input', v); },
+            get() { return this.modelValue; },
+            set(v) { this.$emit('update:modelValue', v); },
         },
         bookId() {
             return this.book.id;
@@ -162,13 +162,13 @@ export default {
         },
     },
     watch: {
-        value(v) {
+        modelValue(v) {
             if (!v) return;
             this.load();
             this.refreshCard();
         },
         cardQrUrl() {
-            if (this.value) this.refreshCard();
+            if (this.modelValue) this.refreshCard();
         },
     },
     methods: {

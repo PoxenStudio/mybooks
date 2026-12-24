@@ -36,7 +36,7 @@
             class="mt-0"
             dense
             hide-details
-            @change="fillEmailFromLast"
+            @update:model-value="fillEmailFromLast"
         >
             <v-radio value="manual" :label="$t('book.emailManualEntry')"></v-radio>
             <v-radio

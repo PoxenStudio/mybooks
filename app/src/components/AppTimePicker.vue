@@ -1,6 +1,6 @@
 <template>
     <v-text-field
-        :value="text"
+        :model-value="text"
         :label="label"
         type="text"
         inputmode="numeric"
@@ -8,7 +8,7 @@
         placeholder="HH:MM"
         @focus="onFocus"
         @blur="onBlur"
-        @input="onInput"
+        @update:model-value="onInput"
     ></v-text-field>
 </template>
 
@@ -20,17 +20,17 @@
 export default {
     name: "AppTimePicker",
     props: {
-        value: { type: String, default: "00:00" },
+        modelValue: { type: String, default: "00:00" },
         label: { type: String, default: "" },
     },
     data() {
         return {
-            text: this.value,
+            text: this.modelValue,
             focused: false,
         };
     },
     watch: {
-        value(v) {
+        modelValue(v) {
             // 聚焦输入时不打断用户键入；外部（如联动计算/数据回填）变更时同步显示
             if (!this.focused) this.text = v;
         },
@@ -54,14 +54,14 @@ export default {
             // 仅在能解析出完整合法时间时才同步给父级，避免 "8" 这类半成品污染联动计算
             if (display.includes(":")) {
                 const parsed = this.parse(display);
-                if (parsed) this.$emit("input", parsed);
+                if (parsed) this.$emit("update:modelValue", parsed);
             }
         },
         onBlur() {
             this.focused = false;
-            const parsed = this.parse(this.text) || this.value;
+            const parsed = this.parse(this.text) || this.modelValue;
             this.text = parsed;
-            this.$emit("input", parsed);
+            this.$emit("update:modelValue", parsed);
             this.$emit("change", parsed);
         },
         // 兼容 "HH:MM"、"H:MM"、"HHMM"、"HMM" 等写法，合法则返回规范化的 "HH:MM"，否则 null

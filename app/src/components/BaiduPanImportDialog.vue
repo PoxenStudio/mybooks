@@ -42,7 +42,7 @@
       </div>
       <v-list density="compact" class="py-0 baidu-pan-file-list">
         <v-list-item class="baidu-pan-file-head">
-          <v-list-item-action class="mr-2">
+        <template #prepend>
             <v-checkbox
               :model-value="allChecked"
               :indeterminate="someChecked && !allChecked"
@@ -51,7 +51,7 @@
               class="mt-0 pt-0"
               @update:model-value="toggleAll"
             ></v-checkbox>
-          </v-list-item-action>
+          </template>
           <div class="d-flex align-center">
             <span class="text-caption font-weight-medium">{{ $t('imports.baidu_pan_name') }}</span>
             <v-spacer></v-spacer>
@@ -62,17 +62,17 @@
         <div class="baidu-pan-file-body">
           <v-progress-linear v-if="loading" indeterminate height="2"></v-progress-linear>
           <v-list-item v-if="dir && dir !== rootDir" @click="openDir(parentDir)">
-            <v-list-item-action class="mr-2"><v-icon color="amber darken-3">mdi-folder-arrow-up</v-icon></v-list-item-action>
+            <template #prepend><v-icon color="amber darken-3">mdi-folder-arrow-up</v-icon></template>
             <v-list-item-title>..</v-list-item-title>
           </v-list-item>
           <v-list-item v-for="d in browse.dirs" :key="d.path" @click="openDir(d.path)">
-            <v-list-item-action class="mr-2"><v-icon color="amber darken-3">mdi-folder</v-icon></v-list-item-action>
+            <template #prepend><v-icon color="amber darken-3">mdi-folder</v-icon></template>
             <v-list-item-title class="text-body-2">{{ d.name }}</v-list-item-title>
           </v-list-item>
           <v-list-item v-for="f in ebooks" :key="f.path" @click="toggleOne(f)">
-            <v-list-item-action class="mr-2">
+            <template #prepend>
               <v-checkbox :model-value="isSelected(f)" hide-details class="mt-0 pt-0" @click.stop @update:model-value="toggleOne(f)"></v-checkbox>
-            </v-list-item-action>
+            </template>
             <div class="d-flex align-center">
               <span class="text-body-2 text-truncate">{{ f.name }}</span>
               <v-spacer></v-spacer>
@@ -153,7 +153,7 @@
         </div>
         <v-list density="compact" class="py-0 baidu-pan-file-list">
           <v-list-item class="baidu-pan-file-head">
-            <v-list-item-action class="mr-2">
+            <template #prepend>
               <v-checkbox
                 :model-value="shareAllChecked"
                 :indeterminate="shareSomeChecked && !shareAllChecked"
@@ -162,7 +162,7 @@
                 class="mt-0 pt-0"
                 @update:model-value="toggleShareAll"
               ></v-checkbox>
-            </v-list-item-action>
+            </template>
             <div class="d-flex align-center">
               <span class="text-caption font-weight-medium">{{ $t('imports.baidu_pan_name') }}</span>
               <v-spacer></v-spacer>
@@ -173,11 +173,11 @@
           <div class="baidu-pan-file-body">
             <v-progress-linear v-if="share.loading" indeterminate height="2"></v-progress-linear>
             <v-list-item v-if="share.breadcrumb.length > 1" @click="openShareDir(shareParentDir)">
-              <v-list-item-action class="mr-2"><v-icon color="amber darken-3">mdi-folder-arrow-up</v-icon></v-list-item-action>
+              <template #prepend><v-icon color="amber darken-3">mdi-folder-arrow-up</v-icon></template>
               <v-list-item-title>..</v-list-item-title>
             </v-list-item>
             <v-list-item v-for="d in share.dirs" :key="d.path">
-              <v-list-item-action class="mr-2">
+              <template #prepend>
                 <v-checkbox
                   :model-value="isShareSelected(d)"
                   hide-details
@@ -185,7 +185,7 @@
                   @click.stop
                   @update:model-value="toggleShareDir(d)"
                 ></v-checkbox>
-              </v-list-item-action>
+              </template>
               <div class="baidu-pan-dir-row" @click="openShareDir(d.path)">
                 <div class="d-flex align-center">
                   <v-icon color="amber darken-3" size="small" class="mr-1">mdi-folder</v-icon>
@@ -194,7 +194,7 @@
               </div>
             </v-list-item>
             <v-list-item v-for="f in shareEbooks" :key="f.path" @click="toggleShareFile(f)">
-              <v-list-item-action class="mr-2">
+              <template #prepend>
                 <v-checkbox
                   :model-value="isShareSelected(f)"
                   hide-details
@@ -202,7 +202,7 @@
                   @click.stop
                   @update:model-value="toggleShareFile(f)"
                 ></v-checkbox>
-              </v-list-item-action>
+              </template>
               <div class="d-flex align-center">
                 <span class="text-body-2 text-truncate">{{ f.name }}</span>
                 <v-spacer></v-spacer>
@@ -254,7 +254,7 @@
 export default {
   name: "BaiduPanImportDialog",
   props: {
-    value: { type: Boolean, default: false },
+    modelValue: { type: Boolean, default: false },
   },
   data() {
     return {
@@ -286,10 +286,10 @@ export default {
   computed: {
     show: {
       get() {
-        return this.value;
+        return this.modelValue;
       },
       set(val) {
-        this.$emit("input", val);
+        this.$emit("update:modelValue", val);
       },
     },
     shareReady() {
@@ -345,7 +345,7 @@ export default {
     },
   },
   watch: {
-    value(val) {
+    modelValue(val) {
       if (val) {
         this.resetDialog();
       }

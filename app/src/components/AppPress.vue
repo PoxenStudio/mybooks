@@ -2,7 +2,7 @@
 <template>
     <v-row v-if="show_press" >
         <v-col cols=12>
-            <v-alert outlined colored-border dismissible @input="close"
+            <v-alert outlined colored-border closable @click:close="close"
                border="left" color="deep-purple accent-4" type="info">
                 <div v-html="press_message"></div>
             </v-alert>

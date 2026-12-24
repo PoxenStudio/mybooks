@@ -32,13 +32,13 @@
         >
           <v-col>
             <v-text-field
-              :value="name"
+              :model-value="name"
               dense
               outlined
               hide-details="auto"
               :placeholder="$t('settings.scan_ignore_dirs_placeholder')"
               :error-messages="errorFor(name)"
-              @input="updateAt(idx, $event)"
+              @update:model-value="updateAt(idx, $event)"
               @blur="normalizeAt(idx)"
               @keydown.enter.prevent="add"
             ></v-text-field>
@@ -82,21 +82,21 @@ export function isInvalidScanIgnoreDirName(name) {
 export default {
   name: "ScanIgnoreDirsEditor",
   props: {
-    value: { type: Array, default: () => [] },
+    modelValue: { type: Array, default: () => [] },
   },
   data() {
     return { expanded: false };
   },
   computed: {
     names() {
-      return Array.isArray(this.value) ? this.value : [];
+      return Array.isArray(this.modelValue) ? this.modelValue : [];
     },
   },
   methods: {
     updateAt(idx, val) {
       const next = this.names.slice();
       next[idx] = val;
-      this.$emit("input", next);
+      this.$emit("update:modelValue", next);
     },
     normalizeAt(idx) {
       const trimmed = (this.names[idx] || "").trim();
@@ -105,13 +105,13 @@ export default {
     removeAt(idx) {
       const next = this.names.slice();
       next.splice(idx, 1);
-      this.$emit("input", next);
+      this.$emit("update:modelValue", next);
     },
     add() {
       const next = this.names.slice();
       next.push("");
       this.expanded = true;
-      this.$emit("input", next);
+      this.$emit("update:modelValue", next);
     },
     errorFor(name) {
       const trimmed = (name || "").trim();

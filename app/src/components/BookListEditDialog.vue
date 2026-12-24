@@ -61,7 +61,7 @@ import { BOOKLIST_COLORS, DEFAULT_BOOKLIST_COLOR } from '~/utils/booklistColors'
 export default {
     name: 'BookListEditDialog',
     props: {
-        value: { type: Boolean, default: false },
+        modelValue: { type: Boolean, default: false },
         mode: { type: String, default: 'create' }, // 'create' | 'edit'
         booklist: { type: Object, default: null }, // 编辑态下的原始书单对象
     },
@@ -80,8 +80,8 @@ export default {
     },
     computed: {
         internalValue: {
-            get() { return this.value; },
-            set(v) { this.$emit('input', v); },
+            get() { return this.modelValue; },
+            set(v) { this.$emit('update:modelValue', v); },
         },
         dark() {
             return this.$vuetify.theme.global.current.dark;
@@ -94,7 +94,7 @@ export default {
         'form.is_public'(v) {
             if (!v) this.form.guest_read = false;
         },
-        value(v) {
+        modelValue(v) {
             if (v) this.resetForm();
         },
     },

@@ -177,7 +177,7 @@
             <div v-else-if="selected.length == 0">{{ $t('imports.select_files') }}</div>
             <div v-else>{{ $t('imports.selected_count', { count: selected.length }) }}</div>
         </v-card-text>
-        <v-tabs v-model="filter_type" @change="getDataFromApi">
+        <v-tabs v-model="filter_type" @update:model-value="getDataFromApi">
             <v-tab href="#todo">{{ $t('imports.todo', { count: count_todo }) }}</v-tab>
             <v-tab href="#done">{{ $t('imports.done', { count: count_done }) }}</v-tab>
         </v-tabs>

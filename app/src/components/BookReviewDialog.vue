@@ -38,7 +38,7 @@ import { toStars, fromStars } from "~/utils/rating";
 
 export default {
     props: {
-        value: {
+        modelValue: {
             type: Boolean,
             default: false,
         },
@@ -58,10 +58,10 @@ export default {
     computed: {
         internalValue: {
             get() {
-                return this.value;
+                return this.modelValue;
             },
             set(v) {
-                this.$emit("input", v);
+                this.$emit("update:modelValue", v);
             },
         },
         ratingStars: {
@@ -74,7 +74,7 @@ export default {
         },
     },
     watch: {
-        value(opened) {
+        modelValue(opened) {
             if (opened) {
                 this.loadOwnReview();
             }

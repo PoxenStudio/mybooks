@@ -50,14 +50,14 @@
                 :key="book.id"
                 class="em-book-item"
               >
-                <v-list-item-avatar tile size="44" class="mr-3">
+                <template #prepend><v-avatar size="44" class="mr-3">
                   <v-img :src="book.thumb" :alt="book.title">
                     <template #error>
                       <v-icon color="grey lighten-1">mdi-book-outline</v-icon>
                     </template>
                   </v-img>
-                </v-list-item-avatar>
-                <v-list-item-content>
+                </v-avatar></template>
+
                   <v-list-item-title class="em-book-title">{{ book.title }}</v-list-item-title>
                   <v-list-item-subtitle class="em-book-author">{{ (book.authors || []).join(', ') }}</v-list-item-subtitle>
                   <div class="mt-1">
@@ -70,8 +70,8 @@
                       class="mr-1"
                     >{{ file.format }}</v-chip>
                   </div>
-                </v-list-item-content>
-                <v-list-item-action>
+
+                <template #append>
                   <v-btn
                     x-small
                     color="primary"
@@ -80,7 +80,7 @@
                   >
                     <v-icon x-small left>mdi-plus</v-icon>{{ $t('epubMerge.addBtn') }}
                   </v-btn>
-                </v-list-item-action>
+                </template>
               </v-list-item>
             </v-list>
           </div>
@@ -110,13 +110,13 @@
               >
                 <v-icon class="mr-2 em-drag-handle" :title="$t('epubMerge.orderHint')">mdi-drag</v-icon>
                 <span class="em-order-num mr-2">{{ flatPosition(index) }}</span>
-                <v-list-item-avatar tile size="36" class="mr-2">
+                <v-avatar size="36" class="mr-2">
                   <v-img :src="unit.thumb" :alt="unit.title">
                     <template #error>
                       <v-icon color="grey lighten-1">mdi-book-outline</v-icon>
                     </template>
                   </v-img>
-                </v-list-item-avatar>
+                </v-avatar>
                 <div class="em-selected-main">
                   <div v-if="unit.kind === 'group'" class="em-selected-title">
                     {{ $t('epubMerge.groupSummary', { title: unit.title, count: unit.partCount }) }}
@@ -227,7 +227,7 @@
                 maxlength="100"
                 counter="100"
                 class="mb-1"
-                @input="dirty.title = true"
+                @update:model-value="dirty.title = true"
               />
               <div class="mb-3">
                 <div class="text-caption grey--text mb-1">{{ $t('epubMerge.authorsLabel') }}</div>
@@ -245,7 +245,7 @@
                 outlined
                 dense
                 class="mb-1"
-                @input="dirty.isbns = true"
+                @update:model-value="dirty.isbns = true"
               >
                 <template v-slot:chip="{ props, item }">
                   <v-chip v-bind="props" label size="small">
@@ -267,7 +267,7 @@
                 outlined
                 dense
                 class="mb-1"
-                @input="dirty.tags = true"
+                @update:model-value="dirty.tags = true"
               >
                 <template v-slot:no-data>
                   <v-list-item v-if="tagInput">
@@ -295,7 +295,7 @@
                     hide-no-data
                     outlined
                     dense
-                    @input="dirty.publisher = true"
+                    @update:model-value="dirty.publisher = true"
                   />
                 </v-col>
                 <v-col cols="12" sm="6">
@@ -309,7 +309,7 @@
                     clearable
                     outlined
                     dense
-                    @change="dirty.language = true"
+                    @update:model-value="dirty.language = true"
                   />
                 </v-col>
               </v-row>
@@ -378,7 +378,7 @@
                     :hint="partialSources.length > 0 ? $t('epubMerge.partialDeleteBlocked') : $t('epubMerge.deleteSourceHint')"
                     persistent-hint
                     dense
-                    @change="onDeleteSourceChange"
+                    @update:model-value="onDeleteSourceChange"
                   />
                 </v-col>
               </v-row>
@@ -391,7 +391,7 @@
                 rows="8"
                 counter="50000"
                 class="mt-2 mb-1"
-                @input="dirty.description = true"
+                @update:model-value="dirty.description = true"
               />
               <v-alert
                 v-if="preview && preview.truncated"

@@ -196,7 +196,7 @@
                   :disabled="isFieldDisabled(f)"
                   :key="f.key + '-checkbox'"
                   :label="$t(f.label)"
-                  @change="onCheckboxChange(f, $event)"
+                  @update:model-value="onCheckboxChange(f, $event)"
                 >
                   <template v-if="f.icon" v-slot:prepend>
                     <v-icon :color="f.color">{{ f.icon }}</v-icon>
@@ -237,7 +237,7 @@
                         dense
                         hide-details
                         class="mt-0"
-                        @change="onCheckboxListChange(f, $event)"
+                        @update:model-value="onCheckboxListChange(f, $event)"
                       ></v-checkbox>
                     </v-col>
                   </v-row>
@@ -283,7 +283,7 @@
                 item-title="text"
                 :key="f.key + '-select'"
                 :label="$t(f.label)"
-                @change="onSelectChange(f, $event)"
+                @update:model-value="onSelectChange(f, $event)"
               >
                 <template v-if="f.icon" v-slot:prepend>
                   <v-icon :color="f.color">{{ f.icon }}</v-icon>
@@ -553,7 +553,7 @@
                     :items="f.items"
                     :key="f.key + '-select'"
                     :label="$t(f.label)"
-                    @change="onSelectChange(f, $event)"
+                    @update:model-value="onSelectChange(f, $event)"
                   ></v-select>
                   <v-text-field
                     v-else
@@ -923,7 +923,7 @@
                 hide-details
                 :maxlength="20000"
                 class="mt-2"
-                @input="settings['AI_FILL_PROMPT'] = $event"
+                @update:model-value="settings['AI_FILL_PROMPT'] = $event"
               ></v-textarea>
               <div class="d-flex align-center mt-2">
                 <v-btn
@@ -1011,7 +1011,7 @@
               </v-combobox>
               <v-row v-for="s2 in settings.SOCIALS" :key="'social-' + s2.value">
                 <v-col class="py-0" cols="12" sm="2">
-                  <v-subheader
+                  <v-list-subheader
                     class="px-0 pt-4"
                     :class="$vuetify.display.smAndUp ? 'float-right' : ''"
                   >
@@ -1022,7 +1022,7 @@
                       }}</a
                       >)
                     </template>
-                  </v-subheader>
+                  </v-list-subheader>
                 </v-col>
                 <v-col class="py-0" cols="12" sm="3">
                   <div :id="'f-SOCIAL_AUTH_' + s2.value.toUpperCase() + '_KEY'">
@@ -1104,7 +1104,7 @@
                   :label="$t('settings.perf_mode_lite')"
                   :hint="$t('settings.perf_mode_hint')"
                   persistent-hint
-                  @change="forceLiteGroups = false"
+                  @update:model-value="forceLiteGroups = false"
                 ></v-checkbox>
                 </div>
                 <div v-if="liteMode || forceLiteGroups" style="padding-left: 32px">
@@ -1127,7 +1127,7 @@
                   :label="$t('settings.thumb_cache')"
                   :hint="$t('settings.thumb_cache_hint')"
                   persistent-hint
-                  @change="forceCacheSize = false"
+                  @update:model-value="forceCacheSize = false"
                 ></v-checkbox>
                 </div>
                 <div v-if="thumbCache || forceCacheSize" style="padding-left: 32px; padding-top: 14px">
@@ -1194,7 +1194,7 @@
                         type="file"
                         accept=".png"
                         style="display: none"
-                        @change="uploadStampImage"
+                        @update:model-value="uploadStampImage"
                       />
                     </div>
                     <p class="text-caption mt-2">

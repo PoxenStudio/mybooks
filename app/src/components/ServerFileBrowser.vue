@@ -34,16 +34,16 @@
 
         <v-list density="compact" class="py-0 server-file-list">
             <v-list-item class="server-file-head">
-                <v-list-item-action class="mr-2">
+                <template #prepend>
                     <v-checkbox
                         :input-value="allChecked"
                         :indeterminate="someChecked && !allChecked"
                         :disabled="!files.length"
                         hide-details
                         class="mt-0 pt-0"
-                        @change="toggleAll"
+                        @update:model-value="toggleAll"
                     ></v-checkbox>
-                </v-list-item-action>
+                </template>
                 <div class="d-flex align-center">
                     <span class="sort-col name-col" @click="toggleSort('name')">
                         {{ $t('upload.serverBrowseName') }}
@@ -61,11 +61,11 @@
             <div class="server-file-body">
                 <v-progress-linear v-if="loading" indeterminate height="2"></v-progress-linear>
                 <v-list-item v-if="path" @click="goTo(parentPath)">
-                    <v-list-item-action class="mr-2"><v-icon color="amber darken-3">mdi-folder-arrow-up</v-icon></v-list-item-action>
+                    <template #prepend><v-icon color="amber darken-3">mdi-folder-arrow-up</v-icon></template>
                     <v-list-item-title>..</v-list-item-title>
                 </v-list-item>
                 <v-list-item v-for="item in sortedEntries" :key="item.name" @click="onRowClick(item)">
-                    <v-list-item-action class="mr-2">
+                    <template #prepend>
                         <v-icon v-if="item.is_dir" color="amber darken-3">mdi-folder</v-icon>
                         <v-checkbox
                             v-else
@@ -73,9 +73,9 @@
                             hide-details
                             class="mt-0 pt-0"
                             @click.stop
-                            @change="toggleOne(item)"
+                            @update:model-value="toggleOne(item)"
                         ></v-checkbox>
-                    </v-list-item-action>
+                    </template>
                     <div class="d-flex align-center">
                         <span class="text-truncate">{{ item.name }}</span>
                         <v-spacer></v-spacer>
@@ -93,7 +93,7 @@
 <script>
 export default {
     props: {
-        value: { type: Boolean, default: false },
+        modelValue: { type: Boolean, default: false },
     },
     data: () => ({
         path: '',
@@ -107,10 +107,10 @@ export default {
     computed: {
         show: {
             get() {
-                return this.value;
+                return this.modelValue;
             },
             set(val) {
-                this.$emit('input', val);
+                this.$emit('update:modelValue', val);
             },
         },
         segments() {
@@ -142,7 +142,7 @@ export default {
         },
     },
     watch: {
-        value(val) {
+        modelValue(val) {
             if (val) {
                 this.selected = [];
                 this.load('');

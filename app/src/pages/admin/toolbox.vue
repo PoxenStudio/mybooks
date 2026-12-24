@@ -103,7 +103,7 @@
                 hide-details
                 :loading="busyToolId === tool.id"
                 :disabled="busyToolId === tool.id"
-                @change="toggleEnabled(tool)"
+                @update:model-value="toggleEnabled(tool)"
                 class="mt-0 pt-0"
               ></v-switch>
               <v-spacer></v-spacer>

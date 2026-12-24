@@ -108,7 +108,7 @@
 export default {
     name: 'BookAssociationsDialog',
     props: {
-        value: { type: Boolean, default: false },
+        modelValue: { type: Boolean, default: false },
         book: { type: Object, required: true },
         defaultCategory: { type: String, default: 'translation' },
         canEdit: { type: Boolean, default: false },
@@ -124,8 +124,8 @@ export default {
     },
     computed: {
         internalValue: {
-            get() { return this.value; },
-            set(v) { this.$emit('input', v); },
+            get() { return this.modelValue; },
+            set(v) { this.$emit('update:modelValue', v); },
         },
         categoryItems() {
             return [
@@ -138,7 +138,7 @@ export default {
         },
     },
     watch: {
-        value(v) {
+        modelValue(v) {
             if (v) this.load();
         },
     },

@@ -123,7 +123,7 @@
           v-model="progress"
           :max="100"
           hide-details
-          @change="seekTo"
+          @end="seekTo"
           @mousedown="isDragging = true"
           @mouseup="isDragging = false"
           class="progress-slider"

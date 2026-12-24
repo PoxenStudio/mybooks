@@ -105,7 +105,7 @@ export function createCategory(name = "", tags = [], expanded = false) {
 export default {
   name: "BookNavEditor",
   props: {
-    value: { type: Array, required: true },
+    modelValue: { type: Array, required: true },
   },
   data() {
     return { dragIdx: null, dragOverIdx: null };
@@ -113,7 +113,7 @@ export default {
   computed: {
     duplicateNames() {
       const counts = {};
-      this.value.forEach((cat) => {
+      this.modelValue.forEach((cat) => {
         const name = (cat.name || "").trim();
         if (!name) return;
         counts[name] = (counts[name] || 0) + 1;
@@ -127,12 +127,12 @@ export default {
       return !!trimmed && this.duplicateNames.includes(trimmed);
     },
     addCategory() {
-      this.$emit("input", [...this.value, createCategory("", [], true)]);
+      this.$emit("update:modelValue", [...this.modelValue, createCategory("", [], true)]);
     },
     removeCategory(idx) {
-      const list = this.value.slice();
+      const list = this.modelValue.slice();
       list.splice(idx, 1);
-      this.$emit("input", list);
+      this.$emit("update:modelValue", list);
     },
     startAddTag(cat) {
       cat.newTag = "";
@@ -167,10 +167,10 @@ export default {
     onDrop(idx) {
       const from = this.dragIdx;
       if (from !== null && from !== idx) {
-        const list = this.value.slice();
+        const list = this.modelValue.slice();
         const [moved] = list.splice(from, 1);
         list.splice(idx, 0, moved);
-        this.$emit("input", list);
+        this.$emit("update:modelValue", list);
       }
       this.onDragEnd();
     },

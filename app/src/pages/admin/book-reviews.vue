@@ -9,7 +9,7 @@
         dense
         hide-details
         style="max-width: 200px"
-        @change="onStatusChange"
+        @update:model-value="onStatusChange"
       ></v-select>
     </v-card-title>
 

@@ -33,81 +33,81 @@
                         </template>
                         <v-list>
                             <v-list-item @click="showClearRareTagsDialog">
-                                <v-list-item-icon>
+                                <template #prepend>
                                     <v-icon>mdi-tag-remove-outline</v-icon>
-                                </v-list-item-icon>
+                                </template>
                                 <v-list-item-title>{{ $t('admin.books.clearRareTags') }}</v-list-item-title>
                             </v-list-item>
                             <v-list-item @click="showEpubConvertDialog">
-                                <v-list-item-icon>
+                                <template #prepend>
                                     <v-icon>mdi-transfer</v-icon>
-                                </v-list-item-icon>
+                                </template>
                                 <v-list-item-title>{{ $t('admin.books.epubConvert') }}</v-list-item-title>
                             </v-list-item>
                             <v-list-item @click="saveMetaToFiles" :disabled="books_selected.length === 0">
-                                <v-list-item-icon>
+                                <template #prepend>
                                     <v-icon>mdi-file-sync</v-icon>
-                                </v-list-item-icon>
+                                </template>
                                 <v-list-item-title>{{ $t('admin.books.saveMetaToFile') }}</v-list-item-title>
                             </v-list-item>
                             <v-list-item @click="showUpdateTitleSortDialog">
-                                <v-list-item-icon>
+                                <template #prepend>
                                     <v-icon>mdi-sort-alphabetical-ascending</v-icon>
-                                </v-list-item-icon>
+                                </template>
                                 <v-list-item-title>{{ $t('admin.books.updateTitleSort') }}</v-list-item-title>
                             </v-list-item>
                             <v-list-item @click="showExtractCatalogDialog">
-                                <v-list-item-icon>
+                                <template #prepend>
                                     <v-icon>mdi-format-list-bulleted</v-icon>
-                                </v-list-item-icon>
+                                </template>
                                 <v-list-item-title>{{ $t('admin.books.extractCatalog') }}</v-list-item-title>
                             </v-list-item>
                             <v-list-item @click="showExtractWordCountDialog">
-                                <v-list-item-icon>
+                                <template #prepend>
                                     <word-count-icon />
-                                </v-list-item-icon>
+                                </template>
                                 <v-list-item-title>{{ $t('admin.books.extractWordCount') }}</v-list-item-title>
                             </v-list-item>
                             <v-list-item v-if="aiModuleOn" @click="aiFill" :disabled="books_selected.length === 0">
-                                <v-list-item-icon>
+                                <template #prepend>
                                     <v-icon>mdi-robot</v-icon>
-                                </v-list-item-icon>
+                                </template>
                                 <v-list-item-title>{{ $t('admin.books.aiUpdate') }}</v-list-item-title>
                             </v-list-item>
                             <v-list-item v-if="allowFolder" @click="showFolderBatchDialog" :disabled="books_selected.length === 0">
-                                <v-list-item-icon>
+                                <template #prepend>
                                     <v-icon>mdi-folder-outline</v-icon>
-                                </v-list-item-icon>
+                                </template>
                                 <v-list-item-title>{{ $t('folder.batchSet') }}</v-list-item-title>
                             </v-list-item>
                             <v-list-item v-if="physicalModuleOn" @click="showExchangeTypeDialog" :disabled="books_selected.length === 0">
-                                <v-list-item-icon>
+                                <template #prepend>
                                     <v-icon>mdi-swap-horizontal</v-icon>
-                                </v-list-item-icon>
+                                </template>
                                 <v-list-item-title>{{ $t('admin.books.exchangeType') }}</v-list-item-title>
                             </v-list-item>
                             <v-list-item @click="showClearInvalidItemsDialog">
-                                <v-list-item-icon>
+                                <template #prepend>
                                     <v-icon>mdi-database-remove-outline</v-icon>
-                                </v-list-item-icon>
+                                </template>
                                 <v-list-item-title>{{ $t('admin.books.clearInvalidItems') }}</v-list-item-title>
                             </v-list-item>
                             <v-list-item @click="updateAllMeta">
-                                <v-list-item-icon>
+                                <template #prepend>
                                     <v-icon>mdi-book-refresh-outline</v-icon>
-                                </v-list-item-icon>
+                                </template>
                                 <v-list-item-title>{{ $t('admin.books.updateAllMeta') }}</v-list-item-title>
                             </v-list-item>
                             <v-list-item :disabled="!use_dynamic_cover" @click="updateWithDynamicCover">
-                                <v-list-item-icon>
+                                <template #prepend>
                                     <v-icon>mdi-image-refresh-outline</v-icon>
-                                </v-list-item-icon>
+                                </template>
                                 <v-list-item-title>{{ $t('admin.books.updateAllDynamicCover') }}</v-list-item-title>
                             </v-list-item>
                             <v-list-item :disabled="!use_dynamic_cover" @click="resetDynamicCover">
-                                <v-list-item-icon>
+                                <template #prepend>
                                     <v-icon>mdi-image-refresh-outline</v-icon>
-                                </v-list-item-icon>
+                                </template>
                                 <v-list-item-title>{{ $t('admin.books.resetAllDynamicCover') }}</v-list-item-title>
                             </v-list-item>
                         </v-list>
@@ -765,9 +765,8 @@ export default {
         tag_input: null,
         search: "",
         apiSearch: "",
-        searchCategory: "all",
+        searchCategory: "title",
         searchCategories: [
-            { value: 'all',        label: 'appHeader.searchAll' },
             { value: 'title',      label: 'appHeader.searchTitle' },
             { value: 'title_sort', label: 'appHeader.searchTitleSort' },
             { value: 'author',     label: 'appHeader.searchAuthor' },
@@ -775,6 +774,7 @@ export default {
             { value: 'comments',   label: 'appHeader.searchComments' },
             { value: 'tags',       label: 'appHeader.searchTags' },
             { value: 'series',     label: 'appHeader.searchSeries' },
+            { value: 'all',        label: 'appHeader.searchAll' },
         ],
         book_type_filter: -1,
         items: [],

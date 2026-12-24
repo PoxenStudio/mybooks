@@ -52,7 +52,7 @@
                         clearable
                         dense
                         outlined
-                        @input="onTagSearchInput"
+                        @update:model-value="onTagSearchInput"
                         @click:clear="tagSuggestions = []"
                     ></v-text-field>
                     <!-- Tag suggestions list -->
@@ -64,9 +64,9 @@
                             :disabled="range.selectedTags.includes(tag.name)"
                         >
                             <v-list-item-title>{{ tag.name }} <span class="grey--text caption">({{ tag.count }})</span></v-list-item-title>
-                            <v-list-item-action>
+                            <template #append>
                                 <v-icon small color="primary">mdi-plus</v-icon>
-                            </v-list-item-action>
+                            </template>
                         </v-list-item>
                         <v-list-item v-if="tagSuggestions.length === 0 && tagSearchInput">
                             <v-list-item-title class="grey--text">{{ $t('admin.users.reading_range_tags_no_result') }}</v-list-item-title>

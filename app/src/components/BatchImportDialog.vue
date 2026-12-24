@@ -66,7 +66,7 @@
 <script>
 export default {
     props: {
-        value: {
+        modelValue: {
             type: Boolean,
             default: false,
         },
@@ -91,10 +91,10 @@ export default {
     computed: {
         show: {
             get() {
-                return this.value;
+                return this.modelValue;
             },
             set(val) {
-                this.$emit('input', val);
+                this.$emit('update:modelValue', val);
             },
         },
         progressPercent() {
@@ -104,7 +104,7 @@ export default {
         },
     },
     watch: {
-        value(val) {
+        modelValue(val) {
             if (val && this.importId) {
                 this.startPolling();
             } else {

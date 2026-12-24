@@ -139,7 +139,7 @@ const EMPTY_SUMMARY = {
 export default {
     name: 'ReadingHistoryManageDialog',
     props: {
-        value: { type: Boolean, default: false },
+        modelValue: { type: Boolean, default: false },
     },
     data: () => ({
         summary: { ...EMPTY_SUMMARY },
@@ -161,10 +161,10 @@ export default {
         },
         visible: {
             get() {
-                return this.value;
+                return this.modelValue;
             },
             set(value) {
-                this.$emit('input', value);
+                this.$emit('update:modelValue', value);
             },
         },
         confirmTitle() {
@@ -198,7 +198,7 @@ export default {
         },
     },
     watch: {
-        value(value) {
+        modelValue(value) {
             if (value) {
                 this.open();
             } else {

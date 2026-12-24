@@ -50,14 +50,14 @@
                 :class="['ef-book-item', { 'ef-book-selected': isPicked(book) }]"
                 @click="toggleBook(book)"
               >
-                <v-list-item-avatar tile size="44" class="mr-3">
+                <template #prepend><v-avatar size="44" class="mr-3">
                   <v-img :src="book.thumb" :alt="book.title">
                     <template #error>
                       <v-icon color="grey lighten-1">mdi-book-outline</v-icon>
                     </template>
                   </v-img>
-                </v-list-item-avatar>
-                <v-list-item-content>
+                </v-avatar></template>
+
                   <v-list-item-title class="ef-book-title">{{ book.title }}</v-list-item-title>
                   <v-list-item-subtitle class="ef-book-author">{{ (book.authors || []).join(', ') }}</v-list-item-subtitle>
                   <div class="mt-1">
@@ -70,10 +70,10 @@
                       class="mr-1"
                     >{{ file.format }}</v-chip>
                   </div>
-                </v-list-item-content>
-                <v-list-item-action v-if="isPicked(book)">
+
+                <template #append v-if="isPicked(book)">
                   <v-icon color="primary">mdi-check-circle</v-icon>
-                </v-list-item-action>
+                </template>
               </v-list-item>
             </v-list>
           </div>

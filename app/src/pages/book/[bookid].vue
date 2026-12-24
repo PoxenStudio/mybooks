@@ -657,7 +657,7 @@
                                             hide-details
                                             clearable
                                             style="min-width: 220px;font-size: 14px;"
-                                            @change="onCategorySelected"
+                                            @update:model-value="onCategorySelected"
                                         >
                                             <template v-slot:item="{ item }">
                                                 <v-list-item-title :class="item === $t('book.clearCategory') ? 'red--text' : ''">{{ item }}</v-list-item-title>
@@ -665,7 +665,7 @@
                                         </v-autocomplete>
                                     </v-card>
                                 </v-menu>
-                                <v-menu v-if="folderEnabled" offset-y :close-on-content-click="false" v-model="folderMenu" @input="onFolderMenuToggle">
+                                <v-menu v-if="folderEnabled" offset-y :close-on-content-click="false" v-model="folderMenu" @update:model-value="onFolderMenuToggle">
                                     <template v-slot:activator="{ props }">
                                         <v-chip rounded color="amber darken-3" class="black--text" v-bind="props">
                                             <v-icon>mdi-folder-outline</v-icon>
@@ -976,7 +976,7 @@
                     persistent-hint
                     autofocus
                     @keyup.enter="confirmAddBook"
-                    @input="clearValidationErrors"
+                    @update:model-value="clearValidationErrors"
                 >
                     <template v-slot:prepend-inner>
                         <v-icon>mdi-barcode</v-icon>
@@ -1059,7 +1059,7 @@
     >
         <p class="mb-2 text-center">{{ $t('book.convertSourceFormat') }}</p>
         <div class="convert-format-row">
-            <v-radio-group v-model="convertSource" class="convert-format-group" row hide-details @change="onConvertSourceChange">
+            <v-radio-group v-model="convertSource" class="convert-format-group" row hide-details @update:model-value="onConvertSourceChange">
                 <v-radio
                     v-for="fmt in convertSourceFormats"
                     :key="'convert-source-' + fmt"

@@ -40,7 +40,7 @@
               :input-value="defaultSelected"
               :disabled="selecting"
               :label="$t('settings.cover_background_select')"
-              @change="toggleDefault"
+              @update:model-value="toggleDefault"
             ></v-checkbox>
           </div>
         </v-card>
@@ -62,7 +62,7 @@
               :input-value="item.selected"
               :disabled="selecting"
               :label="$t('settings.cover_background_select')"
-              @change="toggleItem(item, $event)"
+              @update:model-value="toggleItem(item, $event)"
             ></v-checkbox>
             <v-btn
               icon
