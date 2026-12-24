@@ -188,7 +188,7 @@
                                     color="primary"
                                     width="3"
                                 ></v-progress-circular>
-                                <v-btn v-else rounded @click="doSearch" color="primary" :disabled="ai_thinking" size="small" class="text-white">{{ $t('appHeader.search') }}</v-btn>
+                                <v-btn v-else rounded variant="flat" @click="doSearch" color="primary" :disabled="ai_thinking" size="small" class="text-white">{{ $t('appHeader.search') }}</v-btn>
                             </template>
                         </v-text-field>
                     </v-form>
@@ -1244,7 +1244,6 @@ export default {
 <style>
 .avatar-toggle {
     position: relative;
-    left: 12px;
     overflow: visible !important;
 }
 

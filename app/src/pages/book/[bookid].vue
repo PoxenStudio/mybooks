@@ -107,7 +107,7 @@
             </AppDialog>
 
             <v-card v-if="dialog_refer">
-                <v-toolbar flat density="compact" height="42" color="primary" class="app-dialog-toolbar"
+                <v-toolbar flat height="42" color="primary" class="app-dialog-toolbar"
                            style="border-radius: var(--app-radius, 4px) var(--app-radius, 4px) 0 0 !important" theme="dark">
                     <v-toolbar-title>{{ $t('book.syncBookInfo') }}</v-toolbar-title>
                     <v-spacer></v-spacer>
@@ -196,7 +196,7 @@
                     <v-spacer></v-spacer>
                     <v-btn
                         :size="tiny ? 'small' : 'default'"
-                       
+                        variant="flat"
                         color="primary"
                         class="mx-2 d-flex d-sm-flex text-white"
                         :style="tiny ? { padding: '0px', margin: '0px 1px !important' } : {}"
@@ -218,7 +218,7 @@
                         </template>
                     </v-btn>
                     <div class="d-inline-flex" :class="tiny ? 'mx-1' : 'mx-2'">
-                        <v-btn :size="tiny ? 'small' : 'default'" color="primary" class="d-flex d-sm-flex text-white" :class="{ 'read-btn-grouped': needsReadFormatChoice }"
+                        <v-btn :size="tiny ? 'small' : 'default'" variant="flat" color="primary" class="d-flex d-sm-flex text-white" :class="{ 'read-btn-grouped': needsReadFormatChoice }"
                                :disabled="readBlocked"
                                :style="tiny ? { padding: '0px', margin: '0px !important' } : { margin: '0px' }"
                                :href="readHref" target="_blank" @click="onReadClick($event, defaultReadFormat)">
@@ -227,7 +227,7 @@
                         </v-btn>
                         <v-menu v-if="needsReadFormatChoice" location="bottom start">
                             <template v-slot:activator="{ props }">
-                                <v-btn :size="tiny ? 'small' : 'default'" color="primary" min-width="0" class="read-format-btn text-white" :disabled="readBlocked"
+                                <v-btn :size="tiny ? 'small' : 'default'" variant="flat" color="primary" min-width="0" class="read-format-btn text-white" :disabled="readBlocked"
                                        :style="tiny ? { padding: '0px', margin: '0px !important' } : { padding: '0 6px', margin: '0px' }"
                                        v-bind="props">
                                     <v-icon size="small">mdi-dots-vertical</v-icon>
@@ -243,7 +243,7 @@
                     <template v-if="book.is_owner || canInlineEpub">
                         <v-menu>
                             <template v-slot:activator="{ props }">
-                                <v-btn v-bind="props" color="primary" class="mx-2 ml-2 text-white" :size="tiny ? 'small' : 'default'" :style="tiny ? { padding: '0px',  margin: '0px 1px !important' } : {}">
+                                <v-btn v-bind="props" variant="flat" color="primary" class="mx-2 ml-2 text-white" :size="tiny ? 'small' : 'default'" :style="tiny ? { padding: '0px',  margin: '0px 1px !important' } : {}">
                                     {{ $t('book.process') }}
                                     <v-icon size="small">mdi-dots-vertical</v-icon>
                                 </v-btn>
@@ -305,7 +305,7 @@
                     <template v-if="book.is_owner">
                         <v-menu>
                             <template v-slot:activator="{ props }">
-                                <v-btn v-bind="props" color="primary" class="mx-2 ml-2 text-white" :size="tiny ? 'small' : 'default'" :style="tiny ? { padding: '0px', margin: '0px 1px !important' } : {}">
+                                <v-btn v-bind="props" variant="flat" color="primary" class="mx-2 ml-2 text-white" :size="tiny ? 'small' : 'default'" :style="tiny ? { padding: '0px', margin: '0px 1px !important' } : {}">
                                     {{ $t('book.manage') }}
                                     <v-icon size="small">mdi-dots-vertical</v-icon>
                                 </v-btn>

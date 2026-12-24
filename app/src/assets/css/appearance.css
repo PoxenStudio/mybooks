@@ -1,46 +1,46 @@
 /* =====================================================
    Radius Overrides using CSS Variables
    ===================================================== */
-.v-application .v-card,
+:is(.v-application, .v-overlay-container) .v-card,
 .v-dialog .v-card,
-.v-application .v-btn:not(.v-btn--round):not(.v-btn--icon),
-.v-application .v-sheet,
+:is(.v-application, .v-overlay-container) .v-btn:not(.v-btn--round):not(.v-btn--icon),
+:is(.v-application, .v-overlay-container) .v-sheet,
 .v-menu > .v-overlay__content,
-.v-application .v-input__details,
-.v-application .v-field,
-.v-application .v-navigation-drawer {
+:is(.v-application, .v-overlay-container) .v-input__details,
+:is(.v-application, .v-overlay-container) .v-field,
+:is(.v-application, .v-overlay-container) .v-navigation-drawer {
     border-radius: var(--app-radius, 4px) !important;
 }
 
 /* 顶栏固定直角，不随圆角设置变化（选择器权重高于上面的 .v-sheet 规则） */
-.v-application .v-sheet.v-app-bar,
-.v-application .v-sheet.v-toolbar.v-app-bar,
-.v-application .v-toolbar.v-app-bar {
+:is(.v-application, .v-overlay-container) .v-sheet.v-app-bar,
+:is(.v-application, .v-overlay-container) .v-sheet.v-toolbar.v-app-bar,
+:is(.v-application, .v-overlay-container) .v-toolbar.v-app-bar {
     border-radius: 0 !important;
 }
 
-.v-application .v-field--variant-outlined .v-field__outline__start {
+:is(.v-application, .v-overlay-container) .v-field--variant-outlined .v-field__outline__start {
     border-start-start-radius: var(--app-radius, 4px) !important;
     border-end-start-radius: var(--app-radius, 4px) !important;
     border-start-end-radius: 0 !important;
     border-end-end-radius: 0 !important;
 }
 
-.v-application .v-field--variant-outlined .v-field__outline__end {
+:is(.v-application, .v-overlay-container) .v-field--variant-outlined .v-field__outline__end {
     border-start-end-radius: var(--app-radius, 4px) !important;
     border-end-end-radius: var(--app-radius, 4px) !important;
     border-start-start-radius: 0 !important;
     border-end-start-radius: 0 !important;
 }
 
-.v-application .v-field--variant-outlined .v-field__outline__notch::before,
-.v-application .v-field--variant-outlined .v-field__outline__notch::after {
+:is(.v-application, .v-overlay-container) .v-field--variant-outlined .v-field__outline__notch::before,
+:is(.v-application, .v-overlay-container) .v-field--variant-outlined .v-field__outline__notch::after {
     border-radius: 0 !important;
 }
 
 /* =====================================================
    Background Patterns
-   Applied directly to .v-application so they render
+   Applied directly to :is(.v-application, .v-overlay-container) so they render
    on top of Vuetify's background-color.
 
    以下变量由 JS 写（见 app/src/utils/appearance.js 的 applyAppearance）：
@@ -63,7 +63,7 @@
 /* ── Fundamental ──────────────────────────────────── */
 
 /* Cross */
-html[data-bg-pattern="cross"] .v-application {
+html[data-bg-pattern="cross"] :is(.v-application, .v-overlay-container) {
     background-image:
         radial-gradient(circle, var(--dot-color) 1px, transparent 1px),
         radial-gradient(circle, var(--dot-color) 1px, transparent 1px);
@@ -72,7 +72,7 @@ html[data-bg-pattern="cross"] .v-application {
 }
 
 /* Left Diagonal – 45° stripes */
-html[data-bg-pattern="left-diagonal"] .v-application {
+html[data-bg-pattern="left-diagonal"] :is(.v-application, .v-overlay-container) {
     background-image: repeating-linear-gradient(
         45deg,
         transparent,
@@ -83,7 +83,7 @@ html[data-bg-pattern="left-diagonal"] .v-application {
 }
 
 /* Right Diagonal – -45° stripes */
-html[data-bg-pattern="right-diagonal"] .v-application {
+html[data-bg-pattern="right-diagonal"] :is(.v-application, .v-overlay-container) {
     background-image: repeating-linear-gradient(
         -45deg,
         transparent,
@@ -97,7 +97,7 @@ html[data-bg-pattern="right-diagonal"] .v-application {
 /* ── Gradient / Ambient ───────────────────────────── */
 
 /* Aurora – multi-directional radial wash */
-html[data-bg-pattern="aurora"] .v-application {
+html[data-bg-pattern="aurora"] :is(.v-application, .v-overlay-container) {
     background-image:
         radial-gradient(ellipse 60% 45% at 0% 50%,
             color-mix(in srgb, var(--primary-color) 15%, transparent), transparent),
@@ -108,7 +108,7 @@ html[data-bg-pattern="aurora"] .v-application {
 }
 
 /* Horizon – vertical centre gradient */
-html[data-bg-pattern="horizon"] .v-application {
+html[data-bg-pattern="horizon"] :is(.v-application, .v-overlay-container) {
     background-image: linear-gradient(180deg,
         transparent 0%,
         color-mix(in srgb, var(--primary-color) 8%, transparent) 50%,
@@ -117,7 +117,7 @@ html[data-bg-pattern="horizon"] .v-application {
 }
 
 /* Glow – radial glow from top */
-html[data-bg-pattern="glow"] .v-application {
+html[data-bg-pattern="glow"] :is(.v-application, .v-overlay-container) {
     background-image: radial-gradient(ellipse 80% 50% at 50% -10%,
         color-mix(in srgb, var(--primary-color) 20%, transparent) 0%,
         transparent 100%
@@ -125,7 +125,7 @@ html[data-bg-pattern="glow"] .v-application {
 }
 
 /* Mesh – four-corner gradient mesh */
-html[data-bg-pattern="mesh"] .v-application {
+html[data-bg-pattern="mesh"] :is(.v-application, .v-overlay-container) {
     background-image:
         radial-gradient(at 0%   0%,   color-mix(in srgb, var(--primary-color) 20%, transparent) 0px, transparent 50%),
         radial-gradient(at 100% 0%,   color-mix(in srgb, var(--primary-color) 15%, transparent) 0px, transparent 50%),
@@ -137,28 +137,28 @@ html[data-bg-pattern="mesh"] .v-application {
 /* ── Repeat Images ─────────────────────────────────── */
 
 /* Repeat Image 1 */
-html[data-bg-pattern="repeat-image-1"] .v-application {
+html[data-bg-pattern="repeat-image-1"] :is(.v-application, .v-overlay-container) {
     background-image: url('/static/wallpaper/ba_1.jpg');
     background-repeat: repeat;
     background-size: auto;
 }
 
 /* Repeat Image 2 */
-html[data-bg-pattern="repeat-image-2"] .v-application {
+html[data-bg-pattern="repeat-image-2"] :is(.v-application, .v-overlay-container) {
     background-image: url('/static/wallpaper/ba_2.jpg');
     background-repeat: repeat;
     background-size: auto;
 }
 
 /* Repeat Image 3 */
-html[data-bg-pattern="repeat-image-3"] .v-application {
+html[data-bg-pattern="repeat-image-3"] :is(.v-application, .v-overlay-container) {
     background-image: url('/static/wallpaper/ba_3.jpg');
     background-repeat: repeat;
     background-size: auto;
 }
 
 /* Repeat Image 4 */
-html[data-bg-pattern="repeat-image-4"] .v-application {
+html[data-bg-pattern="repeat-image-4"] :is(.v-application, .v-overlay-container) {
     background-image: url('/static/wallpaper/ba_4.jpg');
     background-repeat: repeat;
     background-size: auto;

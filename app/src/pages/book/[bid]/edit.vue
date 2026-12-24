@@ -5,8 +5,8 @@
                 <v-toolbar color="primary" theme="dark">
                     <v-toolbar-title align-center>{{ $t('book.edit.title') }}</v-toolbar-title>
                     <v-spacer></v-spacer>
-                    <v-btn class='mr-2' color='red' @click="cancel_edit">{{ $t('book.edit.cancel') }}</v-btn>
-                    <v-btn color='green' @click="save_book">{{ $t('book.edit.save') }}</v-btn>
+                    <v-btn class='mr-2' variant='flat' color='red' @click="cancel_edit">{{ $t('book.edit.cancel') }}</v-btn>
+                    <v-btn variant='flat' color='green' @click="save_book">{{ $t('book.edit.save') }}</v-btn>
                 </v-toolbar>
                 <v-card-text class="pa-0 pa-md-2">
                     <v-form>

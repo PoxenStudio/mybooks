@@ -10,7 +10,7 @@
         <v-card :class="cardClass" style="border-radius: var(--app-dialog-radius, 8px) !important">
             <template v-if="type !== 'progress'">
                 <!-- 显式设置 toolbar 主题以保证文字对比；浅色自定义品牌色需传 light-header。 -->
-                <v-toolbar flat density="compact" height="42" class="app-dialog-toolbar" :theme="lightHeader ? 'light' : 'dark'" :color="color" :class="toolbarClass" style="border-radius: var(--app-dialog-radius, 8px) var(--app-dialog-radius, 8px) 0px 0px !important">
+                <v-toolbar flat height="42" class="app-dialog-toolbar" :theme="lightHeader ? 'light' : 'dark'" :color="color" :class="toolbarClass" style="border-radius: var(--app-dialog-radius, 8px) var(--app-dialog-radius, 8px) 0px 0px !important">
                     <v-icon v-if="icon" class="mr-2">{{ icon }}</v-icon>
                     <v-toolbar-title>{{ title }}</v-toolbar-title>
                     <v-spacer></v-spacer>

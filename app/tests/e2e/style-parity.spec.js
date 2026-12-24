@@ -106,8 +106,8 @@ test("P-1 header avatar keeps left spacing without moving the title", async ({ p
     expect(metrics.buttonX).toBeLessThanOrEqual(17);
     expect(metrics.avatarX).toBeGreaterThanOrEqual(11);
     expect(metrics.avatarX).toBeLessThanOrEqual(14);
-    expect(metrics.titleX).toBeGreaterThanOrEqual(48);
-    expect(metrics.titleX).toBeLessThanOrEqual(52);
+    expect(metrics.titleX).toBeGreaterThanOrEqual(60);
+    expect(metrics.titleX).toBeLessThanOrEqual(64);
     expect(metrics.buttonOverflow).toBe("visible");
     expect(metrics.avatarAnimation).toBe("breathing-avatar");
 });
@@ -376,16 +376,125 @@ test("ListBook heading stays on one line beside the divider", async ({ page }) =
     await expect(heading).toHaveText("所有书籍");
     const metrics = await heading.evaluate((el) => {
         const divider = el.parentElement.querySelector(".v-divider");
+        const dividerStyle = divider ? getComputedStyle(divider) : null;
         const rect = el.getBoundingClientRect();
         return {
             height: rect.height,
             width: rect.width,
-            dividerBasis: divider ? getComputedStyle(divider).flexBasis : null,
+            dividerBasis: dividerStyle ? dividerStyle.flexBasis : null,
+            dividerOpacity: dividerStyle ? dividerStyle.opacity : null,
+            dividerBorderTopColor: dividerStyle ? dividerStyle.borderTopColor : null,
         };
     });
     expect(metrics.height).toBeLessThanOrEqual(30);
     expect(metrics.width).toBeGreaterThanOrEqual(90);
     expect(metrics.dividerBasis).toBe("0px");
+    expect(metrics.dividerOpacity).toBe("1");
+    expect(metrics.dividerBorderTopColor).not.toBe("rgba(0, 0, 0, 0)");
+});
+
+test("book detail action buttons keep solid primary styling", async ({ page }) => {
+    const session = makeSession();
+    session.sys.modules.audio = true;
+    const book = makeBook(12, {
+        is_owner: true,
+        comments: "<p>简介</p>",
+        img: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='500'><rect width='300' height='500' fill='teal'/></svg>",
+        audios: { count: 0, files: [], status: "ok" },
+    });
+    await mockApi(page, session, {
+        "/api/book/12": { err: "ok", book },
+        "/api/categories": { err: "ok", categories: [] },
+        "/api/admin/settings": { err: "ok", settings: { BOOK_NAV: "", STAMP_POSITION: "bottom-right", DEVICES: [], STAMP_ENABLED: false }, sns: [] },
+        "/api/user/devices": { err: "ok", devices: [] },
+    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/book/12");
+
+    for (const label of ["有声书", "阅读", "文件处理", "管理"]) {
+        const button = page.locator(".v-toolbar .v-btn").filter({ hasText: label }).first();
+        await expect(button).toBeVisible();
+        await expect.poll(() => button.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(25, 118, 210)");
+        const metrics = await button.evaluate((el) => {
+            const style = getComputedStyle(el);
+            const icon = el.querySelector(".v-icon");
+            return {
+                color: style.color,
+                shadow: style.boxShadow,
+                height: el.getBoundingClientRect().height,
+                iconSize: icon ? getComputedStyle(icon).fontSize : null,
+            };
+        });
+        expect(metrics.color).toBe("rgb(255, 255, 255)");
+        expect(metrics.shadow).toBe("none");
+        expect(metrics.height).toBe(30);
+        if (label === "有声书" || label === "阅读") {
+            expect(parseFloat(metrics.iconSize)).toBeGreaterThanOrEqual(23.9);
+            expect(parseFloat(metrics.iconSize)).toBeLessThanOrEqual(24.1);
+        }
+    }
+
+    const layout = await page.evaluate(() => {
+        const manage = Array.from(document.querySelectorAll(".v-toolbar .v-btn")).find((el) => el.textContent.includes("管理"));
+        const card = manage.closest(".v-card");
+        const content = manage.closest(".v-toolbar").querySelector(".v-toolbar__content");
+        return {
+            rightGap: card.getBoundingClientRect().right - manage.getBoundingClientRect().right,
+            contentPaddingRight: getComputedStyle(content).paddingRight,
+        };
+    });
+    expect(layout.contentPaddingRight).toBe("16px");
+    expect(layout.rightGap).toBeGreaterThanOrEqual(24);
+    expect(layout.rightGap).toBeLessThanOrEqual(26);
+});
+
+test("dialog toolbar keeps 42px height and old title metrics", async ({ page }) => {
+    const session = makeSession();
+    session.sys.modules.audio = true;
+    const book = makeBook(12, {
+        is_owner: true,
+        comments: "<p>简介</p>",
+        audios: { count: 0, files: [], status: "ok" },
+    });
+    await mockApi(page, session, {
+        "/api/book/12": { err: "ok", book },
+        "/api/categories": { err: "ok", categories: [] },
+        "/api/admin/settings": { err: "ok", settings: { BOOK_NAV: "", STAMP_POSITION: "bottom-right", DEVICES: [], STAMP_ENABLED: false }, sns: [] },
+        "/api/user/devices": { err: "ok", devices: [] },
+    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/book/12");
+
+    await page.locator(".v-toolbar .v-btn").filter({ hasText: "管理" }).first().click();
+    await page.locator(".v-overlay .v-list-item").filter({ hasText: "删除" }).first().click();
+    const dialog = page.locator(".v-dialog");
+    await expect(dialog).toBeVisible();
+
+    const metrics = await dialog.evaluate((root) => {
+        const card = root.querySelector(".v-card");
+        const toolbar = root.querySelector(".v-toolbar");
+        const content = toolbar.querySelector(".v-toolbar__content");
+        const title = toolbar.querySelector(".v-toolbar-title");
+        const dismiss = toolbar.querySelector(".v-btn");
+        const styleOf = (el) => getComputedStyle(el);
+        return {
+            toolbarHeight: toolbar.getBoundingClientRect().height,
+            contentPadding: styleOf(content).padding,
+            titleFontSize: styleOf(title).fontSize,
+            titleLineHeight: styleOf(title).lineHeight,
+            titleOffsetX: title.getBoundingClientRect().x - card.getBoundingClientRect().x,
+            dismissHeight: dismiss.getBoundingClientRect().height,
+            dismissMarginRight: styleOf(dismiss).marginRight,
+        };
+    });
+    expect(metrics.toolbarHeight).toBe(42);
+    expect(metrics.contentPadding).toBe("0px 16px");
+    expect(metrics.titleFontSize).toBe("17.6px");
+    expect(metrics.titleLineHeight).toBe("26.4px");
+    expect(metrics.titleOffsetX).toBeGreaterThanOrEqual(16.5);
+    expect(metrics.titleOffsetX).toBeLessThanOrEqual(17.5);
+    expect(metrics.dismissHeight).toBe(30);
+    expect(metrics.dismissMarginRight).toBe("0px");
 });
 
 test("P-5 stats toggle is transparent 20x20 and toggles detail", async ({ page }) => {

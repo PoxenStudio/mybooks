@@ -116,114 +116,116 @@ html[data-appearance-dark="1"],
 }
 
 /* ── Typography ────────────────────────────────────── */
-.v-application h1,
-.v-application h2,
-.v-application h3,
-.v-application h4,
-.v-application .text-h1,
-.v-application .text-h2,
-.v-application .text-h3,
-.v-application .text-h4 {
+:is(.v-application, .v-overlay-container) h1,
+:is(.v-application, .v-overlay-container) h2,
+:is(.v-application, .v-overlay-container) h3,
+:is(.v-application, .v-overlay-container) h4,
+:is(.v-application, .v-overlay-container) .text-h1,
+:is(.v-application, .v-overlay-container) .text-h2,
+:is(.v-application, .v-overlay-container) .text-h3,
+:is(.v-application, .v-overlay-container) .text-h4 {
     font-weight: 600 !important;
     letter-spacing: -0.02em !important;
     line-height: 1.2 !important;
 }
 
-.v-application h5,
-.v-application h6,
-.v-application .text-h5,
-.v-application .text-h6,
-.v-application .v-card-title,
-.v-application .v-toolbar-title {
+:is(.v-application, .v-overlay-container) h5,
+:is(.v-application, .v-overlay-container) h6,
+:is(.v-application, .v-overlay-container) .text-h5,
+:is(.v-application, .v-overlay-container) .text-h6,
+:is(.v-application, .v-overlay-container) .v-card-title,
+:is(.v-application, .v-overlay-container) .v-toolbar-title {
     font-weight: 600 !important;
     letter-spacing: -0.01em !important;
+    line-height: 1.5 !important;
 }
 
-.v-application .app-dialog-toolbar .v-toolbar-title {
+:is(.v-application, .v-overlay-container) .app-dialog-toolbar .v-toolbar-title {
     font-size: 1.1rem !important;
 }
 
-.v-application .v-card-title {
+:is(.v-application, .v-overlay-container) .v-card-title {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
 }
 
-.v-application .v-divider {
+:is(.v-application, .v-overlay-container) .v-divider {
     flex: 1 1 0px;
+    opacity: 1;
 }
 
-.v-application .text-h1 {
+:is(.v-application, .v-overlay-container) .text-h1 {
     font-size: 6rem;
     font-weight: 300;
     line-height: 6rem;
     letter-spacing: -0.015625em;
 }
 
-.v-application .text-h2 {
+:is(.v-application, .v-overlay-container) .text-h2 {
     font-size: 3.75rem;
     font-weight: 300;
     line-height: 3.75rem;
     letter-spacing: -0.0083333333em;
 }
 
-.v-application .text-h3 {
+:is(.v-application, .v-overlay-container) .text-h3 {
     font-size: 3rem;
     font-weight: 400;
     line-height: 3.125rem;
     letter-spacing: normal;
 }
 
-.v-application .text-h4 {
+:is(.v-application, .v-overlay-container) .text-h4 {
     font-size: 2.125rem;
     font-weight: 400;
     line-height: 2.5rem;
     letter-spacing: 0.0073529412em;
 }
 
-.v-application .text-h5 {
+:is(.v-application, .v-overlay-container) .text-h5 {
     font-size: 1.5rem;
     font-weight: 400;
     line-height: 2rem;
     letter-spacing: normal;
 }
 
-.v-application .text-h6 {
+:is(.v-application, .v-overlay-container) .text-h6 {
     font-size: 1.25rem;
     font-weight: 500;
     line-height: 2rem;
     letter-spacing: 0.0125em;
 }
 
-.v-application .text-subtitle-1 {
+:is(.v-application, .v-overlay-container) .text-subtitle-1 {
     font-size: 1rem;
     font-weight: 400;
     line-height: 1.75rem;
     letter-spacing: 0.009375em;
 }
 
-.v-application .text-subtitle-2 {
+:is(.v-application, .v-overlay-container) .text-subtitle-2 {
     font-size: 0.875rem;
     font-weight: 500;
     line-height: 1.375rem;
     letter-spacing: 0.0071428571em;
 }
 
-.v-application .text-body-1 {
+:is(.v-application, .v-overlay-container) .text-body-1 {
     font-size: 1rem;
     font-weight: 400;
     line-height: 1.5rem;
     letter-spacing: 0.03125em;
 }
 
-.v-application .text-body-2 {
+:is(.v-application, .v-overlay-container) .text-body-2 {
     font-size: 0.875rem;
     font-weight: 400;
     line-height: 1.25rem;
     letter-spacing: 0.0178571429em;
 }
 
-.v-application .text-button {
+:is(.v-application, .v-overlay-container) .text-button {
     font-size: 0.875rem;
     font-weight: 500;
     line-height: 2.25rem;
@@ -231,14 +233,14 @@ html[data-appearance-dark="1"],
     text-transform: uppercase;
 }
 
-.v-application .text-caption {
+:is(.v-application, .v-overlay-container) .text-caption {
     font-size: 0.75rem;
     font-weight: 400;
     line-height: 1.25rem;
     letter-spacing: 0.0333333333em;
 }
 
-.v-application .text-overline {
+:is(.v-application, .v-overlay-container) .text-overline {
     font-size: 0.75rem;
     font-weight: 500;
     line-height: 2rem;
@@ -246,12 +248,12 @@ html[data-appearance-dark="1"],
     text-transform: uppercase;
 }
 
-.v-application .text-medium-emphasis {
+:is(.v-application, .v-overlay-container) .text-medium-emphasis {
     color: var(--ds-secondary) !important;
 }
 
-.v-application .text-disabled,
-.v-application .v-field--disabled {
+:is(.v-application, .v-overlay-container) .text-disabled,
+:is(.v-application, .v-overlay-container) .v-field--disabled {
     color: var(--ds-muted) !important;
 }
 
@@ -259,7 +261,7 @@ html[data-appearance-dark="1"],
    贸然统一会压掉页面已有的强调色。需要时直接使用 var(--ds-link)。 */
 
 /* ── Buttons ───────────────────────────────────────── */
-.v-application .v-btn {
+:is(.v-application, .v-overlay-container) .v-btn {
     text-transform: none !important;
     letter-spacing: 0 !important;
     font-weight: 500 !important;
@@ -267,37 +269,63 @@ html[data-appearance-dark="1"],
 }
 
 /* DESIGN.md：按钮是 8px 矩形，不是胶囊。rounded 按钮跟随用户的圆角设置。 */
-.v-application .v-btn--rounded {
+:is(.v-application, .v-overlay-container) .v-btn--rounded {
     border-radius: var(--app-radius, var(--ds-radius-md)) !important;
 }
 
-.v-application .v-btn:not(.v-btn--round):not(.v-btn--icon) {
+:is(.v-application, .v-overlay-container) .v-btn:not(.v-btn--round):not(.v-btn--icon) {
     border-radius: var(--app-radius, var(--ds-radius-md)) !important;
 }
 
 /* 默认尺寸 36px → 30px；图标按钮同步收窄宽度以保持正方形 */
-.v-application .v-btn.v-btn--size-default:not(.v-btn--icon) {
+:is(.v-application, .v-overlay-container) .v-btn.v-btn--size-default:not(.v-btn--icon) {
     height: 30px;
 }
 
-.v-application .v-btn--icon.v-btn--size-default {
+:is(.v-application, .v-overlay-container) .v-btn--icon.v-btn--size-default {
     height: 30px;
     width: 30px;
 }
 
-.v-application .v-btn--variant-text,
-.v-application .v-btn--variant-flat,
-.v-application .v-btn--flat {
+:is(.v-application, .v-overlay-container) .v-btn--variant-text,
+:is(.v-application, .v-overlay-container) .v-btn--variant-flat,
+:is(.v-application, .v-overlay-container) .v-btn--flat {
     box-shadow: none !important;
 }
 
 /* 次要操作：描边按钮走毛发线，不用主色填充 */
-.v-application .v-btn--variant-outlined {
+:is(.v-application, .v-overlay-container) .v-btn--variant-outlined {
     border-color: var(--ds-hairline-strong) !important;
 }
 
+:is(.v-application, .v-overlay-container) .v-btn:not(.v-btn--icon) .v-icon.v-icon--size-default {
+    --v-icon-size-multiplier: 1.1428571429;
+}
+
+:is(.v-application, .v-overlay-container) .v-toolbar__content,
+:is(.v-application, .v-overlay-container) .v-toolbar__extension {
+    padding-inline: 16px;
+}
+
+:is(.v-application, .v-overlay-container) .v-toolbar__content > .v-btn:first-child {
+    margin-inline-start: -12px;
+}
+
+:is(.v-application, .v-overlay-container) .v-toolbar__content > .v-toolbar-title:not([class*="ml-"]) {
+    margin-inline-start: 0;
+}
+
+:is(.v-application, .v-overlay-container) .v-toolbar__content > .v-btn.avatar-toggle {
+    margin-inline-start: 0;
+}
+
+:is(.v-application, .v-overlay-container) .app-dialog-toolbar .v-toolbar__content > .v-btn:last-child,
+:is(.v-application, .v-overlay-container) .dialog-toolbar .v-toolbar__content > .v-btn:last-child {
+    margin-inline-end: 0;
+}
+
 /* 深色下主色按钮的对比度由 Vuetify 主题保证；这里只统一禁用态 */
-.v-application .v-btn.v-btn--disabled:not(.v-btn--variant-text):not(.v-btn--variant-flat):not(.v-btn--flat):not(.v-btn--variant-outlined) {
+:is(.v-application, .v-overlay-container) .v-btn.v-btn--disabled:not(.v-btn--variant-text):not(.v-btn--variant-flat):not(.v-btn--flat):not(.v-btn--variant-outlined) {
     background-color: var(--ds-hairline) !important;
     color: var(--ds-muted) !important;
 }
@@ -305,14 +333,14 @@ html[data-appearance-dark="1"],
 /* ── Cards & surfaces ──────────────────────────────── */
 /* 圆角统一由 appearance.css 的 --app-radius / --app-dialog-radius 控制，
    这里只负责层级：DESIGN.md 的 Level 0 = 无阴影 + 1px 毛发线。 */
-.v-application .v-card:not(.v-card--variant-flat):not(.v-card--flat) {
+:is(.v-application, .v-overlay-container) .v-card:not(.v-card--variant-flat):not(.v-card--flat) {
     border: 1px solid var(--ds-hairline);
     box-shadow: none;
 }
 
 /* 显式 flat 的卡片不描边（很多页面把它当纯容器用） */
-.v-application .v-card--variant-flat,
-.v-application .v-card--flat {
+:is(.v-application, .v-overlay-container) .v-card--variant-flat,
+:is(.v-application, .v-overlay-container) .v-card--flat {
     border: none;
 }
 
@@ -323,16 +351,16 @@ html[data-appearance-dark="1"],
     box-shadow: var(--ds-shadow-4) !important;
 }
 
-.v-application .v-divider {
+:is(.v-application, .v-overlay-container) .v-divider {
     border-color: var(--ds-hairline) !important;
 }
 
-.v-application .v-sheet.v-sheet--border {
+:is(.v-application, .v-overlay-container) .v-sheet.v-sheet--border {
     border-color: var(--ds-hairline) !important;
 }
 
 /* ── Navigation drawer ────────────────────────────── */
-.v-application .v-navigation-drawer {
+:is(.v-application, .v-overlay-container) .v-navigation-drawer {
     box-shadow: none !important;
     border-right: 1px solid var(--ds-hairline) !important;
 }
@@ -340,7 +368,7 @@ html[data-appearance-dark="1"],
 /* 抽屉内的列表项外观由 AppHeader 的 .app-navigation-drawer 规则统一控制，
    这里只处理毛边与阴影，避免两处样式互相覆盖。 */
 
-.v-application .v-list-subheader {
+:is(.v-application, .v-overlay-container) .v-list-subheader {
     color: var(--ds-secondary) !important;
     font-weight: 600 !important;
     letter-spacing: 0.02em !important;
@@ -348,111 +376,111 @@ html[data-appearance-dark="1"],
 
 /* ── Top app bar ───────────────────────────────────── */
 /* 顶栏是品牌深色面，本身与内容区已有足够对比，不再加阴影/毛边 */
-.v-application .v-app-bar {
+:is(.v-application, .v-overlay-container) .v-app-bar {
     box-shadow: none !important;
 }
 
 /* ── Inputs ────────────────────────────────────────── */
-.v-application .v-field {
+:is(.v-application, .v-overlay-container) .v-field {
     border-radius: var(--app-radius, var(--ds-radius-md)) !important;
 }
 
-.v-application .v-field--variant-outlined .v-field__outline {
+:is(.v-application, .v-overlay-container) .v-field--variant-outlined .v-field__outline {
     --v-field-border-opacity: 1 !important;
 }
 
-.v-application .v-field--variant-outlined .v-field__outline__start,
-.v-application .v-field--variant-outlined .v-field__outline__notch::before,
-.v-application .v-field--variant-outlined .v-field__outline__notch::after,
-.v-application .v-field--variant-outlined .v-field__outline__end {
+:is(.v-application, .v-overlay-container) .v-field--variant-outlined .v-field__outline__start,
+:is(.v-application, .v-overlay-container) .v-field--variant-outlined .v-field__outline__notch::before,
+:is(.v-application, .v-overlay-container) .v-field--variant-outlined .v-field__outline__notch::after,
+:is(.v-application, .v-overlay-container) .v-field--variant-outlined .v-field__outline__end {
     border-color: var(--ds-hairline-strong) !important;
 }
 
-.v-application .v-field--focused {
+:is(.v-application, .v-overlay-container) .v-field--focused {
     box-shadow: none !important;
 }
 
-.v-application .v-field--variant-outlined.v-field--focused .v-field__outline__start,
-.v-application .v-field--variant-outlined.v-field--focused .v-field__outline__notch::before,
-.v-application .v-field--variant-outlined.v-field--focused .v-field__outline__notch::after,
-.v-application .v-field--variant-outlined.v-field--focused .v-field__outline__end {
+:is(.v-application, .v-overlay-container) .v-field--variant-outlined.v-field--focused .v-field__outline__start,
+:is(.v-application, .v-overlay-container) .v-field--variant-outlined.v-field--focused .v-field__outline__notch::before,
+:is(.v-application, .v-overlay-container) .v-field--variant-outlined.v-field--focused .v-field__outline__notch::after,
+:is(.v-application, .v-overlay-container) .v-field--variant-outlined.v-field--focused .v-field__outline__end {
     border-color: var(--primary-color, var(--ds-ink)) !important;
 }
 
-.v-application .v-field--variant-filled {
+:is(.v-application, .v-overlay-container) .v-field--variant-filled {
     background-color: var(--ds-surface-soft) !important;
 }
 
-.v-theme--dark.v-application .v-field--variant-filled {
+.v-theme--dark:is(.v-application, .v-overlay-container) .v-field--variant-filled {
     background-color: var(--ds-surface-strong) !important;
 }
 
-.v-application .v-messages__message {
+:is(.v-application, .v-overlay-container) .v-messages__message {
     color: var(--ds-secondary);
 }
 
 /* ── Chips / badges ────────────────────────────────── */
 /* 圆角沿用 Vuetify 自身（chip 默认胶囊、label 变体为小圆角），只统一字重 */
-.v-application .v-chip {
+:is(.v-application, .v-overlay-container) .v-chip {
     font-weight: 500 !important;
     letter-spacing: 0 !important;
 }
 
-.v-application .v-chip.v-chip--size-default {
+:is(.v-application, .v-overlay-container) .v-chip.v-chip--size-default {
     height: 30px;
 }
 
-.v-application .v-chip--variant-outlined {
+:is(.v-application, .v-overlay-container) .v-chip--variant-outlined {
     border-color: var(--ds-hairline) !important;
 }
 
 /* ── Tables ────────────────────────────────────────── */
-.v-application .v-data-table {
+:is(.v-application, .v-overlay-container) .v-data-table {
     border-radius: var(--ds-radius-lg);
 }
 
-.v-application .v-data-table .v-table__wrapper > table > thead > tr > th {
+:is(.v-application, .v-overlay-container) .v-data-table .v-table__wrapper > table > thead > tr > th {
     color: var(--ds-secondary) !important;
     font-weight: 600 !important;
     letter-spacing: 0 !important;
     background-color: var(--ds-surface-soft);
 }
 
-.v-application .v-data-table .v-table__wrapper > table > tbody > tr > td,
-.v-application .v-data-table .v-table__wrapper > table > thead > tr > th {
+:is(.v-application, .v-overlay-container) .v-data-table .v-table__wrapper > table > tbody > tr > td,
+:is(.v-application, .v-overlay-container) .v-data-table .v-table__wrapper > table > thead > tr > th {
     border-bottom-color: var(--ds-hairline) !important;
 }
 
-.v-application .v-data-table .v-table__wrapper > table > tbody > tr:hover {
+:is(.v-application, .v-overlay-container) .v-data-table .v-table__wrapper > table > tbody > tr:hover {
     background-color: var(--ds-surface-soft) !important;
 }
 
 /* ── Tabs / pagination / alerts ────────────────────── */
-.v-application .v-tab {
+:is(.v-application, .v-overlay-container) .v-tab {
     text-transform: none !important;
     letter-spacing: 0 !important;
     font-weight: 500 !important;
 }
 
-.v-application .v-tab__slider {
+:is(.v-application, .v-overlay-container) .v-tab__slider {
     height: 2px;
 }
 
-.v-application .v-pagination .v-btn {
+:is(.v-application, .v-overlay-container) .v-pagination .v-btn {
     border-radius: var(--app-radius, var(--ds-radius-md)) !important;
 }
 
-.v-application .v-alert {
+:is(.v-application, .v-overlay-container) .v-alert {
     border-radius: var(--ds-radius-md) !important;
     box-shadow: none !important;
 }
 
-.v-application .v-snackbar__wrapper {
+:is(.v-application, .v-overlay-container) .v-snackbar__wrapper {
     border-radius: var(--ds-radius-md) !important;
     box-shadow: var(--ds-shadow-4) !important;
 }
 
-.v-application .v-snackbar__content {
+:is(.v-application, .v-overlay-container) .v-snackbar__content {
     font-weight: 500;
     letter-spacing: 0;
 }
@@ -467,7 +495,7 @@ html[data-appearance-dark="1"],
 }
 
 /* ── Bottom navigation ─────────────────────────────── */
-.v-application .v-item-group.v-bottom-navigation {
+:is(.v-application, .v-overlay-container) .v-item-group.v-bottom-navigation {
     box-shadow: 0 -1px 0 var(--ds-hairline) !important;
 }
 
@@ -476,10 +504,10 @@ html[data-appearance-dark="1"],
    这里只提亮文字与图标，填充按钮的背景仍用原始主色（白字，5.9:1）。
    与主色混合白色得到同色系亮版，用户自定义强调色时同样成立。 */
 /* 注：Vuetify 的颜色类由 JS 运行时注入到 <head> 末尾，选择器是
-   `.v-application .primary--text`（0,2,0）。这里必须提高一级特异性，
+   `:is(.v-application, .v-overlay-container) .primary--text`（0,2,0）。这里必须提高一级特异性，
    否则同为 !important 时后注入的浅色主色会赢。 */
-html[data-appearance-dark="1"] .v-application .text-primary,
-.v-theme--dark .v-application .text-primary,
+html[data-appearance-dark="1"] :is(.v-application, .v-overlay-container) .text-primary,
+.v-theme--dark :is(.v-application, .v-overlay-container) .text-primary,
 .v-application.v-theme--dark .text-primary,
 .v-theme--dark .text-primary {
     color: var(--ds-primary-text) !important;
@@ -488,14 +516,14 @@ html[data-appearance-dark="1"] .v-application .text-primary,
 /* ── Focus ring ────────────────────────────────────── */
 /* 统一键盘焦点环；鼠标点击不触发（:focus-visible）。
    描边用主色（深色下取同色系亮版），outline-offset 让底色把环和组件隔开。 */
-.v-application :focus-visible {
+:is(.v-application, .v-overlay-container) :focus-visible {
     outline: 2px solid var(--ds-primary-text) !important;
     outline-offset: 2px !important;
 }
 
 /* 输入框自身已经用焦点边框/下划线表达焦点，不再叠加外框 */
-.v-application .v-input input:focus-visible,
-.v-application .v-input textarea:focus-visible {
+:is(.v-application, .v-overlay-container) .v-input input:focus-visible,
+:is(.v-application, .v-overlay-container) .v-input textarea:focus-visible {
     outline: none !important;
 }
 
@@ -505,9 +533,9 @@ html[data-appearance-dark="1"] .v-application .text-primary,
    头像呼吸、通知铃铛闪烁压成 120ms 一圈会变成约 8~16Hz 的高频闪烁。
    功能性加载指示器在下面单独放行。 */
 @media (prefers-reduced-motion: reduce) {
-    .v-application *,
-    .v-application *::before,
-    .v-application *::after {
+    :is(.v-application, .v-overlay-container) *,
+    :is(.v-application, .v-overlay-container) *::before,
+    :is(.v-application, .v-overlay-container) *::after {
         animation-duration: 0.01ms !important;
         animation-delay: 0ms !important;
         animation-iteration-count: 1 !important;
@@ -518,18 +546,18 @@ html[data-appearance-dark="1"] .v-application .text-primary,
     /* 加载类指示器靠动画传达「还在进行」，放慢或保持原速并维持循环：
        圆环的旋转在 > svg 上、dash 在 __overlay 上；最后三个是业务页面的
        功能性 spinner（常规 0.7~0.8s，这里统一放慢到 1.4s）。 */
-    .v-application .v-progress-circular--indeterminate > svg,
-    .v-application .v-progress-circular__overlay,
-    .v-application .v-progress-linear__stream,
-    .v-application .refresh-icon--spinning,
-    .v-application .rcb-spinner,
-    .v-application .rbd-spinner {
+    :is(.v-application, .v-overlay-container) .v-progress-circular--indeterminate > svg,
+    :is(.v-application, .v-overlay-container) .v-progress-circular__overlay,
+    :is(.v-application, .v-overlay-container) .v-progress-linear__stream,
+    :is(.v-application, .v-overlay-container) .refresh-icon--spinning,
+    :is(.v-application, .v-overlay-container) .rcb-spinner,
+    :is(.v-application, .v-overlay-container) .rbd-spinner {
         animation-duration: 1.4s !important;
         animation-iteration-count: infinite !important;
     }
 
     /* 不确定进度条常规就是 2.2s（query 变体 2s），减少动态效果时不能反而更快 */
-    .v-application .v-progress-linear__indeterminate {
+    :is(.v-application, .v-overlay-container) .v-progress-linear__indeterminate {
         animation-duration: 2.2s !important;
         animation-iteration-count: infinite !important;
     }
