@@ -80,7 +80,7 @@
         </v-btn>
         <v-btn
           small
-          outlined
+          variant="outlined"
           color="error"
           class="mb-2 ml-2"
           :disabled="deletableSelected.length === 0 || actionLoading"

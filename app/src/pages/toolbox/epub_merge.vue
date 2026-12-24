@@ -17,7 +17,7 @@
 
     <v-row justify="center">
       <v-col cols="12" md="10" lg="8">
-        <v-card rounded="xl" outlined class="pa-6" style="border: 2px solid #90CAF9;">
+        <v-card rounded="xl" variant="outlined" class="pa-6" style="border: 2px solid #90CAF9;">
           <v-alert type="info" density="compact" text rounded="lg" class="mb-5">
             {{ $t('epubMerge.hint', { max: maxBooks, maxExpanded: maxBooks }) }}
           </v-alert>
@@ -27,7 +27,7 @@
             v-model="query"
             :label="$t('epubMerge.searchPlaceholder')"
             :loading="searching"
-            outlined
+            variant="outlined"
             density="compact"
             clearable
             hide-details
@@ -66,7 +66,7 @@
                       :key="file.format"
                       x-small
                       :color="file.format === 'EPUB' ? 'primary' : 'default'"
-                      outlined
+                      variant="outlined"
                       class="mr-1"
                     >{{ file.format }}</v-chip>
                   </div>
@@ -222,7 +222,7 @@
               <v-text-field
                 v-model="form.title"
                 :label="$t('epubMerge.titleLabel')"
-                outlined
+                variant="outlined"
                 density="compact"
                 maxlength="100"
                 counter="100"
@@ -242,7 +242,7 @@
                 hide-selected
                 multiple
                 small-chips
-                outlined
+                variant="outlined"
                 density="compact"
                 class="mb-1"
                 @update:model-value="dirty.isbns = true"
@@ -264,7 +264,7 @@
                 hide-selected
                 multiple
                 small-chips
-                outlined
+                variant="outlined"
                 density="compact"
                 class="mb-1"
                 @update:model-value="dirty.tags = true"
@@ -293,7 +293,7 @@
                     :filter="tagFilter"
                     clearable
                     hide-no-data
-                    outlined
+                    variant="outlined"
                     density="compact"
                     @update:model-value="dirty.publisher = true"
                   />
@@ -307,7 +307,7 @@
                     :label="$t('epubMerge.languageLabel')"
                     :menu-props="{ maxHeight: '300px' }"
                     clearable
-                    outlined
+                    variant="outlined"
                     density="compact"
                     @update:model-value="dirty.language = true"
                   />
@@ -343,7 +343,7 @@
                     v-model="coverFile"
                     accept="image/jpeg,image/png,image/webp"
                     :label="$t('epubMerge.coverUpload')"
-                    outlined
+                    variant="outlined"
                     density="compact"
                     hide-details
                     prepend-icon=""
@@ -386,7 +386,7 @@
               <v-textarea
                 v-model="form.description"
                 :label="$t('epubMerge.descriptionLabel')"
-                outlined
+                variant="outlined"
                 density="compact"
                 rows="8"
                 counter="50000"

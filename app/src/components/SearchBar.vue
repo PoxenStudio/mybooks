@@ -1,7 +1,7 @@
 <template>
     <v-text-field
         density="compact"
-        outlined
+        variant="outlined"
         hide-details
         single-line
         v-model="searchText"

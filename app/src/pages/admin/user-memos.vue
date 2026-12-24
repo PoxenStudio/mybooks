@@ -50,7 +50,7 @@
       <v-textarea
         v-model="replyContent"
         :placeholder="$t('memos.replyPlaceholder')"
-        outlined
+        variant="outlined"
         rows="3"
         hide-details
       ></v-textarea>

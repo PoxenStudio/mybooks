@@ -166,7 +166,7 @@
                                     >{{ book.ext_link }}</v-text-field>
                                 </v-col>
                                 <v-col class='py-0' cols="12">
-                                    <v-textarea small outlined rows="15" :label="$t('book.edit.fields.comments')" v-model="book.comments"
+                                    <v-textarea small variant="outlined" rows="15" :label="$t('book.edit.fields.comments')" v-model="book.comments"
                                                 :value="book.comments"></v-textarea>
                                 </v-col>
                                 <v-divider></v-divider>

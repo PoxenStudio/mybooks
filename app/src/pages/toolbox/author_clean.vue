@@ -15,7 +15,7 @@
     <!-- Tool card -->
     <v-row justify="center">
       <v-col cols="12" md="8" lg="6">
-        <v-card rounded="xl" outlined class="ac-card pa-6">
+        <v-card rounded="xl" variant="outlined" class="ac-card pa-6">
           <p class="ac-desc mb-4">{{ $t('authorClean.description') }}</p>
 
           <!-- Existing author -->
@@ -25,7 +25,7 @@
             :label="$t('authorClean.authorLabel')"
             :placeholder="$t('authorClean.authorPlaceholder')"
             :loading="loadingAuthors"
-            outlined
+            variant="outlined"
             density="compact"
             clearable
             hide-details
@@ -48,7 +48,7 @@
               :label="$t('authorClean.newAuthorLabel')"
               :placeholder="$t('authorClean.newAuthorPlaceholder')"
               :error-messages="newAuthorNameError"
-              outlined
+              variant="outlined"
               density="compact"
               class="mb-2"
             ></v-text-field>

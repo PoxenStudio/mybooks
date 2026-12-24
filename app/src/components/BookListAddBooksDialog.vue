@@ -15,7 +15,7 @@
                         :placeholder="$t('booklist.searchPlaceholder')"
                         hide-details
                         density="compact"
-                        outlined
+                        variant="outlined"
                         clearable
                         @keyup.enter="search"
                     ></v-text-field>
@@ -52,7 +52,7 @@
                                 <v-btn
                                     v-else
                                     small
-                                    outlined
+                                    variant="outlined"
                                     color="green"
                                     :loading="pending === b.id"
                                     @click="removeBook(b)"

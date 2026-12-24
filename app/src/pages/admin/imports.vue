@@ -132,7 +132,7 @@
                         item-title="text"
                         item-value="value"
                         density="compact"
-                        outlined
+                        variant="outlined"
                         hide-details
                     ></v-select>
                 </v-col>
@@ -143,7 +143,7 @@
                         :label="$t('imports.bulk_select_label')"
                         :clearable="true"
                         density="compact"
-                        outlined
+                        variant="outlined"
                         hide-details
                     ></v-select>
                 </v-col>
@@ -229,7 +229,7 @@
 
         <!-- Ignored Errors from scan -->
         <v-card-text v-if="ignored_errors.length > 0">
-            <v-alert type="warning" density="compact" outlined icon="mdi-alert">
+            <v-alert type="warning" density="compact" variant="outlined" icon="mdi-alert">
                 <div class="mb-1">{{ $t('imports.ignored_errors_title') }}</div>
                 <ul class="mt-1 mb-0">
                     <li v-for="(dir, i) in ignored_errors" :key="i" class="text-body-2">{{ dir }}</li>
@@ -290,7 +290,7 @@
                 small-chips
                 deletable-chips
                 density="compact"
-                outlined
+                variant="outlined"
                 hide-details
             ></v-autocomplete>
         </AppDialog>

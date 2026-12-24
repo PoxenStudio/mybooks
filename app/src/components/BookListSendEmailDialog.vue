@@ -16,7 +16,7 @@
         <v-text-field
             v-model="email_address"
             :label="$t('booklist.emailAddress') + ' *'"
-            outlined
+            variant="outlined"
             density="compact"
             type="email"
             :rules="emailRules"

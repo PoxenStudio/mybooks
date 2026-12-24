@@ -16,7 +16,7 @@
     <v-row>
       <!-- Left: source book -->
       <v-col cols="12" md="6">
-        <v-card rounded="xl" outlined class="mft-panel pa-4">
+        <v-card rounded="xl" variant="outlined" class="mft-panel pa-4">
           <div class="text-subtitle-1 font-weight-bold mb-3 mft-panel-title">
             {{ $t('mergeFormats.sourcePanel') }}
           </div>
@@ -24,7 +24,7 @@
             v-model="leftQuery"
             :label="$t('mergeFormats.searchPlaceholder')"
             :loading="leftLoading"
-            outlined
+            variant="outlined"
             density="compact"
             clearable
             hide-details
@@ -65,7 +65,7 @@
                       :key="file.format"
                       x-small
                       color="primary"
-                      outlined
+                      variant="outlined"
                       class="mr-1"
                     >{{ file.format }}</v-chip>
                   </div>
@@ -81,7 +81,7 @@
 
       <!-- Right: target book -->
       <v-col cols="12" md="6">
-        <v-card rounded="xl" outlined class="mft-panel pa-4">
+        <v-card rounded="xl" variant="outlined" class="mft-panel pa-4">
           <div class="text-subtitle-1 font-weight-bold mb-3 mft-panel-title">
             {{ $t('mergeFormats.targetPanel') }}
           </div>
@@ -89,7 +89,7 @@
             v-model="rightQuery"
             :label="$t('mergeFormats.searchPlaceholder')"
             :loading="rightLoading"
-            outlined
+            variant="outlined"
             density="compact"
             clearable
             hide-details
@@ -130,7 +130,7 @@
                       :key="file.format"
                       x-small
                       color="success"
-                      outlined
+                      variant="outlined"
                       class="mr-1"
                     >{{ file.format }}</v-chip>
                   </div>
@@ -149,7 +149,7 @@
     <v-row justify="center" class="mt-4">
       <v-col cols="12" md="8" lg="6">
         <!-- Selection summary -->
-        <v-card v-if="leftSelected || rightSelected" rounded="lg" outlined class="mft-summary pa-3 mb-3">
+        <v-card v-if="leftSelected || rightSelected" rounded="lg" variant="outlined" class="mft-summary pa-3 mb-3">
           <div class="d-flex align-center flex-wrap" style="gap: 8px;">
             <div class="mft-summary-item" :class="leftSelected ? 'mft-summary-active' : 'mft-summary-empty'">
               <v-icon small class="mr-1">mdi-book-arrow-right-outline</v-icon>

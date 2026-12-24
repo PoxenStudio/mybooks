@@ -15,7 +15,7 @@
                 <v-card>
                     <div class="blue" style="height:36px"></div>
                     <v-card-text class="pt-6">
-                        <v-alert outlined v-model="$store.state.alert.show" :type="$store.state.alert.type">
+                        <v-alert variant="outlined" v-model="$store.state.alert.show" :type="$store.state.alert.type">
                             <span style="display: block; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word;">{{ $store.state.alert.msg }}</span>
                         </v-alert>
                     </v-card-text>

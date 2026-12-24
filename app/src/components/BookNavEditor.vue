@@ -10,7 +10,7 @@
     <v-card
       v-for="(cat, idx) in value"
       :key="cat.id"
-      outlined
+      variant="outlined"
       class="mb-2 book-nav-card"
       :class="{ 'book-nav-card--drag-over': dragOverIdx === idx }"
       @dragover.prevent="onDragOver(idx)"

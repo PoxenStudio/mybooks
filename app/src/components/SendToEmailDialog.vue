@@ -47,7 +47,7 @@
         <v-text-field
             v-model="email_address"
             :label="$t('book.emailAddress') + ' *'"
-            outlined
+            variant="outlined"
             density="compact"
             type="email"
             :rules="emailRules"
@@ -59,7 +59,7 @@
                 <v-icon>mdi-email</v-icon>
             </template>
         </v-text-field>
-        <v-alert v-if="email_size_warning" type="warning" density="compact" outlined class="mt-2">
+        <v-alert v-if="email_size_warning" type="warning" density="compact" variant="outlined" class="mt-2">
             {{ email_size_warning }}
         </v-alert>
     </AppDialog>

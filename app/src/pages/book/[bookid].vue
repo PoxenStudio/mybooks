@@ -33,7 +33,7 @@
                 <p style="margin: 16px 0 10px 0;">{{ $t('book.convertToAudioNote') }}</p>
                 <v-select style="margin-top: 3px;"
                     :items="voice_options"
-                    outlined
+                    variant="outlined"
                     density="compact"
                     v-model="voice_name"
                     :label="$t('book.chooseVoice')"
@@ -934,7 +934,7 @@
       <v-file-input
         v-model="cover_file"
         :label="$t('book.selectCover')"
-        outlined
+        variant="outlined"
         density="compact"
         show-size
         accept="image/png,image/jpeg,image/webp"
@@ -968,7 +968,7 @@
                     v-model="isbn"
                     :label="$t('upload.isbnLabel')"
                     :placeholder="$t('upload.isbnPlaceholder')"
-                    outlined
+                    variant="outlined"
                     :rules="isbnRules"
                     counter
                     maxlength="17"
@@ -1180,7 +1180,7 @@
         <v-file-input
             v-model="upload_format_file"
             :label="$t('book.selectFile')"
-            outlined
+            variant="outlined"
             density="compact"
             show-size
             accept=".epub,.mobi,.azw,.azw3,.pdf,.txt,.fb2,.djvu,.uvz,.cbz"
@@ -1240,7 +1240,7 @@
                         :color="stamp_selected_position === pos.value ? 'primary' : ''"
                         @click="stamp_selected_position = pos.value"
                         small
-                        outlined
+                        variant="outlined"
                         style="min-width: 60px; height: 60px;"
                     >
                         <v-icon small>{{ pos.icon }}</v-icon>

@@ -98,7 +98,7 @@
           >
           <v-btn
             color="primary"
-            outlined
+            variant="outlined"
             class="ml-2"
             :loading="testing"
             :disabled="!testableDicts.length"

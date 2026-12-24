@@ -35,7 +35,7 @@
         <v-card
           class="tool-card pa-2 d-flex flex-column"
           rounded="xl"
-          outlined
+          variant="outlined"
           @click="goToTool(tool)"
           :style="{ cursor: tool.status === 'error' ? 'default' : 'pointer', border: `2px solid ${tool.status === 'error' ? '#EF9A9A' : '#90CAF9'}`, height: '100%', position: 'relative' }"
         >
@@ -65,9 +65,9 @@
               <div class="flex-grow-1">
                 <div class="text-subtitle-1 font-weight-bold">{{ tool.name }}</div>
                 <div class="d-flex align-center flex-wrap" style="gap: 4px;">
-                  <v-chip x-small color="primary" outlined class="mt-1">v{{ tool.revision }}</v-chip>
-                  <v-chip x-small outlined class="mt-1">{{ $t(`toolbox.type.${tool.type}`) }}</v-chip>
-                  <v-chip v-if="tool.type !== 'builtin'" x-small outlined class="mt-1">{{ $t(`toolbox.source.${tool.source}`) }}</v-chip>
+                  <v-chip x-small color="primary" variant="outlined" class="mt-1">v{{ tool.revision }}</v-chip>
+                  <v-chip x-small variant="outlined" class="mt-1">{{ $t(`toolbox.type.${tool.type}`) }}</v-chip>
+                  <v-chip v-if="tool.type !== 'builtin'" x-small variant="outlined" class="mt-1">{{ $t(`toolbox.source.${tool.source}`) }}</v-chip>
                   <v-chip v-if="tool.status === 'disabled'" x-small color="grey" text-color="white" class="mt-1">
                     {{ $t('toolbox.status.disabled') }}
                   </v-chip>
@@ -146,7 +146,7 @@
       </v-row>
       <v-row v-else>
         <v-col v-for="entry in storeTools" :key="entry.tool_id" cols="12" md="4">
-          <v-card class="store-card pa-2 fill-height" rounded="xl" outlined style="position: relative;">
+          <v-card class="store-card pa-2 fill-height" rounded="xl" variant="outlined" style="position: relative;">
             <v-icon
               v-if="entry.favorite"
               class="store-favorite-badge"
@@ -183,7 +183,7 @@
                   <span v-if="entry.author" class="text-caption grey--text mr-2">
                     <v-icon x-small>mdi-account-outline</v-icon> {{ entry.author }}
                   </span>
-                  <v-chip x-small outlined>v{{ entry.latest_revision }}</v-chip>
+                  <v-chip x-small variant="outlined">v{{ entry.latest_revision }}</v-chip>
                 </div>
                 <v-btn
                   x-small

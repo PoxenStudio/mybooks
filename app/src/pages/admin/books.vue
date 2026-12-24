@@ -155,7 +155,7 @@
                             { text: $t('admin.books.bookPhysical'), value: 1 }
                         ]"
                         :label="$t('admin.books.bookTypeFilter')"
-                        outlined
+                        variant="outlined"
                         hide-details
                         class="flex-shrink-0"
                         style="max-width: 150px; min-width: 100px;"
@@ -226,7 +226,7 @@
                                 :max="totalPages"
                                 density="compact"
                                 hide-details
-                                outlined
+                                variant="outlined"
                                 class="page-jump-input"
                                 @keyup.enter="goToPage"
                                 @blur="goToPage"
@@ -491,7 +491,7 @@
                         :max="totalPages"
                         density="compact"
                         hide-details
-                        outlined
+                        variant="outlined"
                         class="page-jump-input"
                         @keyup.enter="goToPage"
                         @blur="goToPage"

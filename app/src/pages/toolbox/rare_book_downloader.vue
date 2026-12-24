@@ -15,7 +15,7 @@
     <!-- Search card -->
     <v-row justify="center">
       <v-col cols="12" md="8" lg="6">
-        <v-card rounded="xl" outlined class="rbd-card pa-6">
+        <v-card rounded="xl" variant="outlined" class="rbd-card pa-6">
           <!-- URL input row -->
           <div class="rbd-search-bar mb-4">
             <input

@@ -14,7 +14,7 @@
 
     <v-row justify="center">
       <v-col cols="12" md="10" lg="9" xl="7">
-        <v-card rounded="xl" outlined class="ef-card pa-6">
+        <v-card rounded="xl" variant="outlined" class="ef-card pa-6">
           <!-- Hint -->
           <v-alert type="info" density="compact" text rounded="lg" class="mb-5">
             {{ $t('epubFixer.hint') }}
@@ -25,7 +25,7 @@
             v-model="query"
             :label="$t('epubFixer.searchPlaceholder')"
             :loading="searching"
-            outlined
+            variant="outlined"
             density="compact"
             clearable
             hide-details
@@ -66,7 +66,7 @@
                       :key="file.format"
                       x-small
                       :color="file.format === 'EPUB' ? 'primary' : 'default'"
-                      outlined
+                      variant="outlined"
                       class="mr-1"
                     >{{ file.format }}</v-chip>
                   </div>
@@ -85,7 +85,7 @@
           <div class="d-flex align-center mb-3">
             <v-btn
               small
-              outlined
+              variant="outlined"
               color="primary"
               :loading="analyzing"
               :disabled="running || analyzing || pickedEpubCount === 0"
@@ -187,7 +187,7 @@
               v-if="writeMode === 'new_book'"
               v-model="suffix"
               :label="$t('epubFixer.suffixLabel')"
-              outlined
+              variant="outlined"
               density="compact"
               counter="30"
               class="mb-2"

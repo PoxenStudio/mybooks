@@ -262,7 +262,7 @@
               <v-row>
                 <v-col class="py-1" cols="3">
                   <v-text-field
-                    outlined
+                    variant="outlined"
                     density="compact"
                     hide-details="auto"
                     v-model="device.name"
@@ -273,7 +273,7 @@
                 </v-col>
                 <v-col class="py-1" cols="2">
                   <v-select
-                    outlined
+                    variant="outlined"
                     density="compact"
                     hide-details="auto"
                     v-model="device.type"
@@ -284,7 +284,7 @@
                 <template v-if="device.type === 'kindle'">
                   <v-col class="py-1" cols="6">
                     <v-text-field
-                      outlined
+                      variant="outlined"
                       density="compact"
                       hide-details="auto"
                       v-model="device.mailbox"
@@ -297,7 +297,7 @@
                 <template v-else-if="device.type === 'ftp'">
                   <v-col class="py-1" cols="3">
                     <v-text-field
-                      outlined
+                      variant="outlined"
                       density="compact"
                       hide-details="auto"
                       v-model="device.ip"
@@ -308,7 +308,7 @@
                   </v-col>
                   <v-col class="py-1" cols="2">
                     <v-text-field
-                      outlined
+                      variant="outlined"
                       density="compact"
                       hide-details="auto"
                       v-model.number="device.port"
@@ -321,7 +321,7 @@
                 <template v-else>
                   <v-col class="py-1" cols="2">
                     <v-text-field
-                      outlined
+                      variant="outlined"
                       density="compact"
                       hide-details="auto"
                       v-model="device.ip"
@@ -332,7 +332,7 @@
                   </v-col>
                   <v-col class="py-1" cols="2">
                     <v-text-field
-                      outlined
+                      variant="outlined"
                       density="compact"
                       hide-details="auto"
                       v-model.number="device.port"
@@ -343,7 +343,7 @@
                   </v-col>
                   <v-col class="py-1" cols="2">
                     <v-select
-                      outlined
+                      variant="outlined"
                       density="compact"
                       hide-details="auto"
                       v-model="device.schema"
@@ -362,7 +362,7 @@
                 <v-col class="py-1" cols="3"></v-col>
                 <v-col class="py-1" cols="2">
                   <v-text-field
-                    outlined
+                    variant="outlined"
                     density="compact"
                     hide-details="auto"
                     v-model="device.ftp_username"
@@ -374,7 +374,7 @@
                 </v-col>
                 <v-col class="py-1" cols="2">
                   <v-text-field
-                    outlined
+                    variant="outlined"
                     density="compact"
                     hide-details="auto"
                     v-model="device.ftp_password"
@@ -385,7 +385,7 @@
                 </v-col>
                 <v-col class="py-1" cols="3">
                   <v-text-field
-                    outlined
+                    variant="outlined"
                     density="compact"
                     hide-details="auto"
                     v-model="device.ftp_path"

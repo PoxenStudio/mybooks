@@ -11,7 +11,7 @@
         item-value="value"
         :label="$t('expected.filterByUser')"
         density="compact"
-        outlined
+        variant="outlined"
         hide-details
         style="max-width: 200px;"
       ></v-select>

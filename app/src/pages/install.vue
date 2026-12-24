@@ -24,7 +24,7 @@
                         <v-text-field required prepend-icon="mdi-email" v-model="email" :label="$t('install.adminEmail')" type="text"
                             autocomplete="new-email" :rules="[rules.email]"></v-text-field>
                         <v-divider class="my-4"></v-divider>
-                        <v-sheet outlined rounded class="pa-3">
+                        <v-sheet border rounded class="pa-3">
                             <div class="text-subtitle-2 mb-2">{{ $t('install.modulesTitle') }}</div>
                             <v-checkbox v-model="moduleMultiUser" :label="$t('install.moduleMultiUser')"
                                 prepend-icon="mdi-account-multiple-outline" hide-details class="mt-0"></v-checkbox>

@@ -28,7 +28,7 @@
                         <small>{{ $t('login.social_login') }}</small>
                         <br />
                         <template v-for="s in socials" :key="s.text">
-                            <v-btn small outlined :href="'/auth/login/' + s.value">{{ s.text }}</v-btn>
+                            <v-btn small variant="outlined" :href="'/auth/login/' + s.value">{{ s.text }}</v-btn>
                             &nbsp;
                         </template>
                     </div>

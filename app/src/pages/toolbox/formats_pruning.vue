@@ -15,7 +15,7 @@
     <!-- Tool card -->
     <v-row justify="center">
       <v-col cols="12" md="8" lg="6">
-        <v-card rounded="xl" outlined class="fp-card pa-6">
+        <v-card rounded="xl" variant="outlined" class="fp-card pa-6">
           <!-- Options -->
           <p class="fp-options-title mb-2">{{ $t('formatsPruning.optionsTitle') }}</p>
 

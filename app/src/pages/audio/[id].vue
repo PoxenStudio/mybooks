@@ -24,7 +24,7 @@
         <div class="playlist-header">
           <h3>{{ $t('audio.playlist') }}</h3>
           <div class="playlist-controls">
-            <v-chip v-if="audioFiles.length > 0" small outlined class="chapter-info">
+            <v-chip v-if="audioFiles.length > 0" small variant="outlined" class="chapter-info">
               {{ currentTrackIndex + 1 }}/{{ audioFiles.length }}
             </v-chip>
             <v-btn
@@ -40,7 +40,7 @@
             </v-btn>
             <v-btn
               small
-              outlined
+              variant="outlined"
               @click="downloadCollection"
               class="download-btn"
               :disabled="audioFiles.length === 0 || !isPaid"
@@ -51,7 +51,7 @@
             </v-btn>
             <v-btn
               small
-              outlined
+              variant="outlined"
               @click="closePlayer"
               class="close-btn"
             >
@@ -96,7 +96,7 @@
         <div v-if="!isPaid && audioFiles.length > 0" class="purchase-hint">
           <v-alert
             type="info"
-            outlined
+            variant="outlined"
             density="compact"
             class="ma-2"
           >

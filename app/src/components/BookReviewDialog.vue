@@ -21,7 +21,7 @@
                 </div>
                 <v-textarea
                     v-model="comment"
-                    outlined
+                    variant="outlined"
                     density="compact"
                     rows="3"
                     auto-grow

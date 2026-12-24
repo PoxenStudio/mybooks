@@ -15,7 +15,7 @@
     <!-- Main card -->
     <v-row justify="center">
       <v-col cols="12" md="9" lg="7">
-        <v-card rounded="xl" outlined class="es-card pa-6">
+        <v-card rounded="xl" variant="outlined" class="es-card pa-6">
           <v-alert type="warning" density="compact" text rounded="lg" class="mb-5">
             {{ $t('epubSplit.hint') }}
           </v-alert>
@@ -25,7 +25,7 @@
             v-model="query"
             :label="$t('epubSplit.searchPlaceholder')"
             :loading="searching"
-            outlined
+            variant="outlined"
             density="compact"
             clearable
             hide-details
@@ -66,7 +66,7 @@
                       :key="file.format"
                       x-small
                       :color="file.format === 'EPUB' ? 'primary' : 'default'"
-                      outlined
+                      variant="outlined"
                       class="mr-1"
                     >{{ file.format }}</v-chip>
                   </div>

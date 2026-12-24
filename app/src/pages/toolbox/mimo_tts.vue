@@ -13,7 +13,7 @@
 
     <v-row justify="center">
       <v-col cols="12" md="8" lg="6">
-        <v-card rounded="xl" outlined class="mt-card pa-6">
+        <v-card rounded="xl" variant="outlined" class="mt-card pa-6">
           <v-alert type="warning" density="compact" text rounded="lg" class="mb-5">
             {{ $t('mimoTts.hint') }}
           </v-alert>
@@ -22,7 +22,7 @@
             v-model="query"
             :label="$t('mimoTts.selectBook')"
             :loading="searching"
-            outlined
+            variant="outlined"
             density="compact"
             clearable
             hide-details
@@ -62,7 +62,7 @@
                       :key="file.format"
                       x-small
                       :color="['EPUB', 'TXT'].includes(file.format) ? 'primary' : 'default'"
-                      outlined
+                      variant="outlined"
                       class="mr-1"
                     >{{ file.format }}</v-chip>
                   </div>
@@ -83,7 +83,7 @@
               :items="apiTypeOptions"
               item-title="label"
               item-value="value"
-              outlined
+              variant="outlined"
               density="compact"
               hide-details
               class="mb-3"
@@ -95,7 +95,7 @@
               v-model="apiUrl"
               :label="$t('mimoTts.apiUrl')"
               :placeholder="$t('mimoTts.apiUrlPlaceholder')"
-              outlined
+              variant="outlined"
               density="compact"
               hide-details
               class="mb-3"
@@ -109,7 +109,7 @@
               :disabled="apiType === 'chat_completions'"
               :hint="apiType === 'chat_completions' ? $t('mimoTts.modelFixed') : ''"
               persistent-hint
-              outlined
+              variant="outlined"
               density="compact"
               hide-details
               class="mb-3"
@@ -122,7 +122,7 @@
               :items="authTypeOptions"
               item-title="label"
               item-value="value"
-              outlined
+              variant="outlined"
               density="compact"
               hide-details
               class="mb-3"
@@ -133,7 +133,7 @@
               v-model="apiKey"
               :label="$t('mimoTts.apiKey')"
               :placeholder="$t('mimoTts.apiKeyPlaceholder')"
-              outlined
+              variant="outlined"
               density="compact"
               hide-details
               class="mb-4"
@@ -155,7 +155,7 @@
                   :items="presetVoiceOptions"
                   item-title="name"
                   item-value="id"
-                  outlined
+                  variant="outlined"
                   density="compact"
                   hide-details
                   class="mb-2"
@@ -181,7 +181,7 @@
                 v-model="customVoice"
                 :label="$t('mimoTts.voiceCustom')"
                 :placeholder="$t('mimoTts.voiceCustomPlaceholder')"
-                outlined
+                variant="outlined"
                 density="compact"
                 hide-details
                 auto-grow
@@ -195,7 +195,7 @@
                     v-model="promptNameInput"
                     :label="$t('mimoTts.promptName')"
                     :placeholder="$t('mimoTts.promptNamePlaceholder')"
-                    outlined
+                    variant="outlined"
                     density="compact"
                     hide-details
                     class="mr-2"
@@ -240,7 +240,7 @@
                     v-model="cloneNameInput"
                     :label="$t('mimoTts.cloneName')"
                     :placeholder="$t('mimoTts.cloneNamePlaceholder')"
-                    outlined
+                    variant="outlined"
                     density="compact"
                     hide-details
                     class="mr-2"
@@ -322,7 +322,7 @@
                 :items="speechVoiceOptions"
                 item-title="label"
                 item-value="value"
-                outlined
+                variant="outlined"
                 density="compact"
                 hide-details
                 class="mb-4"
@@ -337,7 +337,7 @@
                 :items="voiceOptions"
                 item-title="label"
                 item-value="value"
-                outlined
+                variant="outlined"
                 density="compact"
                 hide-details
                 class="mb-3"
@@ -348,7 +348,7 @@
                 v-model="customVoice"
                 :label="$t('mimoTts.voiceCustom')"
                 :placeholder="$t('mimoTts.voiceCustomPlaceholder')"
-                outlined
+                variant="outlined"
                 density="compact"
                 hide-details
                 auto-grow
@@ -404,7 +404,7 @@
             <div v-if="completed" class="d-flex justify-center mt-4">
               <v-btn
                 color="success"
-                outlined
+                variant="outlined"
                 @click="$router.push('/audio/' + selected.id)"
               >
                 <v-icon left>mdi-headphones</v-icon>

@@ -46,13 +46,13 @@
             item-title="text"
             item-value="value"
             :label="$t('appHeader.memoTypeLabel')"
-            outlined
+            variant="outlined"
             density="compact"
         ></v-select>
         <v-textarea
             v-model="memoContent"
             :placeholder="$t('appHeader.memoContentPlaceholder')"
-            outlined
+            variant="outlined"
             rows="6"
             hide-details
         ></v-textarea>

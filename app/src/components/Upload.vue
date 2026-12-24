@@ -95,14 +95,14 @@
                     </v-radio-group>
                     <template v-if="addMode === 'manual'">
                         <p class="body-1">{{ $t('upload.addManualDesc') }}</p>
-                        <v-text-field key="manual-title" ref="manualTitleField" v-model="manualTitle" :label="$t('upload.titleLabel')" outlined
+                        <v-text-field key="manual-title" ref="manualTitleField" v-model="manualTitle" :label="$t('upload.titleLabel')" variant="outlined"
                             maxlength="100" counter :rules="manualTitleRules"
                             @keyup.enter="confirmAddBook"></v-text-field>
-                        <v-text-field key="manual-isbn" v-model="isbn" :label="$t('upload.isbnOptionalLabel')" outlined
+                        <v-text-field key="manual-isbn" v-model="isbn" :label="$t('upload.isbnOptionalLabel')" variant="outlined"
                             maxlength="17" :rules="manualIsbnRules" @keyup.enter="confirmAddBook">
                             <template v-slot:prepend-inner><v-icon>mdi-barcode</v-icon></template>
                         </v-text-field>
-                        <v-text-field key="manual-author" v-model="manualAuthor" :label="$t('upload.authorOptionalLabel')" outlined
+                        <v-text-field key="manual-author" v-model="manualAuthor" :label="$t('upload.authorOptionalLabel')" variant="outlined"
                             maxlength="64" counter :hint="$t('upload.authorHint')" persistent-hint :rules="manualAuthorRules"
                             @keyup.enter="confirmAddBook"></v-text-field>
                     </template>
@@ -114,7 +114,7 @@
                         v-model="isbn"
                         :label="$t('upload.isbnLabel')"
                         :placeholder="$t('upload.isbnPlaceholder')"
-                        outlined
+                        variant="outlined"
                         :rules="debouncedIsbnRules"
                         counter
                         maxlength="17"

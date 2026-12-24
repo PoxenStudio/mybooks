@@ -17,7 +17,7 @@
       <v-btn v-if="auth.authorized" text color="error" class="ml-2" @click="revokeDialog = true">{{ $t('settings.baidu_pan_revoke') }}</v-btn>
     </div>
     <div class="d-flex align-center mt-3">
-      <v-text-field v-model="bindCode" :label="$t('settings.baidu_pan_bind_code')" density="compact" outlined hide-details class="mr-2"></v-text-field>
+      <v-text-field v-model="bindCode" :label="$t('settings.baidu_pan_bind_code')" density="compact" variant="outlined" hide-details class="mr-2"></v-text-field>
       <v-btn color="primary" :loading="loading" :disabled="!bindCode" @click="exchange">{{ $t('settings.baidu_pan_bind') }}</v-btn>
     </div>
     <div class="text-caption text--secondary ml-1 mt-1">{{ $t('settings.baidu_pan_auth_hint') }}</div>

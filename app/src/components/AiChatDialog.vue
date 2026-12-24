@@ -82,7 +82,7 @@
                     v-model="input"
                     rows="1"
                     auto-grow
-                    outlined
+                    variant="outlined"
                     density="compact"
                     hide-details
                     :placeholder="$t('appHeader.aiInputPlaceholder')"

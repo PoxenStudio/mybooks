@@ -1,5 +1,5 @@
 <template>
-    <v-card class="admin-book-card" outlined>
+    <v-card class="admin-book-card" variant="outlined">
         <!-- 左侧：封面与 ID -->
         <div class="admin-book-card__cover">
             <a :href="`/book/${book.id}`" target="_blank" class="admin-book-card__cover-link">
@@ -18,7 +18,7 @@
             <div class="admin-book-card__title">{{ book.title || '-' }}</div>
             <div class="admin-book-card__author text-truncate">{{ authorText }}</div>
             <div class="admin-book-card__category">
-                <v-chip x-small label outlined color="primary">
+                <v-chip x-small label variant="outlined" color="primary">
                     {{ book.category || $t('admin.books.uncategorized') }}
                 </v-chip>
             </div>

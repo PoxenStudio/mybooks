@@ -21,7 +21,7 @@
 
     <v-row density="compact">
       <v-col cols="6" sm="4" md="3" lg="2">
-        <v-card outlined>
+        <v-card variant="outlined">
           <v-img :src="defaultPreviewSrc" aspect-ratio="0.75" @click="openDefaultPreview">
             <template v-slot:placeholder>
               <v-row class="fill-height ma-0" align="center" justify="center">
@@ -46,7 +46,7 @@
         </v-card>
       </v-col>
       <v-col v-for="item in items" :key="item.id" cols="6" sm="4" md="3" lg="2">
-        <v-card outlined>
+        <v-card variant="outlined">
           <v-img :src="item.url" aspect-ratio="0.75" @click="openPreview(item)">
             <template v-slot:placeholder>
               <v-row class="fill-height ma-0" align="center" justify="center">
@@ -87,7 +87,7 @@
       <v-text-field
         v-model="previewTitle"
         density="compact"
-        outlined
+        variant="outlined"
         hide-details
         class="mr-3"
         style="max-width: 280px"

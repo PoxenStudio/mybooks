@@ -66,7 +66,7 @@
         :value="renameName"
         :label="$t('folder.newName')"
         :counter="maxLen"
-        outlined
+        variant="outlined"
         autofocus
         hide-details="auto"
         @update:model-value="onRenameInput"

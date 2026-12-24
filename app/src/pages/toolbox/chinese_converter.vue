@@ -15,7 +15,7 @@
     <!-- Main card -->
     <v-row justify="center">
       <v-col cols="12" md="8" lg="6">
-        <v-card rounded="xl" outlined class="cc-card pa-6">
+        <v-card rounded="xl" variant="outlined" class="cc-card pa-6">
           <!-- Hint -->
           <v-alert type="info" density="compact" text rounded="lg" class="mb-5">
             {{ $t('chineseConverter.hint') }}
@@ -26,7 +26,7 @@
             v-model="query"
             :label="$t('chineseConverter.selectBook')"
             :loading="searching"
-            outlined
+            variant="outlined"
             density="compact"
             clearable
             hide-details
@@ -67,7 +67,7 @@
                       :key="file.format"
                       x-small
                       :color="['EPUB', 'TXT'].indexOf(file.format) >= 0 ? 'primary' : 'default'"
-                      outlined
+                      variant="outlined"
                       class="mr-1"
                     >{{ file.format }}</v-chip>
                   </div>
@@ -89,7 +89,7 @@
               :items="directionOptions"
               item-title="label"
               item-value="value"
-              outlined
+              variant="outlined"
               density="compact"
               hide-details
               class="mb-4"

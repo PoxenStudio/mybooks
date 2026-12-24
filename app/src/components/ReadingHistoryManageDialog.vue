@@ -94,7 +94,7 @@
                     <div class="danger-zone">
                         <div class="danger-title">{{ $t('history.manage.dangerTitle') }}</div>
                         <div class="danger-hint">{{ $t('history.manage.dangerHint') }}</div>
-                        <v-btn outlined small color="error" @click="askClearAll">
+                        <v-btn variant="outlined" small color="error" @click="askClearAll">
                             <v-icon small left>mdi-delete-outline</v-icon>
                             {{ $t('history.manage.clearAll') }}
                         </v-btn>

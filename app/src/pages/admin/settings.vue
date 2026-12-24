@@ -91,7 +91,7 @@
               v-model="searchQ"
               class="settings-search settings-search-expanded"
               density="compact"
-              outlined
+              variant="outlined"
               rounded
               hide-details
               prepend-inner-icon="mdi-magnify"
@@ -265,7 +265,7 @@
               </div>
               <baidu-pan-auth v-else-if="f.type === 'baidu_auth'" :key="f.key + '-auth'" :settings="settings"></baidu-pan-auth>
               <v-textarea
-                outlined
+                variant="outlined"
                 v-else-if="f.type === 'textarea'"
                 v-model="settings[f.key]"
                 :key="f.key + '-textarea'"
@@ -493,7 +493,7 @@
                     :label="$t(f.label)"
                   ></v-checkbox>
                   <v-textarea
-                    outlined
+                    variant="outlined"
                     v-else-if="f.type === 'textarea'"
                     :prepend-icon="f.icon"
                     v-model="settings[f.key]"
@@ -637,7 +637,7 @@
                   <v-row>
                     <v-col class="py-1" cols="3">
                       <v-text-field
-                        outlined
+                        variant="outlined"
                         density="compact"
                         hide-details="auto"
                         v-model="device.name"
@@ -648,7 +648,7 @@
                     </v-col>
                     <v-col class="py-1" cols="2">
                       <v-select
-                        outlined
+                        variant="outlined"
                         density="compact"
                         hide-details="auto"
                         v-model="device.type"
@@ -659,7 +659,7 @@
                     <template v-if="device.type === 'kindle'">
                       <v-col class="py-1" cols="6">
                         <v-text-field
-                          outlined
+                          variant="outlined"
                           density="compact"
                           hide-details="auto"
                           v-model="device.mailbox"
@@ -672,7 +672,7 @@
                     <template v-else-if="device.type === 'ftp'">
                       <v-col class="py-1" cols="3">
                         <v-text-field
-                          outlined
+                          variant="outlined"
                           density="compact"
                           hide-details="auto"
                           v-model="device.ip"
@@ -683,7 +683,7 @@
                       </v-col>
                       <v-col class="py-1" cols="2">
                         <v-text-field
-                          outlined
+                          variant="outlined"
                           density="compact"
                           hide-details="auto"
                           v-model.number="device.port"
@@ -696,7 +696,7 @@
                     <template v-else>
                       <v-col class="py-1" cols="2">
                         <v-text-field
-                          outlined
+                          variant="outlined"
                           density="compact"
                           hide-details="auto"
                           v-model="device.ip"
@@ -707,7 +707,7 @@
                       </v-col>
                       <v-col class="py-1" cols="2">
                         <v-text-field
-                          outlined
+                          variant="outlined"
                           density="compact"
                           hide-details="auto"
                           v-model.number="device.port"
@@ -718,7 +718,7 @@
                       </v-col>
                       <v-col class="py-1" cols="2">
                         <v-select
-                          outlined
+                          variant="outlined"
                           density="compact"
                           hide-details="auto"
                           v-model="device.schema"
@@ -737,7 +737,7 @@
                     <v-col class="py-1" cols="3"></v-col>
                     <v-col class="py-1" cols="2">
                       <v-text-field
-                        outlined
+                        variant="outlined"
                         density="compact"
                         hide-details="auto"
                         v-model="device.ftp_username"
@@ -749,7 +749,7 @@
                     </v-col>
                     <v-col class="py-1" cols="2">
                       <v-text-field
-                        outlined
+                        variant="outlined"
                         density="compact"
                         hide-details="auto"
                         v-model="device.ftp_password"
@@ -760,7 +760,7 @@
                     </v-col>
                     <v-col class="py-1" cols="3">
                       <v-text-field
-                        outlined
+                        variant="outlined"
                         density="compact"
                         hide-details="auto"
                         v-model="device.ftp_path"
@@ -919,7 +919,7 @@
                 :label="$t('settings.ai_fill_prompt')"
                 :rows="12"
                 auto-grow
-                outlined
+                variant="outlined"
                 hide-details
                 :maxlength="20000"
                 class="mt-2"

@@ -25,7 +25,7 @@
                 :label="$t('admin.users.search_placeholder')"
                 :maxlength="20"
                 density="compact"
-                outlined
+                variant="outlined"
                 hide-details
                 single-line
                 append-icon="mdi-magnify"

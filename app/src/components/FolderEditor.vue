@@ -12,7 +12,7 @@
                     :density="density"
                     :counter="maxLen"
                     hide-details="auto"
-                    outlined
+                    variant="outlined"
                     @focus="activeLevel = idx"
                     @update:model-value="onInput(idx, $event)"
                     @keydown="onKeydown(idx, $event)"

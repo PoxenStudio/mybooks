@@ -15,7 +15,7 @@
     <!-- Main card -->
     <v-row justify="center">
       <v-col cols="12" md="8" lg="6">
-        <v-card rounded="xl" outlined class="tef-card pa-6">
+        <v-card rounded="xl" variant="outlined" class="tef-card pa-6">
           <!-- Hint -->
           <v-alert type="info" density="compact" text rounded="lg" class="mb-5">
             {{ $t('txtEncodingFixer.hint') }}
@@ -26,7 +26,7 @@
             v-model="query"
             :label="$t('txtEncodingFixer.selectBook')"
             :loading="searching"
-            outlined
+            variant="outlined"
             density="compact"
             clearable
             hide-details
@@ -67,7 +67,7 @@
                       :key="file.format"
                       x-small
                       :color="file.format === 'TXT' ? 'primary' : 'default'"
-                      outlined
+                      variant="outlined"
                       class="mr-1"
                     >{{ file.format }}</v-chip>
                   </div>
@@ -85,7 +85,7 @@
             <!-- Analyze -->
             <v-btn
               block
-              outlined
+              variant="outlined"
               color="info"
               class="mb-3"
               :loading="analyzing"
@@ -97,23 +97,23 @@
 
             <!-- Report -->
             <template v-if="report">
-              <v-card outlined rounded="lg" class="tef-report mb-4">
+              <v-card variant="outlined" rounded="lg" class="tef-report mb-4">
                 <v-card-title class="py-2 text-subtitle-1">
                   <v-icon small left color="primary">mdi-file-document-outline</v-icon>
                   {{ $t('txtEncodingFixer.reportTitle') }}
                 </v-card-title>
                 <v-card-text class="pt-0">
                   <div class="d-flex flex-wrap mb-2">
-                    <v-chip small outlined class="mr-2 mb-1">
+                    <v-chip small variant="outlined" class="mr-2 mb-1">
                       <v-icon small left>mdi-file-code-outline</v-icon>{{ report.encoding }}
                     </v-chip>
-                    <v-chip small outlined class="mr-2 mb-1">
+                    <v-chip small variant="outlined" class="mr-2 mb-1">
                       <v-icon small left>mdi-percent-outline</v-icon>{{ $t('txtEncodingFixer.confidence') }}：{{ Math.round(report.confidence * 100) }}%
                     </v-chip>
                     <v-chip
                       small
                       :color="report.mojibake ? 'warning' : 'success'"
-                      outlined
+                      variant="outlined"
                       class="mr-2 mb-1"
                     >
                       <v-icon small left>{{ report.mojibake ? 'mdi-alert-circle-outline' : 'mdi-check-circle-outline' }}</v-icon>
@@ -149,7 +149,7 @@
                   </div>
 
                   <div class="text-subtitle-2 mb-1">{{ $t('txtEncodingFixer.previewTitle') }}</div>
-                  <v-sheet outlined rounded="lg" class="tef-preview pa-3">
+                  <v-sheet border rounded="lg" class="tef-preview pa-3">
                     <div class="tef-preview-text">{{ report.preview || $t('txtEncodingFixer.previewEmpty') }}</div>
                   </v-sheet>
                 </v-card-text>

@@ -1,5 +1,5 @@
 <template>
-  <v-card outlined class="mb-2">
+  <v-card variant="outlined" class="mb-2">
     <v-card-title
       class="py-1 pr-2 clickable"
       role="button"
@@ -34,7 +34,7 @@
             <v-text-field
               :model-value="name"
               density="compact"
-              outlined
+              variant="outlined"
               hide-details="auto"
               :placeholder="$t('settings.scan_ignore_dirs_placeholder')"
               :error-messages="errorFor(name)"

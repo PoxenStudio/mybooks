@@ -17,7 +17,7 @@
       <!-- ═══ 左栏：配置（① 选书 → ② 挑风格 → ③ 微调） ═══ -->
       <v-col cols="12" lg="7" class="pt-0">
         <!-- ─── ① 选书 ─── -->
-        <v-card outlined class="eb-card mb-4 pa-5 rounded-lg">
+        <v-card variant="outlined" class="eb-card mb-4 pa-5 rounded-lg">
           <div class="d-flex align-center mb-3">
             <span class="eb-stepnum mr-2">1</span>
             <span class="text-subtitle-1 font-weight-bold">{{ $t('epubBeautify.selectBookTitle') }}</span>
@@ -27,7 +27,7 @@
             v-model="query"
             :label="$t('epubBeautify.selectBook')"
             :loading="searching"
-            outlined
+            variant="outlined"
             density="compact"
             clearable
             :hide-details="true"
@@ -77,7 +77,7 @@
                       :key="file.format + '_' + idx"
                       x-small
                       :color="file.format === 'EPUB' ? 'primary' : 'default'"
-                      outlined
+                      variant="outlined"
                       class="mr-1"
                     >{{ file.format }}</v-chip>
                   </div>
@@ -100,18 +100,18 @@
               <v-expand-transition>
                 <div v-show="healthOpen" class="pt-2">
                   <div class="d-flex flex-wrap">
-                    <v-chip x-small outlined class="mr-2 mb-1">{{ $t('epubBeautify.analysisChapters', { count: analysis.text_entries }) }}</v-chip>
-                    <v-chip x-small outlined class="mr-2 mb-1">{{ $t('epubBeautify.analysisToc', { kind: tocKindText }) }}</v-chip>
-                    <v-chip x-small outlined class="mr-2 mb-1">{{ $t('epubBeautify.analysisFonts', { has: analysis.has_fontface ? $t('epubBeautify.yes') : $t('epubBeautify.no') }) }}</v-chip>
-                    <v-chip v-if="analysis.calibre_soup" x-small outlined color="warning" class="mr-2 mb-1">{{ $t('epubBeautify.analysisCalibre') }}</v-chip>
-                    <v-chip x-small outlined class="mr-2 mb-1">{{ $t('epubBeautify.analysisHeadings', { count: headingCount }) }}</v-chip>
-                    <v-chip v-if="analysis.leading_space_paras" x-small outlined color="secondary" class="mr-2 mb-1">{{ $t('epubBeautify.anaLeading', { count: analysis.leading_space_paras }) }}</v-chip>
-                    <v-chip v-if="analysis.empty_para_est" x-small outlined color="secondary" class="mr-2 mb-1">{{ $t('epubBeautify.anaEmpty', { count: analysis.empty_para_est }) }}</v-chip>
-                    <v-chip v-if="analysis.p_close_mismatch_files" x-small outlined color="error" class="mr-2 mb-1">{{ $t('epubBeautify.anaMismatch', { count: analysis.p_close_mismatch_files }) }}</v-chip>
-                    <v-chip v-if="analysis.css_conflict_risk" x-small outlined color="warning" class="mr-2 mb-1">{{ $t('epubBeautify.anaConflict', { count: analysis.css_important_count }) }}</v-chip>
-                    <v-chip v-if="analysis.image_count" x-small outlined class="mb-1">{{ $t('epubBeautify.anaImages', { count: analysis.image_count, big: analysis.image_oversize || 0 }) }}</v-chip>
-                    <v-chip v-if="analysis.dialogue_paras" x-small outlined color="secondary" class="mr-2 mb-1">{{ $t('epubBeautify.anaDialogue', { count: analysis.dialogue_paras }) }}</v-chip>
-                    <v-chip v-if="analysis.notes_refs" x-small outlined color="secondary" class="mr-2 mb-1">{{ $t('epubBeautify.anaNotes', { count: analysis.notes_refs }) }}</v-chip>
+                    <v-chip x-small variant="outlined" class="mr-2 mb-1">{{ $t('epubBeautify.analysisChapters', { count: analysis.text_entries }) }}</v-chip>
+                    <v-chip x-small variant="outlined" class="mr-2 mb-1">{{ $t('epubBeautify.analysisToc', { kind: tocKindText }) }}</v-chip>
+                    <v-chip x-small variant="outlined" class="mr-2 mb-1">{{ $t('epubBeautify.analysisFonts', { has: analysis.has_fontface ? $t('epubBeautify.yes') : $t('epubBeautify.no') }) }}</v-chip>
+                    <v-chip v-if="analysis.calibre_soup" x-small variant="outlined" color="warning" class="mr-2 mb-1">{{ $t('epubBeautify.analysisCalibre') }}</v-chip>
+                    <v-chip x-small variant="outlined" class="mr-2 mb-1">{{ $t('epubBeautify.analysisHeadings', { count: headingCount }) }}</v-chip>
+                    <v-chip v-if="analysis.leading_space_paras" x-small variant="outlined" color="secondary" class="mr-2 mb-1">{{ $t('epubBeautify.anaLeading', { count: analysis.leading_space_paras }) }}</v-chip>
+                    <v-chip v-if="analysis.empty_para_est" x-small variant="outlined" color="secondary" class="mr-2 mb-1">{{ $t('epubBeautify.anaEmpty', { count: analysis.empty_para_est }) }}</v-chip>
+                    <v-chip v-if="analysis.p_close_mismatch_files" x-small variant="outlined" color="error" class="mr-2 mb-1">{{ $t('epubBeautify.anaMismatch', { count: analysis.p_close_mismatch_files }) }}</v-chip>
+                    <v-chip v-if="analysis.css_conflict_risk" x-small variant="outlined" color="warning" class="mr-2 mb-1">{{ $t('epubBeautify.anaConflict', { count: analysis.css_important_count }) }}</v-chip>
+                    <v-chip v-if="analysis.image_count" x-small variant="outlined" class="mb-1">{{ $t('epubBeautify.anaImages', { count: analysis.image_count, big: analysis.image_oversize || 0 }) }}</v-chip>
+                    <v-chip v-if="analysis.dialogue_paras" x-small variant="outlined" color="secondary" class="mr-2 mb-1">{{ $t('epubBeautify.anaDialogue', { count: analysis.dialogue_paras }) }}</v-chip>
+                    <v-chip v-if="analysis.notes_refs" x-small variant="outlined" color="secondary" class="mr-2 mb-1">{{ $t('epubBeautify.anaNotes', { count: analysis.notes_refs }) }}</v-chip>
                   </div>
                   <div v-if="tocPreviewText" class="mt-2 caption grey--text eb-toc-preview">
                     <div class="font-weight-medium">{{ $t('epubBeautify.tocPreviewTitle') }}</div>
@@ -124,7 +124,7 @@
         </v-card>
 
         <!-- ─── ② 挑风格 ─── -->
-        <v-card outlined class="eb-card mb-4 pa-5 rounded-lg">
+        <v-card variant="outlined" class="eb-card mb-4 pa-5 rounded-lg">
           <div class="d-flex align-center mb-3">
             <span class="eb-stepnum mr-2">2</span>
             <span class="text-subtitle-1 font-weight-bold">{{ $t('epubBeautify.presetTitle') }}</span>
@@ -160,7 +160,7 @@
           <v-row density="compact">
             <v-col v-for="ts in tocStyles" :key="ts.id" cols="6" sm="3" class="mb-1">
               <v-card
-                outlined
+                variant="outlined"
                 rounded
                 :class="['eb-preset', { 'eb-preset-selected': tocStyle === ts.id }]"
                 @click="tocStyle = ts.id"
@@ -377,7 +377,7 @@
               <div class="eb-grp">
                 <div class="grp-t">{{ $t('epubBeautify.bgTitle') }}</div>
                 <div class="d-flex align-center flex-wrap">
-                  <v-btn small outlined :loading="bgLoading" @click="triggerBgUpload">
+                  <v-btn small variant="outlined" :loading="bgLoading" @click="triggerBgUpload">
                     <v-icon small left>mdi-image-plus</v-icon>{{ $t('epubBeautify.bgUpload') }}
                   </v-btn>
                   <input ref="bgFile" type="file" accept=".jpg,.jpeg,.png,.webp,image/*" style="display:none" @change="onBgFile">
@@ -410,7 +410,7 @@
                 <v-text-field
                   v-model="suffix"
                   :label="$t('epubBeautify.suffix')"
-                  outlined
+                  variant="outlined"
                   density="compact"
                   maxlength="30"
                   :counter="30"
@@ -556,7 +556,7 @@
           <v-btn
             v-if="resultType === 'success' && newBookId"
             small
-            outlined
+            variant="outlined"
             color="primary"
             @click="$router.push('/book/' + newBookId)"
           >

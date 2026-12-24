@@ -168,7 +168,7 @@
                     item-title="text"
                     item-value="value"
                     density="compact"
-                    outlined
+                    variant="outlined"
                     hide-details
                     style="max-width: 200px"
                     @update:model-value="reload"

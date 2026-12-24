@@ -17,7 +17,7 @@
 
     <v-alert v-if="error" type="error" density="compact" class="mb-2">{{ error }}</v-alert>
 
-    <v-sheet outlined rounded class="log-container pa-3" :style="containerStyle">
+    <v-sheet border rounded class="log-container pa-3" :style="containerStyle">
       <pre class="log-content" :style="contentStyle" ref="logBox">{{ logText }}</pre>
     </v-sheet>
 

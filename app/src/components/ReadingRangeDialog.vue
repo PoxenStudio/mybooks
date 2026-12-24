@@ -51,7 +51,7 @@
                         :loading="loadingTags"
                         clearable
                         density="compact"
-                        outlined
+                        variant="outlined"
                         @update:model-value="onTagSearchInput"
                         @click:clear="tagSuggestions = []"
                     ></v-text-field>

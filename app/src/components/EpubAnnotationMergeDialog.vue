@@ -75,7 +75,7 @@
                 </v-radio-group>
                 <div v-if="othersTotal === 0" class="caption text--secondary mb-2">{{ $t("book.epubMergeNoOthers") }}</div>
 
-                <v-card v-if="scope === 'users'" outlined class="mb-3 user-picker">
+                <v-card v-if="scope === 'users'" variant="outlined" class="mb-3 user-picker">
                     <div v-for="user in users" :key="user.readerId" class="d-flex align-center px-3 py-2">
                         <v-checkbox v-model="selected" :value="user.readerId" hide-details density="compact" class="mt-0"></v-checkbox>
                         <v-avatar size="28" class="mr-2">

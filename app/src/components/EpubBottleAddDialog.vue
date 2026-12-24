@@ -19,7 +19,7 @@
                 :maxlength="500"
                 rows="3"
                 auto-grow
-                outlined
+                variant="outlined"
                 density="compact"
             ></v-textarea>
             <div class="bottle-consent">
@@ -37,7 +37,7 @@
                     :label="$t('book.epubBottleAddress')"
                     :counter="40"
                     :maxlength="40"
-                    outlined
+                    variant="outlined"
                     density="compact"
                 ></v-text-field>
             </div>
@@ -61,7 +61,7 @@
                 :label="$t('book.epubBottleNickname')"
                 :counter="40"
                 :maxlength="40"
-                outlined
+                variant="outlined"
                 density="compact"
             ></v-text-field>
         </div>

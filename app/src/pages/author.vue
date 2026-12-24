@@ -40,7 +40,7 @@
 
         <!-- Batch Set Category Card -->
         <v-col cols="12">
-          <v-card outlined class="mb-4">
+          <v-card variant="outlined" class="mb-4">
             <v-card-title
               class="py-2"
               role="button"
@@ -67,7 +67,7 @@
                         item-title="name"
                         item-value="name"
                         :label="$t('listBook.selectCategory')"
-                        outlined
+                        variant="outlined"
                         density="compact"
                         hide-details
                       ></v-select>
@@ -209,7 +209,7 @@
         :error-messages="bio_error"
         rows="6"
         counter="4096"
-        outlined
+        variant="outlined"
       ></v-textarea>
     </AppDialog>
   </div>

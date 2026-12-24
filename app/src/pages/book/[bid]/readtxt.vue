@@ -36,7 +36,7 @@
     </v-app-bar>
     <div>
       <v-container>
-        <v-card outlined v-if="!inited" width="300" style="margin: 0 auto">
+        <v-card variant="outlined" v-if="!inited" width="300" style="margin: 0 auto">
           <v-card-title ref="tipTitle">{{ tip.title }}</v-card-title>
           <v-card-text ref="tip" class="text-center">
             <v-progress-circular v-if="!tip.content" color="primary" indeterminate size="28"/>
@@ -60,7 +60,7 @@
                    @click="getNovelContent(selected-1)">
               {{ $t('reader.previous') }}
             </v-btn>
-            <v-btn outlined elevation="0" @click="sidebar=true" v-show="tocReady && !sidebar">
+            <v-btn variant="outlined" elevation="0" @click="sidebar=true" v-show="tocReady && !sidebar">
               {{ $t('reader.directory') }}
             </v-btn>
             <v-btn color="primary" elevation="0" :disabled="!tocReady || selected>=content.length-1"

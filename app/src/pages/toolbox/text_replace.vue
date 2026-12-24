@@ -15,7 +15,7 @@
     <!-- Main card -->
     <v-row justify="center">
       <v-col cols="12" md="8" lg="6">
-        <v-card rounded="xl" outlined class="tr-card pa-6">
+        <v-card rounded="xl" variant="outlined" class="tr-card pa-6">
           <!-- Hint -->
           <v-alert type="info" density="compact" text rounded="lg" class="mb-5">
             {{ $t('textReplace.hint') }}
@@ -26,7 +26,7 @@
             v-model="query"
             :label="$t('textReplace.selectBook')"
             :loading="searching"
-            outlined
+            variant="outlined"
             density="compact"
             clearable
             hide-details
@@ -67,7 +67,7 @@
                       :key="file.format"
                       x-small
                       :color="['EPUB', 'TXT'].indexOf(file.format) >= 0 ? 'primary' : 'default'"
-                      outlined
+                      variant="outlined"
                       class="mr-1"
                     >{{ file.format }}</v-chip>
                   </div>
@@ -123,7 +123,7 @@
               v-model="pattern"
               :label="$t('textReplace.pattern')"
               :placeholder="$t('textReplace.patternPlaceholder')"
-              outlined
+              variant="outlined"
               density="compact"
               rows="2"
               auto-grow
@@ -136,7 +136,7 @@
               v-model="replacement"
               :label="$t('textReplace.replacement')"
               :placeholder="$t('textReplace.replacementPlaceholder')"
-              outlined
+              variant="outlined"
               density="compact"
               rows="2"
               auto-grow
@@ -148,7 +148,7 @@
             <v-text-field
               v-model="suffix"
               :label="$t('textReplace.suffix')"
-              outlined
+              variant="outlined"
               density="compact"
               hide-details
               class="mb-4"
@@ -158,7 +158,7 @@
             <!-- Preview -->
             <v-btn
               block
-              outlined
+              variant="outlined"
               color="info"
               class="mb-2"
               :loading="previewing"
@@ -178,7 +178,7 @@
                 rounded="lg"
                 class="mt-3"
               >{{ previewError }}</v-alert>
-              <v-card v-else outlined rounded="lg" class="tr-preview mt-3 mb-2">
+              <v-card v-else variant="outlined" rounded="lg" class="tr-preview mt-3 mb-2">
                 <v-card-title class="py-2 text-subtitle-1">
                   <v-icon small left color="primary">mdi-format-list-bulleted</v-icon>
                   {{ $t('textReplace.previewTitle', { format: previewResult.format, count: previewResult.matches }) }}
@@ -201,7 +201,7 @@
                     class="tr-sample mb-2"
                   >
                     <div class="caption grey--text mb-1">{{ $t('textReplace.sampleIndex', { index: sample.index }) }}</div>
-                    <v-sheet outlined rounded="lg" class="pa-2 tr-sample-text">
+                    <v-sheet border rounded="lg" class="pa-2 tr-sample-text">
                       <span>{{ sample.pre }}</span>
                       <mark class="tr-mark">{{ sample.match }}</mark>
                       <span>{{ sample.post }}</span>
