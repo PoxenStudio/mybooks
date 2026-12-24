@@ -95,19 +95,19 @@
 - 测试通过浏览器访问当前 Nuxt dev server，并用 Playwright 路由 mock 固定 `/api/user/info` 等会话响应；不依赖真实书库或外网服务。
 - 后续阶段必须继续运行 `npm run test:e2e`，不得删去或放宽既有断言来适配迁移。
 
-- [ ] **Step 1: 建立会失败的路由行为用例**
+- [x] **Step 1: 建立会失败的路由行为用例**
 
 在 `auth-routes.spec.js` 覆盖：公开 `/login/` 可打开；启用强制登录时访问受保护深链会跳转登录并保留完整 `next`；具有分享授权的访客可进入 `/book/123/readtxt/`；关闭的功能模块页面按现有规则跳转，不能覆盖强制登录产生的 `next`。
 
-- [ ] **Step 2: 建立会失败的外观和语言用例**
+- [x] **Step 2: 建立会失败的外观和语言用例**
 
 在 `theme-i18n.spec.js` 覆盖：初始化时从缓存采用用户外观且首屏 CSS 变量正确；切换浅/深色后 Vuetify 主题同步；切换 `zh`、`zh-TW`、`en` 时加载对应消息，缺失翻译回退中文，且各语言包不在首次加载时全部下载。
 
-- [ ] **Step 3: 添加最小 Playwright 配置和测试命令**
+- [x] **Step 3: 添加最小 Playwright 配置和测试命令**
 
 在 `app/package.json` 添加 `@playwright/test` 与 `test:e2e`，测试以当前应用开发服务器为 webServer；API 使用固定 mock，不在测试中连接线上实例。
 
-- [ ] **Step 4: 运行测试并记录当前基线**
+- [x] **Step 4: 运行测试并记录当前基线**
 
 Run: `cd app && npm run test:e2e`
 
@@ -133,15 +133,15 @@ Expected: 两条命令通过；保存初始 gzip 体积和生成的 chunk 列表
 - app 安装命令统一为 npm；Docker builder 从 `app/` 安装依赖时只读取 `package-lock.json`。
 - 根仓库的 MyReader pnpm 工作流不属于 MyBooks app，不随本任务迁移。
 
-- [ ] **Step 1: 固定 npm 为 app 唯一包管理器**
+- [x] **Step 1: 固定 npm 为 app 唯一包管理器**
 
 以 Docker 当前实际消费的 `app/package-lock.json` 为权威锁文件；修正 `packageManager` 元数据和开发文档为同一套 npm 用法，删除 app 的 pnpm 锁文件，不改 MyReader 子项目的锁文件。
 
-- [ ] **Step 2: 让 Docker 使用锁文件确定性安装**
+- [x] **Step 2: 让 Docker 使用锁文件确定性安装**
 
 将 Dockerfile 中 app builder 的 `npm install` 改为 `npm ci`；暂时保留现有 Nuxt 2/Node 16 构建版本，避免把旧 Webpack 与新 Node 的兼容问题混入本任务。
 
-- [ ] **Step 3: 验证单锁文件安装**
+- [x] **Step 3: 验证单锁文件安装**
 
 Run: `cd app && npm ci && npm run lint && npm run build-spa`
 
@@ -161,15 +161,15 @@ Expected: 安装不改写锁文件，lint/build 通过；`git status` 中不再�
 - 输出必须能映射到 `/var/www/mybooks/app/dist/`；Nginx 继续将 API 交给 Tornado、页面 fallback 到 `index.html`。
 - Vuetify 通过兼容 Nuxt 4 + Vite 的 `vuetify-nuxt-module` 集成；应用不再安装 `@nuxtjs/vuetify` 或 Webpack 4。
 
-- [ ] **Step 1: 更新 Nuxt/Vue/Vuetify 核心依赖**
+- [x] **Step 1: 更新 Nuxt/Vue/Vuetify 核心依赖**
 
 将 Nuxt、Vue、Vuetify、vue-i18n 和 Vuetify Nuxt module 更新到目标主版本；移除 Vue 2 专属的 `vue-template-compiler`、`vue-server-renderer`、Webpack 4 和 `@nuxtjs/vuetify`。本步骤只处理构建底座，第三方 Vue 2 包列入 Task 5。
 
-- [ ] **Step 2: 迁移 Nuxt 配置并保留 src 布局**
+- [x] **Step 2: 迁移 Nuxt 配置并保留 src 布局**
 
 将 Nuxt 2 的 `buildModules`、`head`、`publicRuntimeConfig`、`dir.static`、`build.extend`、`extractCSS` 映射到 Nuxt 4/Vite 对应配置；保留 `srcDir: 'src/'`、API 地址运行时配置、CSS 顺序、图标子集构建钩子、9000 端口及 `ssr: false`。把 Vuetify 的主题、图标、sass 变量和语言配置迁移到 module 支持的配置项。
 
-- [ ] **Step 3: 使用 Node 24 构建 SPA**
+- [x] **Step 3: 使用 Node 24 构建 SPA**
 
 将 Docker builder 改为官方 Node 24 镜像；`build-spa` 调用 Nuxt 4 的 `nuxt generate`，把 `.output/public/` 内容复制到 `/app-static/dist/`。生产 stage 不安装前端 npm 依赖。
 
@@ -179,7 +179,7 @@ Run: `cd app && npm ci && npm run lint && npm run build-spa`
 
 Expected: Node 版本满足 `>=24.15.0`，Nuxt 4/Vite/Vuetify 4 module 构建通过，产物位于 `dist/` 且含入口 HTML、带 hash 的 `_nuxt` 资源和静态 public 文件；另运行 `docker build --target production` 验证多阶段 copy 路径存在。
 
-- [ ] **Step 5: 验证 module 发布状态和最小组件渲染**
+- [x] **Step 5: 验证 module 发布状态和最小组件渲染**
 
 用 Nuxt 4 页面确认 `v-app`、`v-btn`、MDI 图标、Vuetify 全局样式均正常。若 `vuetify-nuxt-module` 仍是 RC，记录版本与已知限制，并将其作为发布阻断项评审，不允许悄悄换成未维护的 Webpack 集成。
 
@@ -200,19 +200,19 @@ Expected: Node 版本满足 `>=24.15.0`，Nuxt 4/Vite/Vuetify 4 module 构建通
 - 路由守卫只负责前端 UX；后端鉴权继续是安全边界。
 - 迁移后仍用 Vuex mutation 更新状态；`appearance.js` 中的订阅逻辑不可改成绕过 store 的直接状态写入。
 
-- [ ] **Step 1: 迁移 Nuxt 插件注册接口**
+- [x] **Step 1: 迁移 Nuxt 插件注册接口**
 
 将旧 `({ app }, inject)` 插件改为 Nuxt 4 `defineNuxtPlugin` / `nuxtApp` 接口，逐个迁移 API、session、运行时加载插件和 appearance；需要客户端 DOM 的插件明确标为 client-only，不在服务端访问 `window`、`document` 或 `localStorage`。
 
-- [ ] **Step 2: 安装 Vuex 4 并保持状态接口**
+- [x] **Step 2: 安装 Vuex 4 并保持状态接口**
 
 用 Vue 3 兼容的 Vuex 版本创建并安装 store；保留 state、mutation 名称和命名空间结构，确保组件 `$store`、插件 `store.subscribe`、异步加载及登出清理仍工作。除非 Vuex 在 Nuxt 4 中存在已证实的阻断，不新增 Pinia 迁移。
 
-- [ ] **Step 3: 迁移全局路由中间件**
+- [x] **Step 3: 迁移全局路由中间件**
 
 将 `require-login` 和 `module-gate` 改为 Nuxt 4 route middleware API；保留公共路径白名单、`next` 编码、访客 TXT 分享放行、模块关闭处理顺序和 API 会话刷新逻辑。
 
-- [ ] **Step 4: 迁移 vue-i18n 并保留按需加载**
+- [x] **Step 4: 迁移 vue-i18n 并保留按需加载**
 
 用 `createI18n` 接入 vue-i18n 11；保留 `zh`、`zh-TW`、`en` locale id、中文 fallback 和 `$t` 模板调用。将语言包动态加载改为 Vite 可静态分析的按需 import（例如 `import.meta.glob`），确保只在选择语言时下载该语言包，并在 locale 变化时同步 Vuetify locale。
 
@@ -249,7 +249,7 @@ Expected: Task 1 的所有断言通过；补充一条会话过期清理测试，
 
 按页面域迁移 `pages/`、阅读器入口、书籍详情、管理页、图表和 toolbox 页面；改写 Vue 3 已移除的 filters、`.sync`、生命周期钩子和旧 slot/listener API。保留上传、阅读、音频、动态 toolbox 和组件间事件的行为。
 
-- [ ] **Step 4: 更新 Vuetify 主题和外观适配**
+- [x] **Step 4: 更新 Vuetify 主题和外观适配**
 
 将 v2 的 `theme.dark` / `theme.themes` 修改为 Vuetify 4 theme API；从 `appearance.js` 统一调用新接口，保留 CSS variables、品牌色/强调色、深浅色、`localStorage` 优先级和首帧脚本。保留 MDI 子集脚本以及字体、背景、design-system CSS 的覆盖顺序。
 
