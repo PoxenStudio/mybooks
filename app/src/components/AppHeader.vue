@@ -3,12 +3,9 @@
         <v-navigation-drawer
             v-if="$store.state.nav"
             v-model="sidebar"
-            app
-            fixed
             :width="240"
-            :mini-variant-width="64"
-            :mini-variant="miniVariant"
-            :clipped="$vuetify.display.lgAndUp"
+            :rail-width="64"
+            :rail="miniVariant"
             class="app-navigation-drawer"
         >
             <div class="drawer-click-area">
@@ -133,12 +130,8 @@
             </template>
         </v-navigation-drawer>
 
-        <!-- 顶栏前景色：Vuetify 的 dark/light 是三态（dark=true 强制深色 → 白字；light=true 强制浅色 →
-             深字；两者都不传则继承 v-app 的根主题）。只传 :dark="navIsDark" 是不够的 —— 当品牌色偏亮、
-             navIsDark 为 false 而在深色主题下时，dark 既不是 true 也没有 light 兜底，会回落到根主题的
-             theme--dark，白字落在浅色品牌色上。所以浅色品牌色必须显式 light=true（见 utils/appearance.js
-             的 isLightBackground 与 navForeground）。 -->
-        <v-app-bar v-if="$store.state.nav" class="px-0" :class="navIsDark ? 'app-bar--on-dark' : 'app-bar--on-light'" :color="navBgColor" :dark="navIsDark" :light="!navIsDark" density="compact" app fixed clipped-left extension-height="64">
+        <!-- The explicit theme keeps text contrast correct for custom brand colors. -->
+        <v-app-bar v-if="$store.state.nav" class="px-0" :class="navIsDark ? 'app-bar--on-dark' : 'app-bar--on-light'" :color="navBgColor" :theme="navIsDark ? 'dark' : 'light'" density="compact" extension-height="64">
             <template v-if="btn_search && $vuetify.display.xs" #extension>
                 <v-container fluid class="py-2">
                     <v-form @submit.prevent="doSearch">

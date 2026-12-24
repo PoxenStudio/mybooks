@@ -1,8 +1,11 @@
 <template>
   <div id="txt-main">
-    <v-navigation-drawer v-model="sidebar" app fixed width="240"
-                         class="d-flex flex-column" style="height: 100%"
-                         :clipped="$vuetify.display.lgAndUp">
+    <v-navigation-drawer
+      v-model="sidebar"
+      width="240"
+      class="d-flex flex-column"
+      style="height: 100%"
+    >
       <v-list-subheader style="height: 48px">{{ name }}</v-list-subheader>
       <v-virtual-scroll
         style="height: calc(100% - 48px)"
@@ -19,7 +22,7 @@
       </v-virtual-scroll>
     </v-navigation-drawer>
 
-    <v-app-bar class="px-0" color="blue" dense dark app fixed clipped-left extension-height="64">
+    <v-app-bar class="px-0" color="blue" theme="dark" density="compact" extension-height="64">
 
       <v-toolbar-title class="ml-n5 mr-12 align-center">
         <v-app-bar-nav-icon @click.stop="sidebar = !sidebar">
