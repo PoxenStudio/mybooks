@@ -311,16 +311,14 @@
                   <v-list-item v-bind="props" :title="null" class="px-2">
                     <v-img
                       :src="siteIconSrc(item)"
-                      max-width="32"
-                      max-height="32"
+                      class="site-icon-preview"
                      cover/>
                   </v-list-item>
                 </template>
                 <template #selection="{ item }">
                   <v-img
                     :src="siteIconSrc(item)"
-                    max-width="32"
-                    max-height="32"
+                    class="site-icon-preview"
                    cover/>
                 </template>
               </v-select>
@@ -3477,7 +3475,6 @@ export default {
     if (this.dirtyCount > 0) {
       this.pendingLeave = { to: _to, next };
       this.unsavedLeaveDialog = true;
-      next(false);
       return;
     }
     next();
@@ -4151,7 +4148,11 @@ export default {
       }
     },
     cancelLeave() {
+      const pending = this.pendingLeave;
       this.pendingLeave = null;
+      if (pending && typeof pending.next === "function") {
+        pending.next(false);
+      }
     },
     showSNSConfig: function (s) {
       var msg = `${this.$t("settings.sns_config_message", {
@@ -4495,6 +4496,14 @@ export default {
 <style>
 .cursor-pointer {
   cursor: pointer;
+}
+
+.site-icon-preview {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border-radius: 4px;
+  overflow: hidden;
 }
 
 .settings-page-root .v-card-title {

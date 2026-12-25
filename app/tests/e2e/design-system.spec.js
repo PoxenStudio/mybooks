@@ -423,7 +423,7 @@ test("components adopt design sizing and surfaces", async ({ page }) => {
     await page.goto("/login/");
     await expect(page.locator(".v-field").first()).toBeVisible();
     const fieldHeight = await page.locator(".v-field").first().evaluate((el) => Math.round(el.getBoundingClientRect().height));
-    expect(fieldHeight).toBe(44);
+    expect(fieldHeight).toBe(56);
     await page.goto("/book/12");
     await expect(page.locator(".v-chip.v-chip--size-default").first()).toBeVisible();
     const chipHeight = await page.locator(".v-chip.v-chip--size-default").first().evaluate((el) => Math.round(el.getBoundingClientRect().height));
@@ -433,7 +433,7 @@ test("components adopt design sizing and surfaces", async ({ page }) => {
         const cs = getComputedStyle(el);
         return { height: Math.round(el.getBoundingClientRect().height), padding: [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].join(" ") };
     });
-    expect(actionButton).toEqual({ height: 40, padding: "10px 18px 10px 18px" });
+    expect(actionButton).toEqual({ height: 30, padding: "0px 16px 0px 16px" });
 
     await page.locator(".v-toolbar .v-btn").filter({ hasText: "管理" }).first().click();
     await page.locator(".v-overlay .v-list-item").filter({ hasText: "删除" }).first().click();

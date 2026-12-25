@@ -315,16 +315,15 @@ html[data-appearance-dark="1"],
     border-radius: var(--at-radius-control, var(--at-radius-md)) !important;
 }
 
-:is(.v-application, .v-overlay-container) .v-btn.v-btn--size-default:not(.v-btn--icon) {
-    height: 40px;
-    padding: 10px 18px;
+:is(.v-application, .v-overlay-container) .v-btn.v-btn--size-default:not(.v-btn--icon):not(.v-btn--fab) {
+    height: 30px;
 }
 
 :is(.v-application, .v-overlay-container) .v-btn--variant-flat.bg-primary:active {
     background-color: var(--at-color-primary-pressed) !important;
 }
 
-:is(.v-application, .v-overlay-container) .v-btn--icon.v-btn--size-default {
+:is(.v-application, .v-overlay-container) .v-btn--icon.v-btn--size-default:not(.v-btn--fab) {
     height: 30px;
     width: 30px;
 }
@@ -406,6 +405,10 @@ html[data-appearance-dark="1"],
     letter-spacing: 0.02em !important;
 }
 
+:is(.v-application, .v-overlay-container) .v-list-item-title + .v-list-item-subtitle {
+    margin-top: 4px;
+}
+
 :is(.v-application, .v-overlay-container) .v-app-bar {
     box-shadow: none !important;
 }
@@ -415,12 +418,22 @@ html[data-appearance-dark="1"],
 }
 
 :is(.v-application, .v-overlay-container) .v-input--density-default {
-    --v-input-padding-top: 8px;
+    --v-input-padding-top: 12px;
 }
 
 :is(.v-application, .v-overlay-container) .v-input--density-default .v-field {
     --v-input-control-height: 44px;
     --v-field-padding-bottom: 12px;
+}
+
+:is(.v-application, .v-overlay-container) .v-input--density-default .v-field--variant-filled {
+    --v-input-padding-top: 16px;
+    --v-field-padding-bottom: 4px;
+}
+
+:is(.v-application, .v-overlay-container) .v-input--density-default .v-field--variant-outlined {
+    --v-input-padding-top: 10px;
+    --v-field-padding-bottom: 8px;
 }
 
 :is(.v-application, .v-overlay-container) .v-field input::placeholder,
@@ -493,6 +506,12 @@ html[data-appearance-dark="1"],
 
 :is(.v-application, .v-overlay-container) .v-data-table {
     border-radius: var(--at-radius-lg);
+}
+
+:is(.v-application, .v-overlay-container) .v-data-table-footer .v-field--variant-underlined .v-field__input,
+:is(.v-application, .v-overlay-container) .v-data-table-footer .v-field--variant-plain .v-field__input {
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
 }
 
 :is(.v-application, .v-overlay-container) .v-data-table .v-table__wrapper > table > thead > tr > th {

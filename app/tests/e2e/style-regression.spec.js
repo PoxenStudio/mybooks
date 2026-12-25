@@ -238,7 +238,7 @@ test("admin settings meta source options render a single title", async ({ page }
     expect(titleCounts).toEqual([1, 1, 1]);
 });
 
-test("admin settings text fields keep labels inline without floating", async ({ page }) => {
+test("admin settings text fields float labels when filled", async ({ page }) => {
     await mockApi(page, makeSession({ isAdmin: true }), {
         "/api/admin/settings": {
             err: "ok",
@@ -261,13 +261,12 @@ test("admin settings text fields keep labels inline without floating", async ({ 
     await page.goto("/admin/settings");
     await page.locator('[role="tab"]').filter({ hasText: /刮削与AI/ }).click();
     const field = page.locator("#f-auto_fill_qpm .v-field");
-    await expect(field).toHaveClass(/v-field--single-line/);
-    await expect(field.locator(".v-field-label--floating")).toHaveCount(0);
-
-    await field.locator("input").focus();
+    await expect(field).not.toHaveClass(/v-field--single-line/);
     await expect(field).toHaveClass(/v-field--active/);
-    const labelVisibility = await field.locator(".v-field-label").evaluate((el) => getComputedStyle(el).visibility);
-    expect(labelVisibility).toBe("hidden");
+    const floating = field.locator(".v-field-label--floating");
+    await expect(floating).toHaveCount(1);
+    const floatingVisibility = await floating.evaluate((el) => getComputedStyle(el).visibility);
+    expect(floatingVisibility).not.toBe("hidden");
 });
 
 test("admin search bar uses placeholder and keeps category text visible", async ({ page }) => {

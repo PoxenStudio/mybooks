@@ -416,7 +416,7 @@
             <template v-slot:actions>
                 <v-spacer></v-spacer>
                 <v-btn
-                    variant="text"
+                    variant="flat"
                     color="primary"
                     href="https://github.com/PoxenStudio/mybooks/issues"
                     target="_blank"

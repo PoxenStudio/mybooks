@@ -444,7 +444,7 @@ test("book detail action buttons keep solid primary styling", async ({ page }) =
         });
         expect(metrics.color).toBe("rgb(255, 255, 255)");
         expect(metrics.shadow).toBe("none");
-        expect(metrics.height).toBe(40);
+        expect(metrics.height).toBe(30);
         if (label === "有声书" || label === "阅读") {
             expect(parseFloat(metrics.iconSize)).toBeGreaterThanOrEqual(23.9);
             expect(parseFloat(metrics.iconSize)).toBeLessThanOrEqual(24.1);
@@ -510,7 +510,7 @@ test("dialog toolbar keeps 42px height and old title metrics", async ({ page }) 
     expect(metrics.titleLineHeight).toBe("26.4px");
     expect(metrics.titleOffsetX).toBeGreaterThanOrEqual(16.5);
     expect(metrics.titleOffsetX).toBeLessThanOrEqual(17.5);
-    expect(metrics.dismissHeight).toBe(40);
+    expect(metrics.dismissHeight).toBe(30);
     expect(metrics.dismissMarginRight).toBe("0px");
 });
 

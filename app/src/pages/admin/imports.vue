@@ -152,8 +152,8 @@
                         v-model="importSole"
                         :label="$t('imports.import_sole_option')"
                         :disabled="loading || bulkDeleting"
+                        density="compact"
                         hide-details
-                        class="mt-1"
                     ></v-checkbox>
                 </v-col>
             </v-row>
