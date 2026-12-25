@@ -11,7 +11,7 @@ BASE_REPO1 := poxenstudio/mybooks_base:latest
 LOCAL_CONTAINER ?= mybooks-mybooks-1
 LOCAL_APP_DIR ?= /var/www/mybooks/app
 # Override with DOCKER_REGISTRY=docker.io to bypass the local pull-through mirror.
-DOCKER_REGISTRY ?= docker.1ms.run
+DOCKER_REGISTRY ?= dockerproxy.net
 BUILDER := shukubuilder
 ARCH := $(shell uname -m)
 PLATFORM ?= linux/$(shell if [ "$(ARCH)" = "x86_64" ]; then echo "amd64"; elif [ "$(ARCH)" = "aarch64" ] || [ "$(ARCH)" = "arm64" ]; then echo "arm64"; else echo "amd64"; fi)
