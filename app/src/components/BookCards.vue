@@ -1,7 +1,7 @@
 <template>
     <v-row>
         <v-col cols=12 xs=12 sm=6 md=4 lg=3 xl=2 v-for="(book,idx) in render_books" :key="idx+'-books-'+book.id" class="book-list-card d-flex" :style="{ '--i': idx }">
-            <v-card :to="selectable ? undefined : book.href" class="flex-grow-1"
+            <v-card :to="selectable ? undefined : book.href" class="flex-grow-1 neu-card"
                     @click="selectable ? $emit('toggle-select', book.id) : undefined">
                 <v-row>
                     <v-col cols=4 xs=4 sm=4 md=4 lg=4 class='col-book-img'>
@@ -28,17 +28,17 @@
                         <v-card-text class="pb-0 d-flex flex-column" align-left>
                             <div class="book-title">{{book.title}}</div>
                             <div class="d-flex flex-wrap align-center">
-                                <v-chip rounded size="x-small" color="green" class="text-white ma-1" v-if="book.category">
+                                <v-chip rounded size="x-small" color="green" class="text-white ma-1 neu-chip" v-if="book.category">
                                     {{ book.category }}
                                 </v-chip>
-                                <v-chip rounded size="x-small" color="dark" class="text-white ma-1" v-if="physicalModuleOn && book.location">
+                                <v-chip rounded size="x-small" color="dark" class="text-white ma-1 neu-chip" v-if="physicalModuleOn && book.location">
                                     {{ book.location }}
                                 </v-chip>
                                 <span v-if="book.ai_enabled" class="ai-available-badge" :title="$t('bookCards.aiAvailable')">
                                     <v-icon size="small">mdi-hexagram</v-icon>
                                 </span>
                                 <template v-for="(file, index) in book.files?.slice(0, 3)" :key="'format-' + index">
-                                    <v-chip rounded size="x-small" class="ma-1 text-white format-chip"
+                                    <v-chip rounded size="x-small" class="ma-1 text-white format-chip neu-chip"
                                         color="cyan"
                                     >{{ file.format }}</v-chip>
                                 </template>
@@ -281,20 +281,20 @@ export default {
     top: 4px;
     right: 4px;
     z-index: 4;
-    background: color-mix(in srgb, var(--at-bg-surface) 90%, transparent);
+    background: var(--at-neu-bg);
     border-radius: 50%;
     width: 24px;
     height: 24px;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: var(--at-shadow-subtle);
+    box-shadow: var(--at-neu-shadow-raised-xs);
     cursor: pointer;
 }
 @media (hover: hover) and (pointer: fine) {
-    .book-list-card .v-card:hover {
-        transform: translateY(-3px);
-        box-shadow: var(--at-shadow-panel);
+    .book-list-card .v-card.neu-card:hover {
+        transform: translateY(-2px);
+        box-shadow: var(--at-neu-shadow-raised-lg) !important;
     }
 }
 
@@ -412,7 +412,7 @@ export default {
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: var(--at-shadow-subtle);
+    box-shadow: var(--at-neu-shadow-raised-xs);
     z-index: 3;
 }
 .cover-badge--paired {

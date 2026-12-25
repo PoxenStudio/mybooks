@@ -71,6 +71,16 @@
     --at-shadow-mockup: rgba(15, 15, 15, 0.2) 0px 24px 48px -8px;
     --at-shadow-dialog: rgba(15, 15, 15, 0.16) 0px 16px 48px -8px;
 
+    --at-neu-bg: #eceae6;
+    --at-neu-light: rgba(255, 255, 255, 0.92);
+    --at-neu-dark: rgba(163, 157, 148, 0.55);
+    --at-neu-shadow-raised-xs: 2px 2px 4px var(--at-neu-dark), -2px -2px 4px var(--at-neu-light);
+    --at-neu-shadow-raised-sm: 3px 3px 7px var(--at-neu-dark), -3px -3px 7px var(--at-neu-light);
+    --at-neu-shadow-raised: 6px 6px 14px var(--at-neu-dark), -6px -6px 14px var(--at-neu-light);
+    --at-neu-shadow-raised-lg: 12px 12px 28px var(--at-neu-dark), -12px -12px 28px var(--at-neu-light);
+    --at-neu-shadow-inset-sm: inset 2px 2px 5px var(--at-neu-dark), inset -2px -2px 5px var(--at-neu-light);
+    --at-neu-shadow-inset: inset 4px 4px 9px var(--at-neu-dark), inset -4px -4px 9px var(--at-neu-light);
+
     --at-space-1: 4px;
     --at-space-2: 8px;
     --at-space-3: 12px;
@@ -140,6 +150,16 @@ html[data-appearance-dark="1"],
     --at-shadow-panel: rgba(0, 0, 0, 0.4) 0px 4px 12px 0px;
     --at-shadow-mockup: rgba(0, 0, 0, 0.55) 0px 24px 48px -8px;
     --at-shadow-dialog: rgba(0, 0, 0, 0.5) 0px 16px 48px -8px;
+
+    --at-neu-bg: #252423;
+    --at-neu-light: rgba(255, 255, 255, 0.06);
+    --at-neu-dark: rgba(0, 0, 0, 0.62);
+    --at-neu-shadow-raised-xs: 2px 2px 4px var(--at-neu-dark), -2px -2px 4px var(--at-neu-light);
+    --at-neu-shadow-raised-sm: 3px 3px 7px var(--at-neu-dark), -3px -3px 7px var(--at-neu-light);
+    --at-neu-shadow-raised: 6px 6px 14px var(--at-neu-dark), -6px -6px 14px var(--at-neu-light);
+    --at-neu-shadow-raised-lg: 12px 12px 28px var(--at-neu-dark), -12px -12px 28px var(--at-neu-light);
+    --at-neu-shadow-inset-sm: inset 2px 2px 5px var(--at-neu-dark), inset -2px -2px 5px var(--at-neu-light);
+    --at-neu-shadow-inset: inset 4px 4px 9px var(--at-neu-dark), inset -4px -4px 9px var(--at-neu-light);
 }
 
 .v-application,
@@ -425,6 +445,7 @@ html[data-appearance-dark="1"],
 }
 
 :is(.v-application, .v-overlay-container) .v-field {
+    --v-field-padding-after: var(--at-space-3);
     border-radius: var(--at-radius-control, var(--at-radius-md)) !important;
 }
 
@@ -590,6 +611,336 @@ html[data-appearance-dark="1"] .v-tooltip > .v-overlay__content,
 
 :is(.v-application, .v-overlay-container) .v-item-group.v-bottom-navigation {
     box-shadow: 0 -1px 0 var(--at-border) !important;
+}
+
+:is(.v-application, .v-overlay-container) .v-card.neu-card,
+:is(.v-application, .v-overlay-container) .v-sheet.neu-card {
+    background-color: var(--at-neu-bg) !important;
+    border: 1px solid transparent !important;
+    box-shadow: var(--at-neu-shadow-raised) !important;
+}
+
+.v-dialog > .v-overlay__content > .v-card.neu-card {
+    box-shadow: var(--at-neu-shadow-raised-lg) !important;
+}
+
+:is(.v-application, .v-overlay-container) .v-card:not(.v-card--flat):not(.v-card--variant-flat):not(:where(
+    .neu-exclude,
+    .neu-exclude *,
+    .v-app-bar *,
+    .v-navigation-drawer *,
+    .audio-player-container *,
+    .v-card .v-card
+)) {
+    background-color: var(--at-neu-bg) !important;
+    border: 1px solid transparent !important;
+    box-shadow: var(--at-neu-shadow-raised) !important;
+}
+
+:is(.v-application, .v-overlay-container) .v-dialog > .v-overlay__content > .v-card:not(.v-card--flat):not(.v-card--variant-flat):not(:where(.neu-exclude, .neu-exclude *)) {
+    box-shadow: var(--at-neu-shadow-raised-lg) !important;
+}
+
+:is(.v-application, .v-overlay-container) .v-btn.neu-btn,
+:is(.v-application, .v-overlay-container) .v-btn:not(.v-btn--icon):not(.v-btn--fab):not(:where(
+    .neu-exclude,
+    .neu-exclude *,
+    .v-app-bar *,
+    .v-navigation-drawer *,
+    .v-toolbar:not(.book-detail-toolbar) *,
+    .v-tabs *,
+    .v-btn-toggle *,
+    .v-pagination *,
+    .v-alert *,
+    .v-snackbar *,
+    .v-data-table *,
+    .v-list *,
+    .audio-player-container *,
+    .settings-hint-btn
+)) {
+    border: none !important;
+    box-shadow: var(--at-neu-shadow-raised-sm) !important;
+    transition: box-shadow 180ms ease, transform 180ms ease, background-color 180ms ease;
+}
+
+:is(.v-application, .v-overlay-container) .v-btn.neu-btn:not([class*="bg-"]),
+:is(.v-application, .v-overlay-container) .v-btn:not(.v-btn--icon):not(.v-btn--fab):not([class*="bg-"]):not(:where(
+    .neu-exclude,
+    .neu-exclude *,
+    .v-app-bar *,
+    .v-navigation-drawer *,
+    .v-toolbar:not(.book-detail-toolbar) *,
+    .v-tabs *,
+    .v-btn-toggle *,
+    .v-pagination *,
+    .v-alert *,
+    .v-snackbar *,
+    .v-data-table *,
+    .v-list *,
+    .audio-player-container *,
+    .settings-hint-btn
+)) {
+    background-color: var(--at-neu-bg);
+}
+
+:is(.v-application, .v-overlay-container) .v-btn.neu-btn:not([class*="bg-"]):not([class*="text-"]),
+:is(.v-application, .v-overlay-container) .v-btn:not(.v-btn--icon):not(.v-btn--fab):not([class*="bg-"]):not([class*="text-"]):not(:where(
+    .neu-exclude,
+    .neu-exclude *,
+    .v-app-bar *,
+    .v-navigation-drawer *,
+    .v-toolbar:not(.book-detail-toolbar) *,
+    .v-tabs *,
+    .v-btn-toggle *,
+    .v-pagination *,
+    .v-alert *,
+    .v-snackbar *,
+    .v-data-table *,
+    .v-list *,
+    .audio-player-container *,
+    .settings-hint-btn
+)) {
+    color: var(--at-text-primary);
+}
+
+:is(.v-application, .v-overlay-container) .v-btn.neu-btn:hover,
+:is(.v-application, .v-overlay-container) .v-btn:not(.v-btn--icon):not(.v-btn--fab):not(:where(
+    .neu-exclude,
+    .neu-exclude *,
+    .v-app-bar *,
+    .v-navigation-drawer *,
+    .v-toolbar:not(.book-detail-toolbar) *,
+    .v-tabs *,
+    .v-btn-toggle *,
+    .v-pagination *,
+    .v-alert *,
+    .v-snackbar *,
+    .v-data-table *,
+    .v-list *,
+    .audio-player-container *,
+    .settings-hint-btn
+)):hover {
+    box-shadow: var(--at-neu-shadow-raised) !important;
+}
+
+:is(.v-application, .v-overlay-container) .v-btn.neu-btn:active,
+:is(.v-application, .v-overlay-container) .v-btn.neu-btn.v-btn--active,
+:is(.v-application, .v-overlay-container) .v-btn:not(.v-btn--icon):not(.v-btn--fab):not(:where(
+    .neu-exclude,
+    .neu-exclude *,
+    .v-app-bar *,
+    .v-navigation-drawer *,
+    .v-toolbar:not(.book-detail-toolbar) *,
+    .v-tabs *,
+    .v-btn-toggle *,
+    .v-pagination *,
+    .v-alert *,
+    .v-snackbar *,
+    .v-data-table *,
+    .v-list *,
+    .audio-player-container *,
+    .settings-hint-btn
+)):active,
+:is(.v-application, .v-overlay-container) .v-btn:not(.v-btn--icon):not(.v-btn--fab):not(:where(
+    .neu-exclude,
+    .neu-exclude *,
+    .v-app-bar *,
+    .v-navigation-drawer *,
+    .v-toolbar:not(.book-detail-toolbar) *,
+    .v-tabs *,
+    .v-btn-toggle *,
+    .v-pagination *,
+    .v-alert *,
+    .v-snackbar *,
+    .v-data-table *,
+    .v-list *,
+    .audio-player-container *,
+    .settings-hint-btn
+)).v-btn--active {
+    box-shadow: var(--at-neu-shadow-inset-sm) !important;
+    transform: translateY(1px);
+}
+
+:is(.v-application, .v-overlay-container) .v-btn.neu-btn.v-btn--disabled,
+:is(.v-application, .v-overlay-container) .v-btn:not(.v-btn--icon):not(.v-btn--fab):not(:where(
+    .neu-exclude,
+    .neu-exclude *,
+    .v-app-bar *,
+    .v-navigation-drawer *,
+    .v-toolbar:not(.book-detail-toolbar) *,
+    .v-tabs *,
+    .v-btn-toggle *,
+    .v-pagination *,
+    .v-alert *,
+    .v-snackbar *,
+    .v-data-table *,
+    .v-list *,
+    .audio-player-container *,
+    .settings-hint-btn
+)).v-btn--disabled {
+    box-shadow: var(--at-neu-shadow-inset-sm) !important;
+    transform: none;
+}
+
+:is(.v-application, .v-overlay-container) .v-chip.neu-chip,
+:is(.v-application, .v-overlay-container) .v-chip:not(:where(
+    .neu-exclude,
+    .neu-exclude *,
+    .v-app-bar *,
+    .v-navigation-drawer *,
+    .v-toolbar:not(.book-detail-toolbar) *,
+    .v-tabs *,
+    .v-btn-toggle *,
+    .v-alert *,
+    .v-snackbar *,
+    .v-data-table *,
+    .v-list *,
+    .v-field *,
+    .audio-player-container *
+)) {
+    border: none !important;
+    box-shadow: var(--at-neu-shadow-raised-xs) !important;
+    transition: box-shadow 180ms ease, transform 180ms ease;
+}
+
+:is(.v-application, .v-overlay-container) .v-chip.neu-chip:not([class*="bg-"]),
+:is(.v-application, .v-overlay-container) .v-chip:not([class*="bg-"]):not(:where(
+    .neu-exclude,
+    .neu-exclude *,
+    .v-app-bar *,
+    .v-navigation-drawer *,
+    .v-toolbar:not(.book-detail-toolbar) *,
+    .v-tabs *,
+    .v-btn-toggle *,
+    .v-alert *,
+    .v-snackbar *,
+    .v-data-table *,
+    .v-list *,
+    .v-field *,
+    .audio-player-container *
+)) {
+    background-color: var(--at-neu-bg);
+}
+
+:is(.v-application, .v-overlay-container) .v-chip.neu-chip:not([class*="bg-"]):not([class*="text-"]),
+:is(.v-application, .v-overlay-container) .v-chip:not([class*="bg-"]):not([class*="text-"]):not(:where(
+    .neu-exclude,
+    .neu-exclude *,
+    .v-app-bar *,
+    .v-navigation-drawer *,
+    .v-toolbar:not(.book-detail-toolbar) *,
+    .v-tabs *,
+    .v-btn-toggle *,
+    .v-alert *,
+    .v-snackbar *,
+    .v-data-table *,
+    .v-list *,
+    .v-field *,
+    .audio-player-container *
+)) {
+    color: var(--at-text-body);
+}
+
+:is(.v-application, .v-overlay-container) .v-input .v-field:not(:where(
+    .neu-exclude,
+    .neu-exclude *,
+    .v-app-bar *,
+    .v-navigation-drawer *,
+    .v-toolbar:not(.book-detail-toolbar) *,
+    .v-data-table *,
+    .v-list *,
+    .audio-player-container *
+)) {
+    background-color: var(--at-neu-bg) !important;
+    border: none !important;
+    box-shadow: var(--at-neu-shadow-inset-sm) !important;
+    transition: box-shadow 180ms ease;
+}
+
+:is(.v-application, .v-overlay-container) .v-input .v-field:not(:where(
+    .neu-exclude,
+    .neu-exclude *,
+    .v-app-bar *,
+    .v-navigation-drawer *,
+    .v-toolbar:not(.book-detail-toolbar) *,
+    .v-data-table *,
+    .v-list *,
+    .audio-player-container *
+)) .v-field__overlay {
+    display: none !important;
+}
+
+:is(.v-application, .v-overlay-container) .v-input .v-field:not(:where(
+    .neu-exclude,
+    .neu-exclude *,
+    .v-app-bar *,
+    .v-navigation-drawer *,
+    .v-toolbar:not(.book-detail-toolbar) *,
+    .v-data-table *,
+    .v-list *,
+    .audio-player-container *
+)) .v-field__outline .v-field__outline__start,
+:is(.v-application, .v-overlay-container) .v-input .v-field:not(:where(
+    .neu-exclude,
+    .neu-exclude *,
+    .v-app-bar *,
+    .v-navigation-drawer *,
+    .v-toolbar:not(.book-detail-toolbar) *,
+    .v-data-table *,
+    .v-list *,
+    .audio-player-container *
+)) .v-field__outline .v-field__outline__end,
+:is(.v-application, .v-overlay-container) .v-input .v-field:not(:where(
+    .neu-exclude,
+    .neu-exclude *,
+    .v-app-bar *,
+    .v-navigation-drawer *,
+    .v-toolbar:not(.book-detail-toolbar) *,
+    .v-data-table *,
+    .v-list *,
+    .audio-player-container *
+)) .v-field__outline .v-field__outline__notch::before,
+:is(.v-application, .v-overlay-container) .v-input .v-field:not(:where(
+    .neu-exclude,
+    .neu-exclude *,
+    .v-app-bar *,
+    .v-navigation-drawer *,
+    .v-toolbar:not(.book-detail-toolbar) *,
+    .v-data-table *,
+    .v-list *,
+    .audio-player-container *
+)) .v-field__outline .v-field__outline__notch::after {
+    border-color: transparent !important;
+}
+
+:is(.v-application, .v-overlay-container) .v-input .v-field.v-field--focused:not(:where(
+    .neu-exclude,
+    .neu-exclude *,
+    .v-app-bar *,
+    .v-navigation-drawer *,
+    .v-toolbar:not(.book-detail-toolbar) *,
+    .v-data-table *,
+    .v-list *,
+    .audio-player-container *
+)) {
+    box-shadow: var(--at-neu-shadow-inset-sm), 0 0 0 2px color-mix(in srgb, var(--at-color-primary) 45%, transparent) !important;
+}
+
+:is(.v-application, .v-overlay-container) .v-input .v-field.v-field--error:not(.v-field--disabled):not(:where(
+    .neu-exclude,
+    .neu-exclude *,
+    .v-app-bar *,
+    .v-navigation-drawer *,
+    .v-toolbar:not(.book-detail-toolbar) *,
+    .v-data-table *,
+    .v-list *,
+    .audio-player-container *
+)) {
+    box-shadow: var(--at-neu-shadow-inset-sm), 0 0 0 2px color-mix(in srgb, var(--at-color-danger) 55%, transparent) !important;
+}
+
+:is(.v-application, .v-overlay-container) :is(.v-theme--light .v-card, .v-card.v-theme--light) .text-primary:not(.v-theme--dark, .v-theme--dark *) {
+    color: color-mix(in srgb, var(--at-color-primary) 82%, #000) !important;
 }
 
 html[data-appearance-dark="1"] :is(.v-application, .v-overlay-container) .text-primary,

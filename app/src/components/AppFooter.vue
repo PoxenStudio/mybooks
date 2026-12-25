@@ -1,5 +1,5 @@
 <template>
-    <div>
+    <div class="neu-exclude">
     <v-row>
         <v-col cols=12 class='text-center position-relative'>
             <div class="watermark" v-if="footer_watermark" v-text="footer_watermark"></div>
@@ -29,7 +29,7 @@
     </v-row>
 
     <v-dialog v-model="releaseNotesDialog" max-width="480" persistent transition="dialog-bottom-transition">
-        <v-card class="release-notes-card">
+        <v-card class="release-notes-card neu-exclude">
             <v-card-title class="text-h5 text-center">
                 {{ $t('index.versionChanges') }}
             </v-card-title>
@@ -140,13 +140,12 @@ export default {
 }
 
 .version-info {
-    color: white;
     font-size: 12px;
     margin-top: 8px;
     margin-bottom: 8px;
     display: inline-block;
     padding: 2px 12px;
-    background-color: rgba(128, 128, 128, 0.35);
+    background-color: rgba(128, 128, 128, 0.2);
     border-radius: 9999px;
 }
 

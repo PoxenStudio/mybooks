@@ -418,7 +418,7 @@
                     <v-col cols="12" sm="8">
                         <v-card-text>
                             <div>
-                                <p class='text-h6 mb-0'>
+                                <p class='text-h2 mb-0'>
                                     {{ book.title }}
                                 </p>
                                 <div class="title-actions">

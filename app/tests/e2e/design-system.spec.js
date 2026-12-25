@@ -208,7 +208,7 @@ test("radius setting maps controls, cards and dialogs", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator(".v-application")).toBeVisible();
 
-    const card = page.locator(".book-card .v-card").first();
+    const card = page.locator(".book-list-card .v-card").first();
     await expect(card).toBeVisible();
     await expect.poll(() => card.evaluate((el) => getComputedStyle(el).borderRadius)).toBe("12px");
 
@@ -410,20 +410,20 @@ test("components adopt design sizing and surfaces", async ({ page }) => {
     await page.addInitScript((value) => localStorage.setItem("appearance_settings", value), storedAppearance(false));
 
     await page.goto("/");
-    await expect(page.locator(".book-card .v-card").first()).toBeVisible();
+    await expect(page.locator(".book-list-card .v-card").first()).toBeVisible();
 
-    const card = await page.locator(".book-card .v-card").first().evaluate((el) => {
+    const card = await page.locator(".book-list-card .v-card").first().evaluate((el) => {
         const cs = getComputedStyle(el);
         return { border: cs.borderTopWidth + " " + cs.borderTopStyle + " " + cs.borderTopColor, shadow: cs.boxShadow, radius: cs.borderRadius };
     });
-    expect(card.border).toBe("1px solid rgb(229, 227, 223)");
-    expect(card.shadow).toBe("none");
+    expect(card.border).toBe("1px solid rgba(0, 0, 0, 0)");
+    expect(card.shadow).not.toBe("none");
     expect(card.radius).toBe("12px");
 
     await page.goto("/login/");
     await expect(page.locator(".v-field").first()).toBeVisible();
     const fieldHeight = await page.locator(".v-field").first().evaluate((el) => Math.round(el.getBoundingClientRect().height));
-    expect(fieldHeight).toBe(56);
+    expect(fieldHeight).toBe(44);
     await page.goto("/book/12");
     await expect(page.locator(".v-chip.v-chip--size-default").first()).toBeVisible();
     const chipHeight = await page.locator(".v-chip.v-chip--size-default").first().evaluate((el) => Math.round(el.getBoundingClientRect().height));

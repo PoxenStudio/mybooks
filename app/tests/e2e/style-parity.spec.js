@@ -443,7 +443,7 @@ test("book detail action buttons keep solid primary styling", async ({ page }) =
             };
         });
         expect(metrics.color).toBe("rgb(255, 255, 255)");
-        expect(metrics.shadow).toBe("none");
+        expect(metrics.shadow).not.toBe("none");
         expect(metrics.height).toBe(30);
         if (label === "有声书" || label === "阅读") {
             expect(parseFloat(metrics.iconSize)).toBeGreaterThanOrEqual(23.9);

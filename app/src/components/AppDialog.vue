@@ -7,7 +7,7 @@
         :scrollable="scrollable"
         :transition="transition"
     >
-        <v-card :class="['app-dialog-card', cardClass]">
+        <v-card :class="['app-dialog-card', 'neu-card', cardClass]">
             <template v-if="type !== 'progress'">
                 <!-- 显式设置 toolbar 主题以保证文字对比；浅色自定义品牌色需传 light-header。 -->
                 <v-toolbar flat height="42" class="app-dialog-toolbar" :theme="lightHeader ? 'light' : 'dark'" :color="color" :class="toolbarClass">
@@ -34,7 +34,7 @@
                 <slot name="actions"></slot>
             </v-card-actions>
             <v-card-actions v-else-if="type === 'progress'" class="justify-center">
-                <v-btn v-if="!hideFooterButton" variant="text" @click="onDismiss">
+                <v-btn v-if="!hideFooterButton" variant="text" class="neu-btn" @click="onDismiss">
                     {{ resolvedDismissLabel }}
                 </v-btn>
             </v-card-actions>
@@ -44,6 +44,7 @@
                     :theme="confirmDark ? 'dark' : undefined"
                     :loading="confirmLoading"
                     :disabled="confirmDisabled"
+                    class="neu-btn"
                     @click="$emit('confirm')"
                 >
                     <v-icon v-if="confirmIcon" start>{{ confirmIcon }}</v-icon>
