@@ -71,7 +71,7 @@
     --at-shadow-mockup: rgba(15, 15, 15, 0.2) 0px 24px 48px -8px;
     --at-shadow-dialog: rgba(15, 15, 15, 0.16) 0px 16px 48px -8px;
 
-    --at-neu-bg: #eceae6;
+    --at-neu-bg: #ffffff;
     --at-neu-light: rgba(255, 255, 255, 0.92);
     --at-neu-dark: rgba(163, 157, 148, 0.55);
     --at-neu-shadow-raised-xs: 2px 2px 4px var(--at-neu-dark), -2px -2px 4px var(--at-neu-light);

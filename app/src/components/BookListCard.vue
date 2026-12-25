@@ -44,7 +44,15 @@
           class="booklist-owner d-flex align-center ml-2"
           @click.stop.prevent
         >
-          <v-avatar size="28" class="mr-1">
+          <v-avatar
+            size="28"
+            class="mr-1"
+            :class="{
+              'booklist-avatar--default': isDefaultAvatar(
+                booklist.owner && booklist.owner.avatar,
+              ),
+            }"
+          >
             <v-img
               v-if="booklist.owner && booklist.owner.avatar"
               :src="booklist.owner.avatar"
@@ -345,6 +353,9 @@ export default {
     this.onReducedMotionChange = null;
   },
   methods: {
+    isDefaultAvatar(url) {
+      return !!url && url.includes("/avatar/reader.svg");
+    },
     detectReducedMotion() {
       return (
         typeof window !== "undefined" &&
@@ -589,5 +600,12 @@ export default {
   padding: 12px;
   width: 100%;
   text-align: center;
+}
+.booklist-avatar--default :deep(.v-img__img) {
+  filter: invert(1);
+}
+html[data-appearance-dark="1"] .booklist-avatar--default :deep(.v-img__img),
+.v-theme--dark .booklist-avatar--default :deep(.v-img__img) {
+  filter: none;
 }
 </style>

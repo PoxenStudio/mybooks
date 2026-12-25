@@ -100,28 +100,18 @@ export default {
 
 <style>
 .home-section-card {
-  background: color-mix(in srgb, var(--at-bg-surface) 80%, transparent);
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
+  background: var(--at-neu-bg);
   border-radius: var(--at-radius-card, 12px) !important;
   padding: 12px 16px 16px;
   margin-top: 5px;
   margin-bottom: 15px;
-  box-shadow: var(--at-shadow-subtle);
+  box-shadow: var(--at-neu-shadow-raised-sm);
   transition: box-shadow 200ms ease;
-}
-
-@media (max-width: 960px), (hover: none) {
-  .home-section-card {
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    background: var(--at-bg-surface);
-  }
 }
 
 @media (hover: hover) and (pointer: fine) {
   .home-section-card:hover {
-    box-shadow: var(--at-shadow-panel);
+    box-shadow: var(--at-neu-shadow-raised);
   }
 }
 

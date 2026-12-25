@@ -10,21 +10,26 @@
 
     <v-menu v-if="hasServerImport" location="top start">
       <template v-slot:activator="{ props }">
-        <v-btn
-          v-show="
-            showUploadButtons &&
-            ($store.state.sys.allow.upload || $store.state.user.is_login)
-          "
-          icon
-          color="pink"
-          class="position-fixed bottom-0 right-0 upload-fab mr-4"
-          :loading="loading"
-          v-bind="props"
-          style="z-index: 10; margin-bottom: 96px"
-          variant="flat"
-        >
-          <v-icon>mdi-upload</v-icon>
-        </v-btn>
+        <v-tooltip location="top">
+          <template v-slot:activator="{ props: tooltipProps }">
+            <v-btn
+              v-show="
+                showUploadButtons &&
+                ($store.state.sys.allow.upload || $store.state.user.is_login)
+              "
+              icon
+              color="pink"
+              class="position-fixed bottom-0 right-0 upload-fab mr-4"
+              :loading="loading"
+              v-bind="mergeActivatorProps(props, tooltipProps)"
+              style="z-index: 10; margin-bottom: 96px"
+              variant="flat"
+            >
+              <v-icon>mdi-upload</v-icon>
+            </v-btn>
+          </template>
+          <span>{{ $t("upload.title") }}</span>
+        </v-tooltip>
       </template>
       <v-list density="compact">
         <v-list-item prepend-icon="mdi-file-upload-outline" @click="pickFiles">
@@ -35,39 +40,50 @@
         </v-list-item>
       </v-list>
     </v-menu>
-    <v-btn
-      v-else
-      v-show="
-        showUploadButtons &&
-        ($store.state.sys.allow.upload || $store.state.user.is_login)
-      "
-      icon
-      color="pink"
-      class="position-fixed bottom-0 right-0 upload-fab mr-4"
-      :loading="loading"
-      @click="pickFiles"
-      style="z-index: 10; margin-bottom: 96px"
-      variant="flat"
-    >
-      <v-icon>mdi-upload</v-icon>
-    </v-btn>
+    <v-tooltip v-else location="top">
+      <template v-slot:activator="{ props }">
+        <v-btn
+          v-show="
+            showUploadButtons &&
+            ($store.state.sys.allow.upload || $store.state.user.is_login)
+          "
+          icon
+          color="pink"
+          class="position-fixed bottom-0 right-0 upload-fab mr-4"
+          :loading="loading"
+          @click="pickFiles"
+          v-bind="props"
+          style="z-index: 10; margin-bottom: 96px"
+          variant="flat"
+        >
+          <v-icon>mdi-upload</v-icon>
+        </v-btn>
+      </template>
+      <span>{{ $t("upload.title") }}</span>
+    </v-tooltip>
 
     <!-- 添加实体书按钮 -->
-    <v-btn
-      v-show="
-        showUploadButtons &&
-        ($store.state.sys.allow.upload || $store.state.user.is_login) &&
-        $store.state.sys.allow.physical_books
-      "
-      icon
-      color="green"
-      class="position-fixed bottom-0 right-0 add-book-fab mb-8 mr-4"
-      @click="isbn_dialog = !isbn_dialog"
-      style="z-index: 10"
-      variant="flat"
-    >
-      <v-icon>mdi-book-plus</v-icon>
-    </v-btn>
+    <v-tooltip location="top">
+      <template v-slot:activator="{ props }">
+        <v-btn
+          v-show="
+            showUploadButtons &&
+            ($store.state.sys.allow.upload || $store.state.user.is_login) &&
+            $store.state.sys.allow.physical_books
+          "
+          icon
+          color="green"
+          class="position-fixed bottom-0 right-0 add-book-fab mb-8 mr-4"
+          @click="isbn_dialog = !isbn_dialog"
+          v-bind="props"
+          style="z-index: 10"
+          variant="flat"
+        >
+          <v-icon>mdi-book-plus</v-icon>
+        </v-btn>
+      </template>
+      <span>{{ $t("upload.addPhysicalBook") }}</span>
+    </v-tooltip>
 
     <ServerFileBrowser
       v-model="serverBrowserDialog"
@@ -216,6 +232,7 @@
 </template>
 
 <script>
+import { mergeProps } from "vue";
 import BatchImportDialog from "~/components/BatchImportDialog.vue";
 import ServerFileBrowser from "~/components/ServerFileBrowser.vue";
 
@@ -352,6 +369,9 @@ export default {
     this.buildDebouncedIsbnRules();
   },
   methods: {
+    mergeActivatorProps(props, tooltipProps) {
+      return mergeProps(props, tooltipProps);
+    },
     // 根据当前模式聚焦对应的输入框。延迟调用是为了避开 dialog 的进入过渡，
     // 让 Vuetify 的 setLabelWidth() 在元素稳定后再测量，避免浮动标签位置偏移。
     focusAddBookField() {
@@ -853,13 +873,12 @@ export default {
     color-mix(in srgb, var(--fab-base) 86%, #000) 100%
   ) !important;
   box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--fab-base) 45%, transparent),
-    0 0 18px color-mix(in srgb, var(--fab-base) 55%, transparent),
     var(--fab-3d-inset),
     var(--at-neu-shadow-raised-sm) !important;
   transition:
     box-shadow 180ms ease,
-    transform 180ms ease;
+    transform 180ms ease,
+    filter 180ms ease;
 }
 .upload-fab.v-btn {
   --fab-base: #e91e63;
@@ -870,26 +889,31 @@ export default {
 .upload-fab.v-btn:hover,
 .add-book-fab.v-btn:hover {
   box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--fab-base) 55%, transparent),
-    0 0 24px color-mix(in srgb, var(--fab-base) 70%, transparent),
-    var(--fab-3d-inset),
-    var(--at-neu-shadow-raised) !important;
+    inset 0 2px 3px rgba(255, 255, 255, 0.55),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.25),
+    var(--at-neu-shadow-raised-lg) !important;
+  transform: translateY(-2px) scale(1.08);
+  filter: brightness(1.14) saturate(1.1);
 }
 .upload-fab.v-btn:active,
 .add-book-fab.v-btn:active {
   box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--fab-base) 45%, transparent),
-    0 0 12px color-mix(in srgb, var(--fab-base) 45%, transparent),
     inset 0 3px 6px rgba(0, 0, 0, 0.35),
     inset 0 -1px 2px rgba(255, 255, 255, 0.25),
     var(--at-neu-shadow-inset-sm) !important;
-  transform: translateY(1px);
+  transform: translateY(1px) scale(0.98);
+  filter: none;
 }
 
 .upload-fab .v-icon,
 .add-book-fab .v-icon {
   font-size: 24px !important;
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.3));
+  transition: transform 180ms ease;
+}
+.upload-fab.v-btn:hover .v-icon,
+.add-book-fab.v-btn:hover .v-icon {
+  transform: scale(1.12);
 }
 
 /* Vuetify 的 outlined text-field 在聚焦时会给 fieldset > legend 设置 width

@@ -17,7 +17,10 @@
         <v-icon>mdi-palette-outline</v-icon>
       </v-btn>
     </template>
-    <v-card class="appearance-menu-card">
+    <v-card
+      class="appearance-menu-card"
+      :theme="settings.darkMode ? 'dark' : 'light'"
+    >
       <v-card-title class="text-subtitle-2 font-weight-bold pb-2 pt-4">{{
         $t("appearance.title")
       }}</v-card-title>
