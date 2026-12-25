@@ -7,15 +7,17 @@ on:
         description: "MyReader 分支（留空使用最新 release tag；没有 release 时使用最新 tag）"
         required: false
         default: ""
+      push_latest:
+        description: "同时推送 latest 标签"
+        type: boolean
+        required: false
+        default: false
   pull_request:
     paths:
       - "app/**"
       - ".github/workflows/build-docker-image.yml"
-  push:
-    branches: [develop, main, master]
-    paths:
-      - "app/**"
-      - ".github/workflows/build-docker-image.yml"
+  release:
+    types: [released]
 
 permissions:
   contents: read
@@ -120,7 +122,7 @@ jobs:
 
   build:
     needs: frontend
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'release'
     runs-on: ubuntu-latest
     steps:
       - name: Check out MyBooks
@@ -237,19 +239,27 @@ jobs:
 
       - name: Build and push
         shell: bash
+        env:
+          PUSH_LATEST: ${{ inputs.push_latest }}
         run: |
           set -euo pipefail
           docker_registry="${DOCKER_REGISTRY:-docker.io}"
           ref_tag="${GITHUB_REF_NAME,,}"
+          if [ "$GITHUB_EVENT_NAME" = "release" ]; then
+            ref_tag="${ref_tag#v}"
+          fi
           ref_tag="${ref_tag//\//-}"
           ref_tag=$(printf '%s' "$ref_tag" | sed -E 's/[^a-z0-9_.-]/-/g')
           ref_tag="${ref_tag:0:128}"
           if [[ ! "$ref_tag" =~ ^[a-z0-9_] ]]; then
             ref_tag="ref-$ref_tag"
           fi
-          tags=(--tag "$IMAGE_NAME:latest" --tag "$IMAGE_NAME:sha-${GITHUB_SHA:0:7}")
+          tags=(--tag "$IMAGE_NAME:sha-${GITHUB_SHA:0:7}")
           if [ "$ref_tag" != "latest" ] && [ "$ref_tag" != "sha-${GITHUB_SHA:0:7}" ]; then
             tags+=(--tag "$IMAGE_NAME:$ref_tag")
+          fi
+          if [ "$GITHUB_EVENT_NAME" = "release" ] || [ "${PUSH_LATEST:-}" = "true" ]; then
+            tags+=(--tag "$IMAGE_NAME:latest")
           fi
           printf 'Publishing tags:\n'
           for ((i = 1; i < ${#tags[@]}; i += 2)); do
