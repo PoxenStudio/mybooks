@@ -418,7 +418,7 @@
                     <v-col cols="12" sm="8">
                         <v-card-text>
                             <div>
-                                <p class='text-h2 mb-0'>
+                                <p class='text-h4 mb-0 book-title'>
                                     {{ book.title }}
                                 </p>
                                 <div class="title-actions">
@@ -3702,6 +3702,10 @@ export default {
 </script>
 
 <style>
+.v-application .book-title.text-h4 {
+    font-weight: 400 !important;
+}
+
 /* 分类下拉外层菜单的 .v-overlay__content 会渲染出一个无法使用的滚动条；
    通过 content-class 只给这个外层菜单加类名，避免影响 v-autocomplete 自身
    建议列表所用的（无类名）.v-overlay__content，否则会连带隐藏建议列表的滚动条。 */

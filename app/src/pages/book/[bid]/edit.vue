@@ -1,5 +1,5 @@
 <template>
-    <v-row align=start class="neu-exclude">
+    <v-row align=start class="neu-exclude book-edit-page">
         <v-col cols=12>
             <v-card>
                 <v-toolbar color="primary" theme="dark">
@@ -13,7 +13,7 @@
                         <v-container>
                             <v-row>
                                 <v-col class='py-0' cols=12 sm=6>
-                                    <v-text-field :label="$t('book.edit.fields.title')" v-model="book.title">{{ book.title }}</v-text-field>
+                                    <v-text-field variant="underlined" :label="$t('book.edit.fields.title')" v-model="book.title">{{ book.title }}</v-text-field>
                                 </v-col>
                                 <v-col class='py-4' cols=12 sm=6>
                                     <v-rating :label="$t('book.edit.fields.rating')" v-model="ratingStars" color="yellow-accent-4" length="5"
@@ -21,9 +21,9 @@
                                 </v-col>
                                 <v-col class='py-0' cols=12 sm=6>
                                     <!-- AUTHORS -->
-                                    <v-combobox v-model="book.authors" :items="authorNames" :label="$t('book.edit.fields.authors.label')"
+                                    <v-combobox variant="underlined" v-model="book.authors" :items="authorNames" :label="$t('book.edit.fields.authors.label')"
                                                 v-model:search="author_input" :loading="authors_loading"
-                                                hide-selected multiple chips item-title="text" >
+                                                hide-selected multiple chips closable-chips item-title="text" >
                                         <template v-slot:no-data>
                                             <v-list-item>
                                                 <span v-if="! author_input">{{ $t('book.edit.fields.authors.noData') }}</span>
@@ -46,7 +46,7 @@
                                 </v-col>
                                 <v-col class='py-0' cols=12 sm=6>
                                     <!-- TRANSLATORS -->
-                                    <v-combobox v-model="book.translators" :items="book.translators" :label="$t('book.edit.fields.translators')"
+                                    <v-combobox variant="underlined" v-model="book.translators" :items="book.translators" :label="$t('book.edit.fields.translators')"
                                                 v-model:search="translator_input" hide-selected multiple chips item-title="text" >
                                         <template v-slot:no-data>
                                             <v-list-item>
@@ -66,6 +66,7 @@
                                 </v-col>
                                 <v-col class='py-0' cols=8 sm=4>
                                     <v-combobox
+                                        variant="underlined"
                                         :label="$t('book.edit.fields.series')"
                                         v-model="book.series"
                                         :items="seriesNames"
@@ -78,6 +79,7 @@
                                 </v-col>
                                 <v-col class='py-0' cols=4 sm=2>
                                     <v-text-field
+                                        variant="underlined"
                                         :label="$t('book.edit.fields.series_index')"
                                         :disabled="!book.series"
                                         v-model="book.series_index"
@@ -90,6 +92,7 @@
                                 </v-col>
                                 <v-col class='py-0' cols=12 sm=6>
                                     <v-combobox
+                                        variant="underlined"
                                         :label="$t('book.edit.fields.publisher')"
                                         v-model="book.publisher"
                                         :items="publisherNames"
@@ -101,10 +104,11 @@
                                     item-title="text" ></v-combobox>
                                 </v-col>
                                 <v-col class='py-0' cols=12 sm=3>
-                                    <v-text-field :label="$t('book.edit.fields.pubdate')" v-model="book.pubdate">{{ book.pubdate }}</v-text-field>
+                                    <v-text-field variant="underlined" :label="$t('book.edit.fields.pubdate')" v-model="book.pubdate">{{ book.pubdate }}</v-text-field>
                                 </v-col>
                                 <v-col class='py-0' cols=12 sm=3>
                                     <v-select
+                                        variant="underlined"
                                         :label="$t('book.edit.fields.language')"
                                         v-model="book.languages"
                                         :items="languageOptions"
@@ -117,13 +121,14 @@
                                     </v-select>
                                 </v-col>
                                 <v-col class='py-0' cols=12 sm=6>
-                                    <v-text-field :label="$t('book.edit.fields.isbn')" v-model="book.isbn">{{ book.isbn }}</v-text-field>
+                                    <v-text-field variant="underlined" :label="$t('book.edit.fields.isbn')" v-model="book.isbn">{{ book.isbn }}</v-text-field>
                                 </v-col>
                                 <v-col class='py-0' cols=12 sm=4 v-if="physicalModuleOn && book.book_type === 1">
-                                    <v-text-field :label="$t('book.edit.fields.location')" v-model="book.location">{{ book.location }}</v-text-field>
+                                    <v-text-field variant="underlined" :label="$t('book.edit.fields.location')" v-model="book.location">{{ book.location }}</v-text-field>
                                 </v-col>
                                 <v-col class='py-0' cols=12 sm=2 v-if="physicalModuleOn && book.book_type === 1">
                                     <v-text-field
+                                        variant="underlined"
                                         :label="$t('book.edit.fields.book_count')"
                                         :disabled="book.book_type != 1"
                                         v-model="book.book_count"
@@ -136,9 +141,9 @@
                                 </v-col>
                                 <v-col class='py-0' cols=12 sm=6>
                                     <!-- TAGS -->
-                                    <v-combobox v-model="book.tags" :items="tagNames" :label="$t('book.edit.fields.tags.label')"
+                                    <v-combobox variant="underlined" v-model="book.tags" :items="tagNames" :label="$t('book.edit.fields.tags.label')"
                                                 v-model:search="tag_input" :loading="tags_loading" :custom-filter="tagFilter"
-                                                hide-selected multiple chips item-title="text" >
+                                                hide-selected multiple chips closable-chips item-title="text" >
                                         <template v-slot:no-data>
                                             <v-list-item>
                                                 <span v-if="!tag_input">{{ $t('book.edit.fields.tags.noData') }}</span>
@@ -160,6 +165,7 @@
                                 </v-col>
                                 <v-col class='py-0' cols=12 sm=6>
                                     <v-text-field
+                                        variant="underlined"
                                         :label="$t('book.edit.fields.ext_link')"
                                         v-model="book.ext_link"
                                         :rules="[v => !v || /^https?:\/\/.+/.test(v) || $t('book.edit.fields.ext_link_invalid')]"
@@ -414,5 +420,66 @@ export default {
 
 .tag-chips a {
     margin: 4px 2px;
+}
+
+.book-edit-page .v-row {
+    row-gap: 4px;
+}
+
+.book-edit-page .v-input:not(.v-textarea) {
+    padding-top: 12px;
+}
+
+.book-edit-page .v-input:not(.v-textarea) .v-input__details {
+    padding-top: 8px;
+    min-height: 22px;
+}
+
+.book-edit-page .v-input:not(.v-textarea) .v-field {
+    --v-input-control-height: 32px;
+    --v-field-padding-top: 0px;
+    --v-field-padding-bottom: 0px;
+    --v-field-input-padding-top: 0px;
+    --v-field-input-padding-bottom: 0px;
+    --v-input-padding-top: 0px;
+    min-height: 32px;
+    border-radius: 0 !important;
+}
+
+.book-edit-page .v-input:not(.v-textarea) .v-field__input {
+    min-height: 32px;
+    padding-top: 0;
+    padding-bottom: 0;
+    row-gap: 4px;
+}
+
+.book-edit-page .v-input:not(.v-textarea) .v-field__outline::before {
+    border-bottom-color: color-mix(in srgb, var(--at-text-primary) 42%, transparent) !important;
+}
+
+.book-edit-page .v-input:not(.v-textarea) .v-field--focused .v-field__outline::after {
+    border-bottom-color: var(--at-color-primary) !important;
+}
+
+.book-edit-page .v-input:not(.v-textarea) .v-field__outline .v-field-label--floating {
+    top: 0;
+    transform: translateY(-12px);
+    color: var(--at-text-secondary);
+    opacity: 1;
+}
+
+.book-edit-page .v-input:not(.v-textarea) .v-field:not(.v-field--active):not(.v-field--dirty) .v-field__outline .v-field-label--floating {
+    display: none;
+}
+
+.book-edit-page .v-input:not(.v-textarea) .v-field:not(.v-field--active):not(.v-field--dirty) .v-field__field .v-field-label {
+    visibility: visible !important;
+    top: 4px;
+    color: var(--at-text-secondary);
+    opacity: 1;
+}
+
+.book-edit-page .v-rating.v-theme--light .v-icon.mdi-star-outline {
+    color: #1976d2 !important;
 }
 </style>

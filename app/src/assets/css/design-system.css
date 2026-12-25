@@ -203,10 +203,16 @@ html[data-appearance-dark="1"],
 
 :is(.v-application, .v-overlay-container) h5,
 :is(.v-application, .v-overlay-container) .text-h5,
-:is(.v-application, .v-overlay-container) .v-card-title,
-:is(.v-application, .v-overlay-container) .v-toolbar-title {
+:is(.v-application, .v-overlay-container) .v-card-title {
     font-size: var(--at-font-xl);
     font-weight: 600 !important;
+    line-height: var(--at-line-subtitle) !important;
+    letter-spacing: var(--at-letter-normal) !important;
+}
+
+:is(.v-application, .v-overlay-container) .v-toolbar-title {
+    font-size: var(--at-font-xl);
+    font-weight: 400 !important;
     line-height: var(--at-line-subtitle) !important;
     letter-spacing: var(--at-letter-normal) !important;
 }
