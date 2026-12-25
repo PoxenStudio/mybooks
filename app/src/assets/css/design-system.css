@@ -369,6 +369,17 @@ html[data-appearance-dark="1"],
     color: var(--at-text-disabled) !important;
 }
 
+.v-theme--dark:is(.v-application, .v-overlay-container) .v-btn.v-btn--disabled.v-btn--variant-flat,
+.v-theme--dark:is(.v-application, .v-overlay-container) .v-btn.v-btn--disabled.v-btn--flat {
+    background-color: var(--at-bg-subtle-strong) !important;
+    color: var(--at-text-disabled) !important;
+}
+
+.v-theme--dark:is(.v-application, .v-overlay-container) .v-btn.v-btn--disabled.v-btn--variant-flat .v-btn__overlay,
+.v-theme--dark:is(.v-application, .v-overlay-container) .v-btn.v-btn--disabled.v-btn--flat .v-btn__overlay {
+    opacity: 0 !important;
+}
+
 :is(.v-application, .v-overlay-container) .v-card:not(.v-card--variant-flat):not(.v-card--flat) {
     border: 1px solid var(--at-border);
     box-shadow: none;
@@ -434,6 +445,11 @@ html[data-appearance-dark="1"],
 :is(.v-application, .v-overlay-container) .v-input--density-default .v-field--variant-outlined {
     --v-input-padding-top: 10px;
     --v-field-padding-bottom: 8px;
+}
+
+:is(.v-application, .v-overlay-container) .v-input--density-default .v-field--single-line {
+    --v-input-padding-top: 0px;
+    --v-field-padding-bottom: 0px;
 }
 
 :is(.v-application, .v-overlay-container) .v-field input::placeholder,

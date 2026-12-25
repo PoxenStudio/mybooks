@@ -220,7 +220,7 @@
                             </v-btn>
                             <div class="d-inline-flex" :class="tiny ? 'mx-1' : 'mx-2'">
                                 <v-btn :size="tiny ? 'small' : 'default'" variant="flat" color="primary" class="d-flex d-sm-flex text-white" :class="{ 'read-btn-grouped': needsReadFormatChoice }"
-                                       :disabled="readBlocked"
+                                       v-if="!readBlocked"
                                        :style="tiny ? { padding: '0px', margin: '0px !important' } : { margin: '0px' }"
                                        :href="readHref" target="_blank" @click="onReadClick($event, defaultReadFormat)">
                                     <v-icon>mdi-book-open-blank-variant</v-icon>
@@ -582,12 +582,16 @@
                                 ref="socialInfo"
                             ></book-social-info>
                             <div class="tag-chips" style="margin-top: 5px;">
-                                <v-chip rounded color="primary" class="text-white chip-my-2px"
-                                        :disabled="readBlocked"
+                                <v-chip v-if="!readBlocked" rounded color="primary" class="text-white chip-my-2px"
                                         :href="readHref" target="_blank"
                                         @click="onReadClick($event, defaultReadFormat)">
                                     <v-icon start>mdi-book-open-blank-variant</v-icon>
                                     {{ $t('book.read') }}
+                                </v-chip>
+                                <v-chip v-if="hasDownloadableFiles" rounded color="primary" class="text-white chip-my-2px"
+                                        @click="downloadBook">
+                                    <v-icon start>mdi-download</v-icon>
+                                    {{ $t('book.downloadBook') }}
                                 </v-chip>
                                 <v-chip rounded color="primary" class="text-white chip-my-2px"
                                         :disabled="!hasCompatibleFormats"
@@ -601,18 +605,13 @@
                                     <v-icon start>mdi-playlist-music</v-icon>
                                     {{ $t('book.audioBookConversion') }}
                                 </v-chip>
+                                <br/>
                                 <v-chip rounded color="primary" class="text-white chip-my-2px"
                                         @click="handleReadingStateChange" :disabled="readingStateLoading">
                                     <v-progress-circular v-if="readingStateLoading" indeterminate size="14" width="2" class="mr-1"></v-progress-circular>
                                     <v-icon v-else start>mdi-rotate-orbit</v-icon>
                                     {{ readingStateButtonText }}
                                 </v-chip>
-                                <v-chip v-if="isAdmin && shareLinkEnabled && book.shared" rounded color="#006400" class="text-white chip-my-2px"
-                                        @click="dialog_book_share = true">
-                                    <v-icon start>mdi-cloud-outline</v-icon>
-                                    {{ $t('share.manageShare') }}
-                                </v-chip>
-                                <br/>
                                 <v-chip v-if="aiModuleOn" rounded color="indigo" class="text-white chip-my-2px"
                                         @click="aiFillBook" :loading="ai_filling">
                                     <v-icon start>mdi-robot</v-icon>
@@ -644,6 +643,16 @@
                                     {{ $t('book.mynexusCompanion') }}
                                 </v-chip>
                                 <br/>
+                                <v-chip v-if="book.is_owner" rounded color="primary" class="text-white chip-my-2px"
+                                        :to="'/book/' + book.id + '/edit'">
+                                    <v-icon start>mdi-application-cog</v-icon>
+                                    {{ $t('book.editBookInfo') }}
+                                </v-chip>
+                                <v-chip v-if="isAdmin && shareLinkEnabled && book.shared" rounded color="#006400" class="text-white chip-my-2px"
+                                        @click="dialog_book_share = true">
+                                    <v-icon start>mdi-cloud-outline</v-icon>
+                                    {{ $t('share.manageShare') }}
+                                </v-chip>
                                 <v-menu :close-on-content-click="false" v-model="categoryMenu" content-class="mt-category-menu">
                                     <template v-slot:activator="{ props }">
                                         <v-chip rounded color="green" class="text-white" v-bind="props" :disabled="categories.length === 0">
@@ -728,6 +737,7 @@
                                     <word-count-icon />
                                     {{ $t('book.wordCount') }}：{{ formatWordCount(book.word_count) }}
                                 </v-chip>
+                                <br />
                                 <template v-for="tag in book.tags" :key="'tag-' + tag">
                                     <v-chip
                                         rounded size="small"
@@ -1548,8 +1558,13 @@ export default {
         },
 
         readBlocked() {
-            return this.$store.state.user?.is_login !== true && !this.$store.state.sys.allow.read && !this.guest_access;
+            const isLoginBlocked = this.$store.state.user?.is_login !== true && !this.$store.state.sys.allow.read && !this.guest_access;
+            if (!isLoginBlocked) {
+                return !this.hasCompatibleFormats;
+            }
+            return true;
         },
+
         hasEBooks() {
             if (!this.book || !this.book.files) {
                 return false;
@@ -3823,8 +3838,7 @@ export default {
 }
 
 .chip-my-2px {
-    margin-top: 1px !important;
-    margin-bottom: 3px !important;
+    margin: 1px 2px 3px 2px !important;
 }
 
 .book-comments {

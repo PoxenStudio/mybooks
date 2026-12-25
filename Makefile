@@ -1,4 +1,4 @@
-.PHONY: all build build-local push test plugin codeql build-base update-local-dist
+.PHONY: all build build-local push test plugin codeql build-base update-local-dist build-web-local
 
 VER := $(shell git branch --show-current)
 VER_TAG := $(subst /,-,$(VER))
@@ -41,6 +41,10 @@ push:
 
 update-local-dist:
 	docker exec $(LOCAL_CONTAINER) sh -c 'cd $(LOCAL_APP_DIR) && test -f .output/public/index.html && rm -rf dist && ln -s .output/public dist'
+
+build-web-local:
+	cd app && npm run generate
+	$(MAKE) update-local-dist
 
 # 初始化多架构构建环境（Linux必须要运行一次），不要使用snap安装的docker
 setup-multiarch:

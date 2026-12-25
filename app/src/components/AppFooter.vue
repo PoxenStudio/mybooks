@@ -6,18 +6,18 @@
 
             <v-divider class='mt-10 mb-3'></v-divider>
             <p class='mb-0 text-center footer-text' v-html="footer_text" v-if="footer_text"></p>
-            <p>
-                <v-btn size="small" variant="text" target="_blank" v-if="!hide_project_links" href="https://github.com/PoxenStudio/mybooks">Project</v-btn>
+            <p class="mt-0 mb-0">
+                <v-btn size="small" variant="text" class="footer-link-btn" target="_blank" v-if="!hide_project_links" href="https://github.com/PoxenStudio/mybooks">Project</v-btn>
                 <span v-if="!hide_project_links">|</span>
-                <v-btn size="small" variant="text" target="_blank" v-if="podcastEnabled" href="/podcast">Podcast</v-btn>
+                <v-btn size="small" variant="text" class="footer-link-btn" target="_blank" v-if="podcastEnabled" href="/podcast">Podcast</v-btn>
                 <span v-if="podcastEnabled">|</span>
-                <v-btn size="small" variant="text" target="_blank" v-if="!hide_project_links" href="https://mybooks.top">MyBooks</v-btn>
+                <v-btn size="small" variant="text" class="footer-link-btn" target="_blank" v-if="!hide_project_links" href="https://mybooks.top">MyBooks</v-btn>
                 <span v-if="!hide_project_links">|</span>
-                <v-btn size="small" variant="text" target="_blank" v-if="opdsEnabled" href="/opds-readme"> {{ $t('appHeader.opdsIntroduction') }}</v-btn>
+                <v-btn size="small" variant="text" class="footer-link-btn" target="_blank" v-if="opdsEnabled" href="/opds-readme"> {{ $t('appHeader.opdsIntroduction') }}</v-btn>
                 <span v-if="opdsEnabled">|</span>
-                <v-btn size="small" variant="text" target="_blank" v-if="webdavEnabled" href="/webdav-readme"> {{ $t('appHeader.webdavIntroduction') }} </v-btn>
+                <v-btn size="small" variant="text" class="footer-link-btn" target="_blank" v-if="webdavEnabled" href="/webdav-readme"> {{ $t('appHeader.webdavIntroduction') }} </v-btn>
                 <span v-if="webdavEnabled">|</span>
-                <v-btn size="small" variant="text" target="_blank" href="https://github.com/PoxenStudio/MyReader"> MyReader </v-btn>
+                <v-btn size="small" variant="text" class="footer-link-btn" target="_blank" href="https://github.com/PoxenStudio/MyReader"> MyReader </v-btn>
             </p>
             <p v-if="version" class="version-info cursor-pointer" @click="showReleaseNotes">
                 {{ $t('appHeader.systemVersion') }}: {{ version }} {{ standalone ? '(Standalone)' : '' }}
@@ -128,7 +128,7 @@ export default {
     top: 75%;
     left: 50%;
     transform: translate(-50%, -50%);
-    font-family: 'Times New Roman', serif;
+    font-family: 'Notion Sans', 'Garamond', serif;
     font-size: clamp(2rem, 5vw, 3rem);    /* 在 2rem–3rem 之间，按屏幕宽度自适应 */
     font-weight: bold;
     color: var(--at-text-muted);
@@ -140,10 +140,21 @@ export default {
 }
 
 .version-info {
-    color: var(--at-text-tertiary);
+    color: white;
     font-size: 12px;
     margin-top: 8px;
     margin-bottom: 8px;
+    display: inline-block;
+    padding: 2px 12px;
+    background-color: rgba(128, 128, 128, 0.35);
+    border-radius: 9999px;
+}
+
+.v-btn.footer-link-btn {
+    background-color: rgba(128, 128, 128, 0.3);
+    border-radius: 9999px;
+    height: 20px;
+    margin: 0 4px;
 }
 
 .cursor-pointer {

@@ -656,7 +656,7 @@
     "conversionInProgress": "转换正在处理中",
     "cancelConversion": "停止处理",
     "defaultFailedReason": "内部错误，请检查日志",
-    "downloadBook": "下载书籍",
+    "downloadBook": "下载",
     "generateCover": "生成简单封面",
     "cropCover": "自动裁剪封面",
     "noDownloadableFiles": "本书暂无可供下载的文件格式",

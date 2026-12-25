@@ -987,7 +987,7 @@ export default {
 
 /* 书库统计标题栏样式 */
 .library-stats-bar {
-    background: var(--at-color-nav-bg);
+    background: #55655f;
     color: var(--at-color-on-primary);
     padding: 2px;
     margin: 0;

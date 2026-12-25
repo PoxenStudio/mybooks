@@ -9,8 +9,8 @@
                 </v-toolbar>
                 <v-card-text>
                     <v-form @submit.prevent="do_login">
-                        <v-text-field ref="usernameField" prepend-inner-icon="mdi-account" v-model="username" :label="$t('login.username')" type="text" autocomplete="username"></v-text-field>
-                        <v-text-field ref="passwordField" prepend-inner-icon="mdi-lock" v-model="password" :label="$t('login.password')" type="password" id="password" autocomplete="current-password"></v-text-field>
+                        <v-text-field ref="usernameField" prepend-inner-icon="mdi-account" v-model="username" :label="$t('login.username')" type="text" autocomplete="username" single-line></v-text-field>
+                        <v-text-field ref="passwordField" prepend-inner-icon="mdi-lock" v-model="password" :label="$t('login.password')" type="password" id="password" autocomplete="current-password" single-line></v-text-field>
                         <p class="text-right">
                             <a @click="open_reset_form"> {{ $t('login.forgot_password') }} </a>
                         </p>
@@ -362,6 +362,10 @@ export default {
 .login-card .v-field:has(input:-webkit-autofill) .v-field-label,
 .login-card .v-field:has(input:autofill) .v-field-label {
     visibility: hidden;
+}
+.login-card .v-input--density-default .v-field--variant-filled.v-field--single-line {
+    --v-input-padding-top: 0px;
+    --v-field-padding-bottom: 0px;
 }
 .fill-center {
     margin-top: 6%;

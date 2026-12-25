@@ -655,7 +655,7 @@
     "conversionInProgress": "轉換正在處理中",
     "cancelConversion": "停止處理",
     "defaultFailedReason": "內部錯誤，請檢查日誌",
-    "downloadBook": "下載書籍",
+    "downloadBook": "下載",
     "generateCover": "生成簡單封面",
     "cropCover": "自動裁剪封面",
     "noDownloadableFiles": "本書暫無可供下載的檔案格式",
