@@ -483,7 +483,11 @@ test("book category autocomplete updates category", async ({ page }) => {
 
     await page.goto("/book/12");
     await page.locator(".book-actions-toggle").click();
-    await page.locator(".v-chip").filter({ hasText: /类别|Category/ }).first().click();
+    await page
+      .locator(".book-manage-actions .v-chip")
+      .filter({ hasText: /类别|Category/ })
+      .first()
+      .click();
     const input = page.locator(".v-autocomplete input").first();
     await input.click();
     await page.locator(".v-list-item:visible").filter({ hasText: "Cat2" }).first().click();
