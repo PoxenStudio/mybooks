@@ -3200,7 +3200,7 @@ html[data-appearance-dark="1"] .book-toolbar-card.v-card.neu-card,
 }
 
 .book-usage-actions {
-  margin-top: 16px;
+  margin-top: 12px;
 }
 
 .book-actions-toggle {
