@@ -7405,6 +7405,22 @@ export default {
   padding: 8px 20px 20px;
 }
 
+/* Vuetify 4 的输入图标默认继承正文色（近黑），选择控件默认色也从 primary 变成继承色。
+   恢复旧版设置页观感：普通前置图标用次级灰，已勾选的复选框前置图标跟随主色。
+   （复选框/开关/单选的默认 color: primary 在 nuxt.config.ts 的 Vuetify defaults 中恢复） */
+.settings-page-root .v-input__prepend > .v-icon:not([class*="text-"]),
+.settings-page-root .v-field__prepend-inner > .v-icon:not([class*="text-"]),
+.settings-page-root .v-field__append-inner > .v-icon:not([class*="text-"]) {
+  color: var(--at-text-tertiary) !important;
+}
+
+.settings-page-root
+  .v-checkbox:has(.v-selection-control--dirty)
+  .v-input__prepend
+  > .v-icon:not([class*="text-"]) {
+  color: var(--at-color-primary) !important;
+}
+
 .settings-trash-size-row {
   font-size: 1.2em;
   margin-bottom: 8px;

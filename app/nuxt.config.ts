@@ -78,6 +78,14 @@ export default defineNuxtConfig({
             defaults: {
                 VChip: { variant: "flat" },
                 VDataTableFooter: { VSelect: { variant: "underlined" } },
+                // Vuetify 2 的选择控件默认 color 为 primary，Vuetify 4 去掉了默认值
+                // （未传 color 时图标继承 currentColor → 黑色）。这里恢复为跟随主色。
+                VCheckbox: { color: "primary" },
+                VCheckboxBtn: { color: "primary" },
+                VCheckboxGroup: { color: "primary" },
+                VSwitch: { color: "primary" },
+                VRadio: { color: "primary" },
+                VRadioGroup: { color: "primary" },
             },
             localeMessages: ["en", "zhHans", "zhHant"],
             theme: {

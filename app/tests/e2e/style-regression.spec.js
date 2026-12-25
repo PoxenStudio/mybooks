@@ -243,6 +243,60 @@ test("author chips keep solid backgrounds", async ({ page }) => {
     }
 });
 
+test("admin settings selection controls and icons follow primary color", async ({ page }) => {
+    await mockApi(page, makeSession({ isAdmin: true }), {
+        "/api/admin/settings": {
+            err: "ok",
+            settings: {
+                PERFORMANCE_MODE: "normal",
+                THUMB_CACHE: true,
+                BOOK_NAV: "",
+                FRIENDS: [],
+                SOCIALS: [],
+                DEVICES: [],
+                READER_MYDICTS: [],
+                HOMEPAGE_CONFIG: {},
+            },
+            sns: [],
+            module_switches: { off: {}, on: {} },
+        },
+        "/api/admin/thanks/notes": { err: "ok", content: "" },
+        "/api/categories": { err: "ok", categories: [] },
+    });
+    await page.addInitScript(() => {
+        localStorage.setItem("appearance_settings", JSON.stringify({
+            v: 1,
+            darkMode: false,
+            accent: "#9C27B0",
+            radius: "8px",
+            background: "default",
+            sidebarIconMode: "multi",
+            sidebarIconColor: null,
+        }));
+    });
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/admin/settings");
+    await page.locator('[role="tab"]').filter({ hasText: /系统与性能/ }).click();
+
+    const checkedRow = page.locator("#f-THUMB_CACHE .v-checkbox");
+    await expect(checkedRow).toBeVisible();
+    const checked = await checkedRow.evaluate((el) => {
+        const wrapper = el.querySelector(".v-selection-control--dirty .v-selection-control__wrapper");
+        const prepend = el.querySelector(".v-input__prepend > .v-icon");
+        return {
+            wrapperClass: wrapper ? wrapper.className : "",
+            prependColor: prepend ? getComputedStyle(prepend).color : null,
+        };
+    });
+    expect(checked.wrapperClass).toContain("text-primary");
+    expect(checked.prependColor).toBe("rgb(156, 39, 176)");
+
+    const uncheckedPrepend = page.locator("#f-PERFORMANCE_MODE .v-input__prepend > .v-icon");
+    await expect(uncheckedPrepend).toBeVisible();
+    expect(await uncheckedPrepend.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(120, 118, 113)");
+});
+
 test("admin settings meta source options render a single title", async ({ page }) => {
     await mockApi(page, makeSession({ isAdmin: true }), {
         "/api/admin/settings": {
