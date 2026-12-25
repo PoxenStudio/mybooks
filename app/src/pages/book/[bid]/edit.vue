@@ -1,5 +1,5 @@
 <template>
-    <v-row align=start>
+    <v-row align=start class="neu-exclude">
         <v-col cols=12>
             <v-card>
                 <v-toolbar color="primary" theme="dark">
