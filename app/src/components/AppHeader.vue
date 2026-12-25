@@ -2376,6 +2376,95 @@ html[data-appearance-dark="1"]
     color-mix(in srgb, var(--at-color-primary) 25%, transparent) !important;
 }
 
+/* Vuetify 4 的 solo-inverted 不再反色：深色主题下落到不透明 surface（黑底），
+   聚焦时文字还会转黑不可读。恢复 Vuetify 2 的旧版行为：
+   深色主题未聚焦半透明白、聚焦白底深字；浅色主题未聚焦淡黑、聚焦深灰底白字。 */
+.desktop-search-field :deep(.v-field--variant-solo-inverted),
+.mobile-search-field :deep(.v-field--variant-solo-inverted) {
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease,
+    border-color 0.25s ease,
+    box-shadow 0.25s ease !important;
+}
+
+.desktop-search-field :deep(.v-field--variant-solo-inverted .v-field__overlay),
+.mobile-search-field :deep(.v-field--variant-solo-inverted .v-field__overlay) {
+  opacity: 0 !important;
+}
+
+.desktop-search-field
+  :deep(.v-field--variant-solo-inverted.v-theme--dark),
+.mobile-search-field
+  :deep(.v-field--variant-solo-inverted.v-theme--dark) {
+  background-color: rgba(255, 255, 255, 0.16) !important;
+  color: rgba(255, 255, 255, 0.87) !important;
+}
+
+.desktop-search-field
+  :deep(.v-field--variant-solo-inverted.v-theme--dark input::placeholder),
+.mobile-search-field
+  :deep(.v-field--variant-solo-inverted.v-theme--dark input::placeholder) {
+  color: rgba(255, 255, 255, 0.5) !important;
+}
+
+.desktop-search-field
+  :deep(.v-field--variant-solo-inverted.v-theme--dark.v-field--focused),
+.mobile-search-field
+  :deep(.v-field--variant-solo-inverted.v-theme--dark.v-field--focused) {
+  background-color: #ffffff !important;
+  color: rgba(0, 0, 0, 0.87) !important;
+}
+
+.desktop-search-field
+  :deep(
+    .v-field--variant-solo-inverted.v-theme--dark.v-field--focused
+      input::placeholder
+  ),
+.mobile-search-field
+  :deep(
+    .v-field--variant-solo-inverted.v-theme--dark.v-field--focused
+      input::placeholder
+  ) {
+  color: rgba(0, 0, 0, 0.38) !important;
+}
+
+.desktop-search-field
+  :deep(.v-field--variant-solo-inverted.v-theme--light),
+.mobile-search-field
+  :deep(.v-field--variant-solo-inverted.v-theme--light) {
+  background-color: rgba(0, 0, 0, 0.06) !important;
+  color: rgba(0, 0, 0, 0.87) !important;
+}
+
+.desktop-search-field
+  :deep(.v-field--variant-solo-inverted.v-theme--light input::placeholder),
+.mobile-search-field
+  :deep(.v-field--variant-solo-inverted.v-theme--light input::placeholder) {
+  color: rgba(0, 0, 0, 0.38) !important;
+}
+
+.desktop-search-field
+  :deep(.v-field--variant-solo-inverted.v-theme--light.v-field--focused),
+.mobile-search-field
+  :deep(.v-field--variant-solo-inverted.v-theme--light.v-field--focused) {
+  background-color: #424242 !important;
+  color: #ffffff !important;
+}
+
+.desktop-search-field
+  :deep(
+    .v-field--variant-solo-inverted.v-theme--light.v-field--focused
+      input::placeholder
+  ),
+.mobile-search-field
+  :deep(
+    .v-field--variant-solo-inverted.v-theme--light.v-field--focused
+      input::placeholder
+  ) {
+  color: rgba(255, 255, 255, 0.5) !important;
+}
+
 @keyframes blink {
   0%,
   50%,

@@ -150,6 +150,43 @@ test("AI toggle button changes color between unfocused and focused search", asyn
     await expect.poll(() => aiButton.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(237, 237, 237)");
 });
 
+test("header search field keeps solo-inverted tint and readable focus colors", async ({ page }) => {
+    await page.addInitScript(() => {
+        localStorage.setItem("appearance_settings", JSON.stringify({ darkMode: false }));
+    });
+    await mockApi(page, makeSession({ isAdmin: true }), {
+        "/api/index": { err: "ok", homepage: null },
+        "/api/library/stats": { err: "ok", stats: { total_books: 6, ebook_count: 6, physical_count: 0, month_new: 0 } },
+    });
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    const field = page.locator(".desktop-search-field .v-field");
+    await expect(field).toBeVisible();
+    const read = () => field.evaluate((el) => {
+        const style = getComputedStyle(el);
+        const input = el.querySelector("input");
+        return {
+            background: style.backgroundColor,
+            color: style.color,
+            inputColor: getComputedStyle(input).color,
+        };
+    });
+
+    await expect.poll(read).toEqual({
+        background: "rgba(255, 255, 255, 0.16)",
+        color: "rgba(255, 255, 255, 0.87)",
+        inputColor: "rgba(255, 255, 255, 0.87)",
+    });
+
+    await page.locator(".desktop-search-field input").focus();
+    await expect.poll(read).toEqual({
+        background: "rgb(255, 255, 255)",
+        color: "rgba(0, 0, 0, 0.87)",
+        inputColor: "rgba(0, 0, 0, 0.87)",
+    });
+});
+
 test("admin settings single-line fields keep labels non-floating", async ({ page }) => {
     await mockApi(page, makeSession({ isAdmin: true }), {
         "/api/admin/settings": {
