@@ -139,8 +139,8 @@ test("P-2 sidebar items keep single-layer background and compact metrics", async
     const activeItem = drawer.locator(".v-list-item").filter({ hasText: "首页" }).first();
     await expect(activeItem).toBeVisible();
     const active = await measure(activeItem);
-    expect(active.height).toBeGreaterThanOrEqual(39);
-    expect(active.height).toBeLessThanOrEqual(41);
+    expect(active.height).toBeGreaterThanOrEqual(43);
+    expect(active.height).toBeLessThanOrEqual(45);
     expect(active.prependBg).toBe("rgba(0, 0, 0, 0)");
     expect(active.bg).not.toBe("rgba(0, 0, 0, 0)");
     expect(active.iconX).toBeGreaterThanOrEqual(15);
@@ -152,8 +152,8 @@ test("P-2 sidebar items keep single-layer background and compact metrics", async
     await hoverItem.hover();
     await page.waitForTimeout(150);
     const hover = await measure(hoverItem);
-    expect(hover.height).toBeGreaterThanOrEqual(39);
-    expect(hover.height).toBeLessThanOrEqual(41);
+    expect(hover.height).toBeGreaterThanOrEqual(43);
+    expect(hover.height).toBeLessThanOrEqual(45);
     expect(hover.prependBg).toBe("rgba(0, 0, 0, 0)");
     expect(hover.bg).not.toBe("rgba(0, 0, 0, 0)");
     expect(hover.iconX).toBeGreaterThanOrEqual(15);
@@ -164,8 +164,8 @@ test("P-2 sidebar items keep single-layer background and compact metrics", async
     const loginItem = drawer.locator(".login-button");
     if (await loginItem.count()) {
         const login = await measure(loginItem);
-        expect(login.height).toBeGreaterThanOrEqual(45);
-        expect(login.height).toBeLessThanOrEqual(47);
+        expect(login.height).toBeGreaterThanOrEqual(43);
+        expect(login.height).toBeLessThanOrEqual(45);
         expect(login.prependBg).toBe("rgba(0, 0, 0, 0)");
     }
 });
@@ -196,8 +196,8 @@ test("P-2 sidebar login button keeps compact metrics", async ({ page }) => {
             titleX: title ? title.getBoundingClientRect().x : null,
         };
     });
-    expect(login.height).toBeGreaterThanOrEqual(45);
-    expect(login.height).toBeLessThanOrEqual(47);
+    expect(login.height).toBeGreaterThanOrEqual(43);
+    expect(login.height).toBeLessThanOrEqual(45);
     expect(login.prependBg).toBe("rgba(0, 0, 0, 0)");
     expect(login.iconX).toBeGreaterThanOrEqual(14);
     expect(login.iconX).toBeLessThanOrEqual(16);

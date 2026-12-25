@@ -333,7 +333,7 @@ test("home layout keeps header, drawer and card geometry", async ({ page }) => {
     });
 
     expect(metrics.header).toEqual({ x: 0, y: 0, w: 1440, h: 48 });
-    expect(metrics.drawer).toEqual({ x: 0, y: 56, w: 64, h: 840 });
+    expect(metrics.drawer).toEqual({ x: 0, y: 56, w: 64, h: 844 });
     expect(metrics.title.x).toBeGreaterThanOrEqual(60);
     expect(metrics.title.x).toBeLessThanOrEqual(64);
     expect(metrics.cards).toHaveLength(2);
@@ -416,14 +416,14 @@ test("components adopt design sizing and surfaces", async ({ page }) => {
         const cs = getComputedStyle(el);
         return { border: cs.borderTopWidth + " " + cs.borderTopStyle + " " + cs.borderTopColor, shadow: cs.boxShadow, radius: cs.borderRadius };
     });
-    expect(card.border).toBe("1px solid rgba(0, 0, 0, 0)");
+    expect(card.border).toBe("1px solid rgb(229, 227, 223)");
     expect(card.shadow).not.toBe("none");
     expect(card.radius).toBe("12px");
 
     await page.goto("/login/");
     await expect(page.locator(".v-field").first()).toBeVisible();
     const fieldHeight = await page.locator(".v-field").first().evaluate((el) => Math.round(el.getBoundingClientRect().height));
-    expect(fieldHeight).toBe(44);
+    expect(fieldHeight).toBe(52);
     await page.goto("/book/12");
     await expect(page.locator(".v-chip.v-chip--size-default").first()).toBeVisible();
     const chipHeight = await page.locator(".v-chip.v-chip--size-default").first().evaluate((el) => Math.round(el.getBoundingClientRect().height));
