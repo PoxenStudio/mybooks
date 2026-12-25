@@ -1938,7 +1938,7 @@ export default {
     border-color 0.2s ease,
     box-shadow 0.2s ease !important;
   top: 56px !important;
-  height: calc(100vh - 60px) !important;
+  height: calc(100vh - 56px) !important;
   opacity: 1 !important;
 }
 
@@ -1967,7 +1967,7 @@ html[data-appearance-dark="1"]
 @media (max-width: 1024px) {
   .app-navigation-drawer {
     top: 56px !important;
-    height: calc(100vh - 60px) !important;
+    height: calc(100vh - 56px) !important;
     opacity: 1 !important;
   }
 }
@@ -2297,8 +2297,12 @@ html[data-appearance-dark="1"]
   }
 }
 
+.app-navigation-drawer .v-navigation-drawer__append {
+  margin-top: auto;
+}
+
 .drawer-footer {
-  padding: 4px 8px 12px 0;
+  padding: 4px 8px 8px 0;
 }
 
 .friend-favicon {
