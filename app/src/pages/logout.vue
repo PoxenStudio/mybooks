@@ -11,7 +11,7 @@
           <v-toolbar-title></v-toolbar-title>
         </v-toolbar>
         <v-card-text>
-          <div class="text-center text-h6 text-primary">
+          <div class="text-center text-h4 text-primary logout-message">
             <p class="pt-8">{{ $t("logout.message") }}</p>
           </div>
         </v-card-text>
@@ -65,6 +65,9 @@ export default {
 <style>
 .logout-page {
   min-height: calc(100vh - 24px);
+}
+.logout-page .logout-message.text-h4 {
+  font-weight: 400 !important;
 }
 .v-application .v-toolbar.logout-toolbar,
 .v-application .v-toolbar.logout-toolbar > .v-toolbar__content {

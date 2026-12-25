@@ -7,7 +7,9 @@
           :color="navBgColor"
           class="login-toolbar"
         >
-          <v-toolbar-title>{{ $t("login.welcome") }}</v-toolbar-title>
+          <v-toolbar-title
+            >{{ $t("login.welcome") }} {{ siteTitle }}</v-toolbar-title
+          >
           <v-spacer></v-spacer>
           <v-btn
             v-if="
@@ -25,22 +27,22 @@
           <v-form @submit.prevent="do_login">
             <v-text-field
               ref="usernameField"
-              prepend-inner-icon="mdi-account"
+              variant="underlined"
+              prepend-icon="mdi-account"
               v-model="username"
               :label="$t('login.username')"
               type="text"
               autocomplete="username"
-              single-line
             ></v-text-field>
             <v-text-field
               ref="passwordField"
-              prepend-inner-icon="mdi-lock"
+              variant="underlined"
+              prepend-icon="mdi-lock"
               v-model="password"
               :label="$t('login.password')"
               :type="showPassword ? 'text' : 'password'"
               id="password"
               autocomplete="current-password"
-              single-line
               :append-inner-icon="showPassword ? 'mdi-eye-off' : 'mdi-eye'"
               @click:append-inner="showPassword = !showPassword"
             ></v-text-field>
@@ -98,7 +100,8 @@
             <template v-if="resetToken">
               <v-text-field
                 ref="newPasswordField"
-                prepend-inner-icon="mdi-lock"
+                variant="underlined"
+                prepend-icon="mdi-lock"
                 v-model="newPassword"
                 :label="$t('login.new_password')"
                 type="password"
@@ -106,7 +109,8 @@
               ></v-text-field>
               <v-text-field
                 ref="newPassword2Field"
-                prepend-inner-icon="mdi-lock-check"
+                variant="underlined"
+                prepend-icon="mdi-lock-check"
                 v-model="newPassword2"
                 :label="$t('login.confirm_new_password')"
                 type="password"
@@ -116,7 +120,8 @@
             <template v-else>
               <v-text-field
                 ref="resetUsernameField"
-                prepend-inner-icon="mdi-account"
+                variant="underlined"
+                prepend-icon="mdi-account"
                 v-model="username"
                 :label="$t('login.username')"
                 type="text"
@@ -124,7 +129,8 @@
               ></v-text-field>
               <v-text-field
                 ref="emailField"
-                prepend-inner-icon="mdi-email"
+                variant="underlined"
+                prepend-icon="mdi-email"
                 v-model="email"
                 :label="$t('login.email')"
                 type="email"
@@ -296,6 +302,9 @@ export default {
         return [];
       }
       return this.$store.state.sys.socials;
+    },
+    siteTitle() {
+      return (this.$store.state.sys && this.$store.state.sys.title) || "MyBooks";
     },
     navBgColor() {
       return resolveBrandColor(this.$store.state.appearance.brandColor);
@@ -512,7 +521,8 @@ export default {
     opacity: 1;
   }
 }
-.login-card input:-webkit-autofill {
+.login-card input:-webkit-autofill,
+.login-card input:autofill {
   animation-name: loginAutofillStart;
   animation-duration: 0.001s;
 }
@@ -520,25 +530,40 @@ export default {
 .login-card input:-webkit-autofill:hover,
 .login-card input:-webkit-autofill:focus,
 .login-card input:-webkit-autofill:active {
-  -webkit-box-shadow: 0 0 0 1000px var(--at-bg-subtle-soft) inset !important;
+  -webkit-box-shadow: 0 0 0 1000px var(--at-bg-surface) inset !important;
   -webkit-text-fill-color: var(--at-text-primary) !important;
   caret-color: var(--at-text-primary);
 }
-.v-theme--dark .login-card input:-webkit-autofill,
-.v-theme--dark .login-card input:-webkit-autofill:hover,
-.v-theme--dark .login-card input:-webkit-autofill:focus,
-.v-theme--dark .login-card input:-webkit-autofill:active {
-  -webkit-box-shadow: 0 0 0 1000px var(--at-bg-subtle-strong) inset !important;
-}
-.login-card .v-field:has(input:-webkit-autofill) .v-field-label,
-.login-card .v-field:has(input:autofill) .v-field-label {
+.login-card
+  .v-field:has(input:-webkit-autofill)
+  .v-field-label:not(.v-field-label--floating),
+.login-card .v-field:has(input:autofill) .v-field-label:not(.v-field-label--floating) {
   visibility: hidden;
 }
+.login-card .v-field:has(input:-webkit-autofill) .v-field-label--floating,
+.login-card .v-field:has(input:autofill) .v-field-label--floating {
+  visibility: visible;
+}
+.login-card .v-field--variant-underlined .v-field__outline::before {
+  border-color: var(--at-border-strong) !important;
+}
+.login-card .v-field--variant-underlined.v-field--focused .v-field__outline::after {
+  border-color: var(--at-color-primary) !important;
+}
+.login-card .v-card-text {
+  padding-top: 24px;
+}
+.login-card .v-input__prepend {
+  margin-inline-end: 9px;
+}
+.login-card .v-input--focused:not(.v-input--error) .v-input__prepend > .v-icon {
+  color: var(--at-color-primary);
+  opacity: 1;
+}
 .login-card
-  .v-input--density-default
-  .v-field--variant-filled.v-field--single-line {
-  --v-input-padding-top: 0px;
-  --v-field-padding-bottom: 0px;
+  .v-field--variant-underlined.v-field--focused:not(.v-field--error)
+  .v-field-label {
+  color: var(--at-color-primary-text);
 }
 .fill-center {
   margin-top: 6%;
