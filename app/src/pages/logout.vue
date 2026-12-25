@@ -12,7 +12,7 @@
         </v-toolbar>
         <v-card-text>
           <div class="text-center text-h4 text-primary logout-message">
-            <p class="pt-8">{{ $t("logout.message") }}</p>
+            <p>{{ $t("logout.message") }}</p>
           </div>
         </v-card-text>
         <v-card-actions>
@@ -37,7 +37,15 @@ export default {
       };
     });
     this.$store.commit("navbar", false);
+    if (process.client) {
+      document.body.classList.add("login-page");
+    }
     this.logout();
+  },
+  beforeUnmount() {
+    if (process.client) {
+      document.body.classList.remove("login-page");
+    }
   },
   computed: {
     msg() {
@@ -68,6 +76,13 @@ export default {
 }
 .logout-page .logout-message.text-h4 {
   font-weight: 400 !important;
+}
+.logout-page .v-card-text {
+  padding-top: 32px;
+  padding-bottom: 16px;
+}
+.logout-page .logout-message p {
+  margin: 0;
 }
 .v-application .v-toolbar.logout-toolbar,
 .v-application .v-toolbar.logout-toolbar > .v-toolbar__content {
