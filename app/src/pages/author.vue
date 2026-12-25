@@ -6,49 +6,51 @@
         <v-col cols="12">
           <h2>{{ $t("listBook.authorBooks", { name: currentAuthor }) }}</h2>
         </v-col>
-        <v-col v-if="showUserInfo" cols="12" class="d-flex">
-          <div
-            class="avatar-container flex-shrink-0"
-            @click="dialog_set_avatar = true"
-          >
-            <v-img
-              :src="avatarUrl"
-              alt="author-avatar"
-              class="author_avatar"
-            ></v-img>
-            <div class="avatar-overlay">
-              <v-icon color="white">mdi-pencil</v-icon>
+        <v-col v-if="showUserInfo" cols="12">
+          <v-card class="author-info-panel neu-card d-flex pa-3">
+            <div
+              class="avatar-container flex-shrink-0"
+              @click="dialog_set_avatar = true"
+            >
+              <v-img
+                :src="avatarUrl"
+                alt="author-avatar"
+                class="author_avatar"
+              ></v-img>
+              <div class="avatar-overlay">
+                <v-icon color="white">mdi-pencil</v-icon>
+              </div>
             </div>
-          </div>
 
-          <!-- Author Bio -->
-          <div class="author-bio-container">
-            <div class="author-bio">
-              {{
-                authorInfo && authorInfo.bio
-                  ? authorInfo.bio
-                  : $t("listBook.noAuthorBio")
-              }}
+            <!-- Author Bio -->
+            <div class="author-bio-container">
+              <div class="author-bio">
+                {{
+                  authorInfo && authorInfo.bio
+                    ? authorInfo.bio
+                    : $t("listBook.noAuthorBio")
+                }}
+              </div>
+              <div v-if="isAdmin" class="mt-2">
+                <v-btn
+                  size="small"
+                  color="primary"
+                  :loading="updatingAuthorInfo"
+                  @click="updateAuthorInfo"
+                >
+                  {{ $t("listBook.updateAuthorInfo") }}
+                </v-btn>
+                <v-btn
+                  size="small"
+                  color="primary"
+                  class="ml-2"
+                  @click="openEditBioDialog"
+                >
+                  {{ $t("listBook.editAuthorBio") }}
+                </v-btn>
+              </div>
             </div>
-            <div v-if="isAdmin" class="mt-2">
-              <v-btn
-                size="small"
-                color="primary"
-                :loading="updatingAuthorInfo"
-                @click="updateAuthorInfo"
-              >
-                {{ $t("listBook.updateAuthorInfo") }}
-              </v-btn>
-              <v-btn
-                size="small"
-                color="primary"
-                class="ml-2"
-                @click="openEditBioDialog"
-              >
-                {{ $t("listBook.editAuthorBio") }}
-              </v-btn>
-            </div>
-          </div>
+          </v-card>
         </v-col>
 
         <!-- Batch Set Category Card -->
@@ -752,6 +754,10 @@ export default {
   flex: 1;
   min-width: 0;
   margin-left: 12px;
+}
+html[data-appearance-dark="1"] .author-info-panel.v-card.neu-card,
+.v-theme--dark .author-info-panel.v-card.neu-card {
+  background-color: var(--at-bg-subtle-soft) !important;
 }
 .author-bio {
   display: -webkit-box;

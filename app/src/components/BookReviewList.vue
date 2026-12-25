@@ -46,7 +46,11 @@
                 :key="r.id"
                 class="review-row d-flex py-3"
               >
-                <v-avatar size="40" class="mr-3">
+                <v-avatar
+                  size="40"
+                  class="mr-3"
+                  :class="{ 'review-avatar--default': isDefaultAvatar(r.avatar) }"
+                >
                   <v-img v-if="r.avatar" :src="r.avatar" cover></v-img>
                   <v-icon v-else size="large">mdi-account-circle</v-icon>
                 </v-avatar>
@@ -144,6 +148,9 @@ export default {
   },
   methods: {
     toStars,
+    isDefaultAvatar(url) {
+      return !!url && url.includes("/avatar/reader.svg");
+    },
     async load() {
       if (!this.bookId) return;
       this.loading = true;
@@ -186,5 +193,12 @@ export default {
 <style scoped>
 .review-row + .review-row {
   border-top: 1px solid var(--at-border);
+}
+.review-avatar--default :deep(.v-img__img) {
+  filter: invert(1);
+}
+html[data-appearance-dark="1"] .review-avatar--default :deep(.v-img__img),
+.v-theme--dark .review-avatar--default :deep(.v-img__img) {
+  filter: none;
 }
 </style>

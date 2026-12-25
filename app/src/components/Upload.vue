@@ -20,7 +20,7 @@
           class="position-fixed bottom-0 right-0 upload-fab mr-4"
           :loading="loading"
           v-bind="props"
-          style="z-index: 10; margin-bottom: 80px"
+          style="z-index: 10; margin-bottom: 96px"
           variant="flat"
         >
           <v-icon>mdi-upload</v-icon>
@@ -46,7 +46,7 @@
       class="position-fixed bottom-0 right-0 upload-fab mr-4"
       :loading="loading"
       @click="pickFiles"
-      style="z-index: 10; margin-bottom: 80px"
+      style="z-index: 10; margin-bottom: 96px"
       variant="flat"
     >
       <v-icon>mdi-upload</v-icon>
@@ -61,7 +61,7 @@
       "
       icon
       color="green"
-      class="position-fixed bottom-0 right-0 add-book-fab mb-4 mr-4"
+      class="position-fixed bottom-0 right-0 add-book-fab mb-8 mr-4"
       @click="isbn_dialog = !isbn_dialog"
       style="z-index: 10"
       variant="flat"
@@ -837,21 +837,59 @@ export default {
 </script>
 
 <style scoped>
-.upload-fab,
-.add-book-fab {
+.upload-fab.v-btn,
+.add-book-fab.v-btn {
   width: 56px !important;
   height: 56px !important;
   border-radius: 50% !important;
-  color: var(--at-color-on-primary) !important;
+  color: #fff !important;
+  --fab-3d-inset:
+    inset 0 1px 2px rgba(255, 255, 255, 0.32),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.22);
+  background: radial-gradient(
+    circle at 32% 28%,
+    color-mix(in srgb, var(--fab-base) 76%, #fff) 0%,
+    var(--fab-base) 38%,
+    color-mix(in srgb, var(--fab-base) 86%, #000) 100%
+  ) !important;
   box-shadow:
-    0 3px 5px -1px rgba(0, 0, 0, 0.2),
-    0 6px 10px 0 rgba(0, 0, 0, 0.14),
-    0 1px 18px 0 rgba(0, 0, 0, 0.12) !important;
+    0 0 0 1px color-mix(in srgb, var(--fab-base) 45%, transparent),
+    0 0 18px color-mix(in srgb, var(--fab-base) 55%, transparent),
+    var(--fab-3d-inset),
+    var(--at-neu-shadow-raised-sm) !important;
+  transition:
+    box-shadow 180ms ease,
+    transform 180ms ease;
+}
+.upload-fab.v-btn {
+  --fab-base: #e91e63;
+}
+.add-book-fab.v-btn {
+  --fab-base: #4caf50;
+}
+.upload-fab.v-btn:hover,
+.add-book-fab.v-btn:hover {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--fab-base) 55%, transparent),
+    0 0 24px color-mix(in srgb, var(--fab-base) 70%, transparent),
+    var(--fab-3d-inset),
+    var(--at-neu-shadow-raised) !important;
+}
+.upload-fab.v-btn:active,
+.add-book-fab.v-btn:active {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--fab-base) 45%, transparent),
+    0 0 12px color-mix(in srgb, var(--fab-base) 45%, transparent),
+    inset 0 3px 6px rgba(0, 0, 0, 0.35),
+    inset 0 -1px 2px rgba(255, 255, 255, 0.25),
+    var(--at-neu-shadow-inset-sm) !important;
+  transform: translateY(1px);
 }
 
 .upload-fab .v-icon,
 .add-book-fab .v-icon {
   font-size: 24px !important;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.3));
 }
 
 /* Vuetify 的 outlined text-field 在聚焦时会给 fieldset > legend 设置 width

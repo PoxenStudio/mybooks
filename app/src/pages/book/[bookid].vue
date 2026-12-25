@@ -279,7 +279,7 @@
           </v-card-text>
         </v-card>
 
-        <v-card v-if="!dialog_refer">
+        <v-card v-if="!dialog_refer" class="book-toolbar-card neu-card">
           <v-toolbar flat density="compact" class="book-detail-toolbar">
             <v-row class="book-toolbar-row align-center">
               <v-col cols="auto" class="book-toolbar-left d-flex align-center">
@@ -325,7 +325,7 @@
                     tiny ? { padding: '0px', margin: '0px 1px !important' } : {}
                   "
                   @click="switchToAudioPlayer"
-                  v-if="hasEBooks && audioModuleOn"
+                  :disabled="!hasEBooks || !audioModuleOn"
                 >
                   <v-icon v-if="tiny">mdi-music-note</v-icon>
                   <template v-else>
@@ -365,7 +365,7 @@
                     color="primary"
                     class="d-flex d-sm-flex text-white"
                     :class="{ 'read-btn-grouped': needsReadFormatChoice }"
-                    v-if="!readBlocked"
+                    :disabled="readBlocked"
                     :style="
                       tiny
                         ? { padding: '0px', margin: '0px !important' }
@@ -1033,18 +1033,17 @@
                     rounded
                     color="primary"
                     class="text-white chip-my-2px"
-                    :disabled="!hasCompatibleFormats"
+                    v-if="hasCompatibleFormats"
                     @click="dialog_send_to_device = true"
                   >
                     <v-icon start>mdi-devices</v-icon>
                     {{ $t("book.sendToDevice") }}
                   </v-chip>
                   <v-chip
-                    v-if="audioModuleOn"
                     rounded
                     color="blue-darken-2"
                     class="text-white chip-my-2px"
-                    :disabled="!hasEBooks"
+                    v-if="hasEBooks && audioModuleOn"
                     @click="switchAudioDialog"
                   >
                     <v-icon start>mdi-playlist-music</v-icon>
@@ -1080,17 +1079,11 @@
                     {{ $t("book.aiUpdate") }}
                   </v-chip>
                   <v-chip
-                    v-if="
-                      isAdmin && mynexusEnabled && !book.ai_companion_available
-                    "
+                    v-if="isAdmin && mynexusEnabled && !book.ai_companion_available"
                     rounded
                     color="deep-purple"
                     class="text-white chip-my-2px"
-                    :disabled="
-                      !mynexusHasSupportedFormat ||
-                      mynexusRequesting ||
-                      mynexusIsActive
-                    "
+                    :disabled="!mynexusHasSupportedFormat || mynexusRequesting || mynexusIsActive"
                     :title="
                       mynexusHasSupportedFormat
                         ? ''
@@ -4740,6 +4733,7 @@ export default {
 <style>
 .v-application .book-title.text-h4 {
   font-weight: 400 !important;
+  text-align: left;
 }
 
 /* 分类下拉外层菜单的 .v-overlay__content 会渲染出一个无法使用的滚动条；
@@ -4790,6 +4784,39 @@ export default {
   display: flex;
   gap: 8px;
 }
+.book-toolbar-left .v-btn,
+.title-actions .v-btn {
+  background-color: var(--at-neu-bg) !important;
+  box-shadow: var(--at-neu-shadow-raised-sm) !important;
+  transition:
+    box-shadow 180ms ease,
+    transform 180ms ease,
+    background-color 180ms ease;
+}
+.title-actions .v-btn {
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+}
+.book-toolbar-left .v-btn:not(.v-btn--disabled):hover,
+.title-actions .v-btn:not(.v-btn--disabled):hover {
+  box-shadow: var(--at-neu-shadow-raised) !important;
+}
+.book-toolbar-left .v-btn:not(.v-btn--disabled):active,
+.book-toolbar-left .v-btn:not(.v-btn--disabled).v-btn--active,
+.title-actions .v-btn:not(.v-btn--disabled):active,
+.title-actions .v-btn:not(.v-btn--disabled).v-btn--active {
+  box-shadow: var(--at-neu-shadow-inset-sm) !important;
+  transform: translateY(1px);
+}
+.book-toolbar-left .v-btn.v-btn--disabled,
+.title-actions .v-btn.v-btn--disabled {
+  box-shadow: var(--at-neu-shadow-inset-sm) !important;
+}
+html[data-appearance-dark="1"] .book-toolbar-card.v-card.neu-card,
+.v-theme--dark .book-toolbar-card.v-card.neu-card {
+  background-color: var(--at-bg-subtle-soft) !important;
+}
 .book-detail-toolbar {
   background-color: transparent;
 }
@@ -4802,9 +4829,12 @@ export default {
 .book-toolbar-right {
   flex-wrap: nowrap;
 }
+.book-toolbar-left {
+  gap: 8px;
+}
 @media (max-width: 799.98px) {
   .book-toolbar-left > .v-btn:first-child {
-    margin-inline-start: -12px;
+    margin-inline-start: 0;
   }
 }
 @media (min-width: 800px) {
