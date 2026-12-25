@@ -953,7 +953,7 @@ export default {
           expand: this.isPathMatch("/user/"),
           groups: [
             {
-              icon: "mdi-account-group",
+              icon: "mdi-account",
               href: "/user/usersettings",
               text: "appHeader.user_setting",
               color: "blue-darken-1",
@@ -993,7 +993,7 @@ export default {
             ...(this.moduleOn("multiuser")
               ? [
                   {
-                    icon: "mdi-account",
+                    icon: "mdi-account-group",
                     href: "/admin/users",
                     text: "appHeader.userManagement",
                     color: "deep-orange",
@@ -2095,6 +2095,11 @@ html[data-appearance-dark="1"]
 
 .app-navigation-drawer .v-list-item--icon-only .v-icon {
   font-size: 24px;
+}
+
+.app-navigation-drawer .v-list-item__prepend > .v-icon,
+.app-navigation-drawer .v-list-item__append > .v-icon {
+  opacity: 1 !important;
 }
 
 .app-navigation-drawer .v-list-group {

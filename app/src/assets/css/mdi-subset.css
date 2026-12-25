@@ -374,6 +374,10 @@
   content: "\F0140";
 }
 
+.mdi-chevron-down-circle::before {
+  content: "\F0B26";
+}
+
 .mdi-chevron-left::before {
   content: "\F0141";
 }
@@ -384,6 +388,10 @@
 
 .mdi-chevron-up::before {
   content: "\F0143";
+}
+
+.mdi-chevron-up-circle::before {
+  content: "\F0B2C";
 }
 
 .mdi-chip::before {

@@ -1027,7 +1027,6 @@
                       <template v-slot:activator="{ props }">
                         <v-btn
                           icon
-                          size="small"
                           variant="text"
                           class="book-actions-toggle"
                           v-bind="props"
@@ -1044,8 +1043,8 @@
                         >
                           <v-icon>{{
                             manageActionsExpanded
-                              ? "mdi-chevron-up"
-                              : "mdi-chevron-down"
+                              ? "mdi-chevron-up-circle"
+                              : "mdi-chevron-down-circle"
                           }}</v-icon>
                         </v-btn>
                       </template>
@@ -3200,8 +3199,27 @@ html[data-appearance-dark="1"] .book-toolbar-card.v-card.neu-card,
   align-items: center;
 }
 
+.book-usage-actions {
+  margin-top: 16px;
+}
+
 .book-actions-toggle {
   margin-left: 4px;
+}
+.book-actions-toggle.v-btn {
+  background-color: var(--at-neu-bg) !important;
+  box-shadow: var(--at-neu-shadow-raised-sm) !important;
+  transition:
+    box-shadow 180ms ease,
+    transform 180ms ease,
+    background-color 180ms ease;
+}
+.book-actions-toggle.v-btn:hover {
+  box-shadow: var(--at-neu-shadow-raised) !important;
+}
+.book-actions-toggle.v-btn:active {
+  box-shadow: var(--at-neu-shadow-inset-sm) !important;
+  transform: translateY(1px);
 }
 
 .book-comments {
