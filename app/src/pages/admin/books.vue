@@ -23,7 +23,7 @@
             <template v-slot:activator="{ props }">
               <v-btn
                 :disabled="loading || scraping"
-                color="success"
+                color="green"
                 class="flex-shrink-0 text-white"
                 :icon="$vuetify.display.xs"
                 :size="$vuetify.display.xs ? 'small' : undefined"
@@ -109,6 +109,18 @@
                 </template>
                 <v-list-item-title>{{
                   $t("folder.batchSet")
+                }}</v-list-item-title>
+              </v-list-item>
+              <v-list-item
+                v-if="sharedReadingModuleOn"
+                @click="showBooklistBatchDialog"
+                :disabled="books_selected.length === 0"
+              >
+                <template #prepend>
+                  <v-icon>mdi-playlist-plus</v-icon>
+                </template>
+                <v-list-item-title>{{
+                  $t("admin.books.addToBooklist")
                 }}</v-list-item-title>
               </v-list-item>
               <v-list-item
@@ -843,6 +855,51 @@
       />
     </AppDialog>
 
+    <!-- 批量添加到书单 -->
+    <AppDialog
+      v-model="booklist_batch_dialog"
+      type="action"
+      :title="$t('admin.books.addToBooklist')"
+      icon="mdi-playlist-plus"
+      color="primary"
+      width="480"
+      :confirm-text="$t('admin.books.addToBooklistConfirm')"
+      :confirm-loading="booklist_batch_saving"
+      :confirm-disabled="!booklist_batch_selected"
+      @confirm="addSelectedToBooklist"
+    >
+      <p>
+        {{
+          $t("admin.books.addToBooklistHint", {
+            count: books_selected.length,
+          })
+        }}
+      </p>
+      <v-progress-circular
+        v-if="booklist_batch_loading"
+        indeterminate
+        color="primary"
+        class="d-block mx-auto my-4"
+      ></v-progress-circular>
+      <p
+        v-else-if="booklist_batch_options.length === 0"
+        class="text-medium-emphasis my-4"
+      >
+        {{ $t("admin.books.noBooklists") }}
+      </p>
+      <v-select
+        v-else
+        v-model="booklist_batch_selected"
+        :items="booklist_batch_options"
+        item-title="name"
+        item-value="id"
+        :label="$t('admin.books.selectBooklist')"
+        variant="outlined"
+        density="compact"
+        hide-details
+      ></v-select>
+    </AppDialog>
+
     <!-- 图书类型互转确认对话框 -->
     <AppDialog
       v-model="exchange_type_dialog"
@@ -1055,6 +1112,11 @@ export default {
     folder_batch_value: "",
     folder_batch_valid: true,
     folder_batch_saving: false,
+    booklist_batch_dialog: false,
+    booklist_batch_loading: false,
+    booklist_batch_saving: false,
+    booklist_batch_selected: null,
+    booklist_batch_options: [],
     book_pending_delete: null,
     adding_book: false,
     jumpPage: 1,
@@ -1138,6 +1200,11 @@ export default {
       const mods =
         (this.$store.state.sys && this.$store.state.sys.modules) || {};
       return mods.ai !== false;
+    },
+    sharedReadingModuleOn() {
+      const mods =
+        (this.$store.state.sys && this.$store.state.sys.modules) || {};
+      return mods.shared_reading !== false;
     },
     totalPages() {
       const { itemsPerPage = 100 } = this.options;
@@ -1521,6 +1588,60 @@ export default {
         })
         .finally(() => {
           this.folder_batch_saving = false;
+        });
+    },
+
+    showBooklistBatchDialog() {
+      const bookIds = this.getSelectedBookIds();
+      if (!bookIds) return;
+      this.booklist_batch_selected = null;
+      this.booklist_batch_dialog = true;
+      this.fetchBooklistOptions();
+    },
+
+    fetchBooklistOptions() {
+      this.booklist_batch_loading = true;
+      this.$backend("/booklists/mine")
+        .then((rsp) => {
+          if (rsp.err === "ok") {
+            this.booklist_batch_options = rsp.booklists || [];
+          } else {
+            this.booklist_batch_options = [];
+            this.$alert("error", rsp.msg || this.$t("message.operationFailed"));
+          }
+        })
+        .catch(() => {
+          this.booklist_batch_options = [];
+          this.$alert("error", this.$t("message.networkError"));
+        })
+        .finally(() => {
+          this.booklist_batch_loading = false;
+        });
+    },
+
+    addSelectedToBooklist() {
+      const bookIds = this.books_selected.slice();
+      const booklistId = this.booklist_batch_selected;
+      if (!booklistId || bookIds.length === 0) return;
+      this.booklist_batch_saving = true;
+      this.$backend(`/booklist/${booklistId}/books/add`, {
+        method: "POST",
+        body: JSON.stringify({ book_ids: bookIds }),
+      })
+        .then((rsp) => {
+          if (rsp.err !== "ok") {
+            this.$alert("error", rsp.msg || this.$t("message.operationFailed"));
+            return;
+          }
+          this.booklist_batch_dialog = false;
+          this.books_selected = [];
+          this.$alert("success", rsp.msg || this.$t("message.operationSuccess"));
+        })
+        .catch(() => {
+          this.$alert("error", this.$t("message.networkError"));
+        })
+        .finally(() => {
+          this.booklist_batch_saving = false;
         });
     },
 
