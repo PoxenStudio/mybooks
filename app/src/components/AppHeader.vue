@@ -1948,6 +1948,13 @@ html[data-appearance-dark="1"]
   position: relative !important;
   z-index: 1 !important;
   opacity: 1 !important;
+  transition: box-shadow 0.18s ease;
+}
+
+.app-navigation-drawer .v-list-item:hover {
+  box-shadow:
+    -1px -1px 5px var(--at-neu-light),
+    3px 3px 8px var(--at-neu-dark);
 }
 
 .app-navigation-drawer .v-list-group {
