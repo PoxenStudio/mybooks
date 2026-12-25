@@ -356,6 +356,11 @@ html[data-appearance-dark="1"],
     box-shadow: var(--at-shadow-dialog) !important;
 }
 
+:is(.v-application, .v-overlay-container) .v-dialog > .v-overlay__content > .v-card > .v-card-actions {
+    min-height: 0;
+    padding: 0 var(--at-space-2) var(--at-space-4);
+}
+
 :is(.v-application, .v-overlay-container) .v-sheet.v-sheet--border {
     border-color: var(--at-border) !important;
 }

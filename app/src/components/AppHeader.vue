@@ -505,7 +505,7 @@
             <v-card-title class="py-2">
               <span>{{ $t("appHeader.backgroundTasks") }}</span>
             </v-card-title>
-            <v-list lines="three" density="compact" width="380">
+            <v-list lines="three" density="compact">
               <v-list-item v-for="task in runningTasks" :key="task.id">
                 <v-list-item-title class="text-body-2 font-weight-bold">
                   {{ getTaskTypeLabel(task.service_type) }}
@@ -581,12 +581,7 @@
                 {{ $t("appHeader.clear_messages") }}
               </v-btn>
             </v-card-title>
-            <v-list
-              lines="three"
-              density="compact"
-              max-width="400"
-              min-width="300"
-            >
+            <v-list lines="three" density="compact">
               <v-list-item v-for="(msg, idx) in messages" :key="msg.id">
                 <template #prepend>
                   <v-avatar>
@@ -1901,24 +1896,44 @@ export default {
 }
 
 .avatar-round {
+  position: relative;
   border-radius: 55% !important;
-  overflow: hidden;
+  overflow: visible;
   animation: breathing-avatar 3s ease-in-out infinite;
   box-shadow: 0 0 8px
     color-mix(in srgb, var(--at-text-inverse) 60%, transparent);
+  will-change: transform;
+}
+
+.avatar-round::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: 0 0 16px
+    color-mix(in srgb, var(--at-text-inverse) 90%, transparent);
+  animation: breathing-avatar-glow 3s ease-in-out infinite;
+  will-change: opacity;
 }
 
 @keyframes breathing-avatar {
   0%,
   100% {
-    box-shadow: 0 0 8px
-      color-mix(in srgb, var(--at-text-inverse) 30%, transparent);
     transform: scale(1);
   }
   50% {
-    box-shadow: 0 0 16px
-      color-mix(in srgb, var(--at-text-inverse) 90%, transparent);
     transform: scale(1.05);
+  }
+}
+
+@keyframes breathing-avatar-glow {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 1;
   }
 }
 

@@ -572,9 +572,9 @@ export default {
   align-items: flex-end;
   gap: 8px;
   width: 100%;
-  /* v-card-actions 自带 8px/16px 内边距，这里抵消掉，让分隔线铺满整宽 */
-  margin: -8px -16px;
-  padding: 12px 16px 8px;
+  /* 抵消 v-card-actions 的左右 8px 与底部 16px 内边距，让分隔线铺满整宽 */
+  margin: 0 -8px -16px;
+  padding: 12px 16px 16px;
   border-top: 1px solid var(--at-border);
 }
 
