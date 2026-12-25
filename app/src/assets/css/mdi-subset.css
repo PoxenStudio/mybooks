@@ -478,6 +478,10 @@
   content: "\F0861";
 }
 
+.mdi-comment-text-outline::before {
+  content: "\F0189";
+}
+
 .mdi-compass::before {
   content: "\F018B";
 }
@@ -970,6 +974,10 @@
   content: "\F082E";
 }
 
+.mdi-notebook-outline::before {
+  content: "\F0EBF";
+}
+
 .mdi-open-in-new::before {
   content: "\F03CC";
 }
@@ -1332,6 +1340,10 @@
 
 .mdi-trophy-outline::before {
   content: "\F053A";
+}
+
+.mdi-tune::before {
+  content: "\F062E";
 }
 
 .mdi-undo::before {
