@@ -43,11 +43,23 @@
       <v-icon size="small" start>{{ stateIcon }}</v-icon>
       {{ stateText }}
     </v-chip>
+    <v-chip
+      v-if="wordCountText"
+      size="small"
+      variant="outlined"
+      class="mb-1"
+    >
+      <word-count-icon class="mr-1" />
+      {{ wordCountText }}
+    </v-chip>
   </div>
 </template>
 
 <script>
+import WordCountIcon from "~/components/WordCountIcon.vue";
+
 export default {
+  components: { WordCountIcon },
   props: {
     bookId: {
       type: [Number, String],
@@ -60,6 +72,10 @@ export default {
     stateIcon: {
       type: String,
       default: "mdi-book-open",
+    },
+    wordCountText: {
+      type: String,
+      default: "",
     },
   },
   data() {
@@ -79,7 +95,8 @@ export default {
         this.stats.finished_count > 0 ||
         this.stats.favorite_count > 0 ||
         this.stats.recommend_count > 0 ||
-        !!this.stateText
+        !!this.stateText ||
+        !!this.wordCountText
       );
     },
   },

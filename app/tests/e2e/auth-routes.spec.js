@@ -471,6 +471,7 @@ test("book category autocomplete updates category", async ({ page }) => {
         cover: "",
         state: { favorite: 0, wants: 0, read_state: 0 },
         mynexus_configured: false,
+        is_owner: true,
     };
     await mockApi(page, makeSession({ isLogin: true }), {
         "/api/book/12": { err: "ok", book },
@@ -481,6 +482,7 @@ test("book category autocomplete updates category", async ({ page }) => {
     });
 
     await page.goto("/book/12");
+    await page.locator(".book-actions-toggle").click();
     await page.locator(".v-chip").filter({ hasText: /类别|Category/ }).first().click();
     const input = page.locator(".v-autocomplete input").first();
     await input.click();

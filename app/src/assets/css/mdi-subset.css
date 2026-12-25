@@ -38,10 +38,6 @@
   content: "\F0009";
 }
 
-.mdi-account-cog::before {
-  content: "\F1370";
-}
-
 .mdi-account-eye-outline::before {
   content: "\F127B";
 }

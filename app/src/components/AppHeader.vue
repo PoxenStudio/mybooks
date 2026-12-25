@@ -953,7 +953,7 @@ export default {
           expand: this.isPathMatch("/user/"),
           groups: [
             {
-              icon: "mdi-account-cog",
+              icon: "mdi-account-group",
               href: "/user/usersettings",
               text: "appHeader.user_setting",
               color: "blue-darken-1",
@@ -962,7 +962,7 @@ export default {
               icon: "mdi-shield-account",
               href: "/soledbooks",
               text: "appHeader.soledBooks",
-              color: "deep-orange-darken-2",
+              color: "deep-orange",
             },
             ...(this.moduleOn("community")
               ? [
@@ -970,7 +970,7 @@ export default {
                     icon: "mdi-notebook",
                     href: "/expected",
                     text: "expected.title",
-                    color: "green-darken-2",
+                    color: "green",
                   },
                 ]
               : []),
@@ -982,7 +982,7 @@ export default {
           icon: "mdi-cog",
           text: "appHeader.admin",
           expand: this.isPathMatch("/admin/"),
-          color: "deep-orange-darken-2",
+          color: "deep-orange",
           groups: [
             {
               icon: "mdi-tune",
@@ -996,7 +996,7 @@ export default {
                     icon: "mdi-account",
                     href: "/admin/users",
                     text: "appHeader.userManagement",
-                    color: "deep-orange-darken-2",
+                    color: "deep-orange",
                   },
                 ]
               : []),
@@ -1004,19 +1004,19 @@ export default {
               icon: "mdi-import",
               href: "/admin/imports",
               text: "appHeader.importBooks",
-              color: "green-darken-2",
+              color: "green",
             },
             {
               icon: "mdi-email-search-outline",
               href: "/admin/email-import",
               text: "appHeader.emailImportReview",
-              color: "teal-darken-1",
+              color: "teal",
             },
             {
               icon: "mdi-book-multiple",
               href: "/admin/books",
               text: "appHeader.bookManagement",
-              color: "blue-darken-1",
+              color: "blue-darken-2",
             },
             ...(this.sys.allow.share_link
               ? [
@@ -1024,7 +1024,7 @@ export default {
                     icon: "mdi-cloud-outline",
                     href: "/admin/shares",
                     text: "appHeader.shareManagement",
-                    color: "teal-darken-1",
+                    color: "teal",
                   },
                 ]
               : []),
@@ -1034,7 +1034,7 @@ export default {
                     icon: "mdi-notebook-outline",
                     href: "/admin/all-expected",
                     text: "expected.allPageTitle",
-                    color: "green-darken-2",
+                    color: "green",
                   },
                 ]
               : []),
@@ -1044,7 +1044,7 @@ export default {
                     icon: "mdi-comment-text-outline",
                     href: "/admin/user-memos",
                     text: "memos.pageTitle",
-                    color: "blue-darken-1",
+                    color: "blue",
                   },
                 ]
               : []),
@@ -1054,7 +1054,7 @@ export default {
                     icon: "mdi-comment-text-multiple-outline",
                     href: "/admin/book-reviews",
                     text: "adminBookReviews.pageTitle",
-                    color: "deep-orange-darken-2",
+                    color: "deep-orange",
                   },
                 ]
               : []),
@@ -1062,31 +1062,31 @@ export default {
               icon: "mdi-toolbox-outline",
               href: "/admin/toolbox",
               text: "appHeader.toolbox",
-              color: "deep-orange-darken-2",
+              color: "deep-orange",
             },
             {
               icon: "mdi-rhombus-split",
               href: "/admin/resources",
               text: "appHeader.resources",
-              color: "teal-darken-1",
+              color: "teal",
             },
             {
               icon: "mdi-delete-restore",
               href: "/admin/trash",
               text: "appHeader.trashManagement",
-              color: "deep-orange-darken-2",
+              color: "deep-orange",
             },
             {
               icon: "mdi-message-alert-outline",
               action: "openFeedback",
               text: "appHeader.feedback",
-              color: "teal-darken-1",
+              color: "teal",
             },
             {
               icon: "mdi-math-log",
               href: "/admin/syslog",
               text: "appHeader.syslog",
-              color: "green-darken-2",
+              color: "green",
             },
           ],
         },
@@ -1113,31 +1113,31 @@ export default {
               icon: "mdi-bookmark-plus",
               href: "/wants",
               text: "appHeader.wants",
-              color: "orange-darken-4",
+              color: "orange",
             },
             {
               icon: "mdi-book-open-page-variant",
               href: "/reading",
               text: "appHeader.reading",
-              color: "blue-darken-1",
+              color: "blue",
             },
             {
               icon: "mdi-check-circle",
               href: "/read-done",
               text: "appHeader.readDone",
-              color: "green-darken-2",
+              color: "green",
             },
             {
               icon: "mdi-history",
               href: "/history",
               text: "appHeader.reading_history",
-              color: "blue-darken-1",
+              color: "blue",
             },
             {
               icon: "mdi-eye-outline",
               href: "/visits",
               text: "appHeader.visits",
-              color: "teal-darken-1",
+              color: "teal",
             },
           ],
         },
@@ -1147,7 +1147,7 @@ export default {
           icon: "mdi-view-list",
           text: "appHeader.booklists",
           expand: this.isPathMatch("/booklists/"),
-          color: "teal-darken-1",
+          color: "teal",
           groups: [
             {
               icon: "mdi-account-eye-outline",
@@ -1169,7 +1169,7 @@ export default {
                     icon: "mdi-format-list-bulleted-square",
                     href: "/booklists/mylists",
                     text: "appHeader.myBooklists",
-                    color: "orange-darken-4",
+                    color: "orange",
                   },
                 ]
               : []),
@@ -1191,7 +1191,7 @@ export default {
                 href: "/folder",
                 text: "appHeader.folders",
                 count: this.sys.folders,
-                color: "orange-darken-4",
+                color: "amber-darken-2",
               },
             ]
           : []),
@@ -1202,7 +1202,7 @@ export default {
                 href: "/audiobooks",
                 text: "appHeader.audioBooks",
                 count: this.sys.audiobooks,
-                color: "purple-lighten-1",
+                color: "purple",
               },
             ]
           : []),
@@ -1216,7 +1216,7 @@ export default {
                 href: "/printbooks",
                 text: "appHeader.physicalBooks",
                 count: this.sys.physicals,
-                color: "orange-darken-4",
+                color: "orange",
               },
             ]
           : []),
@@ -1238,7 +1238,7 @@ export default {
                 href: "/categories",
                 text: "appHeader.categoryBrowse",
                 count: this.sys.categories,
-                color: "green-darken-2",
+                color: "green",
               },
             ]
           : []),
@@ -1249,7 +1249,7 @@ export default {
                 href: "/tag",
                 text: "appHeader.tags",
                 count: this.sys.tags,
-                color: "deep-orange-darken-2",
+                color: "deep-orange",
               },
             ]
           : []),
@@ -1260,7 +1260,7 @@ export default {
                 href: "/publisher",
                 text: "appHeader.publishers",
                 count: this.sys.publishers,
-                color: "blue-darken-1",
+                color: "blue-darken-2",
               },
             ]
           : []),
@@ -1271,7 +1271,7 @@ export default {
                 href: "/series",
                 text: "appHeader.series",
                 count: this.sys.series,
-                color: "blue-darken-1",
+                color: "blue-darken-2",
               },
             ]
           : []),
@@ -1281,7 +1281,7 @@ export default {
                 icon: "mdi-translate",
                 href: "/language",
                 text: "appHeader.languages",
-                color: "purple-lighten-1",
+                color: "purple",
               },
             ]
           : []),
@@ -1291,7 +1291,7 @@ export default {
                 icon: "mdi-star-shooting",
                 href: "/rating",
                 text: "appHeader.rating",
-                color: "deep-orange-darken-2",
+                color: "deep-orange",
               },
             ]
           : []),
@@ -1299,7 +1299,7 @@ export default {
           icon: "mdi-check-all",
           href: "/all",
           text: "appHeader.allBooks",
-          color: "blue-darken-1",
+          color: "blue",
         },
       ];
 
@@ -1322,7 +1322,7 @@ export default {
         {
           icon: "mdi-message-text-outline",
           text: "appHeader.memo",
-          color: "green-darken-2",
+          color: "green",
           ...(this.user.is_login ? { href: "/memos" } : { action: "openMemo" }),
         },
       ];

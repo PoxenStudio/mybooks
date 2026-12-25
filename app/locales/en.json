@@ -1317,6 +1317,8 @@
     "aiUpdateSuccess": "AI update successful",
     "mynexusAnalyze": "AI Analyze Book",
     "mynexusCompanion": "AI Companion",
+    "expandManageActions": "Show management actions",
+    "collapseManageActions": "Hide management actions",
     "mynexusDescriptionTab": "Description",
     "mynexusGuideTab": "Reading Guide",
     "mynexusAnalysisPending": "Waiting for MyNexus",

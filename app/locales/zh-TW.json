@@ -735,6 +735,8 @@
     "aiUpdateSuccess": "AI 更新成功",
     "mynexusAnalyze": "AI 解析書籍",
     "mynexusCompanion": "AI 伴讀",
+    "expandManageActions": "展開管理功能",
+    "collapseManageActions": "收起管理功能",
     "mynexusDescriptionTab": "書籍簡介",
     "mynexusGuideTab": "閱讀指南",
     "mynexusAnalysisPending": "等待 MyNexus 處理",
