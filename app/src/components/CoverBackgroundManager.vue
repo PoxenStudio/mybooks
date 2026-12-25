@@ -1,9 +1,17 @@
 <template>
   <div class="cover-background-manager">
-    <p class="text-caption text-medium-emphasis mb-3">{{ $t("settings.cover_background_hint") }}</p>
+    <p class="text-caption text-medium-emphasis mb-3">
+      {{ $t("settings.cover_background_hint") }}
+    </p>
 
     <div class="d-flex align-center flex-wrap mb-3">
-      <v-btn size="small" color="primary" :loading="uploading" :disabled="!canUpload" @click="pickFile">
+      <v-btn
+        size="small"
+        color="primary"
+        :loading="uploading"
+        :disabled="!canUpload"
+        @click="pickFile"
+      >
         <v-icon size="small" start>mdi-upload</v-icon>
         {{ $t("settings.cover_background_upload") }}
       </v-btn>
@@ -14,18 +22,35 @@
         style="display: none"
         @change="onFileChange"
       />
-      <span class="ml-3 text-caption text-medium-emphasis">{{ count }} / {{ max }}</span>
+      <span class="ml-3 text-caption text-medium-emphasis"
+        >{{ count }} / {{ max }}</span
+      >
     </div>
 
-    <v-alert v-if="error" type="error" density="compact" class="mb-3" variant="text">{{ error }}</v-alert>
+    <v-alert
+      v-if="error"
+      type="error"
+      density="compact"
+      class="mb-3"
+      variant="text"
+      >{{ error }}</v-alert
+    >
 
     <v-row density="compact">
       <v-col cols="6" sm="4" md="3" lg="2">
         <v-card variant="outlined">
-          <v-img :src="defaultPreviewSrc" aspect-ratio="0.75" @click="openDefaultPreview" cover>
+          <v-img
+            :src="defaultPreviewSrc"
+            aspect-ratio="0.75"
+            @click="openDefaultPreview"
+            cover
+          >
             <template v-slot:placeholder>
               <v-row class="fill-height ma-0" align="center" justify="center">
-                <v-progress-circular indeterminate size="20"></v-progress-circular>
+                <v-progress-circular
+                  indeterminate
+                  size="20"
+                ></v-progress-circular>
               </v-row>
             </template>
           </v-img>
@@ -47,10 +72,18 @@
       </v-col>
       <v-col v-for="item in items" :key="item.id" cols="6" sm="4" md="3" lg="2">
         <v-card variant="outlined">
-          <v-img :src="item.url" aspect-ratio="0.75" @click="openPreview(item)" cover>
+          <v-img
+            :src="item.url"
+            aspect-ratio="0.75"
+            @click="openPreview(item)"
+            cover
+          >
             <template v-slot:placeholder>
               <v-row class="fill-height ma-0" align="center" justify="center">
-                <v-progress-circular indeterminate size="20"></v-progress-circular>
+                <v-progress-circular
+                  indeterminate
+                  size="20"
+                ></v-progress-circular>
               </v-row>
             </template>
           </v-img>
@@ -65,10 +98,13 @@
               @update:model-value="toggleItem(item, $event)"
             ></v-checkbox>
             <v-btn
-              icon size="x-small"
+              icon
+              size="x-small"
               color="error"
               :disabled="selecting"
-              @click.stop="askDelete(item)" variant="text">
+              @click.stop="askDelete(item)"
+              variant="text"
+            >
               <v-icon size="small">mdi-delete</v-icon>
             </v-btn>
           </div>
@@ -92,7 +128,12 @@
         :label="$t('settings.cover_background_preview_title')"
         @keyup.enter="refreshPreview"
       ></v-text-field>
-      <v-btn size="small" variant="text" color="primary" @click="refreshPreview">
+      <v-btn
+        size="small"
+        variant="text"
+        color="primary"
+        @click="refreshPreview"
+      >
         <v-icon size="small" start>mdi-image-sync-outline</v-icon>
         {{ $t("settings.cover_background_preview") }}
       </v-btn>
@@ -102,7 +143,8 @@
       :src="previewSrc"
       max-width="240"
       class="mt-2 cover-preview"
-     cover></v-img>
+      cover
+    ></v-img>
 
     <v-dialog v-model="dialog" max-width="480">
       <v-img v-if="dialogItem" :src="dialogItem.url"></v-img>
@@ -152,7 +194,9 @@ export default {
       return !this.selecting && !this.uploading && this.count < this.max;
     },
     defaultPreviewSrc() {
-      const title = encodeURIComponent(this.$t("settings.cover_background_default"));
+      const title = encodeURIComponent(
+        this.$t("settings.cover_background_default"),
+      );
       return "/api/cover_backgrounds/preview?library=0&title=" + title;
     },
   },
@@ -288,7 +332,8 @@ export default {
     },
     refreshPreview() {
       const title = encodeURIComponent(this.previewTitle || "");
-      this.previewSrc = "/api/cover_backgrounds/preview?t=" + Date.now() + "&title=" + title;
+      this.previewSrc =
+        "/api/cover_backgrounds/preview?t=" + Date.now() + "&title=" + title;
     },
   },
 };

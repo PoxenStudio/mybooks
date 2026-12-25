@@ -4,7 +4,7 @@
     <div v-if="currentSeries">
       <v-row>
         <v-col cols="12">
-          <h2>{{ $t('listBook.seriesBooks', { name: currentSeries }) }}</h2>
+          <h2>{{ $t("listBook.seriesBooks", { name: currentSeries }) }}</h2>
         </v-col>
 
         <!-- Batch Set Category Card -->
@@ -20,9 +20,13 @@
               @keydown.space.prevent="showBatch = !showBatch"
             >
               <v-btn icon aria-hidden="true" tabindex="-1" variant="text">
-                <v-icon>{{ showBatch ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
+                <v-icon>{{
+                  showBatch ? "mdi-chevron-up" : "mdi-chevron-down"
+                }}</v-icon>
               </v-btn>
-              <span class="text-subtitle-1 font-weight-bold">{{ $t('listBook.batchSetCategory') }}</span>
+              <span class="text-subtitle-1 font-weight-bold">{{
+                $t("listBook.batchSetCategory")
+              }}</span>
             </v-card-title>
 
             <v-expand-transition>
@@ -48,12 +52,20 @@
                         @click="confirmBatchSet"
                         :loading="batchLoading"
                       >
-                        {{ $t('listBook.batchSet') }}
+                        {{ $t("listBook.batchSet") }}
                       </v-btn>
                     </v-col>
                   </v-row>
-                  <div class="text-caption text-medium-emphasis mt-2" v-if="targetCategory">
-                    {{ $t('listBook.setCategoryForSeriesBooks', { category: targetCategory || '...', series: currentSeries }) }}
+                  <div
+                    class="text-caption text-medium-emphasis mt-2"
+                    v-if="targetCategory"
+                  >
+                    {{
+                      $t("listBook.setCategoryForSeriesBooks", {
+                        category: targetCategory || "...",
+                        series: currentSeries,
+                      })
+                    }}
                   </div>
                 </v-card-text>
               </div>
@@ -68,8 +80,14 @@
 
         <!-- Pagination -->
         <v-col cols="12">
-           <v-container class="max-width">
-            <v-pagination v-if="page_cnt > 0" v-model="page" :length="page_cnt" @update:model-value="change_page" rounded="circle"></v-pagination>
+          <v-container class="max-width">
+            <v-pagination
+              v-if="page_cnt > 0"
+              v-model="page"
+              :length="page_cnt"
+              @update:model-value="change_page"
+              rounded="circle"
+            ></v-pagination>
           </v-container>
         </v-col>
       </v-row>
@@ -77,7 +95,7 @@
 
     <!-- List Mode: All Series -->
     <div v-else>
-       <v-row>
+      <v-row>
         <v-col>
           <v-chip
             class="ma-1"
@@ -85,14 +103,19 @@
             :key="item.name"
             color="primary"
             @click="selectSeries(item.name)"
-            style="cursor: pointer;"
+            style="cursor: pointer"
           >
             {{ item.name }}
             <span v-if="item.count">&nbsp;({{ item.count }})</span>
           </v-chip>
-           <v-btn v-if="items.length > 50 && !show_all" @click="expandList()" color="primary" rounded>
-             {{ $t('listMeta.showAll') || 'Show All' }}
-           </v-btn>
+          <v-btn
+            v-if="items.length > 50 && !show_all"
+            @click="expandList()"
+            color="primary"
+            rounded
+          >
+            {{ $t("listMeta.showAll") || "Show All" }}
+          </v-btn>
         </v-col>
       </v-row>
     </div>
@@ -107,13 +130,21 @@
       :confirm-text="$t('common.ok')"
       @confirm="doBatchSet"
     >
-      <div v-html="$t('listBook.confirmBatchUpdateContentSeries', { category: targetCategory, series: currentSeries, total: total })"></div>
+      <div
+        v-html="
+          $t('listBook.confirmBatchUpdateContentSeries', {
+            category: targetCategory,
+            series: currentSeries,
+            total: total,
+          })
+        "
+      ></div>
     </AppDialog>
   </div>
 </template>
 
 <script>
-import { useHead } from '#app';
+import { useHead } from "#app";
 import BookCards from "../components/BookCards.vue";
 
 export default {
@@ -132,7 +163,7 @@ export default {
     page_size: 60,
     total: 0,
     page_cnt: 0,
-    isFetching: false,  // Prevent duplicate fetching
+    isFetching: false, // Prevent duplicate fetching
 
     // Batch Ops
     showBatch: false,
@@ -148,20 +179,22 @@ export default {
     },
     isLoggedIn() {
       return this.$store.state.user?.is_login === true;
-    }
+    },
   },
   created() {
     useHead(() => {
-            if (this.currentSeries) {
-                return { title: this.$t('listBook.seriesBooks', { name: this.currentSeries }) };
-            }
-            return { title: this.$t('listMeta.allSeries') };
-          });
+      if (this.currentSeries) {
+        return {
+          title: this.$t("listBook.seriesBooks", { name: this.currentSeries }),
+        };
+      }
+      return { title: this.$t("listMeta.allSeries") };
+    });
     this.init();
     // Watch will handle the initial name param, no need to call selectSeries here
   },
   watch: {
-    '$route.query.name': {
+    "$route.query.name": {
       handler(newName) {
         if (newName) {
           newName = decodeURIComponent(newName);
@@ -176,9 +209,9 @@ export default {
           }
         }
       },
-      immediate: true
+      immediate: true,
     },
-    '$route.params.name': {
+    "$route.params.name": {
       handler(newName) {
         if (newName) {
           newName = decodeURIComponent(newName);
@@ -193,119 +226,131 @@ export default {
           }
         }
       },
-      immediate: true
-    }
+      immediate: true,
+    },
   },
   methods: {
     async init() {
-        this.$store.commit('navbar', true);
-        if (this.items.length === 0 && !this.currentSeries) {
-            let rsp = await this.$backend("/series" + (this.show_all ? "?show=all" : ""));
-            this.items = rsp.items;
-        }
-        this.loadCategories();
+      this.$store.commit("navbar", true);
+      if (this.items.length === 0 && !this.currentSeries) {
+        let rsp = await this.$backend(
+          "/series" + (this.show_all ? "?show=all" : ""),
+        );
+        this.items = rsp.items;
+      }
+      this.loadCategories();
     },
     async loadCategories() {
-        if (this.$store.state.user?.is_login !== true) {
-            this.categories = [];
-            return;
+      if (this.$store.state.user?.is_login !== true) {
+        this.categories = [];
+        return;
+      }
+      try {
+        const response = await this.$backend("/admin/settings");
+        if (response.err === "ok" && response.settings) {
+          if (response.settings.BOOK_NAV) {
+            this.categories = response.settings.BOOK_NAV.split("\n")
+              .map((line) => {
+                const parts = line.split("=");
+                return parts[0].trim();
+              })
+              .filter((c) => c);
+          }
         }
-        try {
-            const response = await this.$backend('/admin/settings');
-            if (response.err === 'ok' && response.settings) {
-                if (response.settings.BOOK_NAV) {
-                    this.categories = response.settings.BOOK_NAV.split('\n').map(line => {
-                        const parts = line.split('=');
-                        return parts[0].trim();
-                    }).filter(c => c);
-                }
-            }
-        } catch (error) {
-            console.error('Failed to get settings:', error);
-        }
+      } catch (error) {
+        console.error("Failed to get settings:", error);
+      }
     },
     async expandList() {
-        this.show_all = true;
-        let rsp = await this.$backend("/series?show=all");
-        this.items = rsp.items;
+      this.show_all = true;
+      let rsp = await this.$backend("/series?show=all");
+      this.items = rsp.items;
     },
     selectSeries(name) {
-        // Avoid duplicate calls if already showing this series and fetching or has data
-        if (this.currentSeries === name && (this.isFetching || this.books.length > 0)) {
-            return;
-        }
-        this.currentSeries = name;
-        this.page = 1;
-        // 如果当前路由有params.name，说明是通过/series/:name访问的，需要转换为query参数并清除params
-        if (this.$route.params.name || this.$route.query.name !== name) {
-            // 只使用query参数，不保留params，这样URL会更简洁
-            // 对name参数进行encodeURIComponent处理，确保中文丛书名在URL中正确显示
-            this.$router.push({ path: '/series', query: { ...this.$route.query, name: encodeURIComponent(name) } });
-        }
-        this.fetchBooks();
+      // Avoid duplicate calls if already showing this series and fetching or has data
+      if (
+        this.currentSeries === name &&
+        (this.isFetching || this.books.length > 0)
+      ) {
+        return;
+      }
+      this.currentSeries = name;
+      this.page = 1;
+      // 如果当前路由有params.name，说明是通过/series/:name访问的，需要转换为query参数并清除params
+      if (this.$route.params.name || this.$route.query.name !== name) {
+        // 只使用query参数，不保留params，这样URL会更简洁
+        // 对name参数进行encodeURIComponent处理，确保中文丛书名在URL中正确显示
+        this.$router.push({
+          path: "/series",
+          query: { ...this.$route.query, name: encodeURIComponent(name) },
+        });
+      }
+      this.fetchBooks();
     },
     clearSeries() {
-        this.currentSeries = null;
-        this.books = [];
-        this.$router.push({ query: { ...this.$route.query, name: undefined } });
-        // Ensure list is loaded
-        if (this.items.length === 0) {
-            this.init();
-        }
+      this.currentSeries = null;
+      this.books = [];
+      this.$router.push({ query: { ...this.$route.query, name: undefined } });
+      // Ensure list is loaded
+      if (this.items.length === 0) {
+        this.init();
+      }
     },
     async fetchBooks() {
-        if (!this.currentSeries) return;
-        if (this.isFetching) {
-            return;
+      if (!this.currentSeries) return;
+      if (this.isFetching) {
+        return;
+      }
+      this.isFetching = true;
+      const start = (this.page - 1) * this.page_size;
+      try {
+        const rsp = await this.$backend(
+          `/series/${encodeURIComponent(this.currentSeries)}?start=${start}&size=${this.page_size}`,
+        );
+        if (rsp.err === "ok") {
+          this.books = rsp.books;
+          this.total = rsp.total;
+          this.page_cnt = Math.max(1, Math.ceil(this.total / this.page_size));
         }
-        this.isFetching = true;
-        const start = (this.page - 1) * this.page_size;
-        try {
-            const rsp = await this.$backend(`/series/${encodeURIComponent(this.currentSeries)}?start=${start}&size=${this.page_size}`);
-            if (rsp.err === 'ok') {
-                this.books = rsp.books;
-                this.total = rsp.total;
-                this.page_cnt = Math.max(1, Math.ceil(this.total / this.page_size));
-            }
-        } catch (e) {
-            this.$alert("error", "Failed to load books");
-        } finally {
-            this.isFetching = false;
-        }
+      } catch (e) {
+        this.$alert("error", "Failed to load books");
+      } finally {
+        this.isFetching = false;
+      }
     },
     change_page() {
-        this.fetchBooks();
-        window.scrollTo({ top: 0, behavior: "smooth" });
+      this.fetchBooks();
+      window.scrollTo({ top: 0, behavior: "smooth" });
     },
     confirmBatchSet() {
-        this.dialog = true;
+      this.dialog = true;
     },
     async doBatchSet() {
-        this.dialog = false;
-        this.batchLoading = true;
-        try {
-            const rsp = await this.$backend("/book/category", {
-                method: "POST",
-                body: JSON.stringify({
-                    series: this.currentSeries,
-                    category: this.targetCategory
-                }),
-                headers: {
-                    'Content-Type': 'application/json'
-                }
-            });
-            if (rsp.err === 'ok') {
-                this.$alert("success", rsp.msg);
-                this.fetchBooks();
-            } else {
-                this.$alert("error", rsp.msg);
-            }
-        } catch (e) {
-            this.$alert("error", "Batch update failed");
-        } finally {
-            this.batchLoading = false;
+      this.dialog = false;
+      this.batchLoading = true;
+      try {
+        const rsp = await this.$backend("/book/category", {
+          method: "POST",
+          body: JSON.stringify({
+            series: this.currentSeries,
+            category: this.targetCategory,
+          }),
+          headers: {
+            "Content-Type": "application/json",
+          },
+        });
+        if (rsp.err === "ok") {
+          this.$alert("success", rsp.msg);
+          this.fetchBooks();
+        } else {
+          this.$alert("error", rsp.msg);
         }
+      } catch (e) {
+        this.$alert("error", "Batch update failed");
+      } finally {
+        this.batchLoading = false;
+      }
     },
-  }
-}
+  },
+};
 </script>

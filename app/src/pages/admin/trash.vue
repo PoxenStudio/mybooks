@@ -1,8 +1,10 @@
 <template>
   <v-card>
-    <v-card-title>{{ $t('adminTrash.pageTitle') }}</v-card-title>
+    <v-card-title>{{ $t("adminTrash.pageTitle") }}</v-card-title>
     <v-card-text class="pt-0">
-      <p class="text-body-2 text-medium-emphasis">{{ $t('adminTrash.description') }}</p>
+      <p class="text-body-2 text-medium-emphasis">
+        {{ $t("adminTrash.description") }}
+      </p>
     </v-card-text>
     <v-card-actions class="pa-4">
       <v-row no-gutters>
@@ -16,7 +18,9 @@
             :size="$vuetify.display.xs ? 'small' : undefined"
           >
             <v-icon>mdi-reload</v-icon>
-            <span v-if="!$vuetify.display.xs">{{ $t('adminTrash.refresh') }}</span>
+            <span v-if="!$vuetify.display.xs">{{
+              $t("adminTrash.refresh")
+            }}</span>
           </v-btn>
           <v-btn
             v-if="!loading && selected.length > 0"
@@ -27,7 +31,9 @@
             :size="$vuetify.display.xs ? 'small' : undefined"
           >
             <v-icon>mdi-restore</v-icon>
-            <span v-if="!$vuetify.display.xs">{{ $t('adminTrash.restoreSelected') }}</span>
+            <span v-if="!$vuetify.display.xs">{{
+              $t("adminTrash.restoreSelected")
+            }}</span>
           </v-btn>
           <v-btn
             v-if="!loading && selected.length > 0"
@@ -38,10 +44,15 @@
             :size="$vuetify.display.xs ? 'small' : undefined"
           >
             <v-icon>mdi-delete</v-icon>
-            <span v-if="!$vuetify.display.xs">{{ $t('adminTrash.purgeSelected') }}</span>
+            <span v-if="!$vuetify.display.xs">{{
+              $t("adminTrash.purgeSelected")
+            }}</span>
           </v-btn>
-          <span v-if="selected.length > 0" class="text-caption text-medium-emphasis flex-shrink-0">
-            {{ $t('adminTrash.selectedCount', { count: selected.length }) }}
+          <span
+            v-if="selected.length > 0"
+            class="text-caption text-medium-emphasis flex-shrink-0"
+          >
+            {{ $t("adminTrash.selectedCount", { count: selected.length }) }}
           </span>
         </v-col>
       </v-row>
@@ -71,19 +82,19 @@
       :confirm-text="$t('adminTrash.purgeConfirmButton')"
       @confirm="purgeSelected"
     >
-      {{ $t('adminTrash.purgeConfirmMessage', { count: selected.length }) }}
+      {{ $t("adminTrash.purgeConfirmMessage", { count: selected.length }) }}
     </AppDialog>
   </v-card>
 </template>
 
 <script>
-import { useHead } from '#app';
+import { useHead } from "#app";
 export default {
-    created() {
+  created() {
     useHead(() => {
-            return { title: this.$t('adminTrash.pageTitle') };
-          });
-    },
+      return { title: this.$t("adminTrash.pageTitle") };
+    });
+  },
   data() {
     return {
       items: [],
@@ -95,9 +106,9 @@ export default {
   computed: {
     headers() {
       return [
-        { title: this.$t('adminTrash.colId'), key: 'book_id', width: '120' },
-        { title: this.$t('adminTrash.colTitle'), key: 'title' },
-        { title: this.$t('adminTrash.colAuthor'), key: 'author' },
+        { title: this.$t("adminTrash.colId"), key: "book_id", width: "120" },
+        { title: this.$t("adminTrash.colTitle"), key: "title" },
+        { title: this.$t("adminTrash.colAuthor"), key: "author" },
       ];
     },
   },
@@ -107,10 +118,10 @@ export default {
   methods: {
     fetchItems() {
       this.loading = true;
-      this.$backend('/admin/trash/books')
+      this.$backend("/admin/trash/books")
         .then((rsp) => {
-          if (rsp.err !== 'ok') {
-            this.$alert('error', rsp.msg);
+          if (rsp.err !== "ok") {
+            this.$alert("error", rsp.msg);
             return;
           }
           this.items = rsp.books || [];
@@ -123,11 +134,11 @@ export default {
     restoreSelected() {
       const bookIds = this.selected.slice();
       if (bookIds.length === 0) return;
-      this.$backend('/admin/trash/books/restore', {
-        method: 'POST',
+      this.$backend("/admin/trash/books/restore", {
+        method: "POST",
         body: JSON.stringify({ book_ids: bookIds }),
       }).then((rsp) => {
-        this.$alert(rsp.err === 'ok' ? 'success' : 'error', rsp.msg);
+        this.$alert(rsp.err === "ok" ? "success" : "error", rsp.msg);
         this.fetchItems();
       });
     },
@@ -135,11 +146,11 @@ export default {
       this.purgeConfirmDialog = false;
       const bookIds = this.selected.slice();
       if (bookIds.length === 0) return;
-      this.$backend('/admin/trash/books/purge', {
-        method: 'POST',
+      this.$backend("/admin/trash/books/purge", {
+        method: "POST",
         body: JSON.stringify({ book_ids: bookIds }),
       }).then((rsp) => {
-        this.$alert(rsp.err === 'ok' ? 'success' : 'error', rsp.msg);
+        this.$alert(rsp.err === "ok" ? "success" : "error", rsp.msg);
         this.fetchItems();
       });
     },

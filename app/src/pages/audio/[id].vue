@@ -7,13 +7,15 @@
         <div class="cover-container">
           <v-img
             :src="book.img"
-            :aspect-ratio="3/4"
+            :aspect-ratio="3 / 4"
             class="book-cover"
             @click="gotoBookDetail()"
-           ></v-img>
+          ></v-img>
           <div class="book-info">
             <h2 class="book-title">{{ book.title }}</h2>
-            <p v-if="shouldShowAuthors" class="book-author">{{ book.authors }}</p>
+            <p v-if="shouldShowAuthors" class="book-author">
+              {{ book.authors }}
+            </p>
           </div>
         </div>
       </div>
@@ -21,22 +23,29 @@
       <!-- 右侧音频列表 -->
       <div class="playlist-section">
         <div class="playlist-header">
-          <h3>{{ $t('audio.playlist') }}</h3>
+          <h3>{{ $t("audio.playlist") }}</h3>
           <div class="playlist-controls">
-            <v-chip v-if="audioFiles.length > 0" size="small" variant="outlined" class="chapter-info">
+            <v-chip
+              v-if="audioFiles.length > 0"
+              size="small"
+              variant="outlined"
+              class="chapter-info"
+            >
               {{ currentTrackIndex + 1 }}/{{ audioFiles.length }}
             </v-chip>
             <v-btn
-              v-if="!isPaid && audioFiles.length > 0" size="small"
+              v-if="!isPaid && audioFiles.length > 0"
+              size="small"
               color="orange-darken-4"
               @click="showPurchaseDialogWithVipInfo"
               class="purchase-btn"
               :loading="purchaseLoading"
             >
               <v-icon size="small" start>mdi-cart</v-icon>
-              {{ $t('audio.purchase') }}
+              {{ $t("audio.purchase") }}
             </v-btn>
-            <v-btn size="small"
+            <v-btn
+              size="small"
               variant="outlined"
               @click="downloadCollection"
               class="download-btn"
@@ -44,15 +53,16 @@
               :loading="downloadLoading"
             >
               <v-icon size="small" start>mdi-download</v-icon>
-              {{ $t('audio.downloadCollection') }}
+              {{ $t("audio.downloadCollection") }}
             </v-btn>
-            <v-btn size="small"
+            <v-btn
+              size="small"
               variant="outlined"
               @click="closePlayer"
               class="close-btn"
             >
               <v-icon size="small" start>mdi-close</v-icon>
-              {{ $t('common.close') }}
+              {{ $t("common.close") }}
             </v-btn>
           </div>
         </div>
@@ -63,25 +73,30 @@
             :key="index"
             class="playlist-item"
             :class="{
-              'active': currentTrackIndex === index,
-              'locked': !isPaid && index >= 5
+              active: currentTrackIndex === index,
+              locked: !isPaid && index >= 5,
             }"
             @click="selectTrack(index)"
           >
             <div class="track-number">{{ index + 1 }}</div>
             <div class="track-info">
-              <div class="track-title">{{ getDisplayName(audio.filename) }}</div>
+              <div class="track-title">
+                {{ getDisplayName(audio.filename) }}
+              </div>
               <div class="track-duration">{{ formatFileSize(audio.size) }}</div>
             </div>
             <v-chip
-              v-if="!isPaid && index >= 5" size="x-small"
+              v-if="!isPaid && index >= 5"
+              size="x-small"
               color="blue-darken-2"
-             
               class="vip-badge text-yellow"
             >
               VIP
             </v-chip>
-            <v-icon v-else-if="currentTrackIndex === index && isPlaying" color="primary">
+            <v-icon
+              v-else-if="currentTrackIndex === index && isPlaying"
+              color="primary"
+            >
               mdi-volume-high
             </v-icon>
           </div>
@@ -95,13 +110,13 @@
             density="compact"
             class="ma-2"
           >
-            {{ $t('audio.purchaseHint') }}
+            {{ $t("audio.purchaseHint") }}
           </v-alert>
         </div>
 
-        <div  v-if="audioFiles.length == 0" class="no-audio-message">
+        <div v-if="audioFiles.length == 0" class="no-audio-message">
           <v-icon size="large" color="grey">mdi-headphones-off</v-icon>
-          <p>{{ $t('audio.noAudioFiles') }}</p>
+          <p>{{ $t("audio.noAudioFiles") }}</p>
         </div>
       </div>
     </div>
@@ -131,7 +146,9 @@
           class="subtitle-text"
           @click="currentCue && seekToCue(currentCue)"
           :title="$t('audio.subtitle')"
-        >{{ currentCue ? currentCue.text : ' ' }}</div>
+        >
+          {{ currentCue ? currentCue.text : " " }}
+        </div>
       </div>
 
       <!-- 控制按钮 -->
@@ -139,28 +156,37 @@
         <div class="main-controls">
           <!-- 上一首 -->
           <v-btn
-            icon size="large"
+            icon
+            size="large"
             @click="previousTrack"
             :disabled="currentTrackIndex <= 0"
-            class="control-btn nav-btn" variant="text">
+            class="control-btn nav-btn"
+            variant="text"
+          >
             <v-icon>mdi-skip-previous</v-icon>
           </v-btn>
 
           <!-- 播放/暂停 -->
           <v-btn
-            icon size="x-large"
+            icon
+            size="x-large"
             @click="togglePlay"
             :disabled="!currentAudio"
-            class="play-btn" variant="text">
-            <v-icon>{{ isPlaying ? 'mdi-pause' : 'mdi-play' }}</v-icon>
+            class="play-btn"
+            variant="text"
+          >
+            <v-icon>{{ isPlaying ? "mdi-pause" : "mdi-play" }}</v-icon>
           </v-btn>
 
           <!-- 下一首 -->
           <v-btn
-            icon size="large"
+            icon
+            size="large"
             @click="nextTrack"
-            :disabled="currentTrackIndex>= audioFiles.length - 1"
-            class="control-btn nav-btn" variant="text">
+            :disabled="currentTrackIndex >= audioFiles.length - 1"
+            class="control-btn nav-btn"
+            variant="text"
+          >
             <v-icon>mdi-skip-next</v-icon>
           </v-btn>
         </div>
@@ -169,20 +195,28 @@
           <!-- 字幕开关 -->
           <v-btn
             v-if="subtitleCues.length > 0"
-            icon size="large"
+            icon
+            size="large"
             @click="toggleSubtitle"
             class="subtitle-btn"
-            :color="showSubtitle ? 'primary' : ''" variant="text">
-            <v-icon>{{ showSubtitle ? 'mdi-subtitles' : 'mdi-subtitles-outline' }}</v-icon>
+            :color="showSubtitle ? 'primary' : ''"
+            variant="text"
+          >
+            <v-icon>{{
+              showSubtitle ? "mdi-subtitles" : "mdi-subtitles-outline"
+            }}</v-icon>
           </v-btn>
 
           <!-- 倍速控制 -->
           <v-menu>
             <template v-slot:activator="{ props }">
               <v-btn
-                icon size="large"
+                icon
+                size="large"
                 v-bind="props"
-                class="speed-btn" variant="text">
+                class="speed-btn"
+                variant="text"
+              >
                 <v-icon>mdi-speedometer</v-icon>
                 <span class="speed-text">{{ playbackRate }}x</span>
               </v-btn>
@@ -202,16 +236,23 @@
           <v-menu>
             <template v-slot:activator="{ props }">
               <v-btn
-                icon size="large"
+                icon
+                size="large"
                 v-bind="props"
                 class="timer-btn"
-                :color="sleepTimer ? 'primary' : ''" variant="text">
-                <v-icon>{{ sleepTimer ? 'mdi-timer' : 'mdi-timer-outline' }}</v-icon>
+                :color="sleepTimer ? 'primary' : ''"
+                variant="text"
+              >
+                <v-icon>{{
+                  sleepTimer ? "mdi-timer" : "mdi-timer-outline"
+                }}</v-icon>
               </v-btn>
             </template>
             <v-list>
               <v-list-item @click="setSleepTimer(null)">
-                <v-list-item-title>{{ $t('audio.timerOff') }}</v-list-item-title>
+                <v-list-item-title>{{
+                  $t("audio.timerOff")
+                }}</v-list-item-title>
               </v-list-item>
               <v-list-item
                 v-for="timer in sleepTimers"
@@ -224,8 +265,12 @@
           </v-menu>
         </div>
         <div>
-          <v-btn color="error" @click="openDeleteDialog" class="delete-btn mt-2">
-            <v-icon>mdi-delete</v-icon>{{ $t('audio.audioDelete') }}
+          <v-btn
+            color="error"
+            @click="openDeleteDialog"
+            class="delete-btn mt-2"
+          >
+            <v-icon>mdi-delete</v-icon>{{ $t("audio.audioDelete") }}
           </v-btn>
         </div>
       </div>
@@ -268,8 +313,8 @@
       :confirm-loading="purchaseLoading"
       @confirm="purchaseAudio"
     >
-      <p>{{ $t('audio.purchaseDescription', { title: book.title }) }}</p>
-      <p class="price-text">{{ $t('audio.price') }}1个额度</p>
+      <p>{{ $t("audio.purchaseDescription", { title: book.title }) }}</p>
+      <p class="price-text">{{ $t("audio.price") }}1个额度</p>
     </AppDialog>
 
     <!-- 删除确认对话框 -->
@@ -285,24 +330,24 @@
       :confirm-loading="deleteLoading"
       @confirm="deleteAudio"
     >
-      <p>{{ $t('audio.deleteDescription', { title: book.title }) }}</p>
+      <p>{{ $t("audio.deleteDescription", { title: book.title }) }}</p>
     </AppDialog>
   </div>
 </template>
 
 <script>
-import { useNuxtApp, useRoute, useHead } from '#app';
+import { useNuxtApp, useRoute, useHead } from "#app";
 import usePageAsyncData from "~/composables/usePageAsyncData";
 
 export default {
-    created() {
+  created() {
     useHead(() => ({
-          title: `${this.book.title || ''} - ${this.$t('audio.audioBook')}`,
-          bodyAttrs: {
-            class: 'audio-player-page'
-          }
-        }));
-    },
+      title: `${this.book.title || ""} - ${this.$t("audio.audioBook")}`,
+      bodyAttrs: {
+        class: "audio-player-page",
+      },
+    }));
+  },
   async setup() {
     const route = useRoute();
     const nuxtApp = useNuxtApp();
@@ -313,8 +358,8 @@ export default {
 
         try {
           const bookResponse = await nuxtApp.$backend(`/book/${bookId}`);
-          if (bookResponse.err !== 'ok') {
-            throw new Error(bookResponse.msg || '书籍不存在');
+          if (bookResponse.err !== "ok") {
+            throw new Error(bookResponse.msg || "书籍不存在");
           }
 
           const audioResponse = await nuxtApp.$backend(`/audio/${bookId}`);
@@ -322,21 +367,21 @@ export default {
           return {
             book: bookResponse.book,
             audioFiles: audioResponse.audios || [],
-            audioStatus: audioResponse.status || 'unavailable',
+            audioStatus: audioResponse.status || "unavailable",
             bookId,
-            isPaid: audioResponse.is_paid || false
+            isPaid: audioResponse.is_paid || false,
           };
         } catch (error) {
-          console.error('Error loading audio data:', error);
+          console.error("Error loading audio data:", error);
           return {
             book: {},
             audioFiles: [],
-            audioStatus: 'unavailable',
+            audioStatus: "unavailable",
             bookId,
-            isPaid: false
+            isPaid: false,
           };
         }
-      }
+      },
     );
   },
 
@@ -364,10 +409,10 @@ export default {
       sleepTimer: null,
       sleepTimerInterval: null,
       sleepTimers: [
-        { value: 'current', label: this.$t('audio.currentChapter') },
-        { value: 15, label: this.$t('audio.timer15min') },
-        { value: 30, label: this.$t('audio.timer30min') },
-        { value: 60, label: this.$t('audio.timer1hour') }
+        { value: "current", label: this.$t("audio.currentChapter") },
+        { value: 15, label: this.$t("audio.timer15min") },
+        { value: 30, label: this.$t("audio.timer30min") },
+        { value: 60, label: this.$t("audio.timer1hour") },
       ],
 
       // 播放位置记录
@@ -377,8 +422,8 @@ export default {
       // 下载相关
       downloadLoading: false,
       showVipDialog: false,
-      vipDialogTitle: '',
-      vipDialogContent: '',
+      vipDialogTitle: "",
+      vipDialogContent: "",
 
       // 购买相关
       purchaseLoading: false,
@@ -387,7 +432,7 @@ export default {
 
       // 删除相关
       deleteLoading: false,
-      showDeleteDialog: false
+      showDeleteDialog: false,
     };
   },
 
@@ -397,7 +442,10 @@ export default {
     },
 
     currentCue() {
-      if (this.currentCueIndex >= 0 && this.currentCueIndex < this.subtitleCues.length) {
+      if (
+        this.currentCueIndex >= 0 &&
+        this.currentCueIndex < this.subtitleCues.length
+      ) {
         return this.subtitleCues[this.currentCueIndex];
       }
       return null;
@@ -410,12 +458,12 @@ export default {
       }
 
       // 如果作者只有一个元素且是 "Unknown"，隐藏
-      if (this.book.authors[0] === 'Unknown') {
+      if (this.book.authors[0] === "Unknown") {
         return false;
       }
 
       return true;
-    }
+    },
   },
 
   mounted() {
@@ -424,11 +472,11 @@ export default {
     this.restorePlaybackPosition();
     this.startProgressSaving();
     this.escKeyListener = (event) => {
-      if (event.key === 'Escape' || event.keyCode === 27) {
+      if (event.key === "Escape" || event.keyCode === 27) {
         this.closePlayer();
       }
     };
-    window.addEventListener('keyup', this.escKeyListener);
+    window.addEventListener("keyup", this.escKeyListener);
   },
 
   beforeUnmount() {
@@ -438,7 +486,7 @@ export default {
     if (this.$refs.audioPlayer) {
       this.$refs.audioPlayer.pause();
     }
-    window.removeEventListener('keyup', this.escKeyListener);
+    window.removeEventListener("keyup", this.escKeyListener);
   },
 
   methods: {
@@ -456,8 +504,12 @@ export default {
         const player = this.$refs.audioPlayer;
         if (!player) return;
 
-        const isSameFile = (player.getAttribute('src') === audio.url || player.src === audio.url) && audio.url;
-        const targetTime = (initialTime !== null ? initialTime : 0) + (audio.start_time || 0);
+        const isSameFile =
+          (player.getAttribute("src") === audio.url ||
+            player.src === audio.url) &&
+          audio.url;
+        const targetTime =
+          (initialTime !== null ? initialTime : 0) + (audio.start_time || 0);
 
         if (isSameFile) {
           player.currentTime = targetTime;
@@ -471,14 +523,17 @@ export default {
           player.load();
           const onLoadedMetadata = () => {
             player.currentTime = targetTime;
-            if (audio.start_time !== undefined && audio.end_time !== undefined) {
+            if (
+              audio.start_time !== undefined &&
+              audio.end_time !== undefined
+            ) {
               this.duration = audio.end_time - audio.start_time;
             } else {
               this.duration = player.duration || 0;
             }
-            player.removeEventListener('loadedmetadata', onLoadedMetadata);
+            player.removeEventListener("loadedmetadata", onLoadedMetadata);
           };
-          player.addEventListener('loadedmetadata', onLoadedMetadata);
+          player.addEventListener("loadedmetadata", onLoadedMetadata);
         }
       }
     },
@@ -565,13 +620,13 @@ export default {
       this.sleepTimer = timer;
 
       if (timer) {
-        if (timer.value === 'current') {
+        if (timer.value === "current") {
           // 当前章节结束后停止
-          this.sleepTimer.type = 'current';
+          this.sleepTimer.type = "current";
         } else {
           // 定时停止
-          this.sleepTimer.type = 'timeout';
-          this.sleepTimer.endTime = Date.now() + (timer.value * 60 * 1000);
+          this.sleepTimer.type = "timeout";
+          this.sleepTimer.endTime = Date.now() + timer.value * 60 * 1000;
           this.sleepTimerInterval = setInterval(() => {
             if (Date.now() >= this.sleepTimer.endTime) {
               this.pauseAndClearTimer();
@@ -597,7 +652,11 @@ export default {
     // 音频事件处理
     onLoadedMetadata() {
       const audio = this.currentAudio;
-      if (audio && audio.end_time !== undefined && audio.start_time !== undefined) {
+      if (
+        audio &&
+        audio.end_time !== undefined &&
+        audio.start_time !== undefined
+      ) {
         this.duration = audio.end_time - audio.start_time;
       } else {
         this.duration = this.$refs.audioPlayer.duration || 0;
@@ -633,7 +692,7 @@ export default {
       this.savePlaybackPosition();
 
       // 检查定时器
-      if (this.sleepTimer && this.sleepTimer.type === 'current') {
+      if (this.sleepTimer && this.sleepTimer.type === "current") {
         this.pauseAndClearTimer();
         return;
       }
@@ -660,16 +719,32 @@ export default {
     parseSRT(content) {
       const cues = [];
       // 兼容 SRT 的 HH:MM:SS,mmm 与 WebVTT 省略小时的 MM:SS.mmm
-      const timeRe = /(?:(\d{1,2}):)?(\d{1,2}):(\d{2})[,.](\d{1,3})\s*-->\s*(?:(\d{1,2}):)?(\d{1,2}):(\d{2})[,.](\d{1,3})/;
-      const blocks = content.replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim().split(/\n\n+/);
+      const timeRe =
+        /(?:(\d{1,2}):)?(\d{1,2}):(\d{2})[,.](\d{1,3})\s*-->\s*(?:(\d{1,2}):)?(\d{1,2}):(\d{2})[,.](\d{1,3})/;
+      const blocks = content
+        .replace(/\r\n/g, "\n")
+        .replace(/\r/g, "\n")
+        .trim()
+        .split(/\n\n+/);
       for (const block of blocks) {
-        const lines = block.split('\n');
-        const timeLineIdx = lines.findIndex(l => timeRe.test(l));
+        const lines = block.split("\n");
+        const timeLineIdx = lines.findIndex((l) => timeRe.test(l));
         if (timeLineIdx === -1) continue;
         const m = lines[timeLineIdx].match(timeRe);
-        const start = (+(m[1] || 0)) * 3600 + (+m[2]) * 60 + (+m[3]) + (+m[4].padEnd(3, '0')) / 1000;
-        const end = (+(m[5] || 0)) * 3600 + (+m[6]) * 60 + (+m[7]) + (+m[8].padEnd(3, '0')) / 1000;
-        const text = lines.slice(timeLineIdx + 1).join('\n').trim();
+        const start =
+          +(m[1] || 0) * 3600 +
+          +m[2] * 60 +
+          +m[3] +
+          +m[4].padEnd(3, "0") / 1000;
+        const end =
+          +(m[5] || 0) * 3600 +
+          +m[6] * 60 +
+          +m[7] +
+          +m[8].padEnd(3, "0") / 1000;
+        const text = lines
+          .slice(timeLineIdx + 1)
+          .join("\n")
+          .trim();
         if (text && end > start) {
           cues.push({ start, end, text });
         }
@@ -690,7 +765,7 @@ export default {
       }
 
       try {
-        const resp = await fetch(url, { credentials: 'include' });
+        const resp = await fetch(url, { credentials: "include" });
         if (!resp.ok) return;
         const content = await resp.text();
         const cues = this.parseSRT(content);
@@ -701,7 +776,7 @@ export default {
           this.subtitleCues = cues;
         }
       } catch (error) {
-        console.error('Failed to load subtitle:', error);
+        console.error("Failed to load subtitle:", error);
       }
     },
 
@@ -741,9 +816,12 @@ export default {
       this.showSubtitle = !this.showSubtitle;
       if (process.client) {
         try {
-          localStorage.setItem('audio_subtitle_enabled', this.showSubtitle ? '1' : '0');
+          localStorage.setItem(
+            "audio_subtitle_enabled",
+            this.showSubtitle ? "1" : "0",
+          );
         } catch (error) {
-          console.error('Error saving subtitle preference:', error);
+          console.error("Error saving subtitle preference:", error);
         }
       }
     },
@@ -751,30 +829,30 @@ export default {
     restoreSubtitlePreference() {
       if (!process.client) return;
       try {
-        const saved = localStorage.getItem('audio_subtitle_enabled');
+        const saved = localStorage.getItem("audio_subtitle_enabled");
         if (saved !== null) {
-          this.showSubtitle = saved === '1';
+          this.showSubtitle = saved === "1";
         }
       } catch (error) {
-        console.error('Error restoring subtitle preference:', error);
+        console.error("Error restoring subtitle preference:", error);
       }
     },
 
     // 工具方法
     getDisplayName(filename) {
       // 移除前缀（4个数字加下划线）
-      return filename.replace(/^\d{4}_/, '');
+      return filename.replace(/^\d{4}_/, "");
     },
 
     formatTime(seconds) {
-      if (!seconds || isNaN(seconds)) return '00:00';
+      if (!seconds || isNaN(seconds)) return "00:00";
       const mins = Math.floor(seconds / 60);
       const secs = Math.floor(seconds % 60);
-      return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+      return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
     },
 
     formatFileSize(bytes) {
-      if (!bytes) return '';
+      if (!bytes) return "";
       const mb = bytes / (1024 * 1024);
       return `${mb.toFixed(1)}MB`;
     },
@@ -782,7 +860,7 @@ export default {
     // 播放位置管理方法
     getStorageKey() {
       // 生成存储键：audio_progress_用户ID_书籍ID
-      const userId = this.$store.state.user?.id || 'guest';
+      const userId = this.$store.state.user?.id || "guest";
       return `audio_progress_${userId}_${this.bookId}`;
     },
 
@@ -794,19 +872,23 @@ export default {
           trackIndex: this.currentTrackIndex,
           currentTime: this.currentTime,
           timestamp: Date.now(),
-          bookTitle: this.book.title || '',
-          totalTracks: this.audioFiles.length
+          bookTitle: this.book.title || "",
+          totalTracks: this.audioFiles.length,
         };
 
-        localStorage.setItem(this.getStorageKey(), JSON.stringify(progressData));
-        console.log('Saved playback position:', progressData);
+        localStorage.setItem(
+          this.getStorageKey(),
+          JSON.stringify(progressData),
+        );
+        console.log("Saved playback position:", progressData);
       } catch (error) {
-        console.error('Error saving playback position:', error);
+        console.error("Error saving playback position:", error);
       }
     },
 
     restorePlaybackPosition() {
-      if (!process.client || !this.bookId || this.audioFiles.length === 0) return;
+      if (!process.client || !this.bookId || this.audioFiles.length === 0)
+        return;
 
       try {
         const saved = localStorage.getItem(this.getStorageKey());
@@ -820,7 +902,7 @@ export default {
           progressData.trackIndex < this.audioFiles.length &&
           progressData.currentTime >= 0
         ) {
-          console.log('Restoring playback position:', progressData);
+          console.log("Restoring playback position:", progressData);
 
           // 恢复播放位置
           this.currentTrackIndex = progressData.trackIndex;
@@ -834,7 +916,7 @@ export default {
           }
         }
       } catch (error) {
-        console.error('Error restoring playback position:', error);
+        console.error("Error restoring playback position:", error);
       }
     },
 
@@ -842,9 +924,11 @@ export default {
       // 可以在这里添加一个提示消息，告知用户已恢复播放位置
       const minutes = Math.floor(progressData.currentTime / 60);
       const seconds = Math.floor(progressData.currentTime % 60);
-      const timeStr = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+      const timeStr = `${minutes}:${seconds.toString().padStart(2, "0")}`;
 
-      console.log(`已恢复到第${progressData.trackIndex + 1}章 ${timeStr} 的播放位置`);
+      console.log(
+        `已恢复到第${progressData.trackIndex + 1}章 ${timeStr} 的播放位置`,
+      );
 
       // 这里可以添加 toast 通知或其他 UI 提示
       // 例如：this.$toast.info(`已恢复到第${progressData.trackIndex + 1}章 ${timeStr} 的播放位置`);
@@ -872,9 +956,9 @@ export default {
 
       try {
         localStorage.removeItem(this.getStorageKey());
-        console.log('Cleared playback position for book:', this.bookId);
+        console.log("Cleared playback position for book:", this.bookId);
       } catch (error) {
-        console.error('Error clearing playback position:', error);
+        console.error("Error clearing playback position:", error);
       }
     },
 
@@ -885,7 +969,7 @@ export default {
       this.currentTime = 0;
       this.loadTrack(0);
 
-      console.log('Started from beginning');
+      console.log("Started from beginning");
     },
 
     async downloadCollection() {
@@ -896,22 +980,24 @@ export default {
       this.downloadLoading = true;
 
       try {
-        const response = await this.$backend(`/audios/${this.bookId}/collection`);
+        const response = await this.$backend(
+          `/audios/${this.bookId}/collection`,
+        );
 
-        if (response.err === 'ok') {
+        if (response.err === "ok") {
           // 成功获取下载链接，直接下载
-          const link = document.createElement('a');
+          const link = document.createElement("a");
           link.href = response.download_url;
-          link.style.display = 'none';
+          link.style.display = "none";
           document.body.appendChild(link);
           link.click();
           document.body.removeChild(link);
         } else {
-          this.$alert('error', response.msg || this.$t('audio.downloadFailed'));
+          this.$alert("error", response.msg || this.$t("audio.downloadFailed"));
         }
       } catch (error) {
-        console.error('Download collection error:', error);
-        this.$alert('error', this.$t('audio.downloadFailed'));
+        console.error("Download collection error:", error);
+        this.$alert("error", this.$t("audio.downloadFailed"));
       } finally {
         this.downloadLoading = false;
       }
@@ -926,22 +1012,22 @@ export default {
 
       try {
         const response = await this.$backend(`/audio/${this.bookId}/purchase`, {
-          method: 'POST',
+          method: "POST",
           data: {
-            price: 10.00
-          }
+            price: 10.0,
+          },
         });
 
-        if (response.err === 'ok') {
+        if (response.err === "ok") {
           this.isPaid = true;
           this.showPurchaseDialog = false;
-          this.$alert('success', this.$t('audio.purchaseSuccess'));
+          this.$alert("success", this.$t("audio.purchaseSuccess"));
         } else {
-          this.$alert('error', response.msg || this.$t('audio.purchaseFailed'));
+          this.$alert("error", response.msg || this.$t("audio.purchaseFailed"));
         }
       } catch (error) {
-        console.error('Purchase audio error:', error);
-        this.$alert('error', this.$t('audio.purchaseFailed'));
+        console.error("Purchase audio error:", error);
+        this.$alert("error", this.$t("audio.purchaseFailed"));
       } finally {
         this.purchaseLoading = false;
       }
@@ -981,19 +1067,19 @@ export default {
 
         // 调用删除接口
         const response = await this.$backend(`/audio/${this.bookId}/delete`, {
-          method: 'POST'
+          method: "POST",
         });
 
-        if (response.err === 'ok') {
+        if (response.err === "ok") {
           this.showDeleteDialog = false;
-          this.$alert('success', this.$t('audio.deleteSuccess'));
+          this.$alert("success", this.$t("audio.deleteSuccess"));
           this.$router.go(-1);
         } else {
-          this.$alert('error', response.msg || this.$t('audio.deleteFailed'));
+          this.$alert("error", response.msg || this.$t("audio.deleteFailed"));
         }
       } catch (error) {
-        console.error('Delete audio error:', error);
-        this.$alert('error', this.$t('audio.deleteFailed'));
+        console.error("Delete audio error:", error);
+        this.$alert("error", this.$t("audio.deleteFailed"));
       } finally {
         this.deleteLoading = false;
       }
@@ -1002,33 +1088,37 @@ export default {
     async showPurchaseDialogWithVipInfo() {
       try {
         // 获取用户VIP信息
-        const response = await this.$backend('/user/vip');
-        if (response.err === 'ok') {
+        const response = await this.$backend("/user/vip");
+        if (response.err === "ok") {
           // 使用临时变量存储当前查询的配额值
           this.vipquota = response.vipquota || 0;
           if (this.vipquota === 0) {
-            this.$alert('error', this.$t('audio.vipQuotaInsufficient'));
+            this.$alert("error", this.$t("audio.vipQuotaInsufficient"));
           } else {
             this.showPurchaseDialog = true;
           }
         } else {
           // 如果获取VIP信息失败，直接显示购买对话框
-          this.$alert('error', '无法获取账号信息，请稍后再试。');
+          this.$alert("error", "无法获取账号信息，请稍后再试。");
         }
       } catch (error) {
-        console.error('Error fetching VIP info:', error);
+        console.error("Error fetching VIP info:", error);
         // 如果网络错误，直接显示购买对话框
-        this.$alert('error', '无法获取账号信息，请稍后再试。');
+        this.$alert("error", "无法获取账号信息，请稍后再试。");
       }
-    }
-  }
+    },
+  },
 };
 </script>
 
 <style scoped>
 .audio-player-container {
   height: 100vh;
-  background: linear-gradient(135deg, var(--at-bg-subtle-strong) 0%, var(--at-bg-page) 100%);
+  background: linear-gradient(
+    135deg,
+    var(--at-bg-subtle-strong) 0%,
+    var(--at-bg-page) 100%
+  );
   color: var(--at-text-primary);
   display: flex;
   flex-direction: column;
@@ -1060,11 +1150,15 @@ export default {
   box-shadow: var(--at-shadow-dialog);
   margin-bottom: 20px;
   cursor: pointer;
-  transition: transform 0.3s ease, filter 0.3s ease;
+  transition:
+    transform 0.3s ease,
+    filter 0.3s ease;
 }
 
 .book-cover :deep(.v-img__img) {
-  transition: transform 0.3s ease, filter 0.3s ease;
+  transition:
+    transform 0.3s ease,
+    filter 0.3s ease;
 }
 
 .book-cover:hover :deep(.v-img__img) {
@@ -1137,9 +1231,14 @@ export default {
 }
 
 .delete-btn {
-  background: linear-gradient(135deg, var(--at-color-danger) 0%, color-mix(in srgb, var(--at-color-danger) 75%, var(--at-bg-page)) 100%) !important;
+  background: linear-gradient(
+    135deg,
+    var(--at-color-danger) 0%,
+    color-mix(in srgb, var(--at-color-danger) 75%, var(--at-bg-page)) 100%
+  ) !important;
   color: var(--at-color-on-primary) !important;
-  border: 1px solid color-mix(in srgb, var(--at-color-danger) 75%, var(--at-bg-page)) !important;
+  border: 1px solid
+    color-mix(in srgb, var(--at-color-danger) 75%, var(--at-bg-page)) !important;
   box-shadow: var(--at-shadow-subtle);
   white-space: nowrap;
   flex-shrink: 0;
@@ -1148,7 +1247,11 @@ export default {
 }
 
 .delete-btn:hover {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--at-color-danger) 85%, var(--at-bg-page)) 0%, color-mix(in srgb, var(--at-color-danger) 65%, var(--at-bg-page)) 100%) !important;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--at-color-danger) 85%, var(--at-bg-page)) 0%,
+    color-mix(in srgb, var(--at-color-danger) 65%, var(--at-bg-page)) 100%
+  ) !important;
   box-shadow: var(--at-shadow-panel);
   transform: translateY(-1px);
 }
@@ -1244,7 +1347,11 @@ export default {
 }
 
 .playlist-item.active .track-number {
-  background-color: color-mix(in srgb, var(--at-color-on-primary) 20%, transparent);
+  background-color: color-mix(
+    in srgb,
+    var(--at-color-on-primary) 20%,
+    transparent
+  );
 }
 
 .playlist-item.locked {

@@ -1,10 +1,10 @@
 <template>
   <v-card>
     <v-card-title>
-      {{ $t('expected.title') }}
+      {{ $t("expected.title") }}
       <v-btn color="primary" @click="showAddDialog = true" class="ml-4">
         <v-icon start>mdi-plus</v-icon>
-        {{ $t('expected.add') }}
+        {{ $t("expected.add") }}
       </v-btn>
     </v-card-title>
 
@@ -14,12 +14,16 @@
       :loading="loading"
       v-model:sort-by="sortBy"
       :items-per-page-options="[10, 50, 100]"
-
     >
       <template v-slot:item.actions="{ item }">
-        <v-btn size="small" color="error" class="text-white" @click="deleteItem(item)">
+        <v-btn
+          size="small"
+          color="error"
+          class="text-white"
+          @click="deleteItem(item)"
+        >
           <v-icon size="small" start>mdi-delete</v-icon>
-          {{ $t('expected.delete') }}
+          {{ $t("expected.delete") }}
         </v-btn>
       </template>
     </v-data-table>
@@ -40,7 +44,7 @@
         <v-text-field
           v-model="newItem.title"
           :label="$t('expected.fieldTitle')"
-          :rules="[v => !!v.trim() || $t('expected.titleRequired')]"
+          :rules="[(v) => !!v.trim() || $t('expected.titleRequired')]"
           required
           autofocus
         ></v-text-field>
@@ -53,7 +57,9 @@
           :label="$t('expected.fieldPublisher')"
         ></v-text-field>
       </v-form>
-      <v-alert v-if="addError" type="error" class="mt-2">{{ addError }}</v-alert>
+      <v-alert v-if="addError" type="error" class="mt-2">{{
+        addError
+      }}</v-alert>
     </AppDialog>
 
     <!-- Delete Confirm Dialog -->
@@ -68,44 +74,65 @@
       :confirm-text="$t('expected.delete')"
       @confirm="confirmDelete"
     >
-      {{ deleteTarget ? $t('expected.deleteConfirm', { title: deleteTarget.title }) : '' }}
+      {{
+        deleteTarget
+          ? $t("expected.deleteConfirm", { title: deleteTarget.title })
+          : ""
+      }}
     </AppDialog>
   </v-card>
 </template>
 
 <script>
-import { useHead } from '#app';
+import { useHead } from "#app";
 export default {
-    created() {
+  created() {
     useHead(() => {
-            return { title: this.$t('expected.pageTitle') };
-          });
-    },
+      return { title: this.$t("expected.pageTitle") };
+    });
+  },
   data() {
     return {
       items: [],
       loading: false,
-      sortBy: [{ key: 'create_time', order: 'desc' }],
+      sortBy: [{ key: "create_time", order: "desc" }],
       showAddDialog: false,
       adding: false,
       showDeleteDialog: false,
       deleteTarget: null,
-      addError: '',
+      addError: "",
       newItem: {
-        title: '',
-        author: '',
-        publisher: '',
+        title: "",
+        author: "",
+        publisher: "",
       },
     };
   },
   computed: {
     headers() {
       return [
-        { title: this.$t('expected.colTitle'), key: 'title', sortable: true, width: '25%' },
-        { title: this.$t('expected.colAuthor'), key: 'author', sortable: true },
-        { title: this.$t('expected.colPublisher'), key: 'publisher', sortable: true },
-        { title: this.$t('expected.colCreateTime'), key: 'create_time', sortable: true },
-        { title: this.$t('expected.colActions'), key: 'actions', sortable: false },
+        {
+          title: this.$t("expected.colTitle"),
+          key: "title",
+          sortable: true,
+          width: "25%",
+        },
+        { title: this.$t("expected.colAuthor"), key: "author", sortable: true },
+        {
+          title: this.$t("expected.colPublisher"),
+          key: "publisher",
+          sortable: true,
+        },
+        {
+          title: this.$t("expected.colCreateTime"),
+          key: "create_time",
+          sortable: true,
+        },
+        {
+          title: this.$t("expected.colActions"),
+          key: "actions",
+          sortable: false,
+        },
       ];
     },
   },
@@ -115,10 +142,10 @@ export default {
   methods: {
     fetchItems() {
       this.loading = true;
-      this.$backend('/user/expected')
-        .then(rsp => {
-          if (rsp.err !== 'ok' || !rsp.data || !rsp.data.items) {
-            this.$alert('error', rsp.msg);
+      this.$backend("/user/expected")
+        .then((rsp) => {
+          if (rsp.err !== "ok" || !rsp.data || !rsp.data.items) {
+            this.$alert("error", rsp.msg);
             return;
           }
           this.items = rsp.data.items;
@@ -129,8 +156,8 @@ export default {
     },
     closeAddDialog() {
       this.showAddDialog = false;
-      this.addError = '';
-      this.newItem = { title: '', author: '', publisher: '' };
+      this.addError = "";
+      this.newItem = { title: "", author: "", publisher: "" };
       if (this.$refs.addForm) {
         this.$refs.addForm.resetValidation();
       }
@@ -139,21 +166,21 @@ export default {
       const { valid } = await this.$refs.addForm.validate();
       if (!valid) return;
       this.adding = true;
-      this.addError = '';
-      this.$backend('/user/expected', {
-        method: 'POST',
+      this.addError = "";
+      this.$backend("/user/expected", {
+        method: "POST",
         body: JSON.stringify({
           title: this.newItem.title.trim(),
           author: this.newItem.author.trim(),
           publisher: this.newItem.publisher.trim(),
         }),
       })
-        .then(rsp => {
-          if (rsp.err !== 'ok') {
+        .then((rsp) => {
+          if (rsp.err !== "ok") {
             this.addError = rsp.msg;
           } else {
             this.items.unshift(rsp.item);
-            console.log('Added expected item:', rsp.item);
+            console.log("Added expected item:", rsp.item);
             this.closeAddDialog();
           }
         })
@@ -168,23 +195,24 @@ export default {
     confirmDelete() {
       const item = this.deleteTarget;
       if (!item) return;
-      this.$backend('/user/expected', {
-        method: 'DELETE',
+      this.$backend("/user/expected", {
+        method: "DELETE",
         body: JSON.stringify({ id: item.id }),
-      }).then(rsp => {
-        if (rsp.err !== 'ok') {
-          this.$alert('error', rsp.msg);
-        } else {
-          this.items = this.items.filter(i => i.id !== item.id);
-        }
-      }).finally(() => {
-        this.showDeleteDialog = false;
-        this.deleteTarget = null;
-      });
+      })
+        .then((rsp) => {
+          if (rsp.err !== "ok") {
+            this.$alert("error", rsp.msg);
+          } else {
+            this.items = this.items.filter((i) => i.id !== item.id);
+          }
+        })
+        .finally(() => {
+          this.showDeleteDialog = false;
+          this.deleteTarget = null;
+        });
     },
   },
 };
 </script>
 
-<style scoped>
-</style>
+<style scoped></style>

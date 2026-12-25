@@ -1,40 +1,48 @@
 <template>
   <v-card>
     <v-card-title>
-      {{ $t('emailImport.title') }}
+      {{ $t("emailImport.title") }}
       <v-spacer></v-spacer>
-      <v-btn size="small"
+      <v-btn
+        size="small"
         variant="text"
         class="mr-2"
         :loading="checking"
         :disabled="!statusInfo.enabled || checking"
         @click="checkNow"
       >
-        <v-icon start>mdi-email-search</v-icon>{{ $t('emailImport.checkNow') }}
+        <v-icon start>mdi-email-search</v-icon>{{ $t("emailImport.checkNow") }}
       </v-btn>
       <v-btn size="small" variant="text" :loading="loading" @click="fetchAll">
-        <v-icon start>mdi-refresh</v-icon>{{ $t('emailImport.refresh') }}
+        <v-icon start>mdi-refresh</v-icon>{{ $t("emailImport.refresh") }}
       </v-btn>
     </v-card-title>
 
     <v-card-subtitle class="pb-2">
       <v-chip
-        v-if="!statusInfo.enabled" size="small"
+        v-if="!statusInfo.enabled"
+        size="small"
         class="mr-2 text-white"
         color="grey-darken-3"
-       
       >
-        {{ $t('emailImport.statusDisabled') }}
+        {{ $t("emailImport.statusDisabled") }}
       </v-chip>
-      <br/>
-      <span class="mr-4">{{ $t('emailImport.pendingCount') }}: {{ counts.pending || 0 }}</span>
-      <span class="mr-4">{{ $t('emailImport.quarantine') }}: {{ formatSize(statusInfo.quarantine_bytes) }}</span>
-      <span class="mr-4">{{ $t('emailImport.lastPoll') }}: {{ lastPollText }}</span>
+      <br />
+      <span class="mr-4"
+        >{{ $t("emailImport.pendingCount") }}: {{ counts.pending || 0 }}</span
+      >
+      <span class="mr-4"
+        >{{ $t("emailImport.quarantine") }}:
+        {{ formatSize(statusInfo.quarantine_bytes) }}</span
+      >
+      <span class="mr-4"
+        >{{ $t("emailImport.lastPoll") }}: {{ lastPollText }}</span
+      >
       <span v-if="statusInfo.last_error" class="text-error">
-        {{ $t('emailImport.lastError') }}: {{ statusInfo.last_error }}
+        {{ $t("emailImport.lastError") }}: {{ statusInfo.last_error }}
       </span>
       <span v-if="itemsError" class="text-error ml-4">
-        {{ $t('emailImport.loadFailed') }}: {{ itemsError }}
+        {{ $t("emailImport.loadFailed") }}: {{ itemsError }}
       </span>
     </v-card-subtitle>
 
@@ -48,7 +56,8 @@
           style="max-width: 220px"
           class="mr-2 mb-2"
           @update:model-value="onFilterChange"
-        item-title="text" ></v-select>
+          item-title="text"
+        ></v-select>
         <v-spacer></v-spacer>
         <v-checkbox
           v-model="approvePrivate"
@@ -58,30 +67,35 @@
           hide-details
           class="flex-grow-0 mr-2 mb-2"
         ></v-checkbox>
-        <v-btn size="small"
+        <v-btn
+          size="small"
           color="success"
           class="text-white mr-2 mb-2"
           :disabled="approvableSelected.length === 0 || actionLoading"
           @click="approveSelected"
         >
-          <v-icon start>mdi-check</v-icon>{{ $t('emailImport.approveSelected') }}
+          <v-icon start>mdi-check</v-icon
+          >{{ $t("emailImport.approveSelected") }}
         </v-btn>
-        <v-btn size="small"
+        <v-btn
+          size="small"
           color="error"
           class="text-white mb-2"
           :disabled="rejectableSelected.length === 0 || actionLoading"
           @click="rejectSelected"
         >
-          <v-icon start>mdi-close</v-icon>{{ $t('emailImport.rejectSelected') }}
+          <v-icon start>mdi-close</v-icon>{{ $t("emailImport.rejectSelected") }}
         </v-btn>
-        <v-btn size="small"
+        <v-btn
+          size="small"
           variant="outlined"
           color="error"
           class="mb-2 ml-2"
           :disabled="deletableSelected.length === 0 || actionLoading"
           @click="deleteSelected"
         >
-          <v-icon start>mdi-delete</v-icon>{{ $t('emailImport.deleteSelected') }}
+          <v-icon start>mdi-delete</v-icon
+          >{{ $t("emailImport.deleteSelected") }}
         </v-btn>
       </div>
 
@@ -95,9 +109,15 @@
         :items-per-page-options="[20, 50, 100]"
         item-value="id"
         show-select
-
       >
-        <template v-slot:item.data-table-select="{ item, internalItem, isSelected, toggleSelect }">
+        <template
+          v-slot:item.data-table-select="{
+            item,
+            internalItem,
+            isSelected,
+            toggleSelect,
+          }"
+        >
           <v-checkbox-btn
             :model-value="isSelected(internalItem)"
             :disabled="!isSelectable(item.status)"
@@ -105,51 +125,67 @@
           ></v-checkbox-btn>
         </template>
         <template v-slot:item.attachment_name="{ item }">
-          <div class="font-weight-medium">{{ item.attachment_name || '-' }}</div>
-          <div class="text-caption text-medium-emphasis">{{ item.subject || '' }}</div>
+          <div class="font-weight-medium">
+            {{ item.attachment_name || "-" }}
+          </div>
+          <div class="text-caption text-medium-emphasis">
+            {{ item.subject || "" }}
+          </div>
         </template>
-        <template v-slot:item.size="{ item }">{{ formatSize(item.size) }}</template>
+        <template v-slot:item.size="{ item }">{{
+          formatSize(item.size)
+        }}</template>
         <template v-slot:item.status="{ item }">
-          <v-chip size="small" :color="statusColor(item.status)" class="text-white">
+          <v-chip
+            size="small"
+            :color="statusColor(item.status)"
+            class="text-white"
+          >
             {{ statusText(item.status) }}
           </v-chip>
-          <div v-if="item.reason" class="text-caption text-medium-emphasis">{{ reasonText(item.reason) }}</div>
+          <div v-if="item.reason" class="text-caption text-medium-emphasis">
+            {{ reasonText(item.reason) }}
+          </div>
         </template>
         <template v-slot:item.actions="{ item }">
           <v-btn
-            v-if="item.status === 'pending'" size="small"
+            v-if="item.status === 'pending'"
+            size="small"
             variant="text"
             color="success"
             :disabled="actionLoading"
             @click="approve([item.id])"
           >
-            {{ $t('emailImport.approve') }}
+            {{ $t("emailImport.approve") }}
           </v-btn>
           <v-btn
-            v-if="item.status === 'error' && item.attachment_name" size="small"
+            v-if="item.status === 'error' && item.attachment_name"
+            size="small"
             variant="text"
             color="warning"
             :disabled="actionLoading"
             @click="approve([item.id])"
           >
-            {{ $t('emailImport.retry') }}
+            {{ $t("emailImport.retry") }}
           </v-btn>
           <v-btn
-            v-if="canReject(item.status)" size="small"
+            v-if="canReject(item.status)"
+            size="small"
             variant="text"
             color="error"
             :disabled="actionLoading"
             @click="reject([item.id])"
           >
-            {{ $t('emailImport.reject') }}
+            {{ $t("emailImport.reject") }}
           </v-btn>
           <v-btn
-            v-if="item.book_id" size="small"
+            v-if="item.book_id"
+            size="small"
             variant="text"
             color="primary"
             @click="openBook(item.book_id)"
           >
-            {{ $t('emailImport.openBook') }}
+            {{ $t("emailImport.openBook") }}
           </v-btn>
         </template>
       </v-data-table-server>
@@ -168,7 +204,7 @@
       @confirm="confirmReject"
       @dismiss="pendingRejectIds = []"
     >
-      {{ $t('emailImport.confirmReject') }}
+      {{ $t("emailImport.confirmReject") }}
     </AppDialog>
 
     <AppDialog
@@ -184,33 +220,33 @@
       @confirm="confirmDelete"
       @dismiss="pendingDeleteIds = []"
     >
-      {{ $t('emailImport.confirmDelete') }}
+      {{ $t("emailImport.confirmDelete") }}
     </AppDialog>
   </v-card>
 </template>
 
 <script>
-import { useHead } from '#app';
+import { useHead } from "#app";
 export default {
-    created() {
+  created() {
     useHead(() => {
-            return { title: this.$t('emailImport.title') };
-          });
-    },
+      return { title: this.$t("emailImport.title") };
+    });
+  },
   data() {
     return {
       items: [],
       total: 0,
       loading: false,
       selected: [],
-      statusFilter: '',
+      statusFilter: "",
       tableOptions: { page: 1, itemsPerPage: 20 },
       statusInfo: {},
       counts: {},
       refreshTimer: null,
       itemsReqSeq: 0,
       statusReqSeq: 0,
-      itemsError: '',
+      itemsError: "",
       rejectConfirmDialog: false,
       pendingRejectIds: [],
       deleteConfirmDialog: false,
@@ -225,22 +261,63 @@ export default {
   computed: {
     headers() {
       return [
-        { title: this.$t('emailImport.colAttachment'), key: 'attachment_name', sortable: false, width: '30%' },
-        { title: this.$t('emailImport.colSender'), key: 'sender', sortable: false, width: '18%' },
-        { title: this.$t('emailImport.colFormat'), key: 'format', sortable: false, width: '8%' },
-        { title: this.$t('emailImport.colSize'), key: 'size', sortable: false, width: '8%' },
-        { title: this.$t('emailImport.colReceived'), key: 'received_at', sortable: false, width: '14%' },
-        { title: this.$t('emailImport.colStatus'), key: 'status', sortable: false, width: '14%' },
-        { title: this.$t('emailImport.colActions'), key: 'actions', sortable: false },
+        {
+          title: this.$t("emailImport.colAttachment"),
+          key: "attachment_name",
+          sortable: false,
+          width: "30%",
+        },
+        {
+          title: this.$t("emailImport.colSender"),
+          key: "sender",
+          sortable: false,
+          width: "18%",
+        },
+        {
+          title: this.$t("emailImport.colFormat"),
+          key: "format",
+          sortable: false,
+          width: "8%",
+        },
+        {
+          title: this.$t("emailImport.colSize"),
+          key: "size",
+          sortable: false,
+          width: "8%",
+        },
+        {
+          title: this.$t("emailImport.colReceived"),
+          key: "received_at",
+          sortable: false,
+          width: "14%",
+        },
+        {
+          title: this.$t("emailImport.colStatus"),
+          key: "status",
+          sortable: false,
+          width: "14%",
+        },
+        {
+          title: this.$t("emailImport.colActions"),
+          key: "actions",
+          sortable: false,
+        },
       ];
     },
     statusOptions() {
       const statuses = [
-        'pending', 'approved', 'importing', 'imported', 'exist',
-        'invalid', 'rejected', 'expired', 'error',
+        "pending",
+        "approved",
+        "importing",
+        "imported",
+        "exist",
+        "invalid",
+        "rejected",
+        "expired",
+        "error",
       ];
       return [
-        { text: this.$t('emailImport.statusAll'), value: '' },
+        { text: this.$t("emailImport.statusAll"), value: "" },
         ...statuses.map((status) => ({
           text: this.statusText(status),
           value: status,
@@ -249,7 +326,7 @@ export default {
     },
     lastPollText() {
       if (!this.statusInfo.last_poll_at) {
-        return this.$t('emailImport.never');
+        return this.$t("emailImport.never");
       }
       return new Date(this.statusInfo.last_poll_at * 1000).toLocaleString();
     },
@@ -260,8 +337,8 @@ export default {
     approvableSelected() {
       return this.selectedItems.filter(
         (item) =>
-          item.status === 'pending' ||
-          (item.status === 'error' && item.attachment_name)
+          item.status === "pending" ||
+          (item.status === "error" && item.attachment_name),
       );
     },
     rejectableSelected() {
@@ -306,20 +383,20 @@ export default {
         return;
       }
       this.checking = true;
-      this.$backend('/admin/email-import/check', {
-        method: 'POST',
+      this.$backend("/admin/email-import/check", {
+        method: "POST",
         body: JSON.stringify({}),
       })
         .then((rsp) => {
-          if (rsp.err !== 'ok') {
-            this.$alert('error', rsp.msg || rsp.err);
+          if (rsp.err !== "ok") {
+            this.$alert("error", rsp.msg || rsp.err);
             return;
           }
-          this.$alert('success', rsp.msg);
+          this.$alert("success", rsp.msg);
           this.fetchAll();
         })
         .catch((err) => {
-          this.$alert('error', this.actionErrorText(err));
+          this.$alert("error", this.actionErrorText(err));
         })
         .finally(() => {
           this.checking = false;
@@ -327,12 +404,12 @@ export default {
     },
     fetchStatus() {
       const seq = ++this.statusReqSeq;
-      this.$backend('/admin/email-import/status')
+      this.$backend("/admin/email-import/status")
         .then((rsp) => {
           if (seq !== this.statusReqSeq) {
             return;
           }
-          if (rsp.err !== 'ok') {
+          if (rsp.err !== "ok") {
             this.statusInfo = Object.assign({}, this.statusInfo, {
               last_error: rsp.msg || rsp.err,
             });
@@ -345,9 +422,9 @@ export default {
           if (seq !== this.statusReqSeq) {
             return;
           }
-          const text = typeof err === 'string' ? err : (err && err.message);
+          const text = typeof err === "string" ? err : err && err.message;
           this.statusInfo = Object.assign({}, this.statusInfo, {
-            last_error: text || this.$t('emailImport.loadFailed'),
+            last_error: text || this.$t("emailImport.loadFailed"),
           });
         });
     },
@@ -365,12 +442,14 @@ export default {
           if (seq !== this.itemsReqSeq) {
             return;
           }
-          if (rsp.err !== 'ok') {
+          if (rsp.err !== "ok") {
             this.itemsError = rsp.msg || rsp.err;
             return;
           }
-          this.itemsError = '';
-          const previousStatus = new Map(this.items.map((item) => [item.id, item.status]));
+          this.itemsError = "";
+          const previousStatus = new Map(
+            this.items.map((item) => [item.id, item.status]),
+          );
           this.items = (rsp.items || []).map((item) => ({
             ...item,
             // Vuetify 默认按 isSelectable 过滤表头全选/Shift 连选。
@@ -383,15 +462,19 @@ export default {
           const byId = new Map(this.items.map((item) => [item.id, item]));
           this.selected = this.selected.filter((id) => {
             const item = byId.get(id);
-            return item && previousStatus.get(id) === item.status && this.isSelectable(item.status);
+            return (
+              item &&
+              previousStatus.get(id) === item.status &&
+              this.isSelectable(item.status)
+            );
           });
         })
         .catch((err) => {
           if (seq !== this.itemsReqSeq) {
             return;
           }
-          const text = typeof err === 'string' ? err : (err && err.message);
-          this.itemsError = text || this.$t('emailImport.loadFailed');
+          const text = typeof err === "string" ? err : err && err.message;
+          this.itemsError = text || this.$t("emailImport.loadFailed");
         })
         .finally(() => {
           if (seq === this.itemsReqSeq) {
@@ -417,24 +500,24 @@ export default {
       this.deleteRecords(this.deletableSelected.map((item) => item.id));
     },
     actionErrorText(err) {
-      const text = typeof err === 'string' ? err : (err && err.message);
-      return text || this.$t('emailImport.actionFailed');
+      const text = typeof err === "string" ? err : err && err.message;
+      return text || this.$t("emailImport.actionFailed");
     },
     reportPartial(requested, rsp) {
-      if (rsp.err !== 'ok') {
-        this.$alert('error', rsp.msg || rsp.err);
+      if (rsp.err !== "ok") {
+        this.$alert("error", rsp.msg || rsp.err);
         return false;
       }
       if (Number(rsp.count || 0) < requested) {
         this.$alert(
-          'warning',
-          this.$t('emailImport.partialAction', {
+          "warning",
+          this.$t("emailImport.partialAction", {
             done: Number(rsp.count || 0),
             total: requested,
-          })
+          }),
         );
       } else {
-        this.$alert('success', rsp.msg);
+        this.$alert("success", rsp.msg);
       }
       return true;
     },
@@ -444,10 +527,10 @@ export default {
       }
       const requested = ids.length;
       this.approveLoading = true;
-      this.$backend('/admin/email-import', {
-        method: 'POST',
+      this.$backend("/admin/email-import", {
+        method: "POST",
         body: JSON.stringify({
-          action: 'approve',
+          action: "approve",
           ids,
           sole: this.approvePrivate,
         }),
@@ -459,7 +542,7 @@ export default {
           }
         })
         .catch((err) => {
-          this.$alert('error', this.actionErrorText(err));
+          this.$alert("error", this.actionErrorText(err));
         })
         .finally(() => {
           this.approveLoading = false;
@@ -479,9 +562,9 @@ export default {
       }
       const requested = ids.length;
       this.rejectLoading = true;
-      this.$backend('/admin/email-import', {
-        method: 'POST',
-        body: JSON.stringify({ action: 'reject', ids }),
+      this.$backend("/admin/email-import", {
+        method: "POST",
+        body: JSON.stringify({ action: "reject", ids }),
       })
         .then((rsp) => {
           this.rejectConfirmDialog = false;
@@ -494,7 +577,7 @@ export default {
         .catch((err) => {
           this.rejectConfirmDialog = false;
           this.pendingRejectIds = [];
-          this.$alert('error', this.actionErrorText(err));
+          this.$alert("error", this.actionErrorText(err));
         })
         .finally(() => {
           this.rejectLoading = false;
@@ -514,9 +597,9 @@ export default {
       }
       const requested = ids.length;
       this.deleteLoading = true;
-      this.$backend('/admin/email-import', {
-        method: 'POST',
-        body: JSON.stringify({ action: 'delete', ids }),
+      this.$backend("/admin/email-import", {
+        method: "POST",
+        body: JSON.stringify({ action: "delete", ids }),
       })
         .then((rsp) => {
           this.deleteConfirmDialog = false;
@@ -529,7 +612,7 @@ export default {
         .catch((err) => {
           this.deleteConfirmDialog = false;
           this.pendingDeleteIds = [];
-          this.$alert('error', this.actionErrorText(err));
+          this.$alert("error", this.actionErrorText(err));
         })
         .finally(() => {
           this.deleteLoading = false;
@@ -537,18 +620,27 @@ export default {
     },
     reasonText(reason) {
       if (!reason) {
-        return '';
+        return "";
       }
-      const code = String(reason).split(':')[0];
+      const code = String(reason).split(":")[0];
       const key = `emailImport.reason_${code}`;
       const translated = this.$t(key);
       return translated === key ? reason : translated;
     },
     canReject(status) {
-      return ['pending', 'approved', 'invalid', 'error'].indexOf(status) >= 0;
+      return ["pending", "approved", "invalid", "error"].indexOf(status) >= 0;
     },
     canDelete(status) {
-      return ['imported', 'exist', 'invalid', 'rejected', 'expired', 'error'].indexOf(status) >= 0;
+      return (
+        [
+          "imported",
+          "exist",
+          "invalid",
+          "rejected",
+          "expired",
+          "error",
+        ].indexOf(status) >= 0
+      );
     },
     isSelectable(status) {
       return this.canReject(status) || this.canDelete(status);
@@ -558,17 +650,17 @@ export default {
     },
     statusColor(status) {
       const colors = {
-        pending: 'orange',
-        approved: 'blue',
-        importing: 'teal',
-        imported: 'success',
-        exist: 'grey',
-        invalid: 'deep-orange',
-        rejected: 'red',
-        expired: 'grey',
-        error: 'error',
+        pending: "orange",
+        approved: "blue",
+        importing: "teal",
+        imported: "success",
+        exist: "grey",
+        invalid: "deep-orange",
+        rejected: "red",
+        expired: "grey",
+        error: "error",
       };
-      return colors[status] || 'grey';
+      return colors[status] || "grey";
     },
     formatSize(bytes) {
       const value = Number(bytes || 0);

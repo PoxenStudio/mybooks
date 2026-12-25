@@ -2,33 +2,59 @@
   <div class="readme-page">
     <v-card class="readme-card">
       <header class="readme-header">
-        <h1>{{ $t('opds.introduction') }}</h1>
+        <h1>{{ $t("opds.introduction") }}</h1>
         <img class="readme-icon" src="/icons/opds.svg" alt="OPDS Icon" />
       </header>
       <section>
-        <h2>{{ $t('opds.link') }}</h2>
+        <h2>{{ $t("opds.link") }}</h2>
         <p>
-          {{ $t('opds.linkDescription') }}
+          {{ $t("opds.linkDescription") }}
           <code>{{ opdsUrl }}</code>
-          <v-btn icon :aria-label="$t('common.copy')" @click="copyOpdsUrl($event)" :data-copy-text="opdsUrl" class="copy-btn" variant="text">
-            <v-icon :color="copied ? 'green' : ''">{{ copied ? 'mdi-check' : 'mdi-content-copy' }}</v-icon>
+          <v-btn
+            icon
+            :aria-label="$t('common.copy')"
+            @click="copyOpdsUrl($event)"
+            :data-copy-text="opdsUrl"
+            class="copy-btn"
+            variant="text"
+          >
+            <v-icon :color="copied ? 'green' : ''">{{
+              copied ? "mdi-check" : "mdi-content-copy"
+            }}</v-icon>
           </v-btn>
         </p>
       </section>
       <section>
-        <h2>{{ $t('opds.commonReaders') }}</h2>
+        <h2>{{ $t("opds.commonReaders") }}</h2>
         <ul>
-          <li><strong>Readest</strong>：{{ $t('opds.readestDescription') }} <a href="https://apps.apple.com/us/app/readest-ebook-reader/id6738622779" target="_blank" rel="noopener noreferrer">[{{ $t('opds.download') }}]</a></li>
-          <li><strong>{{ $t('opds.moonReader') }}</strong>：{{ $t('opds.moonReaderDescription') }} <a href="https://play.google.com/store/apps/details?id=com.flyersoft.moonreader" target="_blank" rel="noopener noreferrer">[{{ $t('opds.download') }}]</a></li>
+          <li>
+            <strong>Readest</strong>：{{ $t("opds.readestDescription") }}
+            <a
+              href="https://apps.apple.com/us/app/readest-ebook-reader/id6738622779"
+              target="_blank"
+              rel="noopener noreferrer"
+              >[{{ $t("opds.download") }}]</a
+            >
+          </li>
+          <li>
+            <strong>{{ $t("opds.moonReader") }}</strong
+            >：{{ $t("opds.moonReaderDescription") }}
+            <a
+              href="https://play.google.com/store/apps/details?id=com.flyersoft.moonreader"
+              target="_blank"
+              rel="noopener noreferrer"
+              >[{{ $t("opds.download") }}]</a
+            >
+          </li>
         </ul>
       </section>
       <section>
-        <h2>{{ $t('opds.configurationGuide') }}</h2>
+        <h2>{{ $t("opds.configurationGuide") }}</h2>
         <ol>
-          <li>{{ $t('opds.addLibrary') }}</li>
-          <li>{{ $t('opds.enterLink') }}</li>
-          <li>{{ $t('opds.completeAuth') }}</li>
-          <li>{{ $t('opds.startReading') }}</li>
+          <li>{{ $t("opds.addLibrary") }}</li>
+          <li>{{ $t("opds.enterLink") }}</li>
+          <li>{{ $t("opds.completeAuth") }}</li>
+          <li>{{ $t("opds.startReading") }}</li>
         </ol>
       </section>
     </v-card>
@@ -36,43 +62,45 @@
 </template>
 
 <script>
-import { siteBaseUrl } from '~/utils/siteUrl'
+import { siteBaseUrl } from "~/utils/siteUrl";
 
 export default {
   data() {
     return {
-      copied: false
-    }
+      copied: false,
+    };
   },
   computed: {
     opdsUrl() {
-      return process.client ? `${siteBaseUrl(this.$store, { allowCache: false })}/opds/` : ''
-    }
+      return process.client
+        ? `${siteBaseUrl(this.$store, { allowCache: false })}/opds/`
+        : "";
+    },
   },
   methods: {
     copyOpdsUrl(event) {
-      const btn = event.target.closest('.copy-btn')
-      if (!btn) return
-      const text = btn.getAttribute('data-copy-text') || ''
-      if (!text) return
+      const btn = event.target.closest(".copy-btn");
+      if (!btn) return;
+      const text = btn.getAttribute("data-copy-text") || "";
+      if (!text) return;
 
-      const ta = document.createElement('textarea')
-      ta.value = text
-      document.body.appendChild(ta)
-      ta.select()
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
       try {
-        document.execCommand('copy')
-        this.copied = true
+        document.execCommand("copy");
+        this.copied = true;
         setTimeout(() => {
-          this.copied = false
-        }, 2000)
+          this.copied = false;
+        }, 2000);
       } catch (e) {
-        console.error('复制失败:', e)
+        console.error("复制失败:", e);
       }
-      document.body.removeChild(ta)
-    }
-  }
-}
+      document.body.removeChild(ta);
+    },
+  },
+};
 </script>
 
 <style scoped>

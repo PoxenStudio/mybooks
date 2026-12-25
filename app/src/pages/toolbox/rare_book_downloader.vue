@@ -3,11 +3,14 @@
     <!-- Page header -->
     <v-row class="mb-3" align="center">
       <v-col class="text-center">
-        <span class="text-h5 font-weight-bold">{{ $t('rareBookDownloader.title') }}</span>
+        <span class="text-h5 font-weight-bold">{{
+          $t("rareBookDownloader.title")
+        }}</span>
       </v-col>
       <v-col cols="auto">
         <v-btn size="small" color="error" @click="$router.go(-1)">
-          <v-icon size="small" start>mdi-close</v-icon>{{ $t('rareBookDownloader.close') }}
+          <v-icon size="small" start>mdi-close</v-icon
+          >{{ $t("rareBookDownloader.close") }}
         </v-btn>
       </v-col>
     </v-row>
@@ -33,7 +36,7 @@
               :disabled="loading"
             >
               <span v-if="loading" class="rbd-spinner" />
-              <span v-else>{{ $t('rareBookDownloader.downloadBtn') }}</span>
+              <span v-else>{{ $t("rareBookDownloader.downloadBtn") }}</span>
             </button>
           </div>
 
@@ -43,20 +46,23 @@
               v-if="resultMsg"
               :type="resultType"
               density="compact"
-             
               rounded="lg"
               class="mb-4"
-             variant="text">{{ resultMsg }}</v-alert>
+              variant="text"
+              >{{ resultMsg }}</v-alert
+            >
           </transition>
 
           <!-- Description -->
           <p class="rbd-desc text-caption mb-0">
-            {{ $t('rareBookDownloader.descPre') }}<a
+            {{ $t("rareBookDownloader.descPre")
+            }}<a
               href="https://lbezone.hkust.edu.hk/rse/?s=*&sort=pubyear&order=asc&scopename=thread-bound-books"
               target="_blank"
               rel="noopener noreferrer"
               class="rbd-link"
-            >{{ $t('rareBookDownloader.descLibrary') }}</a>{{ $t('rareBookDownloader.descPost') }}
+              >{{ $t("rareBookDownloader.descLibrary") }}</a
+            >{{ $t("rareBookDownloader.descPost") }}
           </p>
         </v-card>
       </v-col>
@@ -67,35 +73,37 @@
 <script>
 export default {
   data: () => ({
-    url: '',
+    url: "",
     loading: false,
-    resultMsg: '',
-    resultType: 'success',
+    resultMsg: "",
+    resultType: "success",
   }),
   created() {
-    this.$store.commit('navbar', true);
+    this.$store.commit("navbar", true);
   },
   methods: {
     async download() {
-      this.resultMsg = '';
+      this.resultMsg = "";
       const trimmed = this.url.trim();
       if (!trimmed) {
-        this.resultMsg = this.$t('rareBookDownloader.errorEmptyUrl');
-        this.resultType = 'error';
+        this.resultMsg = this.$t("rareBookDownloader.errorEmptyUrl");
+        this.resultType = "error";
         return;
       }
       this.loading = true;
       try {
-        const rsp = await this.$backend('/toolbox/rare_book_downloader', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+        const rsp = await this.$backend("/toolbox/rare_book_downloader", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ url: trimmed }),
         });
-        this.resultMsg = rsp.msg || (rsp.err === 'ok' ? this.$t('rareBookDownloader.success') : rsp.err);
-        this.resultType = rsp.err === 'ok' ? 'success' : 'error';
+        this.resultMsg =
+          rsp.msg ||
+          (rsp.err === "ok" ? this.$t("rareBookDownloader.success") : rsp.err);
+        this.resultType = rsp.err === "ok" ? "success" : "error";
       } catch (e) {
         this.resultMsg = String(e);
-        this.resultType = 'error';
+        this.resultType = "error";
       } finally {
         this.loading = false;
       }
@@ -107,7 +115,7 @@ export default {
 <style scoped>
 /* ── Card ── */
 .rbd-card {
-  border: 2px solid #90CAF9;
+  border: 2px solid #90caf9;
   transition: box-shadow 0.2s;
 }
 
@@ -171,7 +179,9 @@ export default {
   align-items: center;
   gap: 6px;
   letter-spacing: 0.03em;
-  transition: background 0.2s, opacity 0.2s;
+  transition:
+    background 0.2s,
+    opacity 0.2s;
   min-width: 88px;
   justify-content: center;
 }
@@ -197,7 +207,9 @@ export default {
 }
 
 @keyframes rbd-spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* ── Description ── */
@@ -232,7 +244,9 @@ export default {
 /* ── Transition ── */
 .rbd-fade-enter-active,
 .rbd-fade-leave-active {
-  transition: opacity 0.3s, transform 0.25s;
+  transition:
+    opacity 0.3s,
+    transform 0.25s;
 }
 .rbd-fade-enter,
 .rbd-fade-leave-to {

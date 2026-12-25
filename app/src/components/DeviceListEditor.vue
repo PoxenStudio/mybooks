@@ -22,7 +22,8 @@
               v-model="device.type"
               :items="deviceTypes"
               :label="$t('settings.device_type')"
-            item-title="text" ></v-select>
+              item-title="text"
+            ></v-select>
           </v-col>
           <template v-if="device.type === 'kindle'">
             <v-col class="py-1" cols="12" sm="12" md="6">
@@ -92,12 +93,24 @@
                 v-model="device.schema"
                 :items="deviceSchemas"
                 :label="$t('settings.device_schema')"
-              item-title="text" ></v-select>
+                item-title="text"
+              ></v-select>
             </v-col>
           </template>
-          <v-col class="py-1 device-delete-col" cols="12" sm="auto" align-self="center">
+          <v-col
+            class="py-1 device-delete-col"
+            cols="12"
+            sm="auto"
+            align-self="center"
+          >
             <div class="device-delete-wrap">
-              <v-btn icon size="small" :aria-label="$t('common.delete')" @click="removeDevice(idx)" variant="text">
+              <v-btn
+                icon
+                size="small"
+                :aria-label="$t('common.delete')"
+                @click="removeDevice(idx)"
+                variant="text"
+              >
                 <v-icon>mdi-delete</v-icon>
               </v-btn>
             </div>

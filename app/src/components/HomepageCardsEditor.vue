@@ -23,7 +23,8 @@
               @click.stop
               @dragstart="onSectionDragStart(section, $event)"
               @dragend="onSectionDragEnd"
-            >mdi-drag</v-icon>
+              >mdi-drag</v-icon
+            >
             <v-checkbox
               :model-value="isEnabled(section)"
               hide-details
@@ -31,11 +32,15 @@
               class="mt-0 mr-2"
               @update:model-value="toggleSection(section)"
             ></v-checkbox>
-            <v-icon size="small" class="mr-2">{{ sectionIcon(section) }}</v-icon>
+            <v-icon size="small" class="mr-2">{{
+              sectionIcon(section)
+            }}</v-icon>
           </div>
         </template>
         <div class="homepage-section-row">
-          <v-list-item-title class="text-medium-emphasis">{{ sectionTitle(section) }}</v-list-item-title>
+          <v-list-item-title class="text-medium-emphasis">{{
+            sectionTitle(section)
+          }}</v-list-item-title>
           <div class="homepage-section-actions">
             <v-btn
               v-if="!isBuiltin(section)"
@@ -44,13 +49,29 @@
               color="error"
               class="homepage-section-delete"
               :title="$t('settings.homepage_card_delete')"
-              @click.stop="removeCardBySection(section)" variant="text">
+              @click.stop="removeCardBySection(section)"
+              variant="text"
+            >
               <v-icon size="small">mdi-delete-outline</v-icon>
             </v-btn>
-            <v-btn icon size="x-small" :disabled="idx === 0" :title="$t('settings.homepage_move_up')" @click="moveSection(section, -1)" variant="text">
+            <v-btn
+              icon
+              size="x-small"
+              :disabled="idx === 0"
+              :title="$t('settings.homepage_move_up')"
+              @click="moveSection(section, -1)"
+              variant="text"
+            >
               <v-icon size="small">mdi-chevron-up</v-icon>
             </v-btn>
-            <v-btn icon size="x-small" :disabled="idx === visibleOrder.length - 1" :title="$t('settings.homepage_move_down')" @click="moveSection(section, 1)" variant="text">
+            <v-btn
+              icon
+              size="x-small"
+              :disabled="idx === visibleOrder.length - 1"
+              :title="$t('settings.homepage_move_down')"
+              @click="moveSection(section, 1)"
+              variant="text"
+            >
               <v-icon size="small">mdi-chevron-down</v-icon>
             </v-btn>
           </div>
@@ -66,10 +87,18 @@
       <v-card-text class="pb-3">
         <div class="d-flex align-center mb-3">
           <v-icon size="small" class="mr-2">mdi-plus-circle-outline</v-icon>
-          <span class="text-body-2">{{ $t("settings.homepage_add_card") }}</span>
+          <span class="text-body-2">{{
+            $t("settings.homepage_add_card")
+          }}</span>
           <v-spacer></v-spacer>
-          <v-btn size="small" color="primary" :disabled="!canAdd" @click="addCard">
-            <v-icon start size="small">mdi-plus</v-icon>{{ $t("settings.homepage_add_confirm") }}
+          <v-btn
+            size="small"
+            color="primary"
+            :disabled="!canAdd"
+            @click="addCard"
+          >
+            <v-icon start size="small">mdi-plus</v-icon
+            >{{ $t("settings.homepage_add_confirm") }}
           </v-btn>
         </div>
         <v-row density="compact">
@@ -82,7 +111,8 @@
               variant="outlined"
               hide-details
               @update:model-value="onTypeChange"
-            item-title="text" ></v-select>
+              item-title="text"
+            ></v-select>
           </v-col>
           <v-col cols="12" :sm="draft.type === 'keyword' ? 4 : 6">
             <v-combobox
@@ -96,7 +126,8 @@
               clearable
               @focus="onValueFocus"
               @update:search="onDraftSearch"
-            item-title="text" ></v-combobox>
+              item-title="text"
+            ></v-combobox>
             <v-text-field
               v-else-if="draft.type === 'keyword'"
               v-model="draft.value"
@@ -115,7 +146,8 @@
               density="compact"
               variant="outlined"
               hide-details
-            item-title="text" ></v-select>
+              item-title="text"
+            ></v-select>
             <v-select
               v-else
               v-model="draft.value"
@@ -124,7 +156,8 @@
               density="compact"
               variant="outlined"
               hide-details
-            item-title="text" ></v-select>
+              item-title="text"
+            ></v-select>
           </v-col>
           <v-col v-if="draft.type === 'keyword'" cols="6" sm="2">
             <v-select
@@ -134,7 +167,8 @@
               density="compact"
               variant="outlined"
               hide-details
-            item-title="text" ></v-select>
+              item-title="text"
+            ></v-select>
           </v-col>
           <v-col cols="6" sm="2">
             <v-select
@@ -144,7 +178,8 @@
               density="compact"
               variant="outlined"
               hide-details
-            item-title="text" ></v-select>
+              item-title="text"
+            ></v-select>
           </v-col>
           <v-col cols="6" sm="2">
             <v-select
@@ -154,10 +189,14 @@
               density="compact"
               variant="outlined"
               hide-details
-            item-title="text" ></v-select>
+              item-title="text"
+            ></v-select>
           </v-col>
         </v-row>
-        <p v-if="draft.type === 'keyword'" class="text-caption text-medium-emphasis mt-2 mb-0">
+        <p
+          v-if="draft.type === 'keyword'"
+          class="text-caption text-medium-emphasis mt-2 mb-0"
+        >
           {{ $t("settings.homepage_card_keyword_hint") }}
         </p>
       </v-card-text>
@@ -231,10 +270,15 @@ export default {
   },
   computed: {
     visibleOrder() {
-      return this.local.order.filter((section) => this.moduleOn(SECTION_MODULE[section]));
+      return this.local.order.filter((section) =>
+        this.moduleOn(SECTION_MODULE[section]),
+      );
     },
     canAdd() {
-      return this.local.custom.length < this.maxCustomCards && !!String(this.draft.value || "").trim();
+      return (
+        this.local.custom.length < this.maxCustomCards &&
+        !!String(this.draft.value || "").trim()
+      );
     },
     valueFromList() {
       return ["author", "tag", "series"].includes(this.draft.type);
@@ -251,7 +295,9 @@ export default {
       }));
     },
     sortOptions() {
-      return CUSTOM_SORTS.filter((sort) => sort !== "series" || this.draft.type === "series").map((sort) => ({
+      return CUSTOM_SORTS.filter(
+        (sort) => sort !== "series" || this.draft.type === "series",
+      ).map((sort) => ({
         value: sort,
         text: this.$t("settings.homepage_sort_" + sort),
       }));
@@ -299,7 +345,9 @@ export default {
     this.loadLanguages();
   },
   beforeUnmount() {
-    Object.keys(this.searchTimers).forEach((key) => clearTimeout(this.searchTimers[key]));
+    Object.keys(this.searchTimers).forEach((key) =>
+      clearTimeout(this.searchTimers[key]),
+    );
   },
   methods: {
     moduleOn(moduleId) {
@@ -318,7 +366,9 @@ export default {
         return meta ? this.$t(meta.label) : section;
       }
       const card = this.cardForSection(section);
-      return card ? sectionLabel(card, (key, params) => this.$t(key, params)) : section;
+      return card
+        ? sectionLabel(card, (key, params) => this.$t(key, params))
+        : section;
     },
     sectionIcon(section) {
       if (BUILTIN_SECTIONS.includes(section)) {
@@ -340,7 +390,9 @@ export default {
       if (this.isEnabled(section)) {
         this.local.hidden = this.local.hidden.concat([section]);
       } else {
-        this.local.hidden = this.local.hidden.filter((item) => item !== section);
+        this.local.hidden = this.local.hidden.filter(
+          (item) => item !== section,
+        );
       }
     },
     moveSection(section, delta) {
@@ -349,7 +401,8 @@ export default {
       const visible = this.visibleOrder;
       const fromVisible = visible.indexOf(section);
       const toVisible = fromVisible + delta;
-      if (fromVisible < 0 || toVisible < 0 || toVisible >= visible.length) return;
+      if (fromVisible < 0 || toVisible < 0 || toVisible >= visible.length)
+        return;
       const order = this.local.order.slice();
       const from = order.indexOf(section);
       if (from < 0) return;
@@ -418,49 +471,60 @@ export default {
       const seq = this.searchSeq[key] + 1;
       this.searchSeq[key] = seq;
       this.searchTimers[key] = setTimeout(() => {
-        const url = key === "author"
-          ? "/authors/search?limit=30&q=" + encodeURIComponent(query)
-          : "/tags/search?limit=30&q=" + encodeURIComponent(query);
-        this.$backend(url).then((rsp) => {
-          if (seq !== this.searchSeq[key]) return;
-          if (rsp.err !== "ok") return;
-          const items = key === "author" ? rsp.authors : rsp.tags;
-          const names = (items || []).map((item) => item.name);
-          if (key === "author") this.authorItems = names;
-          else this.tagItems = names;
-        }).catch(() => {
-          // 联想输入失败不该弹全局错误，也不是致命问题
-        });
+        const url =
+          key === "author"
+            ? "/authors/search?limit=30&q=" + encodeURIComponent(query)
+            : "/tags/search?limit=30&q=" + encodeURIComponent(query);
+        this.$backend(url)
+          .then((rsp) => {
+            if (seq !== this.searchSeq[key]) return;
+            if (rsp.err !== "ok") return;
+            const items = key === "author" ? rsp.authors : rsp.tags;
+            const names = (items || []).map((item) => item.name);
+            if (key === "author") this.authorItems = names;
+            else this.tagItems = names;
+          })
+          .catch(() => {
+            // 联想输入失败不该弹全局错误，也不是致命问题
+          });
       }, 300);
     },
     loadSeries() {
       // 丛书列表可能上千条（/series?show=all 一次返回全部），第一次用到再拉，失败允许重试
       if (this.seriesLoaded || this.seriesLoading) return;
       this.seriesLoading = true;
-      this.$backend("/series?show=all").then((rsp) => {
-        this.seriesLoading = false;
-        if (rsp.err === "ok") {
-          this.seriesItems = (rsp.items || []).map((item) => item.name);
-          this.seriesLoaded = true;
-        }
-      }).catch(() => {
-        this.seriesLoading = false;
-      });
+      this.$backend("/series?show=all")
+        .then((rsp) => {
+          this.seriesLoading = false;
+          if (rsp.err === "ok") {
+            this.seriesItems = (rsp.items || []).map((item) => item.name);
+            this.seriesLoaded = true;
+          }
+        })
+        .catch(() => {
+          this.seriesLoading = false;
+        });
     },
     loadLanguages() {
-      this.$backend("/language?show=all").then((rsp) => {
-        if (rsp.err === "ok") this.languageItems = (rsp.items || []).map((item) => item.name);
-      }).catch(() => {
-        // 语言列表拿不到时仍可手填，静默失败
-      });
+      this.$backend("/language?show=all")
+        .then((rsp) => {
+          if (rsp.err === "ok")
+            this.languageItems = (rsp.items || []).map((item) => item.name);
+        })
+        .catch(() => {
+          // 语言列表拿不到时仍可手填，静默失败
+        });
     },
     addCard() {
       if (!this.canAdd) return;
-      const id = "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      const id =
+        "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       const card = {
         id,
         type: this.draft.type,
-        value: String(this.draft.value || "").trim().slice(0, MAX_VALUE_LEN),
+        value: String(this.draft.value || "")
+          .trim()
+          .slice(0, MAX_VALUE_LEN),
         sort: this.draft.sort,
         limit: this.draft.limit,
       };
@@ -484,7 +548,9 @@ export default {
     },
     removeCard(card) {
       const section = cardSectionKey(card);
-      this.local.custom = this.local.custom.filter((item) => item.id !== card.id);
+      this.local.custom = this.local.custom.filter(
+        (item) => item.id !== card.id,
+      );
       this.local.order = this.local.order.filter((item) => item !== section);
       this.local.hidden = this.local.hidden.filter((item) => item !== section);
     },

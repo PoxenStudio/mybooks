@@ -1,13 +1,17 @@
 <template>
-    <div v-show="$store.state.loading" class="loading-page">
-        <v-progress-circular indeterminate size="40" width="3" color="primary"></v-progress-circular>
-    </div>
+  <div v-show="$store.state.loading" class="loading-page">
+    <v-progress-circular
+      indeterminate
+      size="40"
+      width="3"
+      color="primary"
+    ></v-progress-circular>
+  </div>
 </template>
 
 <script>
 export default {
-    data: () => ({
-    }),
+  data: () => ({}),
 };
 </script>
 
@@ -22,16 +26,16 @@ export default {
  * 尺寸收到 40px、用主色而非橙色 —— 首帧不该比页面本身的品牌色更抢眼。
  */
 .loading-page {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: color-mix(in srgb, var(--at-bg-page) 72%, transparent);
-    backdrop-filter: blur(2px);
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--at-bg-page) 72%, transparent);
+  backdrop-filter: blur(2px);
 }
 </style>

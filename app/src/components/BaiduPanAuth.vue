@@ -2,26 +2,68 @@
   <div>
     <div class="d-flex align-center flex-wrap">
       <v-icon class="mr-2" color="primary">mdi-account-key</v-icon>
-      <span class="text-body-1">{{ $t('settings.baidu_pan_auth') }}</span>
-      <v-chip v-if="auth.authorized" size="small" color="success" class="ml-2 text-black">{{ $t('settings.baidu_pan_authorized') }}</v-chip>
-      <v-chip v-else size="small" class="ml-2">{{ $t('settings.baidu_pan_unauthorized') }}</v-chip>
+      <span class="text-body-1">{{ $t("settings.baidu_pan_auth") }}</span>
+      <v-chip
+        v-if="auth.authorized"
+        size="small"
+        color="success"
+        class="ml-2 text-black"
+        >{{ $t("settings.baidu_pan_authorized") }}</v-chip
+      >
+      <v-chip v-else size="small" class="ml-2">{{
+        $t("settings.baidu_pan_unauthorized")
+      }}</v-chip>
     </div>
-    <div v-if="auth.authorized" class="text-caption text-medium-emphasis ml-8 mt-1">
-      {{ $t('settings.baidu_pan_account') }}{{ auth.account || '-' }}
-      <span v-if="expiresText !== '-'" class="ml-3">{{ $t('settings.baidu_pan_expires') }}{{ expiresText }}</span>
+    <div
+      v-if="auth.authorized"
+      class="text-caption text-medium-emphasis ml-8 mt-1"
+    >
+      {{ $t("settings.baidu_pan_account") }}{{ auth.account || "-" }}
+      <span v-if="expiresText !== '-'" class="ml-3"
+        >{{ $t("settings.baidu_pan_expires") }}{{ expiresText }}</span
+      >
     </div>
     <div class="mt-2 ml-1">
       <v-btn color="primary" :loading="loading" @click="authorize">
-        <v-icon start size="small">mdi-open-in-new</v-icon>{{ auth.authorized ? $t('settings.baidu_pan_reauth') : $t('settings.baidu_pan_authorize') }}
+        <v-icon start size="small">mdi-open-in-new</v-icon
+        >{{
+          auth.authorized
+            ? $t("settings.baidu_pan_reauth")
+            : $t("settings.baidu_pan_authorize")
+        }}
       </v-btn>
-      <v-btn v-if="auth.authorized" variant="text" color="error" class="ml-2" @click="revokeDialog = true">{{ $t('settings.baidu_pan_revoke') }}</v-btn>
+      <v-btn
+        v-if="auth.authorized"
+        variant="text"
+        color="error"
+        class="ml-2"
+        @click="revokeDialog = true"
+        >{{ $t("settings.baidu_pan_revoke") }}</v-btn
+      >
     </div>
     <div class="d-flex align-center mt-3">
-      <v-text-field v-model="bindCode" :label="$t('settings.baidu_pan_bind_code')" density="compact" variant="outlined" hide-details class="mr-2"></v-text-field>
-      <v-btn color="primary" :loading="loading" :disabled="!bindCode" @click="exchange">{{ $t('settings.baidu_pan_bind') }}</v-btn>
+      <v-text-field
+        v-model="bindCode"
+        :label="$t('settings.baidu_pan_bind_code')"
+        density="compact"
+        variant="outlined"
+        hide-details
+        class="mr-2"
+      ></v-text-field>
+      <v-btn
+        color="primary"
+        :loading="loading"
+        :disabled="!bindCode"
+        @click="exchange"
+        >{{ $t("settings.baidu_pan_bind") }}</v-btn
+      >
     </div>
-    <div class="text-caption text-medium-emphasis ml-1 mt-1">{{ $t('settings.baidu_pan_auth_hint') }}</div>
-    <div class="text-caption text-medium-emphasis ml-1 mt-1">{{ $t('settings.baidu_pan_revoke_hint') }}</div>
+    <div class="text-caption text-medium-emphasis ml-1 mt-1">
+      {{ $t("settings.baidu_pan_auth_hint") }}
+    </div>
+    <div class="text-caption text-medium-emphasis ml-1 mt-1">
+      {{ $t("settings.baidu_pan_revoke_hint") }}
+    </div>
     <AppDialog
       v-model="revokeDialog"
       :persistent="false"
@@ -34,7 +76,7 @@
       :confirm-loading="loading"
       @confirm="revoke"
     >
-      {{ $t('settings.baidu_pan_revoke_confirm') }}
+      {{ $t("settings.baidu_pan_revoke_confirm") }}
     </AppDialog>
   </div>
 </template>
@@ -47,7 +89,12 @@ export default {
   },
   data() {
     return {
-      auth: { authorized: false, account: "", token_expires_at: 0, token_expires_text: "" },
+      auth: {
+        authorized: false,
+        account: "",
+        token_expires_at: 0,
+        token_expires_text: "",
+      },
       loading: false,
       bindCode: "",
       revokeDialog: false,
@@ -100,7 +147,10 @@ export default {
       this.$backend("/admin/baidu_pan/authorize/start", { method: "POST" })
         .then((rsp) => {
           if (rsp.err !== "ok" || !rsp.data || !rsp.data.authorize_url) {
-            this.$alert("error", rsp.msg || this.$t("settings.baidu_pan_auth_failed"));
+            this.$alert(
+              "error",
+              rsp.msg || this.$t("settings.baidu_pan_auth_failed"),
+            );
             return;
           }
           window.open(rsp.data.authorize_url, "_blank", "noopener");
@@ -125,7 +175,10 @@ export default {
       })
         .then((rsp) => {
           if (rsp.err !== "ok") {
-            this.$alert("error", rsp.msg || this.$t("settings.baidu_pan_bind_failed"));
+            this.$alert(
+              "error",
+              rsp.msg || this.$t("settings.baidu_pan_bind_failed"),
+            );
             return;
           }
           this.bindCode = "";
@@ -147,12 +200,18 @@ export default {
       this.$backend("/admin/baidu_pan/authorize/revoke", { method: "POST" })
         .then((rsp) => {
           if (rsp.err !== "ok") {
-            this.$alert("error", rsp.msg || this.$t("settings.baidu_pan_revoke_failed"));
+            this.$alert(
+              "error",
+              rsp.msg || this.$t("settings.baidu_pan_revoke_failed"),
+            );
             return;
           }
           this.revokeDialog = false;
           this.load();
-          this.$alert("success", rsp.msg || this.$t("settings.baidu_pan_revoke_done"));
+          this.$alert(
+            "success",
+            rsp.msg || this.$t("settings.baidu_pan_revoke_done"),
+          );
         })
         .catch(() => {
           this.$alert("error", this.$t("settings.baidu_pan_revoke_failed"));

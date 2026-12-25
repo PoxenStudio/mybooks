@@ -20,7 +20,7 @@
             <v-col cols="9">
               <div class="d-flex align-center">
                 <v-avatar size="80" class="mr-4">
-                  <v-img :src="user.avatar" style="cursor: pointer"  cover/>
+                  <v-img :src="user.avatar" style="cursor: pointer" cover />
                 </v-avatar>
                 <v-btn color="primary" @click="showAvatarDialog = true">
                   {{ $t("user.modifyAvatar") }}
@@ -143,29 +143,29 @@
               </v-list-subheader>
               <div v-if="show_pass">
                 <v-text-field
-                 
                   v-model="user.password0"
                   :label="$t('user.currentPassword')"
                   type="password"
                   autocomplete="new-password0"
                   :rules="[rules.pass]"
-                 variant="solo"></v-text-field>
+                  variant="solo"
+                ></v-text-field>
                 <v-text-field
-                 
                   v-model="user.password1"
                   :label="$t('user.newPassword')"
                   type="password"
                   autocomplete="new-password1"
                   :rules="[rules.pass]"
-                 variant="solo"></v-text-field>
+                  variant="solo"
+                ></v-text-field>
                 <v-text-field
-                 
                   v-model="user.password2"
                   :label="$t('user.confirmPassword')"
                   type="password"
                   autocomplete="new-password2"
                   :rules="[valid]"
-                 variant="solo"></v-text-field>
+                  variant="solo"
+                ></v-text-field>
               </div>
             </v-col>
 
@@ -177,13 +177,13 @@
             </v-col>
             <v-col cols="9">
               <v-text-field
-               
                 v-model="user.nickname"
                 :label="$t('user.nickname')"
                 type="text"
                 autocomplete="new-nickname"
                 :rules="[rules.nick]"
-               variant="solo"></v-text-field>
+                variant="solo"
+              ></v-text-field>
             </v-col>
 
             <!-- Podcast Token -->
@@ -194,15 +194,16 @@
             </v-col>
             <v-col cols="9">
               <v-text-field
-               
                 v-model="user.podcast_token"
                 :label="$t('user.podcast_token_label') || 'Token'"
                 type="text"
                 readonly
-               variant="solo">
+                variant="solo"
+              >
                 <template v-slot:prepend>
                   <v-btn
-                    color="primary" size="small"
+                    color="primary"
+                    size="small"
                     @click="generatePodcastToken"
                     rounded
                     >{{ $t("user.generate_token") || "Generate Token" }}</v-btn
@@ -240,9 +241,14 @@
             <!-- Save Button -->
             <v-col cols="12">
               <div class="text-center">
-                <v-btn size="large" rounded color="deep-orange" type="submit" class="text-white">{{
-                  $t("user.save")
-                }}</v-btn>
+                <v-btn
+                  size="large"
+                  rounded
+                  color="deep-orange"
+                  type="submit"
+                  class="text-white"
+                  >{{ $t("user.save") }}</v-btn
+                >
               </div>
             </v-col>
           </v-row>
@@ -270,7 +276,8 @@
                 color="deep-orange"
                 @click="saveDevices"
                 :loading="savingDevices"
-               class="text-white">
+                class="text-white"
+              >
                 {{ $t("user.save") }}
               </v-btn>
             </v-col>
@@ -282,7 +289,7 @@
 </template>
 
 <script>
-import { useHead } from '#app';
+import { useHead } from "#app";
 export default {
   data() {
     return {
@@ -349,8 +356,8 @@ export default {
   },
   created() {
     useHead(() => {
-            return { title: this.$t("user.user_center") };
-          });
+      return { title: this.$t("user.user_center") };
+    });
     this.deviceTypes = [
       { text: this.$t("settings.device_type_duokan"), value: "duokan" },
       { text: this.$t("settings.device_type_ireader"), value: "ireader" },
@@ -471,7 +478,7 @@ export default {
         });
 
         const blob = await new Promise((resolve) =>
-          canvas.toBlob(resolve, "image/png", 0.9)
+          canvas.toBlob(resolve, "image/png", 0.9),
         );
 
         if (!blob) {
@@ -497,7 +504,7 @@ export default {
       } catch (error) {
         this.$alert(
           "error",
-          error.message || this.$t("user.avatar_upload_failed")
+          error.message || this.$t("user.avatar_upload_failed"),
         );
       } finally {
         this.isUploading = false;
@@ -551,7 +558,7 @@ export default {
       const array = new Uint8Array(32);
       window.crypto.getRandomValues(array);
       const token = Array.from(array, (byte) =>
-        ("0" + (byte & 0xff).toString(16)).slice(-2)
+        ("0" + (byte & 0xff).toString(16)).slice(-2),
       ).join("");
       this.user.podcast_token = token;
     },
@@ -574,7 +581,7 @@ export default {
           if (rsp.err === "ok") {
             this.$alert(
               "success",
-              rsp.msg || this.$t("user.device_save_success")
+              rsp.msg || this.$t("user.device_save_success"),
             );
           } else {
             this.$alert("error", rsp.msg);

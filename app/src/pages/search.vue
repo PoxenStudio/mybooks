@@ -1,14 +1,18 @@
 <template>
   <div>
     <v-row>
-      <v-col cols=12>
+      <v-col cols="12">
         <h2>{{ pageDisplayTitle }}</h2>
         <v-divider class="mt-3 mb-0"></v-divider>
       </v-col>
 
       <v-col cols="12" v-if="searching">
         <v-container class="text-center py-8">
-          <v-progress-circular indeterminate color="primary" size="64"></v-progress-circular>
+          <v-progress-circular
+            indeterminate
+            color="primary"
+            size="64"
+          ></v-progress-circular>
           <p class="mt-4 text-medium-emphasis">{{ searchStatus }}</p>
         </v-container>
       </v-col>
@@ -19,25 +23,33 @@
 
       <v-col cols="12" v-if="extendedSearching">
         <v-container class="text-center py-4">
-          <v-progress-circular indeterminate color="primary" size="32"></v-progress-circular>
+          <v-progress-circular
+            indeterminate
+            color="primary"
+            size="32"
+          ></v-progress-circular>
           <span class="ml-3 text-medium-emphasis">{{ searchStatus }}</span>
         </v-container>
       </v-col>
 
-      <v-col cols=12>
+      <v-col cols="12">
         <v-container class="max-width">
-          <v-pagination v-if="page_cnt > 0" v-model="page" :length="page_cnt"
-                        @update:model-value="change_page" rounded="circle"></v-pagination>
+          <v-pagination
+            v-if="page_cnt > 0"
+            v-model="page"
+            :length="page_cnt"
+            @update:model-value="change_page"
+            rounded="circle"
+          ></v-pagination>
         </v-container>
-        <div class="text-center book-pager">
-        </div>
+        <div class="text-center book-pager"></div>
       </v-col>
     </v-row>
   </div>
 </template>
 
 <script>
-import { useHead } from '#app';
+import { useHead } from "#app";
 import BookCards from "../components/BookCards.vue";
 
 export default {
@@ -46,9 +58,9 @@ export default {
   },
   computed: {
     pageDisplayTitle() {
-      let displayTitle = this.$t('listBook.search');
+      let displayTitle = this.$t("listBook.search");
       if (this.searchName) {
-        displayTitle = this.$t('listBook.search') + ': ' + this.searchName;
+        displayTitle = this.$t("listBook.search") + ": " + this.searchName;
       }
       if (this.resultTitle) {
         displayTitle = this.resultTitle;
@@ -57,7 +69,7 @@ export default {
     },
     page_size() {
       if (process.client) {
-        const stored = localStorage.getItem('defaultPageSize');
+        const stored = localStorage.getItem("defaultPageSize");
         if (stored) {
           return parseInt(stored);
         }
@@ -69,7 +81,7 @@ export default {
     },
     fetch_page_size() {
       return 200;
-    }
+    },
   },
   data: () => ({
     title: "",
@@ -89,10 +101,10 @@ export default {
   }),
   created() {
     useHead(() => ({
-          title: this.pageDisplayTitle,
-        }));
+      title: this.pageDisplayTitle,
+    }));
     if (this.$route.query.start != undefined) {
-      this.page = 1 + parseInt(this.$route.query.start / this.page_size)
+      this.page = 1 + parseInt(this.$route.query.start / this.page_size);
     }
   },
   mounted() {
@@ -100,7 +112,7 @@ export default {
   },
   beforeUnmount() {
     this.abortSearch();
-    this.$store.commit('search_loading', false);
+    this.$store.commit("search_loading", false);
   },
   beforeRouteUpdate(to, from, next) {
     // 先完成路由跳转，确保 this.$route 是最新的
@@ -121,14 +133,14 @@ export default {
     },
 
     async init() {
-      this.$store.commit('navbar', true);
+      this.$store.commit("navbar", true);
 
       // 获取搜索关键词
       this.searchName = this.$route.query.name || "";
 
       if (!this.searchName) {
         this.abortSearch();
-        this.$store.commit('search_loading', false);
+        this.$store.commit("search_loading", false);
         this.books = [];
         this.allBooks = [];
         this.total = 0;
@@ -153,14 +165,17 @@ export default {
       const start = parseInt(this.$route.query.start || 0);
       if (start > 0 && this.allBooks.length > 0) {
         this.updateBooksFromCache(start);
-        this.$store.commit('search_loading', false);
+        this.$store.commit("search_loading", false);
         return;
       }
 
       // 如果缓存中已有数据且是当前搜索关键词的结果，直接使用缓存
-      if (this.allBooks.length > 0 && this.searchName === this.cachedSearchName) {
+      if (
+        this.allBooks.length > 0 &&
+        this.searchName === this.cachedSearchName
+      ) {
         this.updateBooksFromCache(0);
-        this.$store.commit('search_loading', false);
+        this.$store.commit("search_loading", false);
         return;
       }
 
@@ -176,7 +191,7 @@ export default {
       this.searchController = controller;
       const signal = controller.signal;
       this.searching = true;
-      this.$store.commit('search_loading', true);
+      this.$store.commit("search_loading", true);
       this.books = [];
       this.allBooks = [];
       this.total = 0;
@@ -186,13 +201,13 @@ export default {
 
       try {
         // 第一步：精确标题查询
-        this.searchStatus = this.$t('listBook.searchingTitle');
+        this.searchStatus = this.$t("listBook.searchingTitle");
         const titleResults = await this.searchByTitle(this.searchName, signal);
         if (signal.aborted) {
           return;
         }
         if (titleResults && titleResults.books) {
-          titleResults.books.forEach(book => {
+          titleResults.books.forEach((book) => {
             if (!seenIds.has(book.id)) {
               this.allBooks.push(book);
               seenIds.add(book.id);
@@ -204,13 +219,16 @@ export default {
         }
 
         // 第二步：分词查询
-        this.searchStatus = this.$t('listBook.searchingSegmentation');
-        const segResults = await this.searchBySegmentation(this.searchName, signal);
+        this.searchStatus = this.$t("listBook.searchingSegmentation");
+        const segResults = await this.searchBySegmentation(
+          this.searchName,
+          signal,
+        );
         if (signal.aborted) {
           return;
         }
         if (segResults && segResults.books) {
-          segResults.books.forEach(book => {
+          segResults.books.forEach((book) => {
             if (!seenIds.has(book.id)) {
               this.allBooks.push(book);
               seenIds.add(book.id);
@@ -226,13 +244,13 @@ export default {
 
         // 第三步：扩展查询（耗时较长，在后台继续执行）
         this.extendedSearching = true;
-        this.searchStatus = this.$t('listBook.searchingExtended');
+        this.searchStatus = this.$t("listBook.searchingExtended");
         const extResults = await this.searchExtended(this.searchName, signal);
         if (signal.aborted) {
           return;
         }
         if (extResults && extResults.books) {
-          extResults.books.forEach(book => {
+          extResults.books.forEach((book) => {
             if (!seenIds.has(book.id)) {
               this.allBooks.push(book);
               seenIds.add(book.id);
@@ -246,9 +264,8 @@ export default {
         // 更新总数和页数
         this.total = this.allBooks.length;
         this.page_cnt = Math.max(1, Math.ceil(this.total / this.page_size));
-
       } catch (error) {
-        console.error('Search failed:', error);
+        console.error("Search failed:", error);
         if (this.allBooks.length === 0) {
           this.allBooks = [];
           this.total = 0;
@@ -259,7 +276,7 @@ export default {
           this.searching = false;
           this.extendedSearching = false;
           this.searchStatus = "";
-          this.$store.commit('search_loading', false);
+          this.$store.commit("search_loading", false);
         }
       }
     },
@@ -273,15 +290,23 @@ export default {
 
     async fetchAllPages(url, signal) {
       const pageSize = this.fetch_page_size;
-      const first = await this.$backend(`${url}&start=0&size=${pageSize}`, {signal});
-      if (first.err !== 'ok') {
+      const first = await this.$backend(`${url}&start=0&size=${pageSize}`, {
+        signal,
+      });
+      if (first.err !== "ok") {
         return first;
       }
       const books = first.books || [];
-      const wanted = Math.min(first.total || books.length, this.max_search_size);
+      const wanted = Math.min(
+        first.total || books.length,
+        this.max_search_size,
+      );
       while (books.length < wanted) {
-        const rsp = await this.$backend(`${url}&start=${books.length}&size=${pageSize}`, {signal});
-        if (rsp.err !== 'ok' || !rsp.books || rsp.books.length === 0) {
+        const rsp = await this.$backend(
+          `${url}&start=${books.length}&size=${pageSize}`,
+          { signal },
+        );
+        if (rsp.err !== "ok" || !rsp.books || rsp.books.length === 0) {
           break;
         }
         books.push(...rsp.books);
@@ -294,11 +319,11 @@ export default {
       try {
         const url = `/search?title=${encodeURIComponent(name)}`;
         const rsp = await this.fetchAllPages(url, signal);
-        if (rsp.err === 'ok') {
+        if (rsp.err === "ok") {
           return rsp;
         }
       } catch (error) {
-        console.error('Title search failed:', error);
+        console.error("Title search failed:", error);
       }
       return null;
     },
@@ -307,11 +332,11 @@ export default {
       try {
         const url = `/search?seg=1&title=${encodeURIComponent(name)}`;
         const rsp = await this.fetchAllPages(url, signal);
-        if (rsp.err === 'ok') {
+        if (rsp.err === "ok") {
           return rsp;
         }
       } catch (error) {
-        console.error('Segmentation search failed:', error);
+        console.error("Segmentation search failed:", error);
       }
       return null;
     },
@@ -320,11 +345,11 @@ export default {
       try {
         const url = `/search?name=${encodeURIComponent(name)}`;
         const rsp = await this.fetchAllPages(url, signal);
-        if (rsp.err === 'ok') {
+        if (rsp.err === "ok") {
           return rsp;
         }
       } catch (error) {
-        console.error('Extended search failed:', error);
+        console.error("Extended search failed:", error);
       }
       return null;
     },
@@ -342,10 +367,10 @@ export default {
       const query = Object.assign({}, this.$route.query);
       query.start = start;
       query.size = this.page_size;
-      this.$router.push({query: query});
-    }
+      this.$router.push({ query: query });
+    },
   },
-}
+};
 </script>
 
 <style scoped>

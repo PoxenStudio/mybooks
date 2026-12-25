@@ -1,6 +1,11 @@
 <template>
   <div>
-    <v-alert v-if="duplicateNames.length" type="error" density="compact" variant="text">
+    <v-alert
+      v-if="duplicateNames.length"
+      type="error"
+      density="compact"
+      variant="text"
+    >
       {{
         $t("settings.book_nav_duplicate_error", {
           names: duplicateNames.join("、"),
@@ -28,7 +33,6 @@
         >
         <v-text-field
           v-model="cat.name"
-         
           flat
           density="compact"
           hide-details
@@ -36,12 +40,27 @@
           :error="isDuplicate(cat.name)"
           :placeholder="$t('settings.name')"
           @focus="cat.expanded = true"
-         variant="solo"></v-text-field>
+          variant="solo"
+        ></v-text-field>
         <v-spacer></v-spacer>
-        <v-btn icon size="small" :aria-label="$t('common.delete')" @click="removeCategory(idx)" variant="text">
+        <v-btn
+          icon
+          size="small"
+          :aria-label="$t('common.delete')"
+          @click="removeCategory(idx)"
+          variant="text"
+        >
           <v-icon size="small">mdi-delete</v-icon>
         </v-btn>
-        <v-btn icon :aria-label="cat.expanded ? $t('common.collapse') : $t('common.expand')" :aria-expanded="cat.expanded" @click="cat.expanded = !cat.expanded" variant="text">
+        <v-btn
+          icon
+          :aria-label="
+            cat.expanded ? $t('common.collapse') : $t('common.expand')
+          "
+          :aria-expanded="cat.expanded"
+          @click="cat.expanded = !cat.expanded"
+          variant="text"
+        >
           <v-icon>{{
             cat.expanded ? "mdi-chevron-up" : "mdi-chevron-down"
           }}</v-icon>
@@ -123,7 +142,10 @@ export default {
       return !!trimmed && this.duplicateNames.includes(trimmed);
     },
     addCategory() {
-      this.$emit("update:modelValue", [...this.modelValue, createCategory("", [], true)]);
+      this.$emit("update:modelValue", [
+        ...this.modelValue,
+        createCategory("", [], true),
+      ]);
     },
     removeCategory(idx) {
       const list = this.modelValue.slice();

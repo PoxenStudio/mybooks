@@ -3,11 +3,14 @@
     <!-- Page header -->
     <v-row class="mb-3" align="center">
       <v-col class="text-center">
-        <span class="text-h5 font-weight-bold">{{ $t('epubFixer.title') }}</span>
+        <span class="text-h5 font-weight-bold">{{
+          $t("epubFixer.title")
+        }}</span>
       </v-col>
       <v-col cols="auto">
         <v-btn size="small" color="error" @click="$router.go(-1)">
-          <v-icon size="small" start>mdi-close</v-icon>{{ $t('epubFixer.close') }}
+          <v-icon size="small" start>mdi-close</v-icon
+          >{{ $t("epubFixer.close") }}
         </v-btn>
       </v-col>
     </v-row>
@@ -16,8 +19,14 @@
       <v-col cols="12" md="10" lg="9" xl="7">
         <v-card rounded="xl" variant="outlined" class="ef-card pa-6">
           <!-- Hint -->
-          <v-alert type="info" density="compact" rounded="lg" class="mb-5" variant="text">
-            {{ $t('epubFixer.hint') }}
+          <v-alert
+            type="info"
+            density="compact"
+            rounded="lg"
+            class="mb-5"
+            variant="text"
+          >
+            {{ $t("epubFixer.hint") }}
           </v-alert>
 
           <!-- Search field -->
@@ -40,35 +49,53 @@
             <div v-if="searching" class="text-center py-6">
               <v-progress-circular indeterminate color="primary" size="32" />
             </div>
-            <div v-else-if="books.length === 0 && searched" class="text-center py-4 text-medium-emphasis">
-              {{ $t('epubFixer.noResults') }}
+            <div
+              v-else-if="books.length === 0 && searched"
+              class="text-center py-4 text-medium-emphasis"
+            >
+              {{ $t("epubFixer.noResults") }}
             </div>
-            <v-list v-else-if="books.length > 0" density="compact" class="ef-list pa-0">
+            <v-list
+              v-else-if="books.length > 0"
+              density="compact"
+              class="ef-list pa-0"
+            >
               <v-list-item
                 v-for="book in books"
                 :key="book.id"
-                :class="['ef-book-item', { 'ef-book-selected': isPicked(book) }]"
+                :class="[
+                  'ef-book-item',
+                  { 'ef-book-selected': isPicked(book) },
+                ]"
                 @click="toggleBook(book)"
               >
-                <template #prepend><v-avatar size="44" class="mr-3">
-                  <v-img :src="book.thumb" :alt="book.title" cover>
-                    <template #error>
-                      <v-icon color="grey-lighten-1">mdi-book-outline</v-icon>
-                    </template>
-                  </v-img>
-                </v-avatar></template>
+                <template #prepend
+                  ><v-avatar size="44" class="mr-3">
+                    <v-img :src="book.thumb" :alt="book.title" cover>
+                      <template #error>
+                        <v-icon color="grey-lighten-1">mdi-book-outline</v-icon>
+                      </template>
+                    </v-img>
+                  </v-avatar></template
+                >
 
-                  <v-list-item-title class="ef-book-title">{{ book.title }}</v-list-item-title>
-                  <v-list-item-subtitle class="ef-book-author">{{ (book.authors || []).join(', ') }}</v-list-item-subtitle>
-                  <div class="mt-1">
-                    <v-chip
-                      v-for="file in (book.files || [])"
-                      :key="file.format" size="x-small"
-                      :color="file.format === 'EPUB' ? 'primary' : 'default'"
-                      variant="outlined"
-                      class="mr-1"
-                    >{{ file.format }}</v-chip>
-                  </div>
+                <v-list-item-title class="ef-book-title">{{
+                  book.title
+                }}</v-list-item-title>
+                <v-list-item-subtitle class="ef-book-author">{{
+                  (book.authors || []).join(", ")
+                }}</v-list-item-subtitle>
+                <div class="mt-1">
+                  <v-chip
+                    v-for="file in book.files || []"
+                    :key="file.format"
+                    size="x-small"
+                    :color="file.format === 'EPUB' ? 'primary' : 'default'"
+                    variant="outlined"
+                    class="mr-1"
+                    >{{ file.format }}</v-chip
+                  >
+                </div>
 
                 <template #append v-if="isPicked(book)">
                   <v-icon color="primary">mdi-check-circle</v-icon>
@@ -76,13 +103,22 @@
               </v-list-item>
             </v-list>
           </div>
-          <div v-if="pickedCount" class="mb-4 text-medium-emphasis ef-picked-hint">
-            {{ $t('epubFixer.pickedCount', { n: pickedEpubCount, total: pickedCount }) }}
+          <div
+            v-if="pickedCount"
+            class="mb-4 text-medium-emphasis ef-picked-hint"
+          >
+            {{
+              $t("epubFixer.pickedCount", {
+                n: pickedEpubCount,
+                total: pickedCount,
+              })
+            }}
           </div>
 
           <!-- Detect button -->
           <div class="d-flex align-center mb-3">
-            <v-btn size="small"
+            <v-btn
+              size="small"
               variant="outlined"
               color="primary"
               :loading="analyzing"
@@ -90,7 +126,7 @@
               @click="analyze"
             >
               <v-icon size="small" start>mdi-stethoscope</v-icon>
-              {{ $t('epubFixer.detectBtn') }}
+              {{ $t("epubFixer.detectBtn") }}
             </v-btn>
             <span v-if="analyzed && !analyzing" class="ml-3 ef-detect-hint">
               {{ detectSummary }}
@@ -99,24 +135,52 @@
 
           <!-- Detect result per book -->
           <div v-if="analyzed" class="ef-findings mb-4">
-            <div v-for="r in analyzeResults" :key="r.book_id" class="ef-finding-row">
-              <v-icon size="small" :color="r.error ? 'error' : (r.drm ? 'warning' : 'success')" class="mr-1">
-                {{ r.error ? 'mdi-alert-circle' : (r.drm ? 'mdi-lock' : 'mdi-check-circle-outline') }}
+            <div
+              v-for="r in analyzeResults"
+              :key="r.book_id"
+              class="ef-finding-row"
+            >
+              <v-icon
+                size="small"
+                :color="r.error ? 'error' : r.drm ? 'warning' : 'success'"
+                class="mr-1"
+              >
+                {{
+                  r.error
+                    ? "mdi-alert-circle"
+                    : r.drm
+                      ? "mdi-lock"
+                      : "mdi-check-circle-outline"
+                }}
               </v-icon>
-              <span class="ef-finding-title">{{ r.title || ('ID ' + r.book_id) }}</span>
-              <span v-if="r.error" class="text-error ef-finding-detail">{{ r.error }}</span>
-              <span v-else-if="r.drm" class="text-warning ef-finding-detail">{{ $t('epubFixer.findingsDrm') }}</span>
-              <span v-else-if="totalFindings(r) === 0" class="text-medium-emphasis ef-finding-detail">{{ $t('epubFixer.findingsNone') }}</span>
+              <span class="ef-finding-title">{{
+                r.title || "ID " + r.book_id
+              }}</span>
+              <span v-if="r.error" class="text-error ef-finding-detail">{{
+                r.error
+              }}</span>
+              <span v-else-if="r.drm" class="text-warning ef-finding-detail">{{
+                $t("epubFixer.findingsDrm")
+              }}</span>
+              <span
+                v-else-if="totalFindings(r) === 0"
+                class="text-medium-emphasis ef-finding-detail"
+                >{{ $t("epubFixer.findingsNone") }}</span
+              >
               <span v-else class="ef-finding-detail">
                 <v-tooltip max-width="420" location="bottom">
                   <template #activator="{ props }">
                     <span v-bind="props" class="text-primary">
-                      {{ $t('epubFixer.findingsCount', { n: totalFindings(r) }) }}
+                      {{
+                        $t("epubFixer.findingsCount", { n: totalFindings(r) })
+                      }}
                     </span>
                   </template>
                   <div v-for="f in findingLines(r)" :key="f.label" class="mb-1">
                     <b>{{ f.label }}</b> ×{{ f.count }}
-                    <div v-if="f.samples.length" class="ef-sample">{{ f.samples.join($t('epubFixer.detailSep')) }}</div>
+                    <div v-if="f.samples.length" class="ef-sample">
+                      {{ f.samples.join($t("epubFixer.detailSep")) }}
+                    </div>
                   </div>
                 </v-tooltip>
               </span>
@@ -126,13 +190,26 @@
           <!-- Repair ops checkboxes -->
           <div class="ef-ops mb-4">
             <div class="d-flex align-center mb-1">
-              <span class="text-subtitle-2 font-weight-bold">{{ $t('epubFixer.opsTitle') }}</span>
+              <span class="text-subtitle-2 font-weight-bold">{{
+                $t("epubFixer.opsTitle")
+              }}</span>
               <v-spacer />
-              <v-btn size="x-small" variant="text" color="primary" class="mr-1" @click="setAllOps(true)">
-                {{ $t('epubFixer.opsSelectAll') }}
+              <v-btn
+                size="x-small"
+                variant="text"
+                color="primary"
+                class="mr-1"
+                @click="setAllOps(true)"
+              >
+                {{ $t("epubFixer.opsSelectAll") }}
               </v-btn>
-              <v-btn size="x-small" variant="text" color="primary" @click="setAllOps(false)">
-                {{ $t('epubFixer.opsSelectNone') }}
+              <v-btn
+                size="x-small"
+                variant="text"
+                color="primary"
+                @click="setAllOps(false)"
+              >
+                {{ $t("epubFixer.opsSelectNone") }}
               </v-btn>
             </div>
             <v-row density="compact">
@@ -145,14 +222,20 @@
                   :disabled="running"
                 >
                   <template #label>
-                    <span :class="{ 'text-warning-darken-2': key === 'remove_unmanifested' }">
-                      {{ $t('epubFixer.op.' + key) }}
+                    <span
+                      :class="{
+                        'text-warning-darken-2': key === 'remove_unmanifested',
+                      }"
+                    >
+                      {{ $t("epubFixer.op." + key) }}
                     </span>
                   </template>
                 </v-checkbox>
               </v-col>
             </v-row>
-            <div class="ef-op-warn">{{ $t('epubFixer.op.unmanifestedWarn') }}</div>
+            <div class="ef-op-warn">
+              {{ $t("epubFixer.op.unmanifestedWarn") }}
+            </div>
           </div>
 
           <!-- Pipeline options -->
@@ -165,20 +248,26 @@
               :disabled="running"
             >
               <template #label>
-                <span>{{ $t('epubFixer.reconvertLabel') }}
-                  <span class="text-medium-emphasis ef-option-hint">{{ $t('epubFixer.reconvertHint') }}</span>
+                <span
+                  >{{ $t("epubFixer.reconvertLabel") }}
+                  <span class="text-medium-emphasis ef-option-hint">{{
+                    $t("epubFixer.reconvertHint")
+                  }}</span>
                 </span>
               </template>
             </v-checkbox>
             <v-radio-group
               v-model="writeMode"
-             
               density="compact"
               hide-details
               class="mt-2"
               :disabled="running"
-             inline>
-              <v-radio value="overwrite" :label="$t('epubFixer.writeOverwrite')" />
+              inline
+            >
+              <v-radio
+                value="overwrite"
+                :label="$t('epubFixer.writeOverwrite')"
+              />
               <v-radio value="new_book" :label="$t('epubFixer.writeNewBook')" />
             </v-radio-group>
             <v-text-field
@@ -205,17 +294,40 @@
           <!-- Progress -->
           <div v-if="running || progress" class="mb-4">
             <div class="d-flex align-center mb-1">
-              <span class="text-subtitle-2">{{ $t('epubFixer.progressBook', { i: progress.book_index, n: progress.book_total }) }}</span>
-              <span class="ml-2 text-medium-emphasis ef-stage-text">{{ stageText }}</span>
-              <span class="ml-2 text-medium-emphasis ef-stage-text">{{ progress.current_title }}</span>
+              <span class="text-subtitle-2">{{
+                $t("epubFixer.progressBook", {
+                  i: progress.book_index,
+                  n: progress.book_total,
+                })
+              }}</span>
+              <span class="ml-2 text-medium-emphasis ef-stage-text">{{
+                stageText
+              }}</span>
+              <span class="ml-2 text-medium-emphasis ef-stage-text">{{
+                progress.current_title
+              }}</span>
             </div>
-            <v-progress-linear :value="progress.progress || 0" rounded height="8" />
-            <div v-for="(r, i) in (progress.results || [])" :key="i" class="ef-result-row">
-              <v-icon size="x-small" :color="r.ok ? 'success' : 'error'" class="mr-1">
-                {{ r.ok ? 'mdi-check' : 'mdi-close' }}
+            <v-progress-linear
+              :value="progress.progress || 0"
+              rounded
+              height="8"
+            />
+            <div
+              v-for="(r, i) in progress.results || []"
+              :key="i"
+              class="ef-result-row"
+            >
+              <v-icon
+                size="x-small"
+                :color="r.ok ? 'success' : 'error'"
+                class="mr-1"
+              >
+                {{ r.ok ? "mdi-check" : "mdi-close" }}
               </v-icon>
               <span class="ef-result-title">{{ r.title }}</span>
-              <span v-if="!r.ok" class="text-error ef-result-detail">{{ r.error }}</span>
+              <span v-if="!r.ok" class="text-error ef-result-detail">{{
+                r.error
+              }}</span>
               <span v-else class="text-medium-emphasis ef-result-detail">
                 {{ resultSummary(r) }}
               </span>
@@ -228,10 +340,11 @@
               v-if="resultMsg"
               :type="resultType"
               density="compact"
-             
               rounded="lg"
               class="mb-4"
-             variant="text">{{ resultMsg }}</v-alert>
+              variant="text"
+              >{{ resultMsg }}</v-alert
+            >
           </transition>
 
           <!-- Start button -->
@@ -240,11 +353,13 @@
               color="primary"
               class="ef-start-btn"
               :loading="starting"
-              :disabled="running || starting || analyzing || pickedEpubCount === 0"
+              :disabled="
+                running || starting || analyzing || pickedEpubCount === 0
+              "
               @click="startRepair"
             >
               <v-icon start>mdi-wrench</v-icon>
-              {{ $t('epubFixer.startBtn') }}
+              {{ $t("epubFixer.startBtn") }}
             </v-btn>
           </div>
         </v-card>
@@ -256,45 +371,45 @@
 <script>
 export default {
   data: () => ({
-    query: '',
+    query: "",
     books: [],
     searching: false,
     searched: false,
     picked: [],
 
     opKeys: [
-      'remove_artifacts',
-      'remove_missing_manifest',
-      'add_unmanifested',
-      'remove_unmanifested',
-      'remove_javascript',
-      'remove_drm_meta_tags',
-      'remove_page_maps',
-      'remove_xpgt',
-      'strip_kobo',
-      'remove_unused_images',
-      'remove_broken_cover_pages',
-      'fix_broken_toc',
-      'encode_utf8',
+      "remove_artifacts",
+      "remove_missing_manifest",
+      "add_unmanifested",
+      "remove_unmanifested",
+      "remove_javascript",
+      "remove_drm_meta_tags",
+      "remove_page_maps",
+      "remove_xpgt",
+      "strip_kobo",
+      "remove_unused_images",
+      "remove_broken_cover_pages",
+      "fix_broken_toc",
+      "encode_utf8",
     ],
     opDefaults: [
-      'remove_artifacts',
-      'remove_missing_manifest',
-      'add_unmanifested',
-      'remove_javascript',
-      'remove_drm_meta_tags',
-      'remove_page_maps',
-      'remove_xpgt',
-      'strip_kobo',
-      'remove_unused_images',
-      'remove_broken_cover_pages',
-      'fix_broken_toc',
-      'encode_utf8',
+      "remove_artifacts",
+      "remove_missing_manifest",
+      "add_unmanifested",
+      "remove_javascript",
+      "remove_drm_meta_tags",
+      "remove_page_maps",
+      "remove_xpgt",
+      "strip_kobo",
+      "remove_unused_images",
+      "remove_broken_cover_pages",
+      "fix_broken_toc",
+      "encode_utf8",
     ],
     opChecked: {},
     reconvert: true,
-    writeMode: 'overwrite',
-    suffix: '',
+    writeMode: "overwrite",
+    suffix: "",
     backup: false,
 
     analyzing: false,
@@ -305,41 +420,41 @@ export default {
     running: false,
     progress: null,
     pollTimer: null,
-    pollMode: '',
-    resultMsg: '',
-    resultType: 'success',
+    pollMode: "",
+    resultMsg: "",
+    resultType: "success",
   }),
   computed: {
     pickedCount() {
       return this.picked.length;
     },
     pickedEpubCount() {
-      return this.picked.filter(
-        (b) => (b.files || []).some((f) => f.format === 'EPUB')
+      return this.picked.filter((b) =>
+        (b.files || []).some((f) => f.format === "EPUB"),
       ).length;
     },
     detectSummary() {
       const books = this.analyzeResults || [];
-      const bad = books.filter((r) => !r.error && !r.drm && this.totalFindings(r) > 0).length;
+      const bad = books.filter(
+        (r) => !r.error && !r.drm && this.totalFindings(r) > 0,
+      ).length;
       const drm = books.filter((r) => r.drm).length;
       const fail = books.filter((r) => r.error).length;
-      const parts = [
-        this.$t('epubFixer.detectNeeds', { n: bad }),
-      ];
-      if (drm) parts.push(this.$t('epubFixer.detectDrm', { n: drm }));
-      if (fail) parts.push(this.$t('epubFixer.detectFail', { n: fail }));
-      return parts.join(this.$t('epubFixer.listSep'));
+      const parts = [this.$t("epubFixer.detectNeeds", { n: bad })];
+      if (drm) parts.push(this.$t("epubFixer.detectDrm", { n: drm }));
+      if (fail) parts.push(this.$t("epubFixer.detectFail", { n: fail }));
+      return parts.join(this.$t("epubFixer.listSep"));
     },
     stageText() {
       const s = this.progress && this.progress.stage;
-      if (!s) return '';
-      const key = 'epubFixer.stage.' + s;
+      if (!s) return "";
+      const key = "epubFixer.stage." + s;
       const t = this.$te(key) ? this.$t(key) : s;
-      return this.$t('epubFixer.stagePrefix') + t;
+      return this.$t("epubFixer.stagePrefix") + t;
     },
   },
   created() {
-    this.$store.commit('navbar', true);
+    this.$store.commit("navbar", true);
     const checked = {};
     this.opKeys.forEach((k) => {
       checked[k] = this.opDefaults.indexOf(k) >= 0;
@@ -351,14 +466,16 @@ export default {
   },
   methods: {
     async search() {
-      const q = (this.query || '').trim();
+      const q = (this.query || "").trim();
       if (!q) return;
       this.searching = true;
       this.searched = false;
       this.picked = [];
       try {
-        const rsp = await this.$backend(`/search?title=title:${encodeURIComponent(q)}`);
-        this.books = rsp.err === 'ok' ? (rsp.books || []) : [];
+        const rsp = await this.$backend(
+          `/search?title=title:${encodeURIComponent(q)}`,
+        );
+        this.books = rsp.err === "ok" ? rsp.books || [] : [];
       } catch (_e) {
         this.books = [];
       } finally {
@@ -386,11 +503,14 @@ export default {
     resetAnalyze() {
       this.analyzed = false;
       this.analyzeResults = [];
-      this.resultMsg = '';
+      this.resultMsg = "";
     },
     totalFindings(r) {
       const findings = r.findings || {};
-      return Object.keys(findings).reduce((sum, k) => sum + (findings[k].count || 0), 0);
+      return Object.keys(findings).reduce(
+        (sum, k) => sum + (findings[k].count || 0),
+        0,
+      );
     },
     findingLines(r) {
       const findings = r.findings || {};
@@ -398,37 +518,47 @@ export default {
       this.opKeys.forEach((k) => {
         const f = findings[k];
         if (f && f.count > 0) {
-          lines.push({ label: this.$t('epubFixer.op.' + k), count: f.count, samples: f.samples || [] });
+          lines.push({
+            label: this.$t("epubFixer.op." + k),
+            count: f.count,
+            samples: f.samples || [],
+          });
         }
       });
       return lines;
     },
     async analyze() {
       const ids = this.picked
-        .filter((b) => (b.files || []).some((f) => f.format === 'EPUB'))
+        .filter((b) => (b.files || []).some((f) => f.format === "EPUB"))
         .map((b) => b.id);
       if (!ids.length) return;
-      this.resultMsg = '';
+      this.resultMsg = "";
       this.starting = false;
       try {
-        const rsp = await this.$backend('/toolbox/epub_fixer/analyze', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+        const rsp = await this.$backend("/toolbox/epub_fixer/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ book_ids: ids }),
         });
-        if (rsp.err === 'ok') {
+        if (rsp.err === "ok") {
           // 检测是后台任务：轮询 /progress，完成后取 results
-          this.pollMode = 'analyze';
+          this.pollMode = "analyze";
           this.analyzing = true;
-          this.progress = { progress: 0, book_index: 0, book_total: ids.length, stage: 'analyze', results: [] };
+          this.progress = {
+            progress: 0,
+            book_index: 0,
+            book_total: ids.length,
+            stage: "analyze",
+            results: [],
+          };
           this.startPolling();
         } else {
           this.resultMsg = rsp.msg || rsp.err;
-          this.resultType = 'error';
+          this.resultType = "error";
         }
       } catch (e) {
         this.resultMsg = String(e);
-        this.resultType = 'error';
+        this.resultType = "error";
       }
     },
     applyAnalyzePrecheck() {
@@ -441,7 +571,7 @@ export default {
       });
       const checked = {};
       this.opKeys.forEach((k) => {
-        checked[k] = (counts[k] || 0) > 0 && k !== 'remove_unmanifested';
+        checked[k] = (counts[k] || 0) > 0 && k !== "remove_unmanifested";
       });
       this.opChecked = checked;
     },
@@ -455,19 +585,20 @@ export default {
     resultSummary(r) {
       const ops = r.ops || {};
       const total = Object.keys(ops).reduce((sum, k) => sum + (ops[k] || 0), 0);
-      const parts = [this.$t('epubFixer.resultOps', { n: total })];
-      if (r.reconverted) parts.push(this.$t('epubFixer.resultReconverted'));
-      if (r.new_book_id) parts.push(this.$t('epubFixer.resultNewBook', { id: r.new_book_id }));
+      const parts = [this.$t("epubFixer.resultOps", { n: total })];
+      if (r.reconverted) parts.push(this.$t("epubFixer.resultReconverted"));
+      if (r.new_book_id)
+        parts.push(this.$t("epubFixer.resultNewBook", { id: r.new_book_id }));
       (r.warnings || []).forEach((w) => parts.push(w));
-      return parts.join(this.$t('epubFixer.detailSep'));
+      return parts.join(this.$t("epubFixer.detailSep"));
     },
     async startRepair() {
       if (this.pickedEpubCount === 0) return;
-      this.resultMsg = '';
+      this.resultMsg = "";
       this.starting = true;
       try {
         const bookIds = this.picked
-          .filter((b) => (b.files || []).some((f) => f.format === 'EPUB'))
+          .filter((b) => (b.files || []).some((f) => f.format === "EPUB"))
           .map((b) => b.id);
         const payload = {
           book_ids: bookIds,
@@ -475,27 +606,32 @@ export default {
           reconvert: this.reconvert,
           write_mode: this.writeMode,
         };
-        if (this.writeMode === 'new_book') payload.suffix = this.suffix;
+        if (this.writeMode === "new_book") payload.suffix = this.suffix;
         else payload.backup = this.backup;
-        const rsp = await this.$backend('/toolbox/epub_fixer/repair', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+        const rsp = await this.$backend("/toolbox/epub_fixer/repair", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
-        if (rsp.err === 'ok') {
-          this.resultMsg = rsp.msg || '';
-          this.resultType = 'success';
+        if (rsp.err === "ok") {
+          this.resultMsg = rsp.msg || "";
+          this.resultType = "success";
           this.running = true;
-          this.pollMode = 'repair';
-          this.progress = { progress: 0, book_index: 0, book_total: bookIds.length, results: [] };
+          this.pollMode = "repair";
+          this.progress = {
+            progress: 0,
+            book_index: 0,
+            book_total: bookIds.length,
+            results: [],
+          };
           this.startPolling();
         } else {
           this.resultMsg = rsp.msg || rsp.err;
-          this.resultType = 'error';
+          this.resultType = "error";
         }
       } catch (e) {
         this.resultMsg = String(e);
-        this.resultType = 'error';
+        this.resultType = "error";
       } finally {
         this.starting = false;
       }
@@ -513,12 +649,12 @@ export default {
     },
     async pollProgress() {
       try {
-        const rsp = await this.$backend('/toolbox/epub_fixer/progress');
-        if (rsp.err === 'ok' && rsp.data) {
+        const rsp = await this.$backend("/toolbox/epub_fixer/progress");
+        if (rsp.err === "ok" && rsp.data) {
           this.progress = rsp.data;
-          if (rsp.data.status === 'completed') {
+          if (rsp.data.status === "completed") {
             this.stopPolling();
-            if (this.pollMode === 'analyze') {
+            if (this.pollMode === "analyze") {
               // 检测完成：取回逐本结果并按发现预勾选
               this.analyzeResults = this.progress.results || [];
               this.applyAnalyzePrecheck();
@@ -529,21 +665,21 @@ export default {
               this.progress = null;
             } else {
               this.running = false;
-              this.resultMsg = this.$t('epubFixer.fixSuccess');
-              this.resultType = 'success';
+              this.resultMsg = this.$t("epubFixer.fixSuccess");
+              this.resultType = "success";
             }
           }
-        } else if (rsp.err === 'task.failed') {
+        } else if (rsp.err === "task.failed") {
           this.stopPolling();
           if (rsp.data) this.progress = rsp.data;
-          if (this.pollMode === 'analyze') {
+          if (this.pollMode === "analyze") {
             this.analyzing = false;
           } else {
             this.running = false;
           }
-          this.resultMsg = rsp.msg || this.$t('epubFixer.taskFailed');
-          this.resultType = 'error';
-        } else if (rsp.err === 'task.not_found') {
+          this.resultMsg = rsp.msg || this.$t("epubFixer.taskFailed");
+          this.resultType = "error";
+        } else if (rsp.err === "task.not_found") {
           this.stopPolling();
           this.running = false;
           this.analyzing = false;
@@ -558,7 +694,7 @@ export default {
 
 <style scoped>
 .ef-card {
-  border: 2px solid #90CAF9;
+  border: 2px solid #90caf9;
 }
 
 .ef-book-list {
@@ -583,7 +719,7 @@ export default {
 
 .ef-book-selected {
   background: rgba(144, 202, 249, 0.25) !important;
-  border: 1px solid #90CAF9;
+  border: 1px solid #90caf9;
 }
 
 .ef-book-title {
@@ -685,7 +821,9 @@ export default {
 
 .ef-fade-enter-active,
 .ef-fade-leave-active {
-  transition: opacity 0.3s, transform 0.25s;
+  transition:
+    opacity 0.3s,
+    transform 0.25s;
 }
 .ef-fade-enter,
 .ef-fade-leave-to {

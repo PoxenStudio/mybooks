@@ -5,7 +5,7 @@
         <div
           v-for="(category, index) in categories"
           :key="category.name"
-          :class="['folder-tab', { 'active': activeTab === index }]"
+          :class="['folder-tab', { active: activeTab === index }]"
           @click="activeTab = index"
         >
           <span class="tab-name">{{ category.name }}</span>
@@ -21,7 +21,13 @@
     </div>
 
     <v-container class="max-width">
-      <v-pagination v-if="page_cnt > 0" v-model="page" :length="page_cnt" @update:model-value="change_page" rounded="circle"></v-pagination>
+      <v-pagination
+        v-if="page_cnt > 0"
+        v-model="page"
+        :length="page_cnt"
+        @update:model-value="change_page"
+        rounded="circle"
+      ></v-pagination>
     </v-container>
   </div>
 </template>
@@ -61,18 +67,24 @@ export default {
           this.$backend("/admin/settings").catch(() => null),
         ]);
         if (response.err === "ok") {
-          const bookNav = settingsResponse?.err === "ok" ? settingsResponse.settings?.BOOK_NAV || "" : "";
-          this.categories = this.sortByBookNav(response.categories || [], bookNav);
+          const bookNav =
+            settingsResponse?.err === "ok"
+              ? settingsResponse.settings?.BOOK_NAV || ""
+              : "";
+          this.categories = this.sortByBookNav(
+            response.categories || [],
+            bookNav,
+          );
           if (this.categories.length > 0) {
             this.fetchBooks();
           }
         } else {
           // 使用store.commit直接提交alert，避免$alert可能不存在的问题
           if (this.$store) {
-            this.$store.commit('alert', {
-              type: 'error',
+            this.$store.commit("alert", {
+              type: "error",
               msg: response.msg || "获取分类失败",
-              to: ''
+              to: "",
             });
           }
         }
@@ -80,10 +92,10 @@ export default {
         console.error("Failed to fetch categories:", error);
         // 使用store.commit直接提交alert，避免$alert可能不存在的问题
         if (this.$store) {
-          this.$store.commit('alert', {
-            type: 'error',
+          this.$store.commit("alert", {
+            type: "error",
             msg: "网络错误",
-            to: ''
+            to: "",
           });
         }
       }
@@ -101,8 +113,12 @@ export default {
       return categories
         .map((category, index) => ({ category, index }))
         .sort((a, b) => {
-          const orderA = order.has(a.category.name) ? order.get(a.category.name) : Infinity;
-          const orderB = order.has(b.category.name) ? order.get(b.category.name) : Infinity;
+          const orderA = order.has(a.category.name)
+            ? order.get(a.category.name)
+            : Infinity;
+          const orderB = order.has(b.category.name)
+            ? order.get(b.category.name)
+            : Infinity;
           if (orderA !== orderB) return orderA - orderB;
           return a.index - b.index;
         })
@@ -121,7 +137,9 @@ export default {
         // Need to verify if this syntax works with the existing search API
         // The search API uses calibre_db.search which supports standard Calibre search syntax
         const query = `#category:=${category}`;
-        const response = await this.$backend(`/search?name=${encodeURIComponent(query)}&start=${start}&size=${this.page_size}&order=title`);
+        const response = await this.$backend(
+          `/search?name=${encodeURIComponent(query)}&start=${start}&size=${this.page_size}&order=title`,
+        );
 
         if (response.err === "ok") {
           this.books = response.books || [];
@@ -130,10 +148,10 @@ export default {
         } else {
           // 使用store.commit直接提交alert，避免$alert可能不存在的问题
           if (this.$store) {
-            this.$store.commit('alert', {
-              type: 'error',
+            this.$store.commit("alert", {
+              type: "error",
               msg: response.msg || "获取图书失败",
-              to: ''
+              to: "",
             });
           }
         }
@@ -141,10 +159,10 @@ export default {
         console.error("Failed to fetch books:", error);
         // 使用store.commit直接提交alert，避免$alert可能不存在的问题
         if (this.$store) {
-          this.$store.commit('alert', {
-            type: 'error',
+          this.$store.commit("alert", {
+            type: "error",
             msg: "网络错误",
-            to: ''
+            to: "",
           });
         }
       } finally {
@@ -186,7 +204,7 @@ export default {
 }
 
 .folder-tab::before {
-  content: '';
+  content: "";
   position: absolute;
   left: 0;
   top: 0;

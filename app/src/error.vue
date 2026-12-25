@@ -1,17 +1,17 @@
 <template>
   <v-app>
-      <div class="error-page">
-        <img src="/static/images/error_page.svg" class="error-image" alt="">
-        <div class="error-code">
-          {{ statusCode }}
-        </div>
-        <h1 class="error-title">
-          {{ message }}
-        </h1>
-        <v-btn to="/" color="primary" rounded size="large" class="error-btn">
-          {{ backHome }}
-        </v-btn>
+    <div class="error-page">
+      <img src="/static/images/error_page.svg" class="error-image" alt="" />
+      <div class="error-code">
+        {{ statusCode }}
       </div>
+      <h1 class="error-title">
+        {{ message }}
+      </h1>
+      <v-btn to="/" color="primary" rounded size="large" class="error-btn">
+        {{ backHome }}
+      </v-btn>
+    </div>
   </v-app>
 </template>
 
@@ -29,13 +29,16 @@ export default {
   },
   created() {
     useHead(() => ({
-          title: this.message,
-        }));
+      title: this.message,
+    }));
     //this.$store.commit("puremode", true);
     // 只有从未保存过外观的用户才按站点默认走；否则会把账号级/本地保存的深浅色顶掉。
     // 走 store 的 mutation（而不是直接改 Vuetify theme），避免出现第二个真值源。
     if (process.client && !localStorage.getItem("appearance_settings")) {
-      this.$store.commit("appearance/adoptSiteTheme", localStorage.getItem("site_theme"));
+      this.$store.commit(
+        "appearance/adoptSiteTheme",
+        localStorage.getItem("site_theme"),
+      );
     }
   },
 
@@ -44,13 +47,19 @@ export default {
       return (this.error && this.error.statusCode) || 500;
     },
     pageNotFound() {
-      return this.$t ? this.$t("error_page_not_found") : "404: 页面已走失，请回首页";
+      return this.$t
+        ? this.$t("error_page_not_found")
+        : "404: 页面已走失，请回首页";
     },
     otherError() {
-      return this.$t ? this.$t("error_server_starting") : "[MyBooks] 服务正在启动中，稍后重试";
+      return this.$t
+        ? this.$t("error_server_starting")
+        : "[MyBooks] 服务正在启动中，稍后重试";
     },
     message() {
-      return this.error && this.error.statusCode === 404 ? this.pageNotFound : this.otherError;
+      return this.error && this.error.statusCode === 404
+        ? this.pageNotFound
+        : this.otherError;
     },
     backHome() {
       return this.$t ? this.$t("common.backToHome") : "返回首页";
@@ -83,7 +92,7 @@ export default {
   font-size: 72px;
   font-weight: 700;
   line-height: 1;
-  color: var(--at-color-primary, #1976D2);
+  color: var(--at-color-primary, #1976d2);
 }
 
 .error-divider {

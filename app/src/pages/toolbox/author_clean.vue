@@ -3,11 +3,14 @@
     <!-- Page header -->
     <v-row class="mb-3" align="center">
       <v-col class="text-center">
-        <span class="text-h5 font-weight-bold">{{ $t('authorClean.title') }}</span>
+        <span class="text-h5 font-weight-bold">{{
+          $t("authorClean.title")
+        }}</span>
       </v-col>
       <v-col cols="auto">
         <v-btn size="small" color="error" @click="$router.go(-1)">
-          <v-icon size="small" start>mdi-close</v-icon>{{ $t('authorClean.close') }}
+          <v-icon size="small" start>mdi-close</v-icon
+          >{{ $t("authorClean.close") }}
         </v-btn>
       </v-col>
     </v-row>
@@ -16,7 +19,7 @@
     <v-row justify="center">
       <v-col cols="12" md="8" lg="6">
         <v-card rounded="xl" variant="outlined" class="ac-card pa-6">
-          <p class="ac-desc mb-4">{{ $t('authorClean.description') }}</p>
+          <p class="ac-desc mb-4">{{ $t("authorClean.description") }}</p>
 
           <!-- Existing author -->
           <v-autocomplete
@@ -30,16 +33,29 @@
             clearable
             hide-details
             class="mb-5"
-          item-title="text" ></v-autocomplete>
+            item-title="text"
+          ></v-autocomplete>
 
           <!-- Action -->
-          <p class="ac-options-title mb-2">{{ $t('authorClean.actionLabel') }}</p>
+          <p class="ac-options-title mb-2">
+            {{ $t("authorClean.actionLabel") }}
+          </p>
           <v-radio-group v-model="action" hide-details class="mt-0 mb-4">
-            <v-radio :label="$t('authorClean.actionClean')" value="clean" density="compact"></v-radio>
-            <v-radio :label="$t('authorClean.actionReplace')" value="replace" density="compact"></v-radio>
+            <v-radio
+              :label="$t('authorClean.actionClean')"
+              value="clean"
+              density="compact"
+            ></v-radio>
+            <v-radio
+              :label="$t('authorClean.actionReplace')"
+              value="replace"
+              density="compact"
+            ></v-radio>
           </v-radio-group>
 
-          <p v-if="action === 'clean'" class="ac-hint mb-4">{{ $t('authorClean.cleanHint') }}</p>
+          <p v-if="action === 'clean'" class="ac-hint mb-4">
+            {{ $t("authorClean.cleanHint") }}
+          </p>
 
           <!-- New author name -->
           <template v-if="action === 'replace'">
@@ -52,7 +68,7 @@
               density="compact"
               class="mb-2"
             ></v-text-field>
-            <p class="ac-hint mb-4">{{ $t('authorClean.replaceHint') }}</p>
+            <p class="ac-hint mb-4">{{ $t("authorClean.replaceHint") }}</p>
           </template>
 
           <!-- Start button -->
@@ -64,7 +80,7 @@
               :disabled="!canSubmit || loading"
               @click="showConfirmDialog = true"
             >
-              {{ $t('authorClean.startBtn') }}
+              {{ $t("authorClean.startBtn") }}
             </v-btn>
           </div>
 
@@ -74,10 +90,11 @@
               v-if="resultMsg"
               :type="resultType"
               density="compact"
-             
               rounded="lg"
               class="mt-6 mb-0"
-             variant="text">{{ resultMsg }}</v-alert>
+              variant="text"
+              >{{ resultMsg }}</v-alert
+            >
           </transition>
         </v-card>
       </v-col>
@@ -96,8 +113,17 @@
       :confirm-loading="loading"
       @confirm="confirmStart"
     >
-      <p v-if="action === 'clean'">{{ $t('authorClean.confirmClean', { author: authorName }) }}</p>
-      <p v-else>{{ $t('authorClean.confirmReplace', { author: authorName, newAuthor: newAuthorName }) }}</p>
+      <p v-if="action === 'clean'">
+        {{ $t("authorClean.confirmClean", { author: authorName }) }}
+      </p>
+      <p v-else>
+        {{
+          $t("authorClean.confirmReplace", {
+            author: authorName,
+            newAuthor: newAuthorName,
+          })
+        }}
+      </p>
     </AppDialog>
   </v-container>
 </template>
@@ -107,41 +133,50 @@ export default {
   data: () => ({
     authorNames: [],
     loadingAuthors: false,
-    authorName: '',
-    action: 'clean',
-    newAuthorName: '',
+    authorName: "",
+    action: "clean",
+    newAuthorName: "",
 
     loading: false,
-    resultMsg: '',
-    resultType: 'success',
+    resultMsg: "",
+    resultType: "success",
     showConfirmDialog: false,
   }),
   computed: {
     newAuthorNameError() {
-      if (this.action !== 'replace' || !this.newAuthorName) return [];
-      return this.isValidNewAuthorName(this.newAuthorName) ? [] : [this.$t('authorClean.newAuthorInvalid')];
+      if (this.action !== "replace" || !this.newAuthorName) return [];
+      return this.isValidNewAuthorName(this.newAuthorName)
+        ? []
+        : [this.$t("authorClean.newAuthorInvalid")];
     },
     canSubmit() {
       if (!this.authorName) return false;
-      if (this.action === 'replace') {
-        return !!this.newAuthorName && this.isValidNewAuthorName(this.newAuthorName);
+      if (this.action === "replace") {
+        return (
+          !!this.newAuthorName && this.isValidNewAuthorName(this.newAuthorName)
+        );
       }
       return true;
     },
   },
   created() {
-    this.$store.commit('navbar', true);
+    this.$store.commit("navbar", true);
     this.loadAuthors();
   },
   methods: {
     isValidNewAuthorName(name) {
-      return /^[^\s'"]+$/.test(name) && [...name].every((c) => /[\p{L}\p{N}]/u.test(c) || c === '.' || c === '·');
+      return (
+        /^[^\s'"]+$/.test(name) &&
+        [...name].every(
+          (c) => /[\p{L}\p{N}]/u.test(c) || c === "." || c === "·",
+        )
+      );
     },
     async loadAuthors() {
       this.loadingAuthors = true;
       try {
-        const rsp = await this.$backend('/author?show=all');
-        if (rsp.err === 'ok' && Array.isArray(rsp.items)) {
+        const rsp = await this.$backend("/author?show=all");
+        if (rsp.err === "ok" && Array.isArray(rsp.items)) {
           this.authorNames = rsp.items.map((i) => i.name).filter(Boolean);
         }
       } catch (e) {
@@ -157,23 +192,26 @@ export default {
     async startClean() {
       if (!this.canSubmit) return;
 
-      this.resultMsg = '';
+      this.resultMsg = "";
       this.loading = true;
       try {
-        const rsp = await this.$backend('/toolbox/author_clean', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+        const rsp = await this.$backend("/toolbox/author_clean", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             action: this.action,
             author_name: this.authorName,
-            new_author_name: this.action === 'replace' ? this.newAuthorName : '',
+            new_author_name:
+              this.action === "replace" ? this.newAuthorName : "",
           }),
         });
-        this.resultMsg = rsp.msg || (rsp.err === 'ok' ? this.$t('authorClean.success') : rsp.err);
-        this.resultType = rsp.err === 'ok' ? 'success' : 'error';
+        this.resultMsg =
+          rsp.msg ||
+          (rsp.err === "ok" ? this.$t("authorClean.success") : rsp.err);
+        this.resultType = rsp.err === "ok" ? "success" : "error";
       } catch (e) {
         this.resultMsg = String(e);
-        this.resultType = 'error';
+        this.resultType = "error";
       } finally {
         this.loading = false;
       }
@@ -184,7 +222,7 @@ export default {
 
 <style scoped>
 .ac-card {
-  border: 2px solid #90CAF9;
+  border: 2px solid #90caf9;
   transition: box-shadow 0.2s;
 }
 
@@ -223,7 +261,9 @@ export default {
 
 .ac-fade-enter-active,
 .ac-fade-leave-active {
-  transition: opacity 0.3s, transform 0.25s;
+  transition:
+    opacity 0.3s,
+    transform 0.25s;
 }
 .ac-fade-enter,
 .ac-fade-leave-to {

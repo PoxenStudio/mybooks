@@ -3,11 +3,14 @@
     <!-- Page header -->
     <v-row class="mb-3" align="center">
       <v-col class="text-center">
-        <span class="text-h5 font-weight-bold">{{ $t('textReplace.title') }}</span>
+        <span class="text-h5 font-weight-bold">{{
+          $t("textReplace.title")
+        }}</span>
       </v-col>
       <v-col cols="auto">
         <v-btn size="small" color="error" @click="$router.go(-1)">
-          <v-icon size="small" start>mdi-close</v-icon>{{ $t('textReplace.close') }}
+          <v-icon size="small" start>mdi-close</v-icon
+          >{{ $t("textReplace.close") }}
         </v-btn>
       </v-col>
     </v-row>
@@ -17,8 +20,14 @@
       <v-col cols="12" md="8" lg="6">
         <v-card rounded="xl" variant="outlined" class="tr-card pa-6">
           <!-- Hint -->
-          <v-alert type="info" density="compact" rounded="lg" class="mb-5" variant="text">
-            {{ $t('textReplace.hint') }}
+          <v-alert
+            type="info"
+            density="compact"
+            rounded="lg"
+            class="mb-5"
+            variant="text"
+          >
+            {{ $t("textReplace.hint") }}
           </v-alert>
 
           <!-- Search field -->
@@ -41,35 +50,57 @@
             <div v-if="searching" class="text-center py-6">
               <v-progress-circular indeterminate color="primary" size="32" />
             </div>
-            <div v-else-if="books.length === 0 && searched" class="text-center py-4 text-medium-emphasis">
-              {{ $t('textReplace.noResults') }}
+            <div
+              v-else-if="books.length === 0 && searched"
+              class="text-center py-4 text-medium-emphasis"
+            >
+              {{ $t("textReplace.noResults") }}
             </div>
-            <v-list v-else-if="books.length > 0" density="compact" class="tr-list pa-0">
+            <v-list
+              v-else-if="books.length > 0"
+              density="compact"
+              class="tr-list pa-0"
+            >
               <v-list-item
                 v-for="book in books"
                 :key="book.id"
-                :class="['tr-book-item', { 'tr-book-selected': selected && selected.id === book.id }]"
+                :class="[
+                  'tr-book-item',
+                  { 'tr-book-selected': selected && selected.id === book.id },
+                ]"
                 @click="selectBook(book)"
               >
-                <template #prepend><v-avatar size="44" class="mr-3">
-                  <v-img :src="book.thumb" :alt="book.title" cover>
-                    <template #error>
-                      <v-icon color="grey-lighten-1">mdi-book-outline</v-icon>
-                    </template>
-                  </v-img>
-                </v-avatar></template>
+                <template #prepend
+                  ><v-avatar size="44" class="mr-3">
+                    <v-img :src="book.thumb" :alt="book.title" cover>
+                      <template #error>
+                        <v-icon color="grey-lighten-1">mdi-book-outline</v-icon>
+                      </template>
+                    </v-img>
+                  </v-avatar></template
+                >
 
-                  <v-list-item-title class="tr-book-title">{{ book.title }}</v-list-item-title>
-                  <v-list-item-subtitle class="tr-book-author">{{ (book.authors || []).join(', ') }}</v-list-item-subtitle>
-                  <div class="mt-1">
-                    <v-chip
-                      v-for="file in (book.files || [])"
-                      :key="file.format" size="x-small"
-                      :color="['EPUB', 'TXT'].indexOf(file.format) >= 0 ? 'primary' : 'default'"
-                      variant="outlined"
-                      class="mr-1"
-                    >{{ file.format }}</v-chip>
-                  </div>
+                <v-list-item-title class="tr-book-title">{{
+                  book.title
+                }}</v-list-item-title>
+                <v-list-item-subtitle class="tr-book-author">{{
+                  (book.authors || []).join(", ")
+                }}</v-list-item-subtitle>
+                <div class="mt-1">
+                  <v-chip
+                    v-for="file in book.files || []"
+                    :key="file.format"
+                    size="x-small"
+                    :color="
+                      ['EPUB', 'TXT'].indexOf(file.format) >= 0
+                        ? 'primary'
+                        : 'default'
+                    "
+                    variant="outlined"
+                    class="mr-1"
+                    >{{ file.format }}</v-chip
+                  >
+                </div>
 
                 <template #append v-if="selected && selected.id === book.id">
                   <v-icon color="primary">mdi-check-circle</v-icon>
@@ -83,8 +114,15 @@
 
             <!-- Format selection (only when both TXT and EPUB exist) -->
             <div v-if="bookFormats.length > 1" class="mb-3">
-              <div class="text-caption font-weight-medium mb-1">{{ $t('textReplace.formatLabel') }}</div>
-              <v-radio-group v-model="selectedFormat" density="compact" class="mt-0" inline>
+              <div class="text-caption font-weight-medium mb-1">
+                {{ $t("textReplace.formatLabel") }}
+              </div>
+              <v-radio-group
+                v-model="selectedFormat"
+                density="compact"
+                class="mt-0"
+                inline
+              >
                 <v-radio
                   v-for="f in bookFormats"
                   :key="f"
@@ -94,12 +132,20 @@
                 />
               </v-radio-group>
             </div>
-            <div v-else-if="bookFormats.length === 1" class="text-caption text-medium-emphasis mb-3">
-              {{ $t('textReplace.formatOnly', { format: bookFormats[0] }) }}
+            <div
+              v-else-if="bookFormats.length === 1"
+              class="text-caption text-medium-emphasis mb-3"
+            >
+              {{ $t("textReplace.formatOnly", { format: bookFormats[0] }) }}
             </div>
 
             <!-- Mode switch -->
-            <v-radio-group v-model="useRegex" density="compact" class="mt-1 mb-3" inline>
+            <v-radio-group
+              v-model="useRegex"
+              density="compact"
+              class="mt-1 mb-3"
+              inline
+            >
               <v-radio :label="$t('textReplace.modePlain')" :value="false" />
               <v-radio :label="$t('textReplace.modeRegex')" :value="true" />
             </v-radio-group>
@@ -109,12 +155,14 @@
               v-if="useRegex"
               color="secondary"
               density="compact"
-             
               rounded="lg"
               class="mb-3 tr-cheat"
-             variant="text">
-              <div class="text-caption font-weight-medium mb-1">{{ $t('textReplace.cheatTitle') }}</div>
-              <div class="text-caption">{{ $t('textReplace.cheatBody') }}</div>
+              variant="text"
+            >
+              <div class="text-caption font-weight-medium mb-1">
+                {{ $t("textReplace.cheatTitle") }}
+              </div>
+              <div class="text-caption">{{ $t("textReplace.cheatBody") }}</div>
             </v-alert>
 
             <!-- Pattern & replacement -->
@@ -164,7 +212,8 @@
               :disabled="!pattern || processing"
               @click="startPreview"
             >
-              <v-icon start>mdi-eye-outline</v-icon>{{ $t('textReplace.previewBtn') }}
+              <v-icon start>mdi-eye-outline</v-icon
+              >{{ $t("textReplace.previewBtn") }}
             </v-btn>
 
             <!-- Preview result -->
@@ -173,33 +222,54 @@
                 v-if="previewError"
                 type="error"
                 density="compact"
-               
                 rounded="lg"
                 class="mt-3"
-               variant="text">{{ previewError }}</v-alert>
-              <v-card v-else variant="outlined" rounded="lg" class="tr-preview mt-3 mb-2">
+                variant="text"
+                >{{ previewError }}</v-alert
+              >
+              <v-card
+                v-else
+                variant="outlined"
+                rounded="lg"
+                class="tr-preview mt-3 mb-2"
+              >
                 <v-card-title class="py-2 text-subtitle-1">
-                  <v-icon size="small" start color="primary">mdi-format-list-bulleted</v-icon>
-                  {{ $t('textReplace.previewTitle', { format: previewResult.format, count: previewResult.matches }) }}
+                  <v-icon size="small" start color="primary"
+                    >mdi-format-list-bulleted</v-icon
+                  >
+                  {{
+                    $t("textReplace.previewTitle", {
+                      format: previewResult.format,
+                      count: previewResult.matches,
+                    })
+                  }}
                 </v-card-title>
                 <v-card-text class="pt-0">
                   <v-alert
                     v-if="previewResult.truncated"
                     type="warning"
                     density="compact"
-                   
                     rounded="lg"
                     class="mb-3"
-                   variant="text">{{ $t('textReplace.previewTruncated') }}</v-alert>
-                  <div v-if="previewResult.matches === 0" class="text-caption text-medium-emphasis">
-                    {{ $t('textReplace.previewZero') }}
+                    variant="text"
+                    >{{ $t("textReplace.previewTruncated") }}</v-alert
+                  >
+                  <div
+                    v-if="previewResult.matches === 0"
+                    class="text-caption text-medium-emphasis"
+                  >
+                    {{ $t("textReplace.previewZero") }}
                   </div>
                   <div
                     v-for="(sample, i) in previewResult.samples"
                     :key="i"
                     class="tr-sample mb-2"
                   >
-                    <div class="text-caption text-medium-emphasis mb-1">{{ $t('textReplace.sampleIndex', { index: sample.index }) }}</div>
+                    <div class="text-caption text-medium-emphasis mb-1">
+                      {{
+                        $t("textReplace.sampleIndex", { index: sample.index })
+                      }}
+                    </div>
                     <v-sheet border rounded="lg" class="pa-2 tr-sample-text">
                       <span>{{ sample.pre }}</span>
                       <mark class="tr-mark">{{ sample.match }}</mark>
@@ -212,14 +282,15 @@
 
             <!-- Run -->
             <v-btn
-              block size="large"
+              block
+              size="large"
               color="primary"
               class="mt-3"
               :loading="processing"
               :disabled="!pattern || previewing"
               @click="startRun"
             >
-              <v-icon start>mdi-play</v-icon>{{ $t('textReplace.runBtn') }}
+              <v-icon start>mdi-play</v-icon>{{ $t("textReplace.runBtn") }}
             </v-btn>
 
             <!-- Progress -->
@@ -241,10 +312,11 @@
               v-if="resultMsg"
               :type="resultType === 'success' ? 'success' : 'error'"
               density="compact"
-             
               rounded="lg"
               class="mt-4"
-             variant="text">{{ resultMsg }}</v-alert>
+              variant="text"
+              >{{ resultMsg }}</v-alert
+            >
           </template>
         </v-card>
       </v-col>
@@ -255,27 +327,27 @@
 <script>
 export default {
   data: () => ({
-    query: '',
+    query: "",
     books: [],
     searching: false,
     searched: false,
     selected: null,
-    selectedFormat: '',
+    selectedFormat: "",
 
     useRegex: false,
-    pattern: '',
-    replacement: '',
-    suffix: '',
+    pattern: "",
+    replacement: "",
+    suffix: "",
 
     previewing: false,
     previewResult: null,
-    previewError: '',
+    previewError: "",
 
     processing: false,
     progress: 0,
-    progressMsg: '',
-    resultMsg: '',
-    resultType: 'success',
+    progressMsg: "",
+    resultMsg: "",
+    resultType: "success",
     pollTimer: null,
   }),
   computed: {
@@ -283,8 +355,8 @@ export default {
       if (!this.selected || !this.selected.files) return [];
       const fmts = [];
       for (const f of this.selected.files) {
-        const fmt = (f.format || '').toUpperCase();
-        if ((fmt === 'TXT' || fmt === 'EPUB') && !fmts.includes(fmt)) {
+        const fmt = (f.format || "").toUpperCase();
+        if ((fmt === "TXT" || fmt === "EPUB") && !fmts.includes(fmt)) {
           fmts.push(fmt);
         }
       }
@@ -292,7 +364,7 @@ export default {
     },
   },
   created() {
-    this.$store.commit('navbar', true);
+    this.$store.commit("navbar", true);
   },
   beforeUnmount() {
     this.stopPolling();
@@ -307,14 +379,16 @@ export default {
       }, 300);
     },
     async doSearch() {
-      const q = (this.query || '').trim();
+      const q = (this.query || "").trim();
       if (!q) return;
       this.searching = true;
       this.searched = false;
       this.selected = null;
       try {
-        const rsp = await this.$backend(`/search?title=title:${encodeURIComponent(q)}`);
-        this.books = rsp.err === 'ok' ? (rsp.books || []) : [];
+        const rsp = await this.$backend(
+          `/search?title=title:${encodeURIComponent(q)}`,
+        );
+        this.books = rsp.err === "ok" ? rsp.books || [] : [];
       } catch (_e) {
         this.books = [];
       } finally {
@@ -328,23 +402,30 @@ export default {
       this.searched = false;
     },
     selectBook(book) {
-      this.selected = this.selected && this.selected.id === book.id ? null : book;
+      this.selected =
+        this.selected && this.selected.id === book.id ? null : book;
       const fmts = book.files
-        ? book.files.map(f => (f.format || '').toUpperCase()).filter(f => f === 'TXT' || f === 'EPUB')
+        ? book.files
+            .map((f) => (f.format || "").toUpperCase())
+            .filter((f) => f === "TXT" || f === "EPUB")
         : [];
-      this.selectedFormat = fmts.includes('EPUB') ? 'EPUB' : (fmts.includes('TXT') ? 'TXT' : '');
+      this.selectedFormat = fmts.includes("EPUB")
+        ? "EPUB"
+        : fmts.includes("TXT")
+          ? "TXT"
+          : "";
       this.previewResult = null;
-      this.previewError = '';
-      this.resultMsg = '';
+      this.previewError = "";
+      this.resultMsg = "";
     },
     stageText(stage) {
       const map = {
-        reading: this.$t('textReplace.progressReading'),
-        processing: this.$t('textReplace.progressProcessing'),
-        saving: this.$t('textReplace.progressSaving'),
-        completed: this.$t('textReplace.progressCompleted'),
+        reading: this.$t("textReplace.progressReading"),
+        processing: this.$t("textReplace.progressProcessing"),
+        saving: this.$t("textReplace.progressSaving"),
+        completed: this.$t("textReplace.progressCompleted"),
       };
-      return map[stage] || '';
+      return map[stage] || "";
     },
     startPolling() {
       this.stopPolling();
@@ -358,33 +439,33 @@ export default {
     },
     async pollProgress() {
       try {
-        const rsp = await this.$backend('/toolbox/text_replace/progress');
-        if (rsp.err === 'task.not_found') {
+        const rsp = await this.$backend("/toolbox/text_replace/progress");
+        if (rsp.err === "task.not_found") {
           // 任务已不在（如服务重启后内存任务丢失）：停止轮询，避免每 2s 空转
           this.stopPolling();
           this.processing = false;
-          this.resultMsg = this.$t('textReplace.taskLost');
-          this.resultType = 'error';
+          this.resultMsg = this.$t("textReplace.taskLost");
+          this.resultType = "error";
           return;
         }
         const data = rsp.data || {};
         this.progress = data.progress || 0;
         this.progressMsg = this.stageText(data.stage);
 
-        if (rsp.err === 'task.failed') {
+        if (rsp.err === "task.failed") {
           this.stopPolling();
           this.processing = false;
-          this.resultMsg = rsp.msg || this.$t('textReplace.runFailed');
-          this.resultType = 'error';
+          this.resultMsg = rsp.msg || this.$t("textReplace.runFailed");
+          this.resultType = "error";
           return;
         }
-        if (data.status === 'completed') {
+        if (data.status === "completed") {
           this.stopPolling();
           this.processing = false;
           this.progress = 100;
-          this.progressMsg = this.$t('textReplace.progressCompleted');
-          this.resultMsg = this.$t('textReplace.runCompleted');
-          this.resultType = 'success';
+          this.progressMsg = this.$t("textReplace.progressCompleted");
+          this.resultMsg = this.$t("textReplace.runCompleted");
+          this.resultType = "success";
         }
       } catch (e) {
         // 网络抖动时忽略，继续轮询
@@ -394,12 +475,12 @@ export default {
       if (!this.pattern || this.processing) return;
       this.previewing = true;
       this.previewResult = null;
-      this.previewError = '';
-      this.resultMsg = '';
+      this.previewError = "";
+      this.resultMsg = "";
       try {
-        const rsp = await this.$backend('/toolbox/text_replace/preview', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+        const rsp = await this.$backend("/toolbox/text_replace/preview", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             book_id: this.selected.id,
             pattern: this.pattern,
@@ -408,9 +489,10 @@ export default {
             format: this.selectedFormat,
           }),
         });
-        if (rsp.err === 'ok') {
+        if (rsp.err === "ok") {
           this.previewResult = rsp.data || {};
-          this.previewError = rsp.data && rsp.data.regex_error ? rsp.data.regex_error : '';
+          this.previewError =
+            rsp.data && rsp.data.regex_error ? rsp.data.regex_error : "";
         } else {
           this.previewError = rsp.msg || rsp.err;
         }
@@ -422,36 +504,36 @@ export default {
     },
     async startRun() {
       if (!this.pattern || this.processing) return;
-      this.resultMsg = '';
+      this.resultMsg = "";
       this.processing = true;
       this.progress = 0;
-      this.progressMsg = '';
+      this.progressMsg = "";
       try {
-        const rsp = await this.$backend('/toolbox/text_replace/run', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+        const rsp = await this.$backend("/toolbox/text_replace/run", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             book_id: this.selected.id,
             pattern: this.pattern,
             replacement: this.replacement,
             use_regex: this.useRegex,
-            suffix: this.suffix || this.$t('textReplace.defaultSuffix'),
+            suffix: this.suffix || this.$t("textReplace.defaultSuffix"),
             format: this.selectedFormat,
           }),
         });
-        if (rsp.err === 'ok') {
-          this.resultMsg = rsp.msg || this.$t('textReplace.runStarted');
-          this.resultType = 'success';
+        if (rsp.err === "ok") {
+          this.resultMsg = rsp.msg || this.$t("textReplace.runStarted");
+          this.resultType = "success";
           this.startPolling();
         } else {
           this.processing = false;
           this.resultMsg = rsp.msg || rsp.err;
-          this.resultType = 'error';
+          this.resultType = "error";
         }
       } catch (e) {
         this.processing = false;
         this.resultMsg = String(e);
-        this.resultType = 'error';
+        this.resultType = "error";
       }
     },
   },
