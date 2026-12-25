@@ -412,11 +412,11 @@ export default {
   flex: 1 1 155px;
   min-width: 0;
   height: 150px;
-  background: var(--at-bg-surface);
-  border: 1px solid var(--at-border);
+  background: var(--at-neu-bg);
+  border: 0;
   border-radius: var(--at-radius-card, 12px);
   padding: 8px 12px;
-  box-shadow: var(--at-shadow-subtle);
+  box-shadow: var(--at-neu-shadow-raised-sm);
   display: flex;
   flex-direction: column;
   overflow: hidden;
