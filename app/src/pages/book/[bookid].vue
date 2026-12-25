@@ -177,205 +177,210 @@
             </v-card>
 
             <v-card v-if="!dialog_refer">
-                <v-toolbar flat density="compact">
-                    <!-- back -->
-                    <v-btn v-if="!tiny && canGoBack" icon size="small" :aria-label="$t('common.back')" @click="$router.back()" variant="text">
-                        <v-icon>mdi-arrow-left-circle</v-icon>
-                    </v-btn>
-                    <!-- download -->
-                    <div class="book-action-btns">
-                        <v-btn icon size="small" :aria-label="$t('book.downloadBook')" @click="downloadBook" :disabled="!hasDownloadableFiles" variant="text">
-                            <v-icon>mdi-download</v-icon>
-                        </v-btn>
-                        <v-btn icon size="small" :to="'/book/' + book.id + '/edit'" :aria-label="$t('common.edit')" variant="text">
-                            <v-icon>mdi-pencil-circle-outline</v-icon>
-                        </v-btn>
-                    </div>
-                    <v-spacer></v-spacer>
-                    <v-btn
-                        :size="tiny ? 'small' : 'default'"
-                        variant="flat"
-                        color="primary"
-                        class="mx-2 d-flex d-sm-flex text-white"
-                        :style="tiny ? { padding: '0px', margin: '0px 1px !important' } : {}"
-                        @click="switchToAudioPlayer"
-                        v-if="hasEBooks && audioModuleOn"
-                    >
-                        <v-icon v-if="tiny">mdi-music-note</v-icon>
-                        <template v-else>
-                            <v-icon class="text-white">{{ audios.status === AUDIO_STATUS.FAILED ? 'mdi-alert-circle' : 'mdi-playlist-music' }}</v-icon>
-                            {{ $t('book.convertToAudio') }}
-                            <span v-if="audios.status === AUDIO_STATUS.PROCESSING && audios.progress && audios.progress.converted_chapters !== undefined"
-                                  class="ml-1">
-                                ({{ audios.progress.converted_chapters }}/{{ audios.progress.total_chapters }})
-                            </span>
-                            <span v-if="audios.status === AUDIO_STATUS.CONVERTED && audios.count > 0"
-                                  class="ml-1">
-                                ({{ audios.count }})
-                            </span>
-                        </template>
-                    </v-btn>
-                    <div class="d-inline-flex" :class="tiny ? 'mx-1' : 'mx-2'">
-                        <v-btn :size="tiny ? 'small' : 'default'" variant="flat" color="primary" class="d-flex d-sm-flex text-white" :class="{ 'read-btn-grouped': needsReadFormatChoice }"
-                               :disabled="readBlocked"
-                               :style="tiny ? { padding: '0px', margin: '0px !important' } : { margin: '0px' }"
-                               :href="readHref" target="_blank" @click="onReadClick($event, defaultReadFormat)">
-                            <v-icon>mdi-book-open-blank-variant</v-icon>
-                            <span v-if="!tiny">{{ $t('book.read') }}</span>
-                        </v-btn>
-                        <v-menu v-if="needsReadFormatChoice" location="bottom start">
-                            <template v-slot:activator="{ props }">
-                                <v-btn :size="tiny ? 'small' : 'default'" variant="flat" color="primary" min-width="0" class="read-format-btn text-white" :disabled="readBlocked"
-                                       :style="tiny ? { padding: '0px', margin: '0px !important' } : { padding: '0 6px', margin: '0px' }"
-                                       v-bind="props">
-                                    <v-icon size="small">mdi-dots-vertical</v-icon>
+                <v-toolbar flat density="compact" class="book-detail-toolbar">
+                    <v-row class="book-toolbar-row align-center">
+                        <v-col cols="auto" class="book-toolbar-left d-flex align-center">
+                            <!-- back -->
+                            <v-btn v-if="!tiny && canGoBack" icon size="small" :aria-label="$t('common.back')" @click="$router.back()" variant="text">
+                                <v-icon>mdi-arrow-left-circle</v-icon>
+                            </v-btn>
+                            <!-- download -->
+                            <div class="book-action-btns">
+                                <v-btn icon size="small" :aria-label="$t('book.downloadBook')" @click="downloadBook" :disabled="!hasDownloadableFiles" variant="text">
+                                    <v-icon>mdi-download</v-icon>
                                 </v-btn>
-                            </template>
-                            <v-list density="compact">
-                                <v-list-item v-for="fmt in extraReadFormats" :key="fmt.key" :href="fmt.href" target="_blank" @click="onReadClick($event, fmt)">
-                                    <v-list-item-title>{{ fmt.label }}</v-list-item-title>
-                                </v-list-item>
-                            </v-list>
-                        </v-menu>
-                    </div>
-                    <template v-if="book.is_owner || canInlineEpub">
-                        <v-menu>
-                            <template v-slot:activator="{ props }">
-                                <v-btn v-bind="props" variant="flat" color="primary" class="mx-2 ml-2 text-white" :size="tiny ? 'small' : 'default'" :style="tiny ? { padding: '0px',  margin: '0px 1px !important' } : {}">
-                                    {{ $t('book.process') }}
-                                    <v-icon size="small">mdi-dots-vertical</v-icon>
+                                <v-btn icon size="small" :to="'/book/' + book.id + '/edit'" :aria-label="$t('common.edit')" variant="text">
+                                    <v-icon>mdi-pencil-circle-outline</v-icon>
                                 </v-btn>
-                            </template>
-                            <v-list min-width="200">
-                                <template v-if="book.is_owner">
-                                    <v-list-item @click="saveMetaToFile" :disabled="!hasMetaWritableFormat">
-                                        <v-icon>mdi-file-sync</v-icon>
-                                        {{ $t('book.saveMetaToFile') }}
-                                    </v-list-item>
-                                    <v-list-item @click="addStampToCover" :disabled="!hasEpubAzw3 || !stamp_enabled">
-                                        <v-icon>mdi-picture-in-picture-bottom-right-outline</v-icon>
-                                        {{ $t('book.addStampToCover') }}
-                                    </v-list-item>
-                                    <v-list-item @click="openConvertDialog" :disabled="!hasEBooks">
-                                        <v-icon>mdi-swap-horizontal</v-icon>
-                                        {{ $t('book.convert') }}
-                                    </v-list-item>
-                                    <v-list-item @click="separateBook" :disabled="book.files.length <= 1">
-                                        <v-icon>mdi-content-copy</v-icon>
-                                        {{ $t('book.seperate') }}
-                                    </v-list-item>
-                                    <v-list-item @click="showDeleteFormatDialog" :disabled="book.files.length <= 1">
-                                        <v-icon>mdi-file-document-remove-outline</v-icon>
-                                        {{ $t('book.deleteFormat') }}
-                                    </v-list-item>
-                                    <v-list-item @click="showUploadFormatDialog" :disabled="book.book_type === this.BOOK_TYPE.PHYSICAL">
-                                        <v-icon>mdi-file-upload-outline</v-icon>
-                                        {{ $t('book.uploadNewFormat') }}
-                                    </v-list-item>
-                                    <v-list-item @click="dialog_set_cover = true">
-                                        <v-icon>mdi-image</v-icon>
-                                        {{ $t('book.setCover') }}
-                                    </v-list-item>
-                                    <v-list-item @click="generateCover">
-                                        <v-icon>mdi-panorama-variant-outline</v-icon>
-                                        {{ $t('book.generateCover') }}
-                                    </v-list-item>
-                                    <v-list-item @click="cropCover">
-                                        <v-icon>mdi-crop-free</v-icon>
-                                        {{ $t('book.cropCover') }}
-                                    </v-list-item>
-                                    <v-list-item @click="extractCatalog" :disabled="!hasCatalogFormats || catalog_extracting">
-                                        <v-icon>mdi-format-list-bulleted</v-icon>
-                                        {{ $t('book.extractCatalog') }}
-                                    </v-list-item>
+                            </div>
+                        </v-col>
+                        <v-col cols="auto" class="book-toolbar-right d-flex align-center ml-auto">
+                            <v-btn
+                                :size="tiny ? 'small' : 'default'"
+                                variant="flat"
+                                color="primary"
+                                class="mx-2 d-flex d-sm-flex text-white"
+                                :style="tiny ? { padding: '0px', margin: '0px 1px !important' } : {}"
+                                @click="switchToAudioPlayer"
+                                v-if="hasEBooks && audioModuleOn"
+                            >
+                                <v-icon v-if="tiny">mdi-music-note</v-icon>
+                                <template v-else>
+                                    <v-icon class="text-white">{{ audios.status === AUDIO_STATUS.FAILED ? 'mdi-alert-circle' : 'mdi-playlist-music' }}</v-icon>
+                                    {{ $t('book.convertToAudio') }}
+                                    <span v-if="audios.status === AUDIO_STATUS.PROCESSING && audios.progress && audios.progress.converted_chapters !== undefined"
+                                          class="ml-1">
+                                        ({{ audios.progress.converted_chapters }}/{{ audios.progress.total_chapters }})
+                                    </span>
+                                    <span v-if="audios.status === AUDIO_STATUS.CONVERTED && audios.count > 0"
+                                          class="ml-1">
+                                        ({{ audios.count }})
+                                    </span>
                                 </template>
-                                <v-list-item v-if="canInlineEpub" @click="openAnnotationMerge">
-                                    <v-icon>mdi-merge</v-icon>
-                                    {{ $t('book.epubMergeMenu') }}
-                                </v-list-item>
-                                <v-list-item v-if="canInlineEpub" @click="openBottles">
-                                    <v-icon>mdi-bottle-tonic-outline</v-icon>
-                                    {{ $t('book.epubBottleMenu') }}
-                                </v-list-item>
-                            </v-list>
-                        </v-menu>
-                    </template>
-                    <template v-if="book.is_owner">
-                        <v-menu>
-                            <template v-slot:activator="{ props }">
-                                <v-btn v-bind="props" variant="flat" color="primary" class="mx-2 ml-2 text-white" :size="tiny ? 'small' : 'default'" :style="tiny ? { padding: '0px', margin: '0px 1px !important' } : {}">
-                                    {{ $t('book.manage') }}
-                                    <v-icon size="small">mdi-dots-vertical</v-icon>
+                            </v-btn>
+                            <div class="d-inline-flex" :class="tiny ? 'mx-1' : 'mx-2'">
+                                <v-btn :size="tiny ? 'small' : 'default'" variant="flat" color="primary" class="d-flex d-sm-flex text-white" :class="{ 'read-btn-grouped': needsReadFormatChoice }"
+                                       :disabled="readBlocked"
+                                       :style="tiny ? { padding: '0px', margin: '0px !important' } : { margin: '0px' }"
+                                       :href="readHref" target="_blank" @click="onReadClick($event, defaultReadFormat)">
+                                    <v-icon>mdi-book-open-blank-variant</v-icon>
+                                    <span v-if="!tiny">{{ $t('book.read') }}</span>
                                 </v-btn>
+                                <v-menu v-if="needsReadFormatChoice" location="bottom start">
+                                    <template v-slot:activator="{ props }">
+                                        <v-btn :size="tiny ? 'small' : 'default'" variant="flat" color="primary" min-width="0" class="read-format-btn text-white" :disabled="readBlocked"
+                                               :style="tiny ? { padding: '0px', margin: '0px !important' } : { padding: '0 6px', margin: '0px' }"
+                                               v-bind="props">
+                                            <v-icon size="small">mdi-dots-vertical</v-icon>
+                                        </v-btn>
+                                    </template>
+                                    <v-list density="compact">
+                                        <v-list-item v-for="fmt in extraReadFormats" :key="fmt.key" :href="fmt.href" target="_blank" @click="onReadClick($event, fmt)">
+                                            <v-list-item-title>{{ fmt.label }}</v-list-item-title>
+                                        </v-list-item>
+                                    </v-list>
+                                </v-menu>
+                            </div>
+                            <template v-if="book.is_owner || canInlineEpub">
+                                <v-menu>
+                                    <template v-slot:activator="{ props }">
+                                        <v-btn v-bind="props" variant="flat" color="primary" class="mx-2 ml-2 text-white" :size="tiny ? 'small' : 'default'" :style="tiny ? { padding: '0px',  margin: '0px 1px !important' } : {}">
+                                            {{ $t('book.process') }}
+                                            <v-icon size="small">mdi-dots-vertical</v-icon>
+                                        </v-btn>
+                                    </template>
+                                    <v-list min-width="200">
+                                        <template v-if="book.is_owner">
+                                            <v-list-item @click="saveMetaToFile" :disabled="!hasMetaWritableFormat">
+                                                <v-icon>mdi-file-sync</v-icon>
+                                                {{ $t('book.saveMetaToFile') }}
+                                            </v-list-item>
+                                            <v-list-item @click="addStampToCover" :disabled="!hasEpubAzw3 || !stamp_enabled">
+                                                <v-icon>mdi-picture-in-picture-bottom-right-outline</v-icon>
+                                                {{ $t('book.addStampToCover') }}
+                                            </v-list-item>
+                                            <v-list-item @click="openConvertDialog" :disabled="!hasEBooks">
+                                                <v-icon>mdi-swap-horizontal</v-icon>
+                                                {{ $t('book.convert') }}
+                                            </v-list-item>
+                                            <v-list-item @click="separateBook" :disabled="book.files.length <= 1">
+                                                <v-icon>mdi-content-copy</v-icon>
+                                                {{ $t('book.seperate') }}
+                                            </v-list-item>
+                                            <v-list-item @click="showDeleteFormatDialog" :disabled="book.files.length <= 1">
+                                                <v-icon>mdi-file-document-remove-outline</v-icon>
+                                                {{ $t('book.deleteFormat') }}
+                                            </v-list-item>
+                                            <v-list-item @click="showUploadFormatDialog" :disabled="book.book_type === this.BOOK_TYPE.PHYSICAL">
+                                                <v-icon>mdi-file-upload-outline</v-icon>
+                                                {{ $t('book.uploadNewFormat') }}
+                                            </v-list-item>
+                                            <v-list-item @click="dialog_set_cover = true">
+                                                <v-icon>mdi-image</v-icon>
+                                                {{ $t('book.setCover') }}
+                                            </v-list-item>
+                                            <v-list-item @click="generateCover">
+                                                <v-icon>mdi-panorama-variant-outline</v-icon>
+                                                {{ $t('book.generateCover') }}
+                                            </v-list-item>
+                                            <v-list-item @click="cropCover">
+                                                <v-icon>mdi-crop-free</v-icon>
+                                                {{ $t('book.cropCover') }}
+                                            </v-list-item>
+                                            <v-list-item @click="extractCatalog" :disabled="!hasCatalogFormats || catalog_extracting">
+                                                <v-icon>mdi-format-list-bulleted</v-icon>
+                                                {{ $t('book.extractCatalog') }}
+                                            </v-list-item>
+                                        </template>
+                                        <v-list-item v-if="canInlineEpub" @click="openAnnotationMerge">
+                                            <v-icon>mdi-merge</v-icon>
+                                            {{ $t('book.epubMergeMenu') }}
+                                        </v-list-item>
+                                        <v-list-item v-if="canInlineEpub" @click="openBottles">
+                                            <v-icon>mdi-bottle-tonic-outline</v-icon>
+                                            {{ $t('book.epubBottleMenu') }}
+                                        </v-list-item>
+                                    </v-list>
+                                </v-menu>
                             </template>
-                            <v-list min-width="200">
-                                <v-list-item :to="'/book/' + book.id + '/edit'">
-                                    <v-icon>mdi-application-cog</v-icon>
-                                    {{ $t('book.editBookInfo') }}
-                                </v-list-item>
-                                <v-list-item @click="getRefer">
-                                    <v-icon>mdi-apps</v-icon>
-                                    {{ $t('book.updateInfoFromInternet') }}
-                                </v-list-item>
-                                <v-list-item @click="updateTags">
-                                    <v-icon>mdi-bookmark-plus</v-icon>
-                                    {{ $t('book.updateTags') }}
-                                </v-list-item>
-                                <v-list-item @click="openResetDialog">
-                                    <v-icon>mdi-apps</v-icon>
-                                    {{ $t('book.resetInfo') }}
-                                </v-list-item>
-                                <v-list-item @click="setSole">
-                                    <v-icon>{{ book.sole ? 'mdi-earth-off' : 'mdi-earth' }}</v-icon>
-                                    {{ book.sole ? $t('book.setPublic') : $t('book.setSole') }}
-                                </v-list-item>
-                                <v-list-item @click="extractWordCount" :disabled="!hasWordCountFormats || word_count_extracting">
-                                    <word-count-icon />
-                                    {{ $t('book.extractWordCount') }}
-                                </v-list-item>
-                                <v-list-item v-if="$store.state.user?.is_login" @click="openEmailDialog" :disabled="!hasCompatibleEmailFormats">
-                                    <v-icon>mdi-email-send</v-icon>
-                                    {{ $t('book.shareToEmail') }}
-                                </v-list-item>
-                                <v-list-item v-if="isAdmin && shareLinkEnabled" @click="dialog_book_share = true">
-                                    <v-icon>mdi-cloud-outline</v-icon>
-                                    {{ book.shared ? $t('share.manageShare') : $t('share.createShare') }}
-                                </v-list-item>
-                                <v-list-item v-if="sharedReadingModuleOn" @click="generateShareCard" :disabled="!hasEBooks">
-                                    <v-icon>mdi-card-bulleted-outline</v-icon>
-                                    {{ $t('book.generateShareCard') }}
-                                </v-list-item>
-                                <v-list-item v-if="physicalModuleOn" @click="exchangeBookType">
-                                    <v-icon>mdi-swap-horizontal-bold</v-icon>
-                                    {{ book.book_type==this.BOOK_TYPE.PHYSICAL ? $t('book.exchangeToEbook') : $t('book.exchangeToPhysical') }}
-                                </v-list-item>
-                                <v-list-item @click="openReadingTimeBackfill" :disabled="!hasEBooks">
-                                    <v-icon>mdi-timer-plus-outline</v-icon>
-                                    {{ $t('book.readingTimeBackfill') }}
-                                </v-list-item>
-                                <v-list-item @click="dialog_associations = true">
-                                    <v-icon>mdi-book-multiple</v-icon>
-                                    {{ $t('book.association.menu') }}
-                                </v-list-item>
-                                <v-list-item @click="dialog_delete_book = true">
-                                    <v-icon>mdi-delete-forever</v-icon>
-                                    {{ $t('book.deleteBook') }}
-                                </v-list-item>
-                            </v-list>
-                        </v-menu>
+                            <template v-if="book.is_owner">
+                                <v-menu>
+                                    <template v-slot:activator="{ props }">
+                                        <v-btn v-bind="props" variant="flat" color="primary" class="mx-2 ml-2 text-white" :size="tiny ? 'small' : 'default'" :style="tiny ? { padding: '0px', margin: '0px 1px !important' } : {}">
+                                            {{ $t('book.manage') }}
+                                            <v-icon size="small">mdi-dots-vertical</v-icon>
+                                        </v-btn>
+                                    </template>
+                                    <v-list min-width="200">
+                                        <v-list-item :to="'/book/' + book.id + '/edit'">
+                                            <v-icon>mdi-application-cog</v-icon>
+                                            {{ $t('book.editBookInfo') }}
+                                        </v-list-item>
+                                        <v-list-item @click="getRefer">
+                                            <v-icon>mdi-apps</v-icon>
+                                            {{ $t('book.updateInfoFromInternet') }}
+                                        </v-list-item>
+                                        <v-list-item @click="updateTags">
+                                            <v-icon>mdi-bookmark-plus</v-icon>
+                                            {{ $t('book.updateTags') }}
+                                        </v-list-item>
+                                        <v-list-item @click="openResetDialog">
+                                            <v-icon>mdi-apps</v-icon>
+                                            {{ $t('book.resetInfo') }}
+                                        </v-list-item>
+                                        <v-list-item @click="setSole">
+                                            <v-icon>{{ book.sole ? 'mdi-earth-off' : 'mdi-earth' }}</v-icon>
+                                            {{ book.sole ? $t('book.setPublic') : $t('book.setSole') }}
+                                        </v-list-item>
+                                        <v-list-item @click="extractWordCount" :disabled="!hasWordCountFormats || word_count_extracting">
+                                            <word-count-icon />
+                                            {{ $t('book.extractWordCount') }}
+                                        </v-list-item>
+                                        <v-list-item v-if="$store.state.user?.is_login" @click="openEmailDialog" :disabled="!hasCompatibleEmailFormats">
+                                            <v-icon>mdi-email-send</v-icon>
+                                            {{ $t('book.shareToEmail') }}
+                                        </v-list-item>
+                                        <v-list-item v-if="isAdmin && shareLinkEnabled" @click="dialog_book_share = true">
+                                            <v-icon>mdi-cloud-outline</v-icon>
+                                            {{ book.shared ? $t('share.manageShare') : $t('share.createShare') }}
+                                        </v-list-item>
+                                        <v-list-item v-if="sharedReadingModuleOn" @click="generateShareCard" :disabled="!hasEBooks">
+                                            <v-icon>mdi-card-bulleted-outline</v-icon>
+                                            {{ $t('book.generateShareCard') }}
+                                        </v-list-item>
+                                        <v-list-item v-if="physicalModuleOn" @click="exchangeBookType">
+                                            <v-icon>mdi-swap-horizontal-bold</v-icon>
+                                            {{ book.book_type==this.BOOK_TYPE.PHYSICAL ? $t('book.exchangeToEbook') : $t('book.exchangeToPhysical') }}
+                                        </v-list-item>
+                                        <v-list-item @click="openReadingTimeBackfill" :disabled="!hasEBooks">
+                                            <v-icon>mdi-timer-plus-outline</v-icon>
+                                            {{ $t('book.readingTimeBackfill') }}
+                                        </v-list-item>
+                                        <v-list-item @click="dialog_associations = true">
+                                            <v-icon>mdi-book-multiple</v-icon>
+                                            {{ $t('book.association.menu') }}
+                                        </v-list-item>
+                                        <v-list-item @click="dialog_delete_book = true">
+                                            <v-icon>mdi-delete-forever</v-icon>
+                                            {{ $t('book.deleteBook') }}
+                                        </v-list-item>
+                                    </v-list>
+                                </v-menu>
 
-                        <ReadingTimeBackfillDialog ref="reading_time_backfill" @saved="onReadingTimeSaved" />
-                        <EpubAnnotationMergeDialog v-if="canInlineEpub" ref="epub_annotation_merge" @done="onInlineEpubWritten" />
-                        <EpubBottleDialog v-if="canInlineEpub" ref="epub_bottles" @done="onInlineEpubWritten" />
-                        <BookShareDialog v-if="isAdmin && shareLinkEnabled" v-model="dialog_book_share" :book="book" @changed="onShareChanged" />
-                        <BookAssociationsDialog
-                            v-model="dialog_associations"
-                            :book="book"
-                            :default-category="associationDefaultCategory"
-                            :can-edit="!!book.is_owner"
-                            @changed="onAssociationsChanged"
-                        />
-                    </template>
+                                <ReadingTimeBackfillDialog ref="reading_time_backfill" @saved="onReadingTimeSaved" />
+                                <EpubAnnotationMergeDialog v-if="canInlineEpub" ref="epub_annotation_merge" @done="onInlineEpubWritten" />
+                                <EpubBottleDialog v-if="canInlineEpub" ref="epub_bottles" @done="onInlineEpubWritten" />
+                                <BookShareDialog v-if="isAdmin && shareLinkEnabled" v-model="dialog_book_share" :book="book" @changed="onShareChanged" />
+                                <BookAssociationsDialog
+                                    v-model="dialog_associations"
+                                    :book="book"
+                                    :default-category="associationDefaultCategory"
+                                    :can-edit="!!book.is_owner"
+                                    @changed="onAssociationsChanged"
+                                />
+                            </template>
+                        </v-col>
+                    </v-row>
                 </v-toolbar>
                 <v-row>
                     <v-col class="mx-auto" cols="8" sm="4">
@@ -530,37 +535,43 @@
                                         </div>
                                     </template>
                                 </div>
-                                <v-rating v-if="book.rating"  :model-value="toStars(book.rating)" color="yellow-accent-4" length="5" readonly density="compact" size="small"></v-rating>
-                                <span v-if="physicalModuleOn && book.book_type==this.BOOK_TYPE.PHYSICAL">
-                                    <v-chip rounded size="small" color="indigo" class="text-white">
-                                        <v-icon>mdi-bookshelf</v-icon>{{ $t('book.bookPhysical') }}
-                                    </v-chip>
-                                </span>
-                                <span v-if="physicalModuleOn && book.book_type==this.BOOK_TYPE.PHYSICAL">{{ $t('book.bookCount') }}: {{book.book_count}}</span>
-                                <span v-if="physicalModuleOn && book.book_type==this.BOOK_TYPE.PHYSICAL">
-                                    , {{ $t('book.location') }}:
-                                    <span v-if="!editing_location">
-                                        {{book.location || "*" }}
-                                        <v-icon size="small" @click="startEditLocation">mdi-pencil</v-icon>
-                                    </span>
-                                    <v-text-field
-                                        v-else
-                                        v-model="location_input"
-                                        autofocus
-                                        density="compact"
-                                        hide-details
-                                        single-line
-                                        maxlength="20"
-                                        style="display: inline-flex; width: 120px;"
-                                        @keyup.enter="confirmEditLocation"
-                                        @blur="cancelEditLocation"
-                                    ></v-text-field>
-                                </span>
-                                <template v-for="(file, index) in book.files.slice(0, 3)" :key="'file-size-' + index">
-                                    <span
-                                        class="text-medium-emphasis font-weight-bold"
-                                    >{{ '&nbsp;&nbsp;' }}[{{ file.format }} - {{ file.size >= 1048576 ? parseInt(file.size / 1048576) + 'MB' : parseInt(file.size / 1024) + 'KB' }}]</span>
-                                </template>
+                                <div class="book-meta-row">
+                                    <div v-if="book.rating" class="book-rating-row">
+                                        <v-rating :model-value="toStars(book.rating)" color="yellow-accent-4" length="5" readonly density="compact" size="small"></v-rating>
+                                    </div>
+                                    <div class="book-meta-info">
+                                        <span v-if="physicalModuleOn && book.book_type==this.BOOK_TYPE.PHYSICAL">
+                                            <v-chip rounded size="small" color="indigo" class="text-white">
+                                                <v-icon>mdi-bookshelf</v-icon>{{ $t('book.bookPhysical') }}
+                                            </v-chip>
+                                        </span>
+                                        <span v-if="physicalModuleOn && book.book_type==this.BOOK_TYPE.PHYSICAL">{{ $t('book.bookCount') }}: {{book.book_count}}</span>
+                                        <span v-if="physicalModuleOn && book.book_type==this.BOOK_TYPE.PHYSICAL">
+                                            , {{ $t('book.location') }}:
+                                            <span v-if="!editing_location">
+                                                {{book.location || "*" }}
+                                                <v-icon size="small" @click="startEditLocation">mdi-pencil</v-icon>
+                                            </span>
+                                            <v-text-field
+                                                v-else
+                                                v-model="location_input"
+                                                autofocus
+                                                density="compact"
+                                                hide-details
+                                                single-line
+                                                maxlength="20"
+                                                style="display: inline-flex; width: 120px;"
+                                                @keyup.enter="confirmEditLocation"
+                                                @blur="cancelEditLocation"
+                                            ></v-text-field>
+                                        </span>
+                                        <template v-for="(file, index) in book.files.slice(0, 3)" :key="'file-size-' + index">
+                                            <span
+                                                class="text-medium-emphasis font-weight-bold"
+                                            >{{ '&nbsp;&nbsp;' }}[{{ file.format }} - {{ file.size >= 1048576 ? parseInt(file.size / 1048576) + 'MB' : parseInt(file.size / 1024) + 'KB' }}]</span>
+                                        </template>
+                                    </div>
+                                </div>
                             </div>
                             <span class="text-medium-emphasis"> {{ book.collector }} @ {{ book.timestamp }}</span>
                             <!-- 阅读信息：在读/收藏/推荐人数，三项都为 0 时组件本身不渲染 -->
@@ -571,6 +582,13 @@
                                 ref="socialInfo"
                             ></book-social-info>
                             <div class="tag-chips" style="margin-top: 5px;">
+                                <v-chip rounded color="primary" class="text-white chip-my-2px"
+                                        :disabled="readBlocked"
+                                        :href="readHref" target="_blank"
+                                        @click="onReadClick($event, defaultReadFormat)">
+                                    <v-icon start>mdi-book-open-blank-variant</v-icon>
+                                    {{ $t('book.read') }}
+                                </v-chip>
                                 <v-chip rounded color="primary" class="text-white chip-my-2px"
                                         :disabled="!hasCompatibleFormats"
                                         @click="dialog_send_to_device = true">
@@ -639,7 +657,7 @@
                                             v-model="categorySelect"
                                             :items="categories"
                                             density="compact"
-                                           
+
                                             autofocus
                                             hide-details
                                             clearable
@@ -713,7 +731,7 @@
                                 <template v-for="tag in book.tags" :key="'tag-' + tag">
                                     <v-chip
                                         rounded size="small"
-                                       
+
                                         color="grey-darken-2"
                                         v-if="tag"
                                         :to="{ path: '/tag', query: { name: encodeURIComponent(tag) } }"
@@ -3717,6 +3735,37 @@ export default {
     display: flex;
     gap: 8px;
 }
+.book-detail-toolbar {
+    background-color: transparent;
+}
+.book-toolbar-row {
+    --v-col-gap-x: 0px;
+    --v-col-gap-y: 0px;
+    flex-wrap: nowrap;
+}
+.book-toolbar-left,
+.book-toolbar-right {
+    flex-wrap: nowrap;
+}
+@media (max-width: 799.98px) {
+    .book-toolbar-left > .v-btn:first-child {
+        margin-inline-start: -12px;
+    }
+}
+@media (min-width: 800px) {
+    .book-toolbar-row {
+        --v-col-gap-x: 24px;
+        margin-inline: -16px;
+    }
+    .book-toolbar-left {
+        flex: 0 0 calc(33.3333% - 16px);
+        padding-inline-start: 4px;
+    }
+    .book-toolbar-right {
+        flex: 0 0 calc(66.6667% - 8px);
+        padding-inline: 8px 16px;
+    }
+}
 @media (max-width: 600px) {
     .book-action-btns {
         gap: 0;
@@ -3873,6 +3922,13 @@ h1.book-detail-title {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
+}
+.book-meta-row {
+    display: block;
+    margin-top: 8px;
+}
+.book-rating-row + .book-meta-info {
+    margin-top: 4px;
 }
 .author-item {
     display: flex;

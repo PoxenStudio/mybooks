@@ -452,17 +452,21 @@ test("book detail action buttons keep solid primary styling", async ({ page }) =
     }
 
     const layout = await page.evaluate(() => {
-        const manage = Array.from(document.querySelectorAll(".v-toolbar .v-btn")).find((el) => el.textContent.includes("管理"));
-        const card = manage.closest(".v-card");
-        const content = manage.closest(".v-toolbar").querySelector(".v-toolbar__content");
+        const toolbar = document.querySelector(".book-toolbar-row").closest(".v-toolbar");
+        const card = toolbar.parentElement;
+        const content = toolbar.querySelector(".v-toolbar__content");
+        const buttons = Array.from(toolbar.querySelectorAll(".v-btn"));
+        const audio = buttons.find((el) => el.textContent.includes("有声书"));
+        const detailRow = Array.from(card.children).find((el) => el.classList.contains("v-row") && !el.classList.contains("book-toolbar-row"));
+        const infoTitle = detailRow.children[1].querySelector("p");
         return {
-            rightGap: card.getBoundingClientRect().right - manage.getBoundingClientRect().right,
             contentPaddingRight: getComputedStyle(content).paddingRight,
+            firstButtonX: audio.getBoundingClientRect().x,
+            infoTitleX: infoTitle.getBoundingClientRect().x,
         };
     });
     expect(layout.contentPaddingRight).toBe("16px");
-    expect(layout.rightGap).toBeGreaterThanOrEqual(24);
-    expect(layout.rightGap).toBeLessThanOrEqual(26);
+    expect(Math.abs(layout.firstButtonX - layout.infoTitleX)).toBeLessThanOrEqual(1);
 });
 
 test("dialog toolbar keeps 42px height and old title metrics", async ({ page }) => {

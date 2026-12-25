@@ -27,6 +27,7 @@
                     auto-grow
                     counter="5000"
                     maxlength="5000"
+                    persistent-placeholder
                     :label="$t('book.reviewCommentLabel')"
                     :placeholder="$t('book.reviewCommentPlaceholder')"
                 ></v-textarea>
