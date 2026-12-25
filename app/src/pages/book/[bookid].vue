@@ -283,22 +283,18 @@
           <v-toolbar flat density="compact" class="book-detail-toolbar">
             <v-row class="book-toolbar-row align-center">
               <v-col cols="auto" class="book-toolbar-left d-flex align-center">
-                <!-- back -->
                 <v-btn
                   v-if="!tiny && canGoBack"
                   icon
-                  size="small"
                   :aria-label="$t('common.back')"
                   @click="$router.back()"
                   variant="text"
                 >
                   <v-icon>mdi-arrow-left-circle</v-icon>
                 </v-btn>
-                <!-- download -->
                 <div class="book-action-btns">
                   <v-btn
                     icon
-                    size="small"
                     :aria-label="$t('book.downloadBook')"
                     @click="downloadBook"
                     :disabled="!hasDownloadableFiles"
@@ -308,7 +304,6 @@
                   </v-btn>
                   <v-btn
                     icon
-                    size="small"
                     :to="'/book/' + book.id + '/edit'"
                     :aria-label="$t('common.edit')"
                     variant="text"

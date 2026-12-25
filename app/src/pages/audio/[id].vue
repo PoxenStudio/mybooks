@@ -1,8 +1,6 @@
 <template>
   <div class="audio-player-container v-theme--dark">
-    <!-- 上方区域 60% -->
     <div class="audio-upper-section">
-      <!-- 左侧封面区域 -->
       <div class="cover-section">
         <div class="cover-container">
           <v-img
@@ -20,7 +18,6 @@
         </div>
       </div>
 
-      <!-- 右侧音频列表 -->
       <div class="playlist-section">
         <div class="playlist-header">
           <h3>{{ $t("audio.playlist") }}</h3>
@@ -102,7 +99,6 @@
           </div>
         </div>
 
-        <!-- 未购买提示信息 -->
         <div v-if="!isPaid && audioFiles.length > 0" class="purchase-hint">
           <v-alert
             type="info"
@@ -121,9 +117,7 @@
       </div>
     </div>
 
-    <!-- 下方播放控制条 40% -->
     <div class="audio-controls-section">
-      <!-- 进度条 -->
       <div class="progress-section">
         <div class="time-display">
           <span>{{ formatTime(currentTime) }}</span>
@@ -140,7 +134,6 @@
         ></v-slider>
       </div>
 
-      <!-- 字幕显示区 -->
       <div class="subtitle-section" v-if="showSubtitle && subtitleCues.length">
         <div
           class="subtitle-text"
@@ -151,10 +144,8 @@
         </div>
       </div>
 
-      <!-- 控制按钮 -->
       <div class="controls-section">
         <div class="main-controls">
-          <!-- 上一首 -->
           <v-btn
             icon
             size="large"
@@ -166,7 +157,6 @@
             <v-icon>mdi-skip-previous</v-icon>
           </v-btn>
 
-          <!-- 播放/暂停 -->
           <v-btn
             icon
             size="x-large"
@@ -178,7 +168,6 @@
             <v-icon>{{ isPlaying ? "mdi-pause" : "mdi-play" }}</v-icon>
           </v-btn>
 
-          <!-- 下一首 -->
           <v-btn
             icon
             size="large"
@@ -192,7 +181,6 @@
         </div>
 
         <div class="secondary-controls">
-          <!-- 字幕开关 -->
           <v-btn
             v-if="subtitleCues.length > 0"
             icon
@@ -207,7 +195,6 @@
             }}</v-icon>
           </v-btn>
 
-          <!-- 倍速控制 -->
           <v-menu>
             <template v-slot:activator="{ props }">
               <v-btn
@@ -232,7 +219,6 @@
             </v-list>
           </v-menu>
 
-          <!-- 定时关闭 -->
           <v-menu>
             <template v-slot:activator="{ props }">
               <v-btn
@@ -276,7 +262,6 @@
       </div>
     </div>
 
-    <!-- 隐藏的音频元素 -->
     <audio
       ref="audioPlayer"
       @loadedmetadata="onLoadedMetadata"
@@ -287,7 +272,6 @@
       preload="metadata"
     ></audio>
 
-    <!-- VIP信息对话框 -->
     <AppDialog
       v-model="showVipDialog"
       :persistent="false"
@@ -317,7 +301,6 @@
       <p class="price-text">{{ $t("audio.price") }}1个额度</p>
     </AppDialog>
 
-    <!-- 删除确认对话框 -->
     <AppDialog
       v-model="showDeleteDialog"
       :persistent="false"
@@ -394,18 +377,13 @@ export default {
       duration: 0,
       progress: 0,
       isDragging: false,
-
-      // 音频设置
       playbackRate: 1,
       playbackRates: [0.5, 1, 1.25, 1.5, 2],
 
-      // 字幕相关
       subtitleCues: [],
       currentCueIndex: -1,
       showSubtitle: true,
       subtitleCache: {},
-
-      // 定时器
       sleepTimer: null,
       sleepTimerInterval: null,
       sleepTimers: [
@@ -414,23 +392,14 @@ export default {
         { value: 30, label: this.$t("audio.timer30min") },
         { value: 60, label: this.$t("audio.timer1hour") },
       ],
-
-      // 播放位置记录
       saveProgressInterval: null,
       bookId: null,
-
-      // 下载相关
       downloadLoading: false,
       showVipDialog: false,
       vipDialogTitle: "",
       vipDialogContent: "",
-
-      // 购买相关
       purchaseLoading: false,
-      isPaid: false,
       showPurchaseDialog: false,
-
-      // 删除相关
       deleteLoading: false,
       showDeleteDialog: false,
     };
@@ -539,22 +508,18 @@ export default {
     },
 
     selectTrack(index) {
-      // 检查是否为付费内容
       if (!this.isPaid && index >= 5) {
         return;
       }
 
       if (index !== this.currentTrackIndex) {
-        // 保存当前播放位置
         this.savePlaybackPosition();
 
         this.loadTrack(index);
-        // 自动开始播放新选择的音频
         this.$nextTick(() => {
           this.$refs.audioPlayer.play();
         });
       } else {
-        // 如果点击的是当前正在播放的音频，则切换播放/暂停状态
         this.togglePlay();
       }
     },
@@ -571,7 +536,6 @@ export default {
 
     previousTrack() {
       if (this.currentTrackIndex > 0) {
-        // 保存当前播放位置
         this.savePlaybackPosition();
 
         this.loadTrack(this.currentTrackIndex - 1);
@@ -585,7 +549,6 @@ export default {
 
     nextTrack(forcePlay = false) {
       if (this.currentTrackIndex < this.audioFiles.length - 1) {
-        // 保存当前播放位置
         this.savePlaybackPosition();
 
         this.loadTrack(this.currentTrackIndex + 1);
@@ -621,10 +584,8 @@ export default {
 
       if (timer) {
         if (timer.value === "current") {
-          // 当前章节结束后停止
           this.sleepTimer.type = "current";
         } else {
-          // 定时停止
           this.sleepTimer.type = "timeout";
           this.sleepTimer.endTime = Date.now() + timer.value * 60 * 1000;
           this.sleepTimerInterval = setInterval(() => {
@@ -649,7 +610,6 @@ export default {
       this.clearSleepTimer();
     },
 
-    // 音频事件处理
     onLoadedMetadata() {
       const audio = this.currentAudio;
       if (
@@ -688,22 +648,17 @@ export default {
     },
 
     onTrackEnded() {
-      // 保存播放位置
       this.savePlaybackPosition();
 
-      // 检查定时器
       if (this.sleepTimer && this.sleepTimer.type === "current") {
         this.pauseAndClearTimer();
         return;
       }
 
-      // 自动播放下一首
       if (this.currentTrackIndex < this.audioFiles.length - 1) {
         this.nextTrack(true);
       } else {
         this.isPlaying = false;
-        // 整本书播放完成，可以选择清除播放位置记录
-        // this.clearPlaybackPosition();
       }
     },
 
@@ -921,7 +876,6 @@ export default {
     },
 
     showRestoreMessage(progressData) {
-      // 可以在这里添加一个提示消息，告知用户已恢复播放位置
       const minutes = Math.floor(progressData.currentTime / 60);
       const seconds = Math.floor(progressData.currentTime % 60);
       const timeStr = `${minutes}:${seconds.toString().padStart(2, "0")}`;
@@ -929,9 +883,6 @@ export default {
       console.log(
         `已恢复到第${progressData.trackIndex + 1}章 ${timeStr} 的播放位置`,
       );
-
-      // 这里可以添加 toast 通知或其他 UI 提示
-      // 例如：this.$toast.info(`已恢复到第${progressData.trackIndex + 1}章 ${timeStr} 的播放位置`);
     },
 
     startProgressSaving() {
