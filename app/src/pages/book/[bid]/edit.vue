@@ -37,7 +37,6 @@
                   ></v-rating>
                 </v-col>
                 <v-col class="py-0" cols="12" sm="6">
-                  <!-- AUTHORS -->
                   <v-combobox
                     variant="underlined"
                     v-model="book.authors"

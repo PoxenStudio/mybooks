@@ -233,7 +233,7 @@ export default {
 }
 
 .v-btn.footer-link-btn {
-  background-color: rgba(128, 128, 128, 0.3);
+  background-color: rgba(128, 128, 128, 0.1);
   border-radius: 9999px;
   height: 20px;
   margin: 0 4px;

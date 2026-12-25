@@ -35,7 +35,7 @@ settings = {
     # 系统时区：阅读统计等按「天」分桶的时间基准。"auto" = 跟随站点语言（简繁中文 UTC+8、
     # 英文 UTC），也可填任意 IANA 时区名（如 Asia/Shanghai）。见 webserver/site_time.py。
     "site_timezone" : "auto",
-    "site_theme"    : "dark",
+    "site_theme"    : "light",
     # 管理员配置的「网站默认访问链接」。留空时分享链接、二维码、OPDS/WebDAV 说明页
     # 与 Podcast 订阅链接使用当前访问地址；反代或内网访问下想让对外域名出现在这些
     # 链接里时填写（不含结尾斜杠）。
