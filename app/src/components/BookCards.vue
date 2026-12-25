@@ -11,12 +11,22 @@
       :key="idx + '-books-' + book.id"
       class="book-list-card d-flex"
       :style="{ '--i': idx }"
+      @click.capture="selectable && onSelectClick($event, book)"
     >
       <v-card
-        :to="selectable ? undefined : book.href"
+        :to="book.href"
         class="flex-grow-1 neu-card"
-        @click="selectable ? $emit('toggle-select', book.id) : undefined"
+        :class="{ 'book-card--selected': selectable && isSelected(book.id) }"
       >
+        <div
+          v-if="selectable"
+          class="book-select-badge"
+          :class="{ 'book-select-badge--checked': isSelected(book.id) }"
+        >
+          <v-icon size="small">
+            {{ isSelected(book.id) ? "mdi-check" : "mdi-circle-outline" }}
+          </v-icon>
+        </div>
         <v-row>
           <v-col cols="4" xs="4" sm="4" md="4" lg="4" class="col-book-img">
             <div class="book-img-container">
@@ -26,9 +36,7 @@
                 class="book-img-hover"
                 cover
               ></v-img>
-              <!-- 角标只保留一个，按「有声书 > 实体书 > 分享」取最高优先级。
-                                 原来是三个角标分别压在封面左右两个角上，其中「多选」单选框与
-                                 「有声书」角标同坐标且 z-index 更高，音频页开多选时有声书标记直接被吃掉。 -->
+              <!-- 封面只保留一个角标，按「有声书 > 实体书 > 分享」取最高优先级 -->
               <div
                 v-if="coverBadge(book)"
                 class="cover-badge"
@@ -211,6 +219,11 @@ export default {
     isSelected(bookId) {
       return (this.selectedIds || []).includes(bookId);
     },
+    onSelectClick(event, book) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.$emit("toggle-select", book.id);
+    },
     shouldShowCommentTooltip(html) {
       return this.isLongComment(html) && !this.isSmallScreen();
     },
@@ -358,6 +371,7 @@ export default {
   right: 4px;
   z-index: 4;
   background: var(--at-neu-bg);
+  color: var(--at-text-muted);
   border-radius: 50%;
   width: 24px;
   height: 24px;
@@ -365,13 +379,30 @@ export default {
   align-items: center;
   justify-content: center;
   box-shadow: var(--at-neu-shadow-raised-xs);
-  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease;
+}
+.book-select-badge--checked {
+  background: var(--at-color-primary, #1976d2);
+  color: var(--at-color-on-primary, #ffffff);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--at-color-primary, #1976d2) 32%, transparent),
+    0 0 12px color-mix(in srgb, var(--at-color-primary, #1976d2) 55%, transparent);
 }
 @media (hover: hover) and (pointer: fine) {
   .book-list-card .v-card.neu-card:hover {
     transform: translateY(-2px);
     box-shadow: var(--at-neu-shadow-raised-lg) !important;
   }
+}
+.book-list-card .v-card.neu-card.book-card--selected,
+.book-list-card .v-card.neu-card.book-card--selected:hover {
+  box-shadow:
+    0 0 0 2px var(--at-color-primary, #1976d2),
+    0 0 18px color-mix(in srgb, var(--at-color-primary, #1976d2) 55%, transparent),
+    var(--at-neu-shadow-raised) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
