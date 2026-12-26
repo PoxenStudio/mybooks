@@ -2173,6 +2173,19 @@ export default {
   white-space: normal;
 }
 
+/* 表格空间不足时 Vuetify 4 会把缺少固有宽度的封面列压到只剩 padding，
+   缩略图只剩十几像素；旧版封面列恒为表头声明的 80px（sm 600-839px 为 70px，
+   对应 Vuetify 4 断点），封面按 3:4 显示为 48×64（sm 为 38×51）。 */
+.admin-books-table tbody td:has(> a > .v-img) {
+  min-width: 80px;
+}
+
+@media (min-width: 600px) and (max-width: 839.98px) {
+  .admin-books-table tbody td:has(> a > .v-img) {
+    min-width: 70px;
+  }
+}
+
 /* 响应式优化 */
 @media (max-width: 960px) {
   /* 在中等屏幕以下时，按钮文字可以更紧凑 */
@@ -2187,7 +2200,7 @@ export default {
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 599.98px) {
   /* 在小屏幕上优化按钮间距 */
   .v-card-actions {
     padding: 12px !important;

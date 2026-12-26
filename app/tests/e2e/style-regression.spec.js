@@ -551,3 +551,73 @@ test("admin settings scan ignore dirs title keeps expand button on one line", as
     expect(Math.abs(metrics.iconCenterY - metrics.buttonCenterY)).toBeLessThan(2);
     expect(metrics.buttonRight).toBeLessThanOrEqual(metrics.titleRight + 1);
 });
+
+test("admin books cover column keeps legacy size when the table is tight", async ({ page }) => {
+    const coverBook = {
+        id: 1,
+        title: "Cover Book",
+        authors: ["Author A"],
+        translators: [],
+        tags: [],
+        series: "",
+        languages: "zh",
+        publisher: "",
+        pubdate: "",
+        rating: 0,
+        comments: "",
+        files: [{ format: "EPUB", size: 2048 }],
+        category: "Cat1",
+        book_type: 0,
+        book_count: 0,
+        thumb: "/get/thumb_240_320/1.jpg?t=1&size=240x320",
+        img: "/get/cover/1.jpg?t=1",
+        state: {},
+    };
+    await mockApi(page, makeSession({ isAdmin: true }), {
+        "/api/admin/book/list": { err: "ok", items: [coverBook], total: 1 },
+        "/api/admin/settings": { err: "ok", settings: {}, sns: [] },
+        "/api/categories": { err: "ok", categories: [] },
+        "/api/admin/book/fill": { err: "ok", status: { running: false } },
+        "/api/admin/book/aifill": { err: "ok", status: { running: false } },
+    });
+    await page.route("**/get/**", (route) => route.fulfill({
+        status: 200,
+        contentType: "image/svg+xml",
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="320"><rect width="240" height="320" fill="#3b82f6"/></svg>',
+    }));
+
+    // Vuetify 4 breakpoints: sm 600-839px (header declares 70px → 38x51 cover),
+    // md 840px+ (full header set declares 80px → 48x64 cover). 1440px and 900px
+    // reproduce the table overflow where the cover column used to collapse to 46px.
+    for (const { width, cell, image } of [
+        { width: 1440, cell: 80, image: 48 },
+        { width: 900, cell: 80, image: 48 },
+        { width: 768, cell: 70, image: 38 },
+        { width: 600, cell: 70, image: 38 },
+    ]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto("/admin/books");
+        const cover = page.locator(".admin-books-table tbody tr .v-img");
+        await expect(cover).toHaveCount(1);
+        await expect(cover).toBeVisible();
+
+        const metrics = await cover.evaluate((el) => {
+            const td = el.closest("td");
+            const img = el.getBoundingClientRect();
+            const coverHeader = document.querySelectorAll(".admin-books-table thead th")[1];
+            return {
+                headerWidth: coverHeader ? coverHeader.style.width : null,
+                cell: td.getBoundingClientRect().width,
+                width: img.width,
+                height: img.height,
+            };
+        });
+        expect(metrics.headerWidth).toBe(`${cell}px`);
+        expect(metrics.cell).toBeGreaterThanOrEqual(cell - 1);
+        expect(metrics.cell).toBeLessThanOrEqual(cell + 1);
+        expect(metrics.width).toBeGreaterThanOrEqual(image - 1);
+        expect(metrics.width).toBeLessThanOrEqual(image + 1);
+        expect(metrics.height / metrics.width).toBeGreaterThan(1.3);
+        expect(metrics.height / metrics.width).toBeLessThan(1.36);
+    }
+});
