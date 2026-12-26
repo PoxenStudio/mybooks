@@ -115,6 +115,7 @@ struct AppState {
     starting: AtomicBool,
     quitting: AtomicBool,
     reader_seq: AtomicUsize,
+    preview_seq: AtomicUsize,
 }
 
 /// 安装根目录：Windows 是壳 exe 所在目录；macOS 是 app 包的 Contents/Resources
@@ -599,6 +600,32 @@ fn is_reader_url(url: &Url) -> bool {
     local && is_reader_path(url.path())
 }
 
+/// 后端直接服务的裸资源（封面/缩略图、API 响应、下载、OPDS/WebDAV），
+/// 不是可返回的 SPA 页面；在主窗口打开会让用户卡在图片/文本页。
+fn is_backend_asset_path(path: &str) -> bool {
+    if is_reader_path(path) {
+        return false;
+    }
+    path.starts_with("/get/")
+        || path.starts_with("/api/")
+        || path.starts_with("/static/")
+        || path.starts_with("/__mybooks_static__/")
+        || path == "/opds"
+        || path.starts_with("/opds/")
+        || path == "/webdav"
+        || path.starts_with("/webdav/")
+}
+
+fn is_preview_url(url: &Url) -> bool {
+    let scheme = url.scheme();
+    if scheme != "http" && scheme != "https" {
+        return false;
+    }
+    let host = url.host_str().unwrap_or("").to_ascii_lowercase();
+    let local = host == "127.0.0.1" || host == "localhost" || host == "::1" || host == "[::1]";
+    local && is_backend_asset_path(url.path())
+}
+
 /// 主窗口只允许加载 Tauri 自身页面和当前后端的两个端口；其他 loopback 端口
 /// 交给系统浏览器，避免本地服务页面拿到主窗口的 remote ACL。
 fn is_allowed_main_url(app: &AppHandle, url: &Url) -> bool {
@@ -697,6 +724,47 @@ fn open_reader_window(app: &AppHandle, url: Url) {
             let _ = window.set_focus();
         }
         Err(err) => eprintln!("[reader] 打开阅读窗口失败: {err}"),
+    }
+}
+
+fn open_preview_window(app: &AppHandle, url: Url) {
+    let state = app.state::<AppState>();
+    let seq = state.preview_seq.fetch_add(1, Ordering::SeqCst) + 1;
+    let label = format!("preview-{seq}");
+    let mut builder = tauri::WebviewWindowBuilder::new(
+        app,
+        &label,
+        tauri::WebviewUrl::External(url),
+    )
+    .title("MyBooks 预览")
+    .inner_size(900.0, 820.0)
+    .min_inner_size(480.0, 360.0)
+    .center()
+    .on_navigation(|url| {
+        // 预览窗口只展示本机后端资源；外链交给系统浏览器。
+        let scheme = url.scheme();
+        if scheme == "http" || scheme == "https" {
+            let host = url.host_str().unwrap_or("").to_ascii_lowercase();
+            if host != "127.0.0.1" && host != "localhost" && host != "::1" {
+                open_external_url(url.as_str());
+                return false;
+            }
+        }
+        true
+    });
+    #[cfg(windows)]
+    {
+        builder = builder.additional_browser_args(WEBVIEW_ARGS);
+    }
+    if let Some(dir) = webview_data_dir() {
+        builder = builder.data_directory(dir);
+    }
+    match builder.build() {
+        Ok(window) => {
+            let _ = window.show();
+            let _ = window.set_focus();
+        }
+        Err(err) => eprintln!("[preview] 打开预览窗口失败: {err}"),
     }
 }
 
@@ -1207,7 +1275,8 @@ fn main() {
                     // mybooks 前端大量 target="_blank"（书籍详情/阅读器/OPDS 说明等）。
                     // WebView2/Tauri 默认 Deny 新窗口 → 点击毫无反应。这里：
                     //  - 阅读器 URL → 独立阅读窗口
-                    //  - 其他本机后端 URL → 在主窗口导航
+                    //  - 后端裸资源（封面图/API/下载等）→ 独立预览窗口
+                    //  - 其他本机前端页面 URL → 在主窗口导航
                     //  - 外链 → 系统默认浏览器
                     if is_reader_url(&url) {
                         let app = nav_app.clone();
@@ -1216,6 +1285,11 @@ fn main() {
                     }
                     let internal = is_allowed_main_url(&nav_app, &url);
                     if internal {
+                        if is_preview_url(&url) {
+                            let app = nav_app.clone();
+                            std::thread::spawn(move || open_preview_window(&app, url));
+                            return tauri::webview::NewWindowResponse::Deny;
+                        }
                         if let Some(win) = nav_app.get_webview_window("main") {
                             let _ = win.navigate(url.clone());
                             let _ = win.show();
@@ -1324,6 +1398,33 @@ mod tests {
         assert!(!is_reader_url(&lan));
         let external = Url::parse("https://example.com/read/1").unwrap();
         assert!(!is_reader_url(&external));
+    }
+
+    #[test]
+    fn backend_asset_paths_are_not_app_pages() {
+        assert!(is_backend_asset_path("/get/cover/1.jpg"));
+        assert!(is_backend_asset_path("/get/thumb_240_320/1.jpg"));
+        assert!(is_backend_asset_path("/api/book/export"));
+        assert!(is_backend_asset_path("/opds"));
+        assert!(is_backend_asset_path("/webdav/"));
+        assert!(!is_backend_asset_path("/read/1"));
+        assert!(!is_backend_asset_path("/readerx/open"));
+        assert!(!is_backend_asset_path("/book/1"));
+        assert!(!is_backend_asset_path("/admin/books"));
+    }
+
+    #[test]
+    fn preview_urls_are_loopback_assets_only() {
+        let cover = Url::parse("http://127.0.0.1:8080/get/cover/1.jpg").unwrap();
+        assert!(is_preview_url(&cover));
+        let lan = Url::parse("http://192.168.1.10:8080/get/cover/1.jpg").unwrap();
+        assert!(!is_preview_url(&lan));
+        let external = Url::parse("https://example.com/get/cover/1.jpg").unwrap();
+        assert!(!is_preview_url(&external));
+        let page = Url::parse("http://127.0.0.1:8080/book/1").unwrap();
+        assert!(!is_preview_url(&page));
+        let tauri = Url::parse("tauri://localhost/get/cover/1.jpg").unwrap();
+        assert!(!is_preview_url(&tauri));
     }
 
     // 换目录安装后，旧安装留下的配置不能继续生效（否则后端仍读写旧数据目录）。

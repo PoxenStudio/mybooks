@@ -18,14 +18,22 @@
     }
   }
 
+  var _open = window.open;
+
+  function readerPath(path) {
+    if (!path) return false;
+    if (path === "/read" || path.indexOf("/read/") === 0) return true;
+    if (path === "/reader" || path.indexOf("/reader/") === 0) return true;
+    if (path === "/readerx" || path.indexOf("/readerx/") === 0) return true;
+    return false;
+  }
+
   // 这些路径由后端直接服务（阅读器 HTML、封面/提取、API、OPDS、WebDAV），
   // 不是 Nuxt 页面。交给前端 router 会被 generic `/:meta/:name?` 页面接住
   // 并去请求 `/api/read/1` → 404。
   function backendPath(path) {
     if (!path) return false;
-    if (path === "/read" || path.indexOf("/read/") === 0) return true;
-    if (path === "/reader" || path.indexOf("/reader/") === 0) return true;
-    if (path === "/readerx" || path.indexOf("/readerx/") === 0) return true;
+    if (readerPath(path)) return true;
     if (path.indexOf("/get/") === 0) return true;
     if (path.indexOf("/api/") === 0) return true;
     if (path.indexOf("/static/") === 0) return true;
@@ -33,6 +41,12 @@
     if (path === "/opds" || path.indexOf("/opds/") === 0) return true;
     if (path === "/webdav" || path.indexOf("/webdav/") === 0) return true;
     return false;
+  }
+
+  // 后端裸资源（封面图/下载/API 响应）不是可返回的 SPA 页面，不能导航主窗口，
+  // 否则用户会卡在图片页且没有导航工具条。交给 Rust new-window 回调开预览窗口。
+  function backendAssetPath(path) {
+    return backendPath(path) && !readerPath(path);
   }
 
   function go(href) {
@@ -49,13 +63,22 @@
       return;
     }
     var target = u.pathname + u.search + u.hash;
+    if (backendPath(u.pathname)) {
+      if (readerPath(u.pathname)) {
+        // Full navigation; the Rust shell turns /read/* into a reader window.
+        window.location.href = href;
+      } else {
+        // 后端裸资源：走原生 window.open 触发 Rust new-window → 独立预览窗口。
+        _open.call(window, href, "_blank");
+      }
+      return;
+    }
     var nuxt = window.$nuxt;
-    if (nuxt && nuxt.$router && !backendPath(u.pathname)) {
+    if (nuxt && nuxt.$router) {
       nuxt.$router.push(target).catch(function () {
         window.location.href = href;
       });
     } else {
-      // Full navigation; the Rust shell turns /read/* into a reader window.
       window.location.href = href;
     }
   }
@@ -80,6 +103,9 @@
       // 外链不要 preventDefault：让 WebView2 触发 new-window，Rust 用
       // 系统浏览器打开；在这里拦下会变成 WebView 内整页跳走。
       if (!sameOrigin(u)) return;
+      // 后端裸资源（如图书管理页封面 /get/cover/...）同样放给 WebView2
+      // new-window，由 Rust 打开预览窗口，而不是导航主窗口。
+      if (backendAssetPath(u.pathname)) return;
       e.preventDefault();
       e.stopPropagation();
       go(href);
@@ -87,7 +113,6 @@
     true,
   );
 
-  var _open = window.open;
   window.open = function (url) {
     if (!url) return null;
     var u;
@@ -97,6 +122,9 @@
       return _open.apply(window, arguments);
     }
     if (sameOrigin(u)) {
+      if (backendAssetPath(u.pathname)) {
+        return _open.apply(window, arguments);
+      }
       go(String(url));
       return null;
     }
