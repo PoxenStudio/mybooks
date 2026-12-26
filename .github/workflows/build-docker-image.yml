@@ -14,7 +14,7 @@ on:
         default: false
   pull_request:
     paths:
-      - "app/**"
+      - "Dockerfile"
       - ".github/workflows/build-docker-image.yml"
   release:
     types: [released]
