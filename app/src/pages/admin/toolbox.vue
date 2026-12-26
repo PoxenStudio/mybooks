@@ -1,5 +1,5 @@
 <template>
-  <v-container fluid class="pa-4">
+  <v-container fluid class="toolbox-page pa-4">
     <v-row class="mb-3" align="center">
       <v-col>
         <span class="text-h5 font-weight-bold">{{
@@ -707,8 +707,8 @@ export default {
     transparent
   ) !important;
 }
-.tool-card:hover {
-  box-shadow: var(--at-shadow-panel) !important;
+.toolbox-page .v-card.tool-card:hover {
+  box-shadow: 0 6px 20px rgba(144, 202, 249, 0.45) !important;
   transform: translateY(-2px);
 }
 .tool-chips {
@@ -724,8 +724,8 @@ export default {
     box-shadow 0.2s,
     transform 0.2s;
 }
-.store-card:hover {
-  box-shadow: var(--at-shadow-panel) !important;
+.toolbox-page .v-card.store-card:hover {
+  box-shadow: 0 6px 20px rgba(224, 49, 49, 0.45) !important;
   transform: translateY(-2px);
 }
 /* 商店卡片右上角的精选星标 */
