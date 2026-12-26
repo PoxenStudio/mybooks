@@ -586,12 +586,14 @@ test("admin books cover column keeps legacy size when the table is tight", async
         body: '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="320"><rect width="240" height="320" fill="#3b82f6"/></svg>',
     }));
 
-    // 1440px is the common PC width where the many-column table overflows the
-    // wrapper; the cover column must stay 80px (48x64 cover) like v4.9.
-    // 900px hits the sm breakpoint where the header declares 70px (38x51).
+    // Vuetify 4 breakpoints: sm 600-839px (header declares 70px → 38x51 cover),
+    // md 840px+ (full header set declares 80px → 48x64 cover). 1440px and 900px
+    // reproduce the table overflow where the cover column used to collapse to 46px.
     for (const { width, cell, image } of [
         { width: 1440, cell: 80, image: 48 },
-        { width: 900, cell: 70, image: 38 },
+        { width: 900, cell: 80, image: 48 },
+        { width: 768, cell: 70, image: 38 },
+        { width: 600, cell: 70, image: 38 },
     ]) {
         await page.setViewportSize({ width, height: 900 });
         await page.goto("/admin/books");
@@ -602,12 +604,15 @@ test("admin books cover column keeps legacy size when the table is tight", async
         const metrics = await cover.evaluate((el) => {
             const td = el.closest("td");
             const img = el.getBoundingClientRect();
+            const coverHeader = document.querySelectorAll(".admin-books-table thead th")[1];
             return {
+                headerWidth: coverHeader ? coverHeader.style.width : null,
                 cell: td.getBoundingClientRect().width,
                 width: img.width,
                 height: img.height,
             };
         });
+        expect(metrics.headerWidth).toBe(`${cell}px`);
         expect(metrics.cell).toBeGreaterThanOrEqual(cell - 1);
         expect(metrics.cell).toBeLessThanOrEqual(cell + 1);
         expect(metrics.width).toBeGreaterThanOrEqual(image - 1);

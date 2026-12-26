@@ -43,10 +43,11 @@
     return false;
   }
 
-  // 后端裸资源（封面图/下载/API 响应）不是可返回的 SPA 页面，不能导航主窗口，
-  // 否则用户会卡在图片页且没有导航工具条。交给 Rust new-window 回调开预览窗口。
-  function backendAssetPath(path) {
-    return backendPath(path) && !readerPath(path);
+  // /get/ 资源（封面/缩略图等）不是可返回的 SPA 页面，不能导航主窗口，
+  // 否则用户会卡在图片页且没有导航工具条；交给 Rust new-window 回调开预览窗口。
+  // /api/ 等下载链接保持原逻辑（主窗口导航触发下载但不卸载页面）。
+  function previewAssetPath(path) {
+    return !!path && path.indexOf("/get/") === 0;
   }
 
   function go(href) {
@@ -64,13 +65,8 @@
     }
     var target = u.pathname + u.search + u.hash;
     if (backendPath(u.pathname)) {
-      if (readerPath(u.pathname)) {
-        // Full navigation; the Rust shell turns /read/* into a reader window.
-        window.location.href = href;
-      } else {
-        // 后端裸资源：走原生 window.open 触发 Rust new-window → 独立预览窗口。
-        _open.call(window, href, "_blank");
-      }
+      // Full navigation; the Rust shell turns /read/* into a reader window.
+      window.location.href = href;
       return;
     }
     var nuxt = window.$nuxt;
@@ -103,9 +99,9 @@
       // 外链不要 preventDefault：让 WebView2 触发 new-window，Rust 用
       // 系统浏览器打开；在这里拦下会变成 WebView 内整页跳走。
       if (!sameOrigin(u)) return;
-      // 后端裸资源（如图书管理页封面 /get/cover/...）同样放给 WebView2
-      // new-window，由 Rust 打开预览窗口，而不是导航主窗口。
-      if (backendAssetPath(u.pathname)) return;
+      // /get/ 封面等图片资源放给 WebView2 new-window，由 Rust 打开预览窗口，
+      // 而不是导航主窗口；/api/ 下载仍经 go() 走原有主窗口下载逻辑。
+      if (previewAssetPath(u.pathname)) return;
       e.preventDefault();
       e.stopPropagation();
       go(href);
@@ -122,7 +118,7 @@
       return _open.apply(window, arguments);
     }
     if (sameOrigin(u)) {
-      if (backendAssetPath(u.pathname)) {
+      if (previewAssetPath(u.pathname)) {
         return _open.apply(window, arguments);
       }
       go(String(url));

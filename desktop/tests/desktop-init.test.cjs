@@ -112,6 +112,16 @@ assert.strictEqual(env.opened.length, 0, "click handler should not route cover v
 assert.deepStrictEqual(env.pushes, []);
 assert.strictEqual(env.loc.href, "http://127.0.0.1:8080/admin/books");
 
+// --- target="_blank" /api/ download links keep the legacy main-window navigation ---
+// WebView2 handles Content-Disposition downloads without unloading the SPA; the
+// only regression risk is opening a blank preview window for attachment URLs.
+env = makeEnv();
+ev = clickTarget(env, "/api/book/1.epub?variant=current");
+assert.ok(ev.defaultPrevented && ev.stopped, "/api/ download should be handled by go()");
+assert.strictEqual(env.opened.length, 0, "download should not open a preview window");
+assert.deepStrictEqual(env.pushes, []);
+assert.strictEqual(env.loc.href, "/api/book/1.epub?variant=current");
+
 // --- target="_blank" reader link still goes through main-window navigation ---
 // on_navigation in Rust turns /read/* into a reader window.
 env = makeEnv();
@@ -137,6 +147,23 @@ assert.strictEqual(env.opened[0].href, "/get/cover/5.jpg?t=1");
 assert.deepStrictEqual(env.opened[0].args, ["/get/cover/5.jpg?t=1", "_blank", "noopener"]);
 assert.deepStrictEqual(env.pushes, []);
 assert.strictEqual(env.loc.href, "http://127.0.0.1:8080/admin/books");
+
+// default window.open target must also reach the native new-window path
+env = makeEnv();
+result = env.win.open("/get/cover/7.png");
+assert.deepStrictEqual(result, { marker: "native-window" });
+assert.strictEqual(env.opened.length, 1);
+assert.deepStrictEqual(env.opened[0].args, ["/get/cover/7.png"]);
+assert.deepStrictEqual(env.pushes, []);
+assert.strictEqual(env.loc.href, "http://127.0.0.1:8080/admin/books");
+
+// --- window.open: /api/ download keeps legacy full navigation (no preview window) ---
+env = makeEnv();
+result = env.win.open("/api/book/1.epub?variant=current");
+assert.strictEqual(result, null);
+assert.strictEqual(env.opened.length, 0);
+assert.deepStrictEqual(env.pushes, []);
+assert.strictEqual(env.loc.href, "/api/book/1.epub?variant=current");
 
 // --- window.open: SPA route -> router push ---
 env = makeEnv();

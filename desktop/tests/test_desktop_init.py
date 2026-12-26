@@ -29,12 +29,13 @@ class DesktopInitTest(unittest.TestCase):
 
     def test_preview_window_wiring(self):
         source = MAIN_RS.read_text(encoding="utf-8")
-        self.assertIn("fn is_backend_asset_path(", source)
+        self.assertIn("fn is_preview_asset_path(", source)
         self.assertIn("fn is_preview_url(", source)
         self.assertIn("fn open_preview_window(", source)
+        self.assertIn("fn handle_new_window(", source)
         self.assertIn("open_preview_window(&app, url)", source)
         script = INIT_JS.read_text(encoding="utf-8")
-        for needle in ("backendAssetPath", "/get/", "/read/", "window.open = function"):
+        for needle in ("previewAssetPath", "/get/", "/read/", "window.open = function"):
             self.assertIn(needle, script)
 
     def test_node_behavior(self):

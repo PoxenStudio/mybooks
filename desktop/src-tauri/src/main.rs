@@ -600,20 +600,10 @@ fn is_reader_url(url: &Url) -> bool {
     local && is_reader_path(url.path())
 }
 
-/// 后端直接服务的裸资源（封面/缩略图、API 响应、下载、OPDS/WebDAV），
-/// 不是可返回的 SPA 页面；在主窗口打开会让用户卡在图片/文本页。
-fn is_backend_asset_path(path: &str) -> bool {
-    if is_reader_path(path) {
-        return false;
-    }
+/// 可预览的后端裸资源：`/get/*` 封面/缩略图等图片或提取内容。
+/// `/api/*` 下载、OPDS、WebDAV 等仍走主窗口导航，避免附件在预览窗口里变空白页。
+fn is_preview_asset_path(path: &str) -> bool {
     path.starts_with("/get/")
-        || path.starts_with("/api/")
-        || path.starts_with("/static/")
-        || path.starts_with("/__mybooks_static__/")
-        || path == "/opds"
-        || path.starts_with("/opds/")
-        || path == "/webdav"
-        || path.starts_with("/webdav/")
 }
 
 fn is_preview_url(url: &Url) -> bool {
@@ -623,7 +613,7 @@ fn is_preview_url(url: &Url) -> bool {
     }
     let host = url.host_str().unwrap_or("").to_ascii_lowercase();
     let local = host == "127.0.0.1" || host == "localhost" || host == "::1" || host == "[::1]";
-    local && is_backend_asset_path(url.path())
+    local && is_preview_asset_path(url.path())
 }
 
 /// 主窗口只允许加载 Tauri 自身页面和当前后端的两个端口；其他 loopback 端口
@@ -654,9 +644,13 @@ fn is_allowed_main_url(app: &AppHandle, url: &Url) -> bool {
     false
 }
 
-fn close_reader_windows(app: &AppHandle) {
+fn is_backend_window_label(label: &str) -> bool {
+    label.starts_with("reader-") || label.starts_with("preview-")
+}
+
+fn close_backend_windows(app: &AppHandle) {
     for (label, window) in app.webview_windows() {
-        if label.starts_with("reader-") {
+        if is_backend_window_label(&label) {
             let _ = window.close();
         }
     }
@@ -731,6 +725,8 @@ fn open_preview_window(app: &AppHandle, url: Url) {
     let state = app.state::<AppState>();
     let seq = state.preview_seq.fetch_add(1, Ordering::SeqCst) + 1;
     let label = format!("preview-{seq}");
+    let nav_app = app.clone();
+    let new_window_app = app.clone();
     let mut builder = tauri::WebviewWindowBuilder::new(
         app,
         &label,
@@ -740,17 +736,16 @@ fn open_preview_window(app: &AppHandle, url: Url) {
     .inner_size(900.0, 820.0)
     .min_inner_size(480.0, 360.0)
     .center()
-    .on_navigation(|url| {
-        // 预览窗口只展示本机后端资源；外链交给系统浏览器。
-        let scheme = url.scheme();
-        if scheme == "http" || scheme == "https" {
-            let host = url.host_str().unwrap_or("").to_ascii_lowercase();
-            if host != "127.0.0.1" && host != "localhost" && host != "::1" {
-                open_external_url(url.as_str());
-                return false;
+    .on_new_window(move |url, _features| handle_new_window(&new_window_app, url))
+    .on_navigation(move |url| {
+        // 预览窗口只展示当前后端的资源；外链交给系统浏览器，其他 scheme 一律拒绝。
+        if url.scheme() == "http" || url.scheme() == "https" {
+            if is_allowed_main_url(&nav_app, url) {
+                return true;
             }
+            open_external_url(url.as_str());
         }
-        true
+        false
     });
     #[cfg(windows)]
     {
@@ -768,6 +763,31 @@ fn open_preview_window(app: &AppHandle, url: Url) {
     }
 }
 
+/// 新窗口请求统一分发：阅读器→阅读窗口，`/get/*` 裸资源→预览窗口，
+/// 其他本机前端页面→主窗口导航，外链→系统浏览器。
+fn handle_new_window(app: &AppHandle, url: Url) -> tauri::webview::NewWindowResponse<Wry> {
+    if is_reader_url(&url) {
+        let app = app.clone();
+        std::thread::spawn(move || open_reader_window(&app, url));
+        return tauri::webview::NewWindowResponse::Deny;
+    }
+    if is_allowed_main_url(app, &url) {
+        if is_preview_url(&url) {
+            let app = app.clone();
+            std::thread::spawn(move || open_preview_window(&app, url));
+            return tauri::webview::NewWindowResponse::Deny;
+        }
+        if let Some(win) = app.get_webview_window("main") {
+            let _ = win.navigate(url.clone());
+            let _ = win.show();
+            let _ = win.set_focus();
+        }
+    } else {
+        open_external_url(url.as_str());
+    }
+    tauri::webview::NewWindowResponse::Deny
+}
+
 fn start_backend_blocking(app: &AppHandle) -> Result<u16, String> {
     let state = app.state::<AppState>();
     if state.starting.swap(true, Ordering::SeqCst) {
@@ -783,9 +803,9 @@ fn start_backend_blocking(app: &AppHandle) -> Result<u16, String> {
         {
             let old = state.backend.lock().unwrap().take();
             if let Some(mut old) = old {
-                // 阅读器窗口依赖旧后端端口/会话；重启前后统一关闭，避免留下断连窗口。
+                // 阅读器/预览窗口依赖旧后端端口/会话；重启前后统一关闭，避免留下断连窗口。
                 // 先释放 backend 锁：window.close 会回主线程，主线程导航时也要拿这把锁。
-                close_reader_windows(app);
+                close_backend_windows(app);
                 stop_backend(&mut old);
             }
         }
@@ -1272,33 +1292,13 @@ fn main() {
             }
             let window = builder
                 .on_new_window(move |url, _features| {
-                    // mybooks 前端大量 target="_blank"（书籍详情/阅读器/OPDS 说明等）。
+                    // mybooks 前端大量 target="_blank"（书籍详情/阅读器/封面等）。
                     // WebView2/Tauri 默认 Deny 新窗口 → 点击毫无反应。这里：
                     //  - 阅读器 URL → 独立阅读窗口
-                    //  - 后端裸资源（封面图/API/下载等）→ 独立预览窗口
+                    //  - /get/* 裸资源（封面图/缩略图等）→ 独立预览窗口
                     //  - 其他本机前端页面 URL → 在主窗口导航
                     //  - 外链 → 系统默认浏览器
-                    if is_reader_url(&url) {
-                        let app = nav_app.clone();
-                        std::thread::spawn(move || open_reader_window(&app, url));
-                        return tauri::webview::NewWindowResponse::Deny;
-                    }
-                    let internal = is_allowed_main_url(&nav_app, &url);
-                    if internal {
-                        if is_preview_url(&url) {
-                            let app = nav_app.clone();
-                            std::thread::spawn(move || open_preview_window(&app, url));
-                            return tauri::webview::NewWindowResponse::Deny;
-                        }
-                        if let Some(win) = nav_app.get_webview_window("main") {
-                            let _ = win.navigate(url.clone());
-                            let _ = win.show();
-                            let _ = win.set_focus();
-                        }
-                    } else {
-                        open_external_url(url.as_str());
-                    }
-                    tauri::webview::NewWindowResponse::Deny
+                    handle_new_window(&nav_app, url)
                 })
                 // 无 target=_blank 的阅读链接（例如 @click 直接 location.href）
                 // 也会在这里被拦下，改成新窗口。
@@ -1401,16 +1401,23 @@ mod tests {
     }
 
     #[test]
-    fn backend_asset_paths_are_not_app_pages() {
-        assert!(is_backend_asset_path("/get/cover/1.jpg"));
-        assert!(is_backend_asset_path("/get/thumb_240_320/1.jpg"));
-        assert!(is_backend_asset_path("/api/book/export"));
-        assert!(is_backend_asset_path("/opds"));
-        assert!(is_backend_asset_path("/webdav/"));
-        assert!(!is_backend_asset_path("/read/1"));
-        assert!(!is_backend_asset_path("/readerx/open"));
-        assert!(!is_backend_asset_path("/book/1"));
-        assert!(!is_backend_asset_path("/admin/books"));
+    fn preview_asset_paths_are_get_assets_only() {
+        assert!(is_preview_asset_path("/get/cover/1.jpg"));
+        assert!(is_preview_asset_path("/get/thumb_240_320/1.jpg"));
+        assert!(is_preview_asset_path("/get/pcover?url=x"));
+        assert!(!is_preview_asset_path("/api/book/1.epub"));
+        assert!(!is_preview_asset_path("/opds"));
+        assert!(!is_preview_asset_path("/webdav/"));
+        assert!(!is_preview_asset_path("/read/1"));
+        assert!(!is_preview_asset_path("/book/1"));
+        assert!(!is_preview_asset_path("/admin/books"));
+    }
+
+    #[test]
+    fn backend_windows_cover_reader_and_preview_labels() {
+        assert!(is_backend_window_label("reader-1"));
+        assert!(is_backend_window_label("preview-2"));
+        assert!(!is_backend_window_label("main"));
     }
 
     #[test]
