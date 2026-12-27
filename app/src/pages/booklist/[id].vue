@@ -77,6 +77,7 @@
                       booklist.liked_by_me ? "mdi-heart" : "mdi-heart-outline"
                     }}</v-icon>{{ booklist.like_count }}
                 </span>
+                <span v-if="formatSizeText">{{ formatSizeText }}</span>
               </div>
             </div>
           </div>
@@ -414,6 +415,11 @@ import BookListSendEmailDialog from "~/components/BookListSendEmailDialog.vue";
 import { BOOKLIST_COLORS } from "~/utils/booklistColors";
 import { siteBaseUrl } from "~/utils/siteUrl";
 
+function formatMb(bytes) {
+  const mb = Math.round(((Number(bytes) || 0) / 1048576) * 100) / 100;
+  return mb + "MB";
+}
+
 export default {
   created() {
     useHead(() => {
@@ -468,6 +474,13 @@ export default {
     },
     hasMore() {
       return this.books.length < this.booksTotal;
+    },
+    formatSizeText() {
+      const sizes = (this.booklist && this.booklist.format_sizes) || {};
+      return Object.keys(sizes)
+        .sort()
+        .map((fmt) => fmt + ":" + formatMb(sizes[fmt]))
+        .join(", ");
     },
   },
   mounted() {

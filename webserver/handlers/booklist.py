@@ -8,6 +8,7 @@ webserver/services/booklist_service.py; Calibre book-metadata lookups
 (title/cover/existence) stay here, same split as book_review.py.
 """
 
+import json
 import logging
 
 import tornado.escape
@@ -60,6 +61,23 @@ class BookListHandlerMixin:
         ids = BookListService.list_book_ids(self.sqlite_session, row.id)
         return len(self._visible_book_ids(ids))
 
+    def _format_sizes(self, book_ids):
+        if not book_ids:
+            return {}
+        sql = """SELECT format, SUM(uncompressed_size) FROM data
+            WHERE book IN (SELECT value FROM json_each(?)) GROUP BY format"""
+        try:
+            with self.db_lock:
+                rows = self.calibre_db_cache.backend.conn.get(
+                    sql, (json.dumps(sorted(book_ids)),)
+                )
+        except Exception:
+            logging.warning("[booklist] query format sizes failed", exc_info=True)
+            return {}
+        sizes = {str(fmt).upper(): int(total or 0) for fmt, total in rows if total}
+        logging.debug("[booklist] format sizes for %d books: %s", len(book_ids), sizes)
+        return sizes
+
     def _book_covers(self, book_ids):
         """构造封面卡片列表，做法同 user.py::UserReadingBooks（img/thumb/href 拼接）。"""
         visible_ids = self._visible_book_ids(book_ids)
@@ -101,6 +119,7 @@ class BookListHandlerMixin:
             "view_count": row.view_count,
             "like_count": row.like_count,
             "book_count": len(visible_book_ids),
+            "format_sizes": self._format_sizes(visible_book_ids),
             "create_time": row.create_time.isoformat() if row.create_time else None,
             "update_time": row.update_time.isoformat() if row.update_time else None,
             "owner": self._owner_dict(row.reader),
