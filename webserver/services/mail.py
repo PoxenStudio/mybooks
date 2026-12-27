@@ -301,7 +301,7 @@ class MailService(AsyncService):
                     mail_args = {
                         "site_title": CONF["site_title"],
                         "count": len(titles),
-                        "books": "、".join(titles),
+                        "books": "\n" + "\n".join(titles),
                     }
                     mail_subject = _("%(site_title)s 书籍分享") % mail_args
                     if context_title:
