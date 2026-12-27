@@ -349,11 +349,11 @@
         <span v-else>{{ $t("appHeader.not_login") }}</span>
       </v-tooltip>
 
-      <v-toolbar-title class="ml-4 mr-12 align-center d-flex">
+      <v-toolbar-title class="ml-4 mr-2 mr-sm-4 align-center d-flex">
         <span>{{ sys.title }}</span>
       </v-toolbar-title>
 
-      <v-spacer></v-spacer>
+      <v-spacer v-if="$vuetify.display.smAndUp"></v-spacer>
       <template v-if="$vuetify.display.smAndUp">
         <v-text-field
           variant="solo-inverted"

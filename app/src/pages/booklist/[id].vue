@@ -101,17 +101,11 @@
             </template>
             <v-list density="compact">
               <v-list-item @click="openEdit">
-                <template #prepend
-                  ><v-icon size="small">mdi-pencil</v-icon></template
-                >
+                <template #prepend><v-icon size="small">mdi-pencil</v-icon></template>
                 <v-list-item-title>{{ $t("common.edit") }}</v-list-item-title>
               </v-list-item>
               <v-list-item @click="toggleVisibility">
-                <template #prepend
-                  ><v-icon size="small">{{
-                    booklist.is_public ? "mdi-lock-outline" : "mdi-earth"
-                  }}</v-icon></template
-                >
+                <template #prepend><v-icon size="small">{{booklist.is_public ? "mdi-lock-outline" : "mdi-earth"}}</v-icon></template>
                 <v-list-item-title>{{
                   booklist.is_public
                     ? $t("booklist.makePrivate")
