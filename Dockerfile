@@ -3,7 +3,7 @@ ARG BASE_IMAGE=${DOCKER_REGISTRY}/poxenstudio/mybooks_base:latest
 
 # ----------------------------------------
 # 第一阶段，拉取 node 基础镜像并安装依赖，执行构建
-FROM ${DOCKER_REGISTRY}/library/node:24-alpine AS builder
+FROM --platform=$BUILDPLATFORM ${DOCKER_REGISTRY}/library/node:24-alpine AS builder
 ARG BUILD_COUNTRY=""
 
 WORKDIR /build
