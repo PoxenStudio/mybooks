@@ -1,7 +1,7 @@
 <template>
   <v-card
     class="booklist-card"
-    :style="{ borderLeftColor: borderColor }"
+    :style="{ '--booklist-accent': borderColor }"
     :to="clickable ? `/booklist/${booklist.id}` : undefined"
   >
     <v-chip
@@ -234,7 +234,7 @@ import { BOOKLIST_COLORS } from "~/utils/booklistColors";
 
 // 封面之间的间距（用 margin-right 而不是 gap：这样 track 总宽 = 2 × 单份内容宽，
 // 循环动画平移到 -50% 时正好接上第二份开头，不会出现半格跳动）
-const COVER_GAP = 4;
+const COVER_GAP = 2;
 // 滚动线速度，px/s。封面越多滚得越久，而不是滚得越快
 const MARQUEE_SPEED = 26;
 
@@ -466,9 +466,10 @@ export default {
 <style scoped>
 .booklist-card {
   position: relative;
-  border-left-width: 4px;
-  border-left-style: solid;
   margin-right: 2px;
+}
+.v-card.booklist-card:not(.v-card--flat):not(.v-card--variant-flat) {
+  border-left: 4px solid var(--booklist-accent) !important;
 }
 .booklist-recommend-badge {
   position: absolute;
@@ -566,7 +567,7 @@ export default {
 .booklist-cover-item {
   flex: 0 0 auto;
   width: 60px;
-  margin-right: 4px;
+  margin-right: 2px;
   border-radius: var(--at-radius-xs);
   position: relative;
   z-index: 1;

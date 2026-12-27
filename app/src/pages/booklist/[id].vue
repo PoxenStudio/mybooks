@@ -10,7 +10,7 @@
     <template v-else-if="booklist">
       <v-card
         class="booklist-header-card mb-4"
-        :style="{ borderLeftColor: borderColor }"
+        :style="{ '--booklist-accent': borderColor }"
       >
         <v-card-text>
           <div class="d-flex align-start flex-wrap">
@@ -1208,8 +1208,9 @@ export default {
 <style scoped>
 .booklist-header-card {
   position: relative;
-  border-left-width: 6px;
-  border-left-style: solid;
+}
+.v-card.booklist-header-card:not(.v-card--flat):not(.v-card--variant-flat) {
+  border-left: 6px solid var(--booklist-accent) !important;
 }
 .booklist-header-actions {
   position: absolute;
@@ -1262,6 +1263,7 @@ export default {
   cursor: pointer;
   border: 2px dashed var(--at-border-strong);
   min-height: 140px;
+  aspect-ratio: 3 / 4;
 }
 .position-relative {
   position: relative;
