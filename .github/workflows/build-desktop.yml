@@ -461,6 +461,18 @@ jobs:
           Copy-Item "desktop/tools/migrate-from-wsl2.ps1", "desktop/tools/migrate-from-wsl2.cmd", "desktop/docs/migrate-from-wsl2.md" $out
           Compress-Archive -Path "$out\*" -DestinationPath "dist/installer/MyBooks-WSL2-Migration.zip" -Force
 
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: MyBooks-Desktop-${{ matrix.platform }}-${{ matrix.arch }}
+          path: |
+            dist/installer/*.exe
+            dist/installer/*.dmg
+            dist/installer/*.deb
+            dist/installer/*.AppImage
+            dist/installer/*.zip
+          if-no-files-found: error
+
       - name: Attach installer to release
         shell: bash
         env:
