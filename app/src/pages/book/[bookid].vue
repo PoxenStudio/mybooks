@@ -3111,12 +3111,12 @@ html[data-appearance-dark="1"] .book-toolbar-card.v-card.neu-card,
 .book-toolbar-left {
   gap: 8px;
 }
-@media (max-width: 799.98px) {
+@media (max-width: 1279.98px) {
   .book-toolbar-left > .v-btn:first-child {
     margin-inline-start: 0;
   }
 }
-@media (min-width: 800px) {
+@media (min-width: 1280px) {
   .book-toolbar-row {
     --v-col-gap-x: 24px;
     margin-inline: -16px;

@@ -23,8 +23,7 @@
                     variant="underlined"
                     :label="$t('book.edit.fields.title')"
                     v-model="book.title"
-                    >{{ book.title }}</v-text-field
-                  >
+                  ></v-text-field>
                 </v-col>
                 <v-col class="py-4" cols="12" sm="6">
                   <v-rating
@@ -174,8 +173,7 @@
                     variant="underlined"
                     :label="$t('book.edit.fields.pubdate')"
                     v-model="book.pubdate"
-                    >{{ book.pubdate }}</v-text-field
-                  >
+                  ></v-text-field>
                 </v-col>
                 <v-col class="py-0" cols="12" sm="3">
                   <v-select
@@ -196,8 +194,7 @@
                     variant="underlined"
                     :label="$t('book.edit.fields.isbn')"
                     v-model="book.isbn"
-                    >{{ book.isbn }}</v-text-field
-                  >
+                  ></v-text-field>
                 </v-col>
                 <v-col
                   class="py-0"
@@ -209,8 +206,7 @@
                     variant="underlined"
                     :label="$t('book.edit.fields.location')"
                     v-model="book.location"
-                    >{{ book.location }}</v-text-field
-                  >
+                  ></v-text-field>
                 </v-col>
                 <v-col
                   class="py-0"
@@ -290,8 +286,7 @@
                         /^https?:\/\/.+/.test(v) ||
                         $t('book.edit.fields.ext_link_invalid'),
                     ]"
-                    >{{ book.ext_link }}</v-text-field
-                  >
+                  ></v-text-field>
                 </v-col>
                 <v-col class="py-0" cols="12">
                   <v-textarea
