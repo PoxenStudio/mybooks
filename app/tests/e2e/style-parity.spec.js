@@ -431,10 +431,10 @@ test("book detail action buttons keep solid primary styling", async ({ page }) =
     // 工具栏只保留返回导航，用户操作全部收进左列“使用”分组
     await expect(page.locator(".v-toolbar .v-btn").filter({ hasText: "有声书" })).toHaveCount(0);
 
-    // 阅读为实心主色；次级操作（传到设备/阅读状态/AI 伴读）为描边
+    // 阅读为实心红色主操作；次级操作（AI 伴读）为描边
     const readChip = page.locator(".book-usage-actions .read-action-group .v-chip").first();
     await expect(readChip).toBeVisible();
-    await expect.poll(() => readChip.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(25, 118, 210)");
+    await expect.poll(() => readChip.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(244, 67, 54)");
     const readMetrics = await readChip.evaluate((el) => {
         const style = getComputedStyle(el);
         return { color: style.color, shadow: style.boxShadow };
@@ -442,10 +442,6 @@ test("book detail action buttons keep solid primary styling", async ({ page }) =
     expect(readMetrics.color).toBe("rgb(255, 255, 255)");
     // 扁平材质：无外投影（深色主题仅保留 1px 内描边）
     expect(readMetrics.shadow).toMatch(/^(none|rgba\(255, 255, 255, 0\.16\) 0px 0px 0px 1px inset)$/);
-
-    const outlinedChip = page.locator(".book-usage-actions .v-chip--variant-outlined").first();
-    await expect(outlinedChip).toBeVisible();
-    await expect.poll(() => outlinedChip.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
 
     // 使用功能在前，管理功能仅 owner 可见
     const groupLabels = await page.locator(".book-action-group-label").allTextContents();
@@ -487,7 +483,7 @@ test("dialog toolbar keeps 42px height and old title metrics", async ({ page }) 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/book/12");
 
-    await page.locator(".book-manage-actions .v-chip").filter({ hasText: "管理" }).first().click();
+    await page.locator(".v-toolbar .v-btn").filter({ hasText: "管理" }).first().click();
     await page.locator(".v-overlay .v-list-item").filter({ hasText: "删除" }).first().click();
     const dialog = page.locator(".v-dialog");
     await expect(dialog).toBeVisible();

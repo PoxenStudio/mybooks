@@ -740,7 +740,7 @@
     "setBookInfoOnly": "僅設定書籍資訊",
     "setBookImageOnly": "僅設定書籍圖片",
     "setAuthorAndCommentsOnly": "僅設定作者及簡介",
-    "editBookInfo": "編輯書籍資訊",
+    "editBookInfo": "編輯資訊",
     "updateInfoFromInternet": "聯網更新資訊",
     "noNeedCrop": "封面无需裁剪",
     "updateTags": "聯網更新標籤",

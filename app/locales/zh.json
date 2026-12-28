@@ -741,7 +741,7 @@
     "setBookInfoOnly": "仅设置书籍信息",
     "setBookImageOnly": "仅设置书籍图片",
     "setAuthorAndCommentsOnly": "仅设置作者及简介",
-    "editBookInfo": "编辑书籍信息",
+    "editBookInfo": "编辑信息",
     "updateInfoFromInternet": "联网更新信息",
     "noNeedCrop": "封面无需裁剪",
     "updateTags": "联网更新标签",
