@@ -176,13 +176,15 @@ def _status_payload():
     running = BaiduPanImportService.is_running()
     task = BaiduPanImportService.get_status()
     if running and task.get("stage") == "importing":
-        total = ScanService.total_files_in_task()
-        counts = ScanService.status_count()
-        processed = max(total - counts.get("ready", 0), 0)
-        task["import_total"] = total
-        task["import_processed"] = processed
-        task["imported_books"] = counts.get("imported", 0)
-        task["percent"] = int(processed * 100 / total) if total else 0
+        task_import_id = task.get("import_id")
+        if ScanService.is_importing() and (
+            not task_import_id or ScanService.importing_id() == task_import_id
+        ):
+            counts, processed, total = ScanService.import_progress()
+            task["import_total"] = total
+            task["import_processed"] = processed
+            task["imported_books"] = counts.get("imported", 0)
+            task["percent"] = int(processed * 100 / total) if total else 0
     token = baidu_pan_open.token_state()
     return {
         "enabled": as_bool(CONF.get("ENABLE_BAIDU_PAN_IMPORT", False), False),

@@ -170,6 +170,8 @@ class ScanP0TestBase(unittest.TestCase):
         ScanService.static_phase1_persist_failed = False
         ScanService.static_is_importing = False
         ScanService.static_import_user_id = 0
+        ScanService.static_import_total_cnt = 0
+        ScanService.static_import_skipped_cnt = 0
         self.session.remove()
         shutil.rmtree(self.tmpdir, ignore_errors=True)
 
@@ -1332,8 +1334,10 @@ class TestImportProgress(ScanP0TestBase):
         super().setUp()
         self._prev_status_cnt = ScanService.static_status_cnt
         self._prev_total_cnt = ScanService.static_import_total_cnt
+        self._prev_skipped_cnt = ScanService.static_import_skipped_cnt
         self.addCleanup(setattr, ScanService, "static_status_cnt", self._prev_status_cnt)
         self.addCleanup(setattr, ScanService, "static_import_total_cnt", self._prev_total_cnt)
+        self.addCleanup(setattr, ScanService, "static_import_skipped_cnt", self._prev_skipped_cnt)
 
     def _restore_import_one_file(self):
         if "_import_one_file" in self.svc.__dict__:
@@ -1343,6 +1347,7 @@ class TestImportProgress(ScanP0TestBase):
         from webserver.handlers.scan import Scanner
 
         ScanService.static_import_total_cnt = 500
+        ScanService.static_import_skipped_cnt = 0
         ScanService.static_status_cnt = {
             ScanFile.READY: 300,   # Phase1 已发现但尚未导入完
             ScanFile.IMPORTED: 150,
@@ -1414,6 +1419,42 @@ class TestImportProgress(ScanP0TestBase):
             self.assertEqual(call["progress_data"]["total"], 12)
             self.assertEqual(call["progress_data"]["imported"], 5)
             self.assertEqual(call["progress"], int(5 * 100 / 12))
+
+    def test_skipped_imported_path_counts_as_processed(self):
+        # 增量目录导入时同目录已导入的旧书在 Phase1 纯跳过（无 ScanFile 落库、不进
+        # static_status_cnt），固定分母要计入 processed，否则进度卡在 1/2 永不闭合。
+        old = self._touch("old.epub", b"old-book")
+        row = ScanFile(old, "sha256:old", 1)
+        row.status = ScanFile.IMPORTED
+        row.book_id = 7
+        self.session.add(row)
+        self.session.commit()
+        self.svc.db = FakeCalibreDB(existing={7})
+        new = self._touch("new.epub", b"new-book")
+
+        def fake_import_one_file(row, session, staged_ops=None, opts=None):
+            row.status = ScanFile.IMPORTED
+            if staged_ops is not None:
+                staged_ops.append(("save_row", row))
+            return None, ScanFile.IMPORTED
+
+        self.svc._import_one_file = fake_import_one_file
+        self.addCleanup(self._restore_import_one_file)
+        self.svc.do_import_internal([old, new], opts=ImportInternalOptions(user_id=9))
+
+        _status, processed, total = ScanService.import_progress()
+        self.assertEqual(total, 2)
+        self.assertEqual(processed, 2)
+        self.assertEqual(ScanService.static_import_skipped_cnt, 1)
+
+    def test_empty_task_resets_progress(self):
+        ScanService.static_import_total_cnt = 9
+        ScanService.static_import_skipped_cnt = 3
+        ScanService.static_status_cnt = {ScanFile.IMPORTED: 9}
+        self.svc.do_import_internal([], opts=ImportInternalOptions(user_id=9))
+        status, processed, total = ScanService.import_progress()
+        self.assertEqual((total, processed), (0, 0))
+        self.assertEqual(status.get(ScanFile.READY, 0), 0)
 
 
 class TestScanIgnoreDirsAndReplace(ScanP0TestBase):

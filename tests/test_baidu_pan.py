@@ -1118,5 +1118,37 @@ class TestBookbarnGuard(unittest.TestCase):
         self.assertTrue(post.call_args.kwargs["headers"]["MyBooks-Client"].startswith("MyBooks/"))
 
 
+class TestImportProgressPayload(unittest.TestCase):
+
+    def _payload(self, task, importing_id=42, is_importing=True):
+        from webserver.handlers import baidu_pan as handler_module
+        from webserver.services.baidu_pan import BaiduPanImportService
+        from webserver.services.scan_service import ScanService
+
+        with mock.patch.object(BaiduPanImportService, "is_running", return_value=True), \
+                mock.patch.object(BaiduPanImportService, "get_status", return_value=task), \
+                mock.patch.object(ScanService, "is_importing", return_value=is_importing), \
+                mock.patch.object(ScanService, "importing_id", return_value=importing_id), \
+                mock.patch.object(ScanService, "import_progress",
+                                  return_value=({"ready": 2, "imported": 3}, 4, 10)), \
+                mock.patch.object(handler_module.baidu_pan_open, "token_state",
+                                  return_value={"authorized": False, "account": "",
+                                                "token_expires_at": 0}):
+            return handler_module._status_payload()
+
+    def test_importing_uses_scan_import_progress(self):
+        task = self._payload({"stage": "importing", "import_id": 42, "percent": 0})
+        self.assertEqual(task["task"]["import_total"], 10)
+        self.assertEqual(task["task"]["import_processed"], 4)
+        self.assertEqual(task["task"]["imported_books"], 3)
+        self.assertEqual(task["task"]["percent"], 40)
+
+    def test_importing_ignores_progress_from_other_import(self):
+        task = self._payload({"stage": "importing", "import_id": 42, "percent": 0},
+                             importing_id=7)
+        self.assertNotIn("import_processed", task["task"])
+        self.assertEqual(task["task"]["percent"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
