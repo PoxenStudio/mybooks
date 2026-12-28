@@ -1,5 +1,6 @@
 <template>
   <div
+    ref="rootRef"
     class="explore-window"
     :class="theme === 'dark' ? 'v-theme--dark' : 'v-theme--light'"
     :data-theme="theme"
@@ -119,7 +120,7 @@
       <div v-if="state.error" class="explore-error" role="alert">
         <v-icon size="18">mdi-alert-circle-outline</v-icon>
         <span class="explore-error-text">{{ state.error.message }}</span>
-        <button type="button" class="explore-error-retry" @click="onRetry">
+        <button v-if="state.error.retry !== false" type="button" class="explore-error-retry" @click="onRetry">
           {{ $t("book.explore.retry") }}
         </button>
       </div>
@@ -163,7 +164,7 @@ export default {
         return {
             state: null,
             explore: null,
-            theme: "light",
+            themeOverride: null,
             zoomDisplay: "100%",
             tooltip: null,
             liveMessage: "",
@@ -171,6 +172,19 @@ export default {
         };
     },
     computed: {
+        siteTheme() {
+            const vuetify = this.$vuetify;
+            const dark =
+                vuetify && vuetify.theme && vuetify.theme.global && vuetify.theme.global.current
+                    ? vuetify.theme.global.current.dark
+                    : null;
+            if (typeof dark === "boolean") return dark ? "dark" : "light";
+            const appearance = this.$store && this.$store.state && this.$store.state.appearance;
+            return appearance && appearance.darkMode === false ? "light" : "dark";
+        },
+        theme() {
+            return this.themeOverride || this.siteTheme;
+        },
         breadcrumbs() {
             if (!this.state) return [];
             const columns = this.state.columns || [];
@@ -342,7 +356,7 @@ export default {
             if (this.$refs.canvasRef) this.$refs.canvasRef.fitLevel(this.state.currentLevel);
         },
         onToggleTheme() {
-            this.theme = this.theme === "dark" ? "light" : "dark";
+            this.themeOverride = this.theme === "dark" ? "light" : "dark";
         },
         onScaleChange(value) {
             this.zoomDisplay = value;
@@ -356,8 +370,44 @@ export default {
             if (event.target && event.target.closest && event.target.closest(".explore-info")) return;
             this.explore.closeInfo();
         },
+        focusableElements() {
+            const root = this.$refs.rootRef;
+            if (!root) return [];
+            const selector =
+                'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+            return Array.from(root.querySelectorAll(selector)).filter(
+                (el) => el.getAttribute("aria-hidden") !== "true" && el.getClientRects().length > 0
+            );
+        },
+        trapFocus(event) {
+            const list = this.focusableElements();
+            if (!list.length) {
+                event.preventDefault();
+                return;
+            }
+            const root = this.$refs.rootRef;
+            const first = list[0];
+            const last = list[list.length - 1];
+            const active = document.activeElement;
+            if (!root || !root.contains(active)) {
+                event.preventDefault();
+                (event.shiftKey ? last : first).focus();
+                return;
+            }
+            if (event.shiftKey && active === first) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && active === last) {
+                event.preventDefault();
+                first.focus();
+            }
+        },
         onKeydown(event) {
             const key = event.key;
+            if (key === "Tab") {
+                this.trapFocus(event);
+                return;
+            }
             if (key === "Escape") {
                 event.preventDefault();
                 if (this.state.infoTarget) this.explore.closeInfo();

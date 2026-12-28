@@ -2,6 +2,7 @@ import { reactive, markRaw } from "vue";
 import { formatEta } from "~/utils/formatDuration";
 
 const PAGE_SIZE = 12;
+const MAX_TOTAL_NODES = 400;
 const REQUEST_TIMEOUT = 10000;
 const POLL_ACTIVE_MS = 5000;
 const POLL_ERROR_MS = 15000;
@@ -16,6 +17,12 @@ function formatProgress(progress) {
     const n = Number(progress);
     if (!Number.isFinite(n)) return "0.0";
     return n.toFixed(1);
+}
+
+function totalNodeCount(columns) {
+    let count = 0;
+    for (const col of columns || []) count += (col.nodes || []).length;
+    return count;
 }
 
 function normalizeKeywordStatus(raw) {
@@ -486,6 +493,15 @@ export function useBookExplore({ book, t, backend, onCamera, onAnnounce }) {
             const keywordStatus = normalizeKeywordStatus(data.keyword_status);
             const nodes = buildDimensionNodes(data.dimensions, keywordStatus, targetLevel);
             const base = state.columns.slice(0, targetLevel);
+            if (totalNodeCount(base) + nodes.length > MAX_TOTAL_NODES) {
+                console.warn("[book_explore] node limit exceeded", { level: targetLevel, limit: MAX_TOTAL_NODES });
+                state.error = {
+                    nodeKey: parentKey,
+                    message: translate("book.explore.tooManyNodes"),
+                    retry: false,
+                };
+                return;
+            }
             state.columns = [...base, { level: targetLevel, parentKey, nodes }];
             state.currentLevel = targetLevel;
             if (keywordStatus) updateIndexStatus(keywordStatus);
@@ -532,6 +548,15 @@ export function useBookExplore({ book, t, backend, onCamera, onAnnounce }) {
                 );
             }
             const base = state.columns.slice(0, targetLevel);
+            if (totalNodeCount(base) + nodes.length > MAX_TOTAL_NODES) {
+                console.warn("[book_explore] node limit exceeded", { level: targetLevel, limit: MAX_TOTAL_NODES });
+                state.error = {
+                    nodeKey: parentKey,
+                    message: translate("book.explore.tooManyNodes"),
+                    retry: false,
+                };
+                return;
+            }
             state.columns = [...base, { level: targetLevel, parentKey, nodes }];
             state.currentLevel = targetLevel;
             onAnnounce?.(translate("book.explore.levelAria", { level: targetLevel, count: data.books.length }));
@@ -592,6 +617,15 @@ export function useBookExplore({ book, t, backend, onCamera, onAnnounce }) {
                 }
                 return { ...col, nodes };
             });
+            if (totalNodeCount(columns) > MAX_TOTAL_NODES) {
+                console.warn("[book_explore] node limit exceeded", { level, limit: MAX_TOTAL_NODES });
+                state.error = {
+                    nodeKey: loadingKey,
+                    message: translate("book.explore.tooManyNodes"),
+                    retry: false,
+                };
+                return;
+            }
             state.columns = columns;
         } catch (err) {
             if (token !== navToken || state.disposed) return;

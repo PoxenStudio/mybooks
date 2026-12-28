@@ -1277,6 +1277,7 @@
       },
       "empty": "Nothing to explore at this level",
       "loadFailed": "Failed to load, please retry",
+      "tooManyNodes": "Too many nodes, go back and try again",
       "retry": "Retry",
       "loadMore": "Load more",
       "loading": "Loading…",

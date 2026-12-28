@@ -192,6 +192,8 @@ async function setup(page, options = {}) {
             18: DIMS_BOOK18,
         },
         dimensionsCalls: [],
+        dimensionsFail: options.dimensionsFail || null,
+        dimensionsDelay: options.dimensionsDelay || null,
         booksCalls: [],
         publicStatus:
             options.publicStatus ||
@@ -221,7 +223,7 @@ async function setup(page, options = {}) {
         onClear: options.onClear || null,
     };
     const base = baseResponses();
-    await page.context().route((url) => url.pathname.startsWith("/api/"), (route) => {
+    await page.context().route((url) => url.pathname.startsWith("/api/"), async (route) => {
         const parsed = new URL(route.request().url());
         const pathname = parsed.pathname;
         const method = route.request().method();
@@ -230,17 +232,33 @@ async function setup(page, options = {}) {
         if (dimMatch) {
             const bookId = Number(dimMatch[1]);
             state.dimensionsCalls.push(bookId);
-            const dims =
-                typeof state.dimensionsByBook[bookId] === "function"
-                    ? state.dimensionsByBook[bookId]()
-                    : state.dimensionsByBook[bookId] || [];
-            const status = state.keywordStatus;
-            body = {
-                err: "ok",
-                book: { id: bookId, title: "活着", author: "余华", authors: ["余华"], thumb: "", img: "" },
-                dimensions: status.available ? dims : dims.filter((d) => d.key !== "keyword"),
-                keyword_status: status,
-            };
+            if (state.dimensionsDelay) {
+                const ms =
+                    typeof state.dimensionsDelay === "function"
+                        ? state.dimensionsDelay(bookId, state)
+                        : state.dimensionsDelay;
+                if (ms > 0) await new Promise((resolve) => setTimeout(resolve, ms));
+            }
+            const fail =
+                typeof state.dimensionsFail === "function"
+                    ? state.dimensionsFail(bookId, state)
+                    : state.dimensionsFail;
+            if (fail === "abort") return route.abort();
+            if (fail) {
+                body = { err: "internal", msg: "mock failure" };
+            } else {
+                const dims =
+                    typeof state.dimensionsByBook[bookId] === "function"
+                        ? state.dimensionsByBook[bookId]()
+                        : state.dimensionsByBook[bookId] || [];
+                const status = state.keywordStatus;
+                body = {
+                    err: "ok",
+                    book: { id: bookId, title: "活着", author: "余华", authors: ["余华"], thumb: "", img: "" },
+                    dimensions: status.available ? dims : dims.filter((d) => d.key !== "keyword"),
+                    keyword_status: status,
+                };
+            }
         } else if (pathname.match(/^\/api\/book\/(\d+)\/explore\/books$/)) {
             const bookId = Number(pathname.match(/^\/api\/book\/(\d+)/)[1]);
             const dimension = parsed.searchParams.get("dimension") || "";
@@ -371,6 +389,22 @@ async function hasRecord(page, key) {
     }, key);
 }
 
+async function setSiteDark(page, dark) {
+    await page.evaluate((value) => {
+        const start = document.querySelector(".explore-window") || document.querySelector(".v-application");
+        let inst = start && start.__vueParentComponent;
+        let store = null;
+        while (inst && !store) {
+            store =
+                (inst.proxy && inst.proxy.$store) ||
+                (inst.appContext && inst.appContext.config && inst.appContext.config.globalProperties.$store);
+            inst = inst.parent;
+        }
+        if (!store) throw new Error("store not found");
+        store.commit("appearance/setAppearance", { darkMode: value });
+    }, dark);
+}
+
 test("详情页入口打开探索窗口，支持关闭、再次触发与主题切换", async ({ page }) => {
     await setup(page);
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -383,10 +417,31 @@ test("详情页入口打开探索窗口，支持关闭、再次触发与主题�
     const canvas = page.locator(".explore-canvas");
     await expect(canvas).toHaveAttribute("data-level", "1", { timeout: 15000 });
     await expect(canvas).toHaveAttribute("data-node-count", "4");
-    await expect(win).toHaveAttribute("data-theme", "light");
+    await expect(win).toHaveAttribute("data-theme", "dark");
+    await expect(canvas).toHaveAttribute("data-theme", "dark");
     await expect(win.getByRole("button", { name: "关闭" })).toBeFocused();
     await expect(win.getByRole("button", { name: "回退" })).toBeEnabled();
 
+    await win.locator(".explore-crumb").last().focus();
+    await page.keyboard.press("Tab");
+    await expect(win.getByRole("button", { name: "回退" })).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(win.locator(".explore-crumb").last()).toBeFocused();
+
+    await setSiteDark(page, false);
+    await expect(win).toHaveAttribute("data-theme", "light");
+    await expect(canvas).toHaveAttribute("data-theme", "light");
+    await setSiteDark(page, true);
+    await expect(win).toHaveAttribute("data-theme", "dark");
+    await expect(canvas).toHaveAttribute("data-theme", "dark");
+
+    await win.getByRole("button", { name: "切换浅色/深色" }).click();
+    await expect(win).toHaveAttribute("data-theme", "light");
+    await expect(canvas).toHaveAttribute("data-theme", "light");
+    await setSiteDark(page, false);
+    await expect(win).toHaveAttribute("data-theme", "light");
+    await setSiteDark(page, true);
+    await expect(win).toHaveAttribute("data-theme", "light");
     await win.getByRole("button", { name: "切换浅色/深色" }).click();
     await expect(win).toHaveAttribute("data-theme", "dark");
     await expect(canvas).toHaveAttribute("data-theme", "dark");
@@ -408,6 +463,7 @@ test("详情页入口打开探索窗口，支持关闭、再次触发与主题�
     await expect(entry).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page.locator(".explore-window")).toBeVisible();
+    await expect(page.locator(".explore-window")).toHaveAttribute("data-theme", "dark");
     await page.keyboard.press("Escape");
     await expect(page.locator(".explore-window")).toHaveCount(0);
 });
@@ -515,6 +571,79 @@ test("打开书籍图标支持 Ctrl 点击在新标签页打开", async ({ page 
     await expect(popup).toHaveURL(/\/book\/15$/);
     await popup.close();
     await expect(page.locator(".explore-window")).toBeVisible();
+});
+
+test("异常：维度请求失败或中断显示错误态并可重试恢复", async ({ page }) => {
+    const state = await setup(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const win = await openExplore(page);
+    const canvas = page.locator(".explore-canvas");
+    await clickNode(page, "dim:author:余华@1");
+    await expect(canvas).toHaveAttribute("data-level", "2", { timeout: 10000 });
+    await page.waitForTimeout(320);
+    state.dimensionsFail = true;
+    await clickNode(page, "book:15@2");
+    const err = win.locator(".explore-error");
+    await expect(err).toBeVisible();
+    await expect(err).toContainText("加载失败，请重试");
+    await expect(canvas).toHaveAttribute("data-level", "2");
+    state.dimensionsFail = "abort";
+    await err.getByRole("button", { name: "重试" }).click();
+    await expect.poll(() => state.dimensionsCalls.filter((id) => id === 15).length).toBe(2);
+    await expect(err).toBeVisible();
+    await expect(err).toContainText("加载失败，请重试");
+    state.dimensionsFail = false;
+    await err.getByRole("button", { name: "重试" }).click();
+    await expect(canvas).toHaveAttribute("data-level", "3", { timeout: 10000 });
+    await expect(err).toHaveCount(0);
+    await page.waitForTimeout(320);
+    expect(await hasRecord(page, "dim:category:小说@3")).toBe(true);
+});
+
+test("异常：快速展开后回退，过期响应不写入画布", async ({ page }) => {
+    const state = await setup(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const win = await openExplore(page);
+    const canvas = page.locator(".explore-canvas");
+    await clickNode(page, "dim:author:余华@1");
+    await expect(canvas).toHaveAttribute("data-level", "2", { timeout: 10000 });
+    await page.waitForTimeout(320);
+    state.dimensionsDelay = (bookId) => (bookId === 15 ? 700 : 0);
+    await clickNode(page, "book:15@2");
+    await page.waitForTimeout(80);
+    await win.getByRole("button", { name: "回退" }).click();
+    await expect(canvas).toHaveAttribute("data-level", "1");
+    await page.waitForTimeout(900);
+    await expect(canvas).toHaveAttribute("data-level", "1");
+    await expect(win.locator(".explore-crumb")).toHaveCount(1);
+    expect(await hasRecord(page, "dim:category:小说@3")).toBe(false);
+    await expect(win.locator(".explore-error")).toHaveCount(0);
+});
+
+test("异常：封面加载失败保留占位且画布不受影响", async ({ page }) => {
+    const requested = [];
+    await page.route("**/get/thumb_240_320/**", (route) => {
+        requested.push(new URL(route.request().url()).pathname);
+        return route.fulfill({ status: 404, contentType: "text/plain", body: "not found" });
+    });
+    await setup(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const win = await openExplore(page);
+    const canvas = page.locator(".explore-canvas");
+    await clickNode(page, "dim:author:余华@1");
+    await expect(canvas).toHaveAttribute("data-level", "2", { timeout: 10000 });
+    await expect.poll(() => requested.some((path) => path.includes("/15.jpg"))).toBe(true);
+    await page.waitForTimeout(300);
+    const cover = await canvas.evaluate((el) => {
+        const proxy = el.__vueParentComponent.proxy;
+        const rec = proxy._records.get("book:15@2");
+        return { imageVisible: rec.coverImage.visible(), glyphVisible: rec.coverGlyph.visible() };
+    });
+    expect(cover.imageVisible).toBe(false);
+    expect(cover.glyphVisible).toBe(true);
+    await expect(canvas).toHaveAttribute("data-level", "2");
+    await expect(canvas).toHaveAttribute("data-node-count", "7");
+    await expect(win.locator(".explore-error")).toHaveCount(0);
 });
 
 test("滚轮缩放、拖拽平移、双击空白适应当前层", async ({ page }) => {

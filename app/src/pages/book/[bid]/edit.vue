@@ -157,6 +157,21 @@
                     v-model="book.isbn"
                   ></v-text-field>
                 </v-col>
+                <v-col class="py-0" cols="12" sm="6">
+                  <v-combobox
+                    variant="underlined"
+                    :label="$t('book.edit.fields.category')"
+                    v-model="book.category"
+                    :items="categoryNames"
+                    :loading="categories_loading"
+                    :custom-filter="categoryFilter"
+                    hide-no-data
+                    item-title="text"
+                  ></v-combobox>
+                </v-col>
+                <v-col class="py-0" cols="12" sm="6" v-if="folderEnabled">
+                  <FolderEditor v-model="book.folder" variant="underlined" @valid-change="folderValid = $event" />
+                </v-col>
                 <v-col class="py-0" cols="12" sm="4" v-if="physicalModuleOn && book.book_type === 1">
                   <v-text-field
                     variant="underlined"
@@ -258,7 +273,10 @@ export default {
   components: {},
   data: () => ({
     bookid: 0,
-    book: { id: 0, files: [], tags: [], pubdate: "" },
+    book: { id: 0, files: [], tags: [], pubdate: "", category: "", folder: "" },
+    categories: [],
+    categories_loading: false,
+    folderValid: true,
     author_input: null,
     tag_input: null,
     publisher_input: null,
@@ -300,6 +318,12 @@ export default {
     authorNames() {
       return this.authors_list.map((a) => a.name);
     },
+    categoryNames() {
+      return this.categories.map((c) => c.name);
+    },
+    folderEnabled() {
+      return !!this.$store.state.sys?.allow?.folder;
+    },
     ratingStars: {
       get() {
         return toStars(this.book.rating);
@@ -328,11 +352,13 @@ export default {
     this.publishers_loading = true;
     this.series_loading = true;
     this.tags_loading = true;
+    this.categories_loading = true;
     try {
-      const [pubRsp, seriesRsp, tagRsp] = await Promise.all([
+      const [pubRsp, seriesRsp, tagRsp, categoryRsp] = await Promise.all([
         this.$backend("/publisher"),
         this.$backend("/series"),
         this.$backend("/tag"),
+        this.$backend("/categories?simple=1"),
         this.searchAuthors(""),
       ]);
       if (pubRsp && pubRsp.items) {
@@ -344,12 +370,16 @@ export default {
       if (tagRsp && tagRsp.items) {
         this.tags_list = tagRsp.items.slice(0, 100);
       }
+      if (categoryRsp && categoryRsp.err === "ok") {
+        this.categories = categoryRsp.categories || [];
+      }
     } catch (e) {
       // ignore
     } finally {
       this.publishers_loading = false;
       this.series_loading = false;
       this.tags_loading = false;
+      this.categories_loading = false;
     }
   },
   beforeRouteEnter(to, _from, next) {
@@ -382,26 +412,48 @@ export default {
       this.bookid = this.$route.params.bid;
       this.$backend("/book/" + this.bookid).then((rsp) => {
         this.book = rsp.book;
+        this.book.category = this.book.category || "";
+        this.book.folder = this.book.folder || "";
       });
       if (next) next();
     },
-    save_book() {
+    async save_book() {
+      if (this.folderEnabled && !this.folderValid) {
+        this.$alert("error", this.$t("folder.invalid"));
+        return;
+      }
       this.saving = true;
-      this.$backend("/book/" + this.book.id + "/edit", {
-        method: "POST",
-        body: JSON.stringify(this.book),
-      }).then((rsp) => {
-        if (rsp.err === "ok") {
-          this.$alert("success", this.$t("book.edit.saveSuccess"));
-          if (this.cameFromBookDetail) {
-            this.$router.back();
-          } else {
-            this.$router.push("/book/" + this.book.id);
-          }
-        } else {
+      try {
+        const rsp = await this.$backend("/book/" + this.book.id + "/edit", {
+          method: "POST",
+          body: JSON.stringify(this.book),
+        });
+        if (rsp.err !== "ok") {
           this.$alert("error", rsp.msg);
+          return;
         }
-      });
+        if (this.folderEnabled) {
+          const folderRsp = await this.$backend("/book/" + this.book.id + "/folder", {
+            method: "POST",
+            body: JSON.stringify({ folder: this.book.folder || "" }),
+          });
+          if (folderRsp.err !== "ok") {
+            this.$alert("error", folderRsp.msg || this.$t("folder.invalid"));
+            return;
+          }
+        }
+        this.$alert("success", this.$t("book.edit.saveSuccess"));
+        if (this.cameFromBookDetail) {
+          this.$router.back();
+        } else {
+          this.$router.push("/book/" + this.book.id);
+        }
+      } finally {
+        this.saving = false;
+      }
+    },
+    categoryFilter(item, queryText) {
+      return item.toLowerCase().includes(queryText.toLowerCase());
     },
     publisherFilter(item, queryText) {
       return item.toLowerCase().includes(queryText.toLowerCase());

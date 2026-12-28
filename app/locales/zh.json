@@ -667,6 +667,7 @@
       },
       "empty": "该层没有可探索的内容",
       "loadFailed": "加载失败，请重试",
+      "tooManyNodes": "节点过多，请回退后再试",
       "retry": "重试",
       "loadMore": "加载更多",
       "loading": "加载中…",
