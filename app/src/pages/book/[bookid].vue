@@ -716,63 +716,59 @@
                           <v-icon start>mdi-application-cog</v-icon>
                           {{ $t("book.editBookInfo") }}
                         </v-chip>
-                          <v-menu
-                            :close-on-content-click="false"
-                            v-model="categoryMenu"
-                            content-class="mt-category-menu"
-                          >
-                            <template v-slot:activator="{ props }">
-                              <v-chip
-                                rounded
-                                color="green-darken-3"
-                                class="text-white"
-                                v-bind="props"
-                                role="button"
-                                tabindex="0"
-                                :disabled="categories.length === 0"
-                              >
-                                <v-icon>mdi-shape</v-icon>
-                                {{ $t("book.category") }} :
-                                {{ book.category || $t("message.unclassified") }}
-                                <v-icon color="white" class="ml-1">mdi-pencil</v-icon>
-                              </v-chip>
-                            </template>
-                            <v-card>
-                              <v-autocomplete
-                                v-model="categorySelect"
-                                :items="categories"
-                                density="compact"
-                                autofocus
-                                hide-details
-                                clearable
-                                style="min-width: 220px; font-size: 14px"
-                                @update:model-value="onCategorySelected"
-                                item-title="text"
-                              >
-                                <template v-slot:item="{ item, props }">
-                                  <v-list-item v-bind="props" :title="null">
-                                    <v-list-item-title :class="item === $t('book.clearCategory') ? 'text-red' : ''">{{
-                                      item
-                                    }}</v-list-item-title>
-                                  </v-list-item>
-                                </template>
-                              </v-autocomplete>
-                            </v-card>
-                          </v-menu>
-                          <v-chip
-                            rounded
-                            color="blue-darken-2"
-                            class="text-white chip-my-2px"
-                            v-if="hasEBooks && audioModuleOn"
-                            role="button"
-                            tabindex="0"
-                            @click="switchAudioDialog"
-                            @keydown.enter.prevent="switchAudioDialog"
-                            @keydown.space.prevent="switchAudioDialog"
-                          >
-                            <v-icon start>mdi-playlist-music</v-icon>
-                            {{ $t("book.audioBookConversion") }}
-                          </v-chip>
+                        <v-menu :close-on-content-click="false" v-model="categoryMenu" content-class="mt-category-menu">
+                          <template v-slot:activator="{ props }">
+                            <v-chip
+                              rounded
+                              color="green-darken-3"
+                              class="text-white"
+                              v-bind="props"
+                              role="button"
+                              tabindex="0"
+                              :disabled="categories.length === 0"
+                            >
+                              <v-icon>mdi-shape</v-icon>
+                              {{ $t("book.category") }} :
+                              {{ book.category || $t("message.unclassified") }}
+                              <v-icon color="white" class="ml-1">mdi-pencil</v-icon>
+                            </v-chip>
+                          </template>
+                          <v-card>
+                            <v-autocomplete
+                              v-model="categorySelect"
+                              :items="categories"
+                              density="compact"
+                              autofocus
+                              hide-details
+                              clearable
+                              style="min-width: 220px; font-size: 14px"
+                              @update:model-value="onCategorySelected"
+                              item-title="text"
+                            >
+                              <template v-slot:item="{ item, props }">
+                                <v-list-item v-bind="props" :title="null">
+                                  <v-list-item-title :class="item === $t('book.clearCategory') ? 'text-red' : ''">{{
+                                    item
+                                  }}</v-list-item-title>
+                                </v-list-item>
+                              </template>
+                            </v-autocomplete>
+                          </v-card>
+                        </v-menu>
+                        <v-chip
+                          rounded
+                          color="blue-darken-2"
+                          class="text-white chip-my-2px"
+                          v-if="hasEBooks && audioModuleOn"
+                          role="button"
+                          tabindex="0"
+                          @click="switchAudioDialog"
+                          @keydown.enter.prevent="switchAudioDialog"
+                          @keydown.space.prevent="switchAudioDialog"
+                        >
+                          <v-icon start>mdi-playlist-music</v-icon>
+                          {{ $t("book.audioBookConversion") }}
+                        </v-chip>
                         <div v-if="hasSecondaryManageActions" class="book-manage-actions">
                           <v-chip
                             v-if="aiModuleOn"
@@ -886,14 +882,16 @@
                         {{ book.location || "*" }}
                       </span>
                       <template v-for="(file, index) in book.files.slice(0, 3)" :key="'file-size-' + index">
-                        <span class="text-medium-emphasis font-weight-bold"
-                          >{{ "&nbsp;&nbsp;" }}[{{ file.format }} -
+                        <v-chip rounded size="x-small" variant="flat" color="cyan" class="text-white format-chip">
+                          {{ file.format }}
+                        </v-chip>
+                        <span class="text-medium-emphasis text-caption">
                           {{
                             file.size >= 1048576
                               ? parseInt(file.size / 1048576) + "MB"
                               : parseInt(file.size / 1024) + "KB"
-                          }}]</span
-                        >
+                          }}
+                        </span>
                       </template>
                     </div>
                     <!-- 阅读信息：在读/收藏/推荐人数，三项都为 0 时组件本身不渲染 -->
@@ -2980,6 +2978,11 @@ h1.book-detail-title {
 }
 .book-rating-row + .book-meta-info {
   margin-top: 4px;
+}
+.book-meta-info .format-chip {
+  padding: 0 4px !important;
+  font-weight: bold;
+  margin: 0 2px 0 4px;
 }
 .author-item {
   display: flex;
