@@ -274,6 +274,9 @@ class ScanService(AsyncService):
     static_is_importing = False
     static_import_id = 0
     static_import_files_cnt = 0
+    # 本轮导入任务去重后的文件总数（do_import_internal 回填）：进度条/后台任务的分母。
+    # 与 static_import_files_cnt（去重前，完成消息口径）分开，不能由 static_status_cnt 反推。
+    static_import_total_cnt = 0
     static_import_user_id = 0  # 当前正在运行的导入任务的发起用户id，用于权限校验(取消等)
     static_status_cnt: dict[str, int] = {
         ScanFile.READY: 0,
@@ -321,6 +324,20 @@ class ScanService(AsyncService):
     @staticmethod
     def status_count():
         return dict(ScanService.static_status_cnt)
+
+    @staticmethod
+    def import_progress():
+        """导入进度快照：(status, processed, total)。
+
+        total 取本轮任务文件总数（do_import_internal 去重后回填的 static_import_total_cnt），
+        绝不能用 status 累加和反推：Phase1 扫描与 Phase2 导入流水线并行，READY 随发现文件
+        增长会让分母一路变大；且 Phase2 的非 IMPORTED/EXIST 终态（如 INVALID）同时留下
+        READY 与终态两条计数，反推还会多算。processed 仍为已终态文件数 = sum(status) - READY
+        （READY 仅 Phase1 计一次、Phase2 完成不回收，每本已结束文件恰好贡献 1 个非 READY 终态）。
+        """
+        status = ScanService.status_count()
+        processed = sum(status.values()) - status.get(ScanFile.READY, 0)
+        return status, processed, ScanService.static_import_total_cnt
 
     @staticmethod
     def importing_id():
@@ -1763,14 +1780,11 @@ class ScanService(AsyncService):
                     importing_index += 1
                     logging.info("[IMPORT] [TASK:%d] Processing [%d]: %s", opts.task_id, importing_index, row.path)
                     if opts.task_id and importing_index % 10 == 0:
-                        status = ScanService.status_count()
-                        all_values_sum = sum(status.values())
-                        total_count = all_values_sum - status.get(ScanFile.IMPORTED, 0) - status.get(ScanFile.EXIST, 0)
-                        processed = all_values_sum - status.get(ScanFile.READY, 0)
+                        _status, processed, total_count = ScanService.import_progress()
                         try:
                             BackgroundService().update_progress(
                                 task_id=opts.task_id,
-                                progress=min(99, int(processed * 100 / total_count)),
+                                progress=min(99, int(processed * 100 / total_count)) if total_count else 0,
                                 progress_data={"stage": "importing", "total": total_count, "imported": processed}
                             )
                         except Exception as e:
@@ -2112,6 +2126,7 @@ class ScanService(AsyncService):
         start_time = time.time()
         logging.info("[IMPORT] Start (Phase 1 + Phase 2 pipelined) for %d files, import_id=%d", total_count, import_id)
 
+        ScanService.static_import_total_cnt = total_count
         ScanService.static_status_cnt = {
             ScanFile.READY: 0
         }

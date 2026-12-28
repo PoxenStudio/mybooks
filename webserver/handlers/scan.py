@@ -123,10 +123,9 @@ class Scanner:
 
     def import_status(self):
         import_id = ScanService.importing_id()
-        status = ScanService.status_count()
-        all_status_sum = sum(status.values())
-        status["total"] = all_status_sum - status.get(ScanFile.IMPORTED, 0) - status.get(ScanFile.EXIST, 0)
-        status["processed"] = all_status_sum - status.get(ScanFile.READY, 0)
+        status, processed, total = ScanService.import_progress()
+        status["total"] = total
+        status["processed"] = processed
         return (import_id, status, ScanService.get_invalid_folders())
 
     def close(self):
