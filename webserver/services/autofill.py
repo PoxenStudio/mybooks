@@ -185,6 +185,12 @@ class AutoFillService(AsyncService):
                         translators = ",".join(_translators)
                         self.db.new_api.set_field(CALIBRE_COLUMN_TRANSLATORS, {book_id: translators})
                     logging.info(_("自动更新书籍 id=[%d] 的信息，title=%s"), book_id, mi.title)
+                    try:
+                        from webserver.services.book_explore_index_service import BookExploreIndexService
+
+                        BookExploreIndexService.get().enqueue_book(book_id)
+                    except Exception:
+                        logging.exception("[book_explore_index] enqueue after autofill failed book_id=%s", book_id)
                     self.count_done += 1
                 except Exception as err:
                     self.count_fail += 1
@@ -380,6 +386,12 @@ class AutoFillService(AsyncService):
         if _translators:
             translators = ",".join(_translators)
             self.db.new_api.set_field(CALIBRE_COLUMN_TRANSLATORS, {book_id: translators})
+        try:
+            from webserver.services.book_explore_index_service import BookExploreIndexService
+
+            BookExploreIndexService.get().enqueue_book(book_id)
+        except Exception:
+            logging.exception("[book_explore_index] enqueue after autofill single failed book_id=%s", book_id)
         # Try to update author info auto
         if mi.authors and mi.authors[0] not in (u"佚名", u"未知", u"Unknown"):
             from webserver.services.book_barn import BookBarnService
@@ -410,6 +422,12 @@ class AutoFillService(AsyncService):
                 mi.tags = tags
                 if need_commit:
                     self.db.set_metadata(book_id, mi, ignore_errors=True)
+                    try:
+                        from webserver.services.book_explore_index_service import BookExploreIndexService
+
+                        BookExploreIndexService.get().enqueue_book(book_id)
+                    except Exception:
+                        logging.exception("[book_explore_index] enqueue after autofill tags failed book_id=%s", book_id)
                 logging.info(_("自动更新书籍 id=[%d] 的标签，title=%s"), book_id, mi.title)
                 return True
             else:

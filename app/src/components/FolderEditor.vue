@@ -12,7 +12,7 @@
           :density="density"
           :counter="maxLen"
           hide-details="auto"
-          variant="outlined"
+          :variant="variant"
           @focus="activeLevel = idx"
           @update:model-value="onInput(idx, $event)"
           @keydown="onKeydown(idx, $event)"
@@ -53,6 +53,7 @@ export default {
   props: {
     modelValue: { type: String, default: "" },
     density: { type: String, default: "default" },
+    variant: { type: String, default: "outlined" },
     disabled: { type: Boolean, default: false },
     autofocus: { type: Boolean, default: false },
   },

@@ -997,6 +997,15 @@ class BookReview(Base, SQLAlchemyMixin):
     )
 
 
+class BookExploreIndexMeta(Base, SQLAlchemyMixin):
+    __tablename__ = "book_explore_index_meta"
+
+    book_id = Column(Integer, primary_key=True)
+    content_stamp = Column(String(40), nullable=False, default="")
+    source_modified = Column(String(64), nullable=False, default="")
+    indexed_at = Column(String(32), nullable=False, default="")
+
+
 class Device(Base, SQLAlchemyMixin):
     """用户阅读设备"""
 
@@ -1616,6 +1625,7 @@ _NEW_TABLES_AUTO_ENSURE = (
     KoreaderPosition,
     EmailImportState,
     EmailImportItem,
+    BookExploreIndexMeta,
 )
 
 

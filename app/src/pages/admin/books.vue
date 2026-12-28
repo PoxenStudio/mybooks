@@ -15,9 +15,7 @@
             :size="$vuetify.display.xs ? 'small' : undefined"
           >
             <v-icon>mdi-reload</v-icon>
-            <span v-if="!$vuetify.display.xs">{{
-              $t("admin.books.refresh")
-            }}</span>
+            <span v-if="!$vuetify.display.xs">{{ $t("admin.books.refresh") }}</span>
           </v-btn>
           <v-menu>
             <template v-slot:activator="{ props }">
@@ -30,9 +28,7 @@
                 v-bind="props"
               >
                 <v-icon>mdi-dots-vertical</v-icon>
-                <span v-if="!$vuetify.display.xs">{{
-                  $t("admin.books.batchProcess")
-                }}</span>
+                <span v-if="!$vuetify.display.xs">{{ $t("admin.books.batchProcess") }}</span>
               </v-btn>
             </template>
             <v-list>
@@ -40,76 +36,49 @@
                 <template #prepend>
                   <v-icon>mdi-tag-remove-outline</v-icon>
                 </template>
-                <v-list-item-title>{{
-                  $t("admin.books.clearRareTags")
-                }}</v-list-item-title>
+                <v-list-item-title>{{ $t("admin.books.clearRareTags") }}</v-list-item-title>
               </v-list-item>
               <v-list-item @click="showEpubConvertDialog">
                 <template #prepend>
                   <v-icon>mdi-transfer</v-icon>
                 </template>
-                <v-list-item-title>{{
-                  $t("admin.books.epubConvert")
-                }}</v-list-item-title>
+                <v-list-item-title>{{ $t("admin.books.epubConvert") }}</v-list-item-title>
               </v-list-item>
-              <v-list-item
-                @click="saveMetaToFiles"
-                :disabled="books_selected.length === 0"
-              >
+              <v-list-item @click="saveMetaToFiles" :disabled="books_selected.length === 0">
                 <template #prepend>
                   <v-icon>mdi-file-sync</v-icon>
                 </template>
-                <v-list-item-title>{{
-                  $t("admin.books.saveMetaToFile")
-                }}</v-list-item-title>
+                <v-list-item-title>{{ $t("admin.books.saveMetaToFile") }}</v-list-item-title>
               </v-list-item>
               <v-list-item @click="showUpdateTitleSortDialog">
                 <template #prepend>
                   <v-icon>mdi-sort-alphabetical-ascending</v-icon>
                 </template>
-                <v-list-item-title>{{
-                  $t("admin.books.updateTitleSort")
-                }}</v-list-item-title>
+                <v-list-item-title>{{ $t("admin.books.updateTitleSort") }}</v-list-item-title>
               </v-list-item>
               <v-list-item @click="showExtractCatalogDialog">
                 <template #prepend>
                   <v-icon>mdi-format-list-bulleted</v-icon>
                 </template>
-                <v-list-item-title>{{
-                  $t("admin.books.extractCatalog")
-                }}</v-list-item-title>
+                <v-list-item-title>{{ $t("admin.books.extractCatalog") }}</v-list-item-title>
               </v-list-item>
               <v-list-item @click="showExtractWordCountDialog">
                 <template #prepend>
                   <word-count-icon />
                 </template>
-                <v-list-item-title>{{
-                  $t("admin.books.extractWordCount")
-                }}</v-list-item-title>
+                <v-list-item-title>{{ $t("admin.books.extractWordCount") }}</v-list-item-title>
               </v-list-item>
-              <v-list-item
-                v-if="aiModuleOn"
-                @click="aiFill"
-                :disabled="books_selected.length === 0"
-              >
+              <v-list-item v-if="aiModuleOn" @click="aiFill" :disabled="books_selected.length === 0">
                 <template #prepend>
                   <v-icon>mdi-robot</v-icon>
                 </template>
-                <v-list-item-title>{{
-                  $t("admin.books.aiUpdate")
-                }}</v-list-item-title>
+                <v-list-item-title>{{ $t("admin.books.aiUpdate") }}</v-list-item-title>
               </v-list-item>
-              <v-list-item
-                v-if="allowFolder"
-                @click="showFolderBatchDialog"
-                :disabled="books_selected.length === 0"
-              >
+              <v-list-item v-if="allowFolder" @click="showFolderBatchDialog" :disabled="books_selected.length === 0">
                 <template #prepend>
                   <v-icon>mdi-folder-outline</v-icon>
                 </template>
-                <v-list-item-title>{{
-                  $t("folder.batchSet")
-                }}</v-list-item-title>
+                <v-list-item-title>{{ $t("folder.batchSet") }}</v-list-item-title>
               </v-list-item>
               <v-list-item
                 v-if="sharedReadingModuleOn"
@@ -119,9 +88,7 @@
                 <template #prepend>
                   <v-icon>mdi-playlist-plus</v-icon>
                 </template>
-                <v-list-item-title>{{
-                  $t("admin.books.addToBooklist")
-                }}</v-list-item-title>
+                <v-list-item-title>{{ $t("admin.books.addToBooklist") }}</v-list-item-title>
               </v-list-item>
               <v-list-item
                 v-if="physicalModuleOn"
@@ -131,47 +98,31 @@
                 <template #prepend>
                   <v-icon>mdi-swap-horizontal</v-icon>
                 </template>
-                <v-list-item-title>{{
-                  $t("admin.books.exchangeType")
-                }}</v-list-item-title>
+                <v-list-item-title>{{ $t("admin.books.exchangeType") }}</v-list-item-title>
               </v-list-item>
               <v-list-item @click="showClearInvalidItemsDialog">
                 <template #prepend>
                   <v-icon>mdi-database-remove-outline</v-icon>
                 </template>
-                <v-list-item-title>{{
-                  $t("admin.books.clearInvalidItems")
-                }}</v-list-item-title>
+                <v-list-item-title>{{ $t("admin.books.clearInvalidItems") }}</v-list-item-title>
               </v-list-item>
               <v-list-item @click="updateAllMeta">
                 <template #prepend>
                   <v-icon>mdi-book-refresh-outline</v-icon>
                 </template>
-                <v-list-item-title>{{
-                  $t("admin.books.updateAllMeta")
-                }}</v-list-item-title>
+                <v-list-item-title>{{ $t("admin.books.updateAllMeta") }}</v-list-item-title>
               </v-list-item>
-              <v-list-item
-                :disabled="!use_dynamic_cover"
-                @click="updateWithDynamicCover"
-              >
+              <v-list-item :disabled="!use_dynamic_cover" @click="updateWithDynamicCover">
                 <template #prepend>
                   <v-icon>mdi-image-refresh-outline</v-icon>
                 </template>
-                <v-list-item-title>{{
-                  $t("admin.books.updateAllDynamicCover")
-                }}</v-list-item-title>
+                <v-list-item-title>{{ $t("admin.books.updateAllDynamicCover") }}</v-list-item-title>
               </v-list-item>
-              <v-list-item
-                :disabled="!use_dynamic_cover"
-                @click="resetDynamicCover"
-              >
+              <v-list-item :disabled="!use_dynamic_cover" @click="resetDynamicCover">
                 <template #prepend>
                   <v-icon>mdi-image-refresh-outline</v-icon>
                 </template>
-                <v-list-item-title>{{
-                  $t("admin.books.resetAllDynamicCover")
-                }}</v-list-item-title>
+                <v-list-item-title>{{ $t("admin.books.resetAllDynamicCover") }}</v-list-item-title>
               </v-list-item>
             </v-list>
           </v-menu>
@@ -185,11 +136,7 @@
           >
             <v-icon>mdi-book-refresh-outline</v-icon>
             <span v-if="!$vuetify.display.xs">{{
-              $t(
-                books_selected.length > 0
-                  ? "admin.books.autoUpdateSelected"
-                  : "admin.books.autoUpdate",
-              )
+              $t(books_selected.length > 0 ? "admin.books.autoUpdateSelected" : "admin.books.autoUpdate")
             }}</span>
           </v-btn>
           <v-btn
@@ -201,9 +148,7 @@
             :size="$vuetify.display.xs ? 'small' : undefined"
           >
             <v-icon>mdi-delete</v-icon>
-            <span v-if="!$vuetify.display.xs">{{
-              $t("admin.books.deleteSelected")
-            }}</span>
+            <span v-if="!$vuetify.display.xs">{{ $t("admin.books.deleteSelected") }}</span>
           </v-btn>
           <v-btn
             v-if="anyTaskRunning"
@@ -214,9 +159,7 @@
             :size="$vuetify.display.xs ? 'small' : undefined"
           >
             <v-icon>mdi-stop-circle-outline</v-icon>
-            <span v-if="!$vuetify.display.xs">{{
-              $t("admin.books.cancelTask")
-            }}</span>
+            <span v-if="!$vuetify.display.xs">{{ $t("admin.books.cancelTask") }}</span>
           </v-btn>
           <v-select
             v-if="allowPhysicalBooks"
@@ -255,10 +198,11 @@
       class="mb-4"
     >
       <strong class="text-white"
-        >{{ $t("admin.books.scraping") }} {{ progress.count_processed }} /
-        {{ progress.count_total }} ({{ $t("admin.books.failed") }}:
-        {{ progress.count_failed }}, {{ $t("admin.books.skipped") }}:
-        {{ progress.count_skipped }}) ({{ progressPercent }}%)</strong
+        >{{ $t("admin.books.scraping") }} {{ progress.count_processed }} / {{ progress.count_total }} ({{
+          $t("admin.books.failed")
+        }}: {{ progress.count_failed }}, {{ $t("admin.books.skipped") }}: {{ progress.count_skipped }}) ({{
+          progressPercent
+        }}%)</strong
       >
     </v-progress-linear>
     <v-progress-linear
@@ -271,10 +215,11 @@
       class="mb-4"
     >
       <strong class="text-white"
-        >{{ $t("admin.books.aiUpdate") }} {{ ai_progress.count_processed }} /
-        {{ ai_progress.count_total }} ({{ $t("admin.books.failed") }}:
-        {{ ai_progress.count_failed }}, {{ $t("admin.books.skipped") }}:
-        {{ ai_progress.count_skipped }}) ({{ aiProgressPercent }}%)</strong
+        >{{ $t("admin.books.aiUpdate") }} {{ ai_progress.count_processed }} / {{ ai_progress.count_total }} ({{
+          $t("admin.books.failed")
+        }}: {{ ai_progress.count_failed }}, {{ $t("admin.books.skipped") }}: {{ ai_progress.count_skipped }}) ({{
+          aiProgressPercent
+        }}%)</strong
       >
     </v-progress-linear>
     <v-data-table-server
@@ -295,10 +240,7 @@
       :mobile-breakpoint="600"
     >
       <template v-slot:top>
-        <v-data-table-footer
-          class="admin-books-top-footer"
-          :items-per-page-options="[10, 50, 100, 200, 500, 1000]"
-        >
+        <v-data-table-footer class="admin-books-top-footer" :items-per-page-options="[10, 50, 100, 200, 500, 1000]">
           <template v-slot:prepend>
             <span
               v-if="books_selected.length > 0 && !$vuetify.display.xs"
@@ -330,14 +272,8 @@
       </template>
       <!-- 移动端：用卡片列表替代表格行 -->
       <template v-slot:body.append>
-        <tr
-          v-if="$vuetify.display.xs && items.length"
-          class="admin-books-mobile-cards-row"
-        >
-          <td
-            class="admin-books-mobile-cards-cell"
-            :colspan="responsiveHeaders.length + 1"
-          >
+        <tr v-if="$vuetify.display.xs && items.length" class="admin-books-mobile-cards-row">
+          <td class="admin-books-mobile-cards-cell" :colspan="responsiveHeaders.length + 1">
             <admin-book-card
               v-for="item in items"
               :key="'mobile-card-' + item.id"
@@ -348,24 +284,14 @@
         </tr>
       </template>
       <template v-slot:item.status="{ item }">
-        <v-chip size="small" v-if="item.status == 'ready'" color="success">{{
-          $t("admin.books.status.ready")
+        <v-chip size="small" v-if="item.status == 'ready'" color="success">{{ $t("admin.books.status.ready") }}</v-chip>
+        <v-chip size="small" v-else-if="item.status == 'exist'" color="grey-lighten-3">{{
+          $t("admin.books.status.exist")
         }}</v-chip>
-        <v-chip
-          size="small"
-          v-else-if="item.status == 'exist'"
-          color="grey-lighten-3"
-          >{{ $t("admin.books.status.exist") }}</v-chip
-        >
-        <v-chip
-          size="small"
-          v-else-if="item.status == 'imported'"
-          color="primary"
-          >{{ $t("admin.books.status.imported") }}</v-chip
-        >
-        <v-chip size="small" v-else-if="item.status == 'new'" color="grey">{{
-          $t("admin.books.status.new")
+        <v-chip size="small" v-else-if="item.status == 'imported'" color="primary">{{
+          $t("admin.books.status.imported")
         }}</v-chip>
+        <v-chip size="small" v-else-if="item.status == 'new'" color="grey">{{ $t("admin.books.status.new") }}</v-chip>
         <v-chip size="small" v-else color="info">{{ item.status }}</v-chip>
       </template>
       <template v-slot:item.img="{ item }">
@@ -377,15 +303,8 @@
         <a target="_blank" :href="`/book/${item.id}`">{{ item.id }}</a>
       </template>
       <template v-slot:item.book_type="{ item }">
-        <v-chip
-          size="small"
-          :color="item.book_type === 1 ? 'success' : 'primary'"
-        >
-          {{
-            item.book_type === 1
-              ? $t("admin.books.bookPhysical")
-              : $t("admin.books.bookEBook")
-          }}
+        <v-chip size="small" :color="item.book_type === 1 ? 'success' : 'primary'">
+          {{ item.book_type === 1 ? $t("admin.books.bookPhysical") : $t("admin.books.bookEBook") }}
         </v-chip>
       </template>
       <template v-slot:item.book_count="{ item }">
@@ -402,16 +321,12 @@
             <div class="mt-4 text-h6">{{ $t("admin.books.editCount") }}</div>
             <v-text-field
               :model-value="value"
-              @update:model-value="
-                updateValue($event === '' ? '' : Number($event))
-              "
+              @update:model-value="updateValue($event === '' ? '' : Number($event))"
               :label="$t('admin.books.bookCount')"
               type="number"
               min="0"
               max="100"
-              :rules="[
-                (v) => (v >= 0 && v <= 100) || $t('admin.books.bookCountRule'),
-              ]"
+              :rules="[(v) => (v >= 0 && v <= 100) || $t('admin.books.bookCountRule')]"
               counter
             ></v-text-field>
           </template>
@@ -426,11 +341,7 @@
           :dismiss-label="$t('admin.books.cancel')"
           @save="save(item, 'title')"
         >
-          <span
-            class="three-lines"
-            style="max-width: 200px; min-width: 120px"
-            >{{ item.title }}</span
-          >
+          <span class="three-lines" style="max-width: 200px; min-width: 120px">{{ item.title }}</span>
           <template v-slot:input="{ value, updateValue }">
             <div class="mt-4 text-h6">{{ $t("admin.books.editField") }}</div>
             <v-textarea
@@ -452,12 +363,7 @@
           :dismiss-label="$t('admin.books.cancel')"
           @save="save(item, 'authors')"
         >
-          <span
-            class="three-lines"
-            style="max-width: 200px"
-            v-if="item.authors"
-            >{{ item.authors.join("/") }}</span
-          >
+          <span class="three-lines" style="max-width: 200px" v-if="item.authors">{{ item.authors.join("/") }}</span>
           <span v-else> - </span>
           <template v-slot:input="{ value, updateValue }">
             <!-- AUTHORS -->
@@ -475,13 +381,9 @@
             >
               <template v-slot:no-data>
                 <v-list-item>
-                  <span v-if="!tag_input">{{
-                    $t("admin.books.authorInputHint")
-                  }}</span>
+                  <span v-if="!tag_input">{{ $t("admin.books.authorInputHint") }}</span>
                   <div v-else>
-                    <span class="text-body-1">{{
-                      $t("admin.books.addAuthor")
-                    }}</span>
+                    <span class="text-body-1">{{ $t("admin.books.addAuthor") }}</span>
                     <v-chip color="green-lighten-3" label size="small" rounded>
                       {{ tag_input }}
                     </v-chip>
@@ -490,12 +392,7 @@
               </template>
               <!-- tag chip & close -->
               <template v-slot:chip="{ props, item }">
-                <v-chip
-                  v-bind="props"
-                  color="green-lighten-3"
-                  label
-                  size="small"
-                >
+                <v-chip v-bind="props" color="green-lighten-3" label size="small">
                   {{ item }}
                 </v-chip>
               </template>
@@ -512,22 +409,16 @@
           :dismiss-label="$t('admin.books.cancel')"
           @save="save(item, 'rating')"
         >
-          <span v-if="item.rating"
-            >{{ toStars(item.rating) }}
-            {{ $t("admin.books.ratingStarSuffix") }}</span
-          >
+          <span v-if="item.rating">{{ toStars(item.rating) }} {{ $t("admin.books.ratingStarSuffix") }}</span>
           <span v-else> - </span>
           <template v-slot:input="{ value, updateValue }">
             <div class="mt-4 text-h6">{{ $t("admin.books.editRating") }}</div>
-            <v-rating
+            <AppRating
               :label="$t('admin.books.header.rating')"
               :model-value="toStars(value)"
               @update:model-value="updateValue(fromStars($event))"
-              color="yellow-accent-4"
-              length="5"
-              density="compact"
               @click.capture="onRatingClick($event, item)"
-            ></v-rating>
+            />
           </template>
         </InlineEditDialog>
       </template>
@@ -540,9 +431,7 @@
           :dismiss-label="$t('admin.books.cancel')"
           @save="save(item, 'category')"
         >
-          <span v-if="item.category != null">{{
-            item.category || $t("admin.books.uncategorized")
-          }}</span>
+          <span v-if="item.category != null">{{ item.category || $t("admin.books.uncategorized") }}</span>
           <span v-else> - </span>
           <template v-slot:input="{ value, updateValue }">
             <div class="mt-4 text-h6">{{ $t("admin.books.editCategory") }}</div>
@@ -590,8 +479,7 @@
           @save="save(item, 'languages')"
         >
           <span v-if="item.languages != null">{{
-            languageOptions.find((l) => l.code === item.languages)?.name ||
-            item.languages
+            languageOptions.find((l) => l.code === item.languages)?.name || item.languages
           }}</span>
           <span v-else> - </span>
           <template v-slot:input="{ value, updateValue }">
@@ -617,12 +505,9 @@
           :dismiss-label="$t('admin.books.cancel')"
           @save="save(item, 'series')"
         >
-          <span
-            v-if="item.series != null"
-            class="three-lines"
-            style="max-width: 110px; min-width: 60px"
-            >{{ item.series }}</span
-          >
+          <span v-if="item.series != null" class="three-lines" style="max-width: 110px; min-width: 60px">{{
+            item.series
+          }}</span>
           <span v-else> - </span>
           <template v-slot:input="{ value, updateValue }">
             <div class="mt-4 text-h6">{{ $t("admin.books.editField") }}</div>
@@ -644,12 +529,9 @@
           :dismiss-label="$t('admin.books.cancel')"
           @save="save(item, 'publisher')"
         >
-          <span
-            v-if="item.publisher != null"
-            class="three-lines"
-            style="max-width: 110px; min-width: 60px"
-            >{{ item.publisher }}</span
-          >
+          <span v-if="item.publisher != null" class="three-lines" style="max-width: 110px; min-width: 60px">{{
+            item.publisher
+          }}</span>
           <span v-else> - </span>
           <template v-slot:input="{ value, updateValue }">
             <div class="mt-4 text-h6">{{ $t("admin.books.editField") }}</div>
@@ -671,9 +553,7 @@
           :dismiss-label="$t('admin.books.cancel')"
           @save="save(item, 'tags')"
         >
-          <span style="width: 200px" class="three-lines" v-if="item.tags">{{
-            item.tags.join("/")
-          }}</span>
+          <span style="width: 200px" class="three-lines" v-if="item.tags">{{ item.tags.join("/") }}</span>
           <span v-else> - </span>
           <template v-slot:input="{ value, updateValue }">
             <!-- TAGS -->
@@ -691,13 +571,9 @@
             >
               <template v-slot:no-data>
                 <v-list-item>
-                  <span v-if="!tag_input">{{
-                    $t("admin.books.tagInputHint")
-                  }}</span>
+                  <span v-if="!tag_input">{{ $t("admin.books.tagInputHint") }}</span>
                   <div v-else>
-                    <span class="text-body-1">{{
-                      $t("admin.books.addTag")
-                    }}</span>
+                    <span class="text-body-1">{{ $t("admin.books.addTag") }}</span>
                     <v-chip color="green-lighten-3" label size="small" rounded>
                       {{ tag_input }}
                     </v-chip>
@@ -706,12 +582,7 @@
               </template>
               <!-- tag chip & close -->
               <template v-slot:chip="{ props, item }">
-                <v-chip
-                  v-bind="props"
-                  color="green-lighten-3"
-                  label
-                  size="small"
-                >
+                <v-chip v-bind="props" color="green-lighten-3" label size="small">
                   {{ item }}
                 </v-chip>
               </template>
@@ -728,12 +599,7 @@
           :dismiss-label="$t('admin.books.cancel')"
           @save="save(item, 'comments')"
         >
-          <span
-            :title="item.comments"
-            style="width: 300px"
-            class="three-lines"
-            >{{ item.comments.substr(0, 80) }}</span
-          >
+          <span :title="item.comments" style="width: 300px" class="three-lines">{{ item.comments.substr(0, 80) }}</span>
           <template v-slot:input="{ value, updateValue }">
             <div class="mt-4 text-h6">{{ $t("admin.books.editField") }}</div>
             <v-textarea
@@ -752,9 +618,7 @@
           :size="!$vuetify.display.xs ? 'small' : undefined"
           @click="showDeleteBookDialog(item)"
         >
-          <v-icon :size="!$vuetify.display.xs ? 'small' : undefined"
-            >mdi-delete</v-icon
-          >
+          <v-icon :size="!$vuetify.display.xs ? 'small' : undefined">mdi-delete</v-icon>
           <span>{{ $t("admin.books.deleteBook") }}</span>
         </v-btn>
       </template>
@@ -778,12 +642,7 @@
     </v-data-table-server>
 
     <!-- 小浮窗提醒 -->
-    <v-snackbar
-      v-model="snack"
-      :timeout="3000"
-      :color="snackColor"
-      location="top"
-    >
+    <v-snackbar v-model="snack" :timeout="3000" :color="snackColor" location="top">
       {{ snackText }}
 
       <template v-slot:actions="{ props }">
@@ -882,10 +741,7 @@
         color="primary"
         class="d-block mx-auto my-4"
       ></v-progress-circular>
-      <p
-        v-else-if="booklist_batch_options.length === 0"
-        class="text-medium-emphasis my-4"
-      >
+      <p v-else-if="booklist_batch_options.length === 0" class="text-medium-emphasis my-4">
         {{ $t("admin.books.noBooklists") }}
       </p>
       <v-select
@@ -1190,26 +1046,19 @@ export default {
       return !!this.$store.state.sys?.allow?.folder;
     },
     allowPhysicalBooks() {
-      return !!(
-        this.$store.state.sys &&
-        this.$store.state.sys.allow &&
-        this.$store.state.sys.allow.physical_books
-      );
+      return !!(this.$store.state.sys && this.$store.state.sys.allow && this.$store.state.sys.allow.physical_books);
     },
     // 模块级开关：关闭时批量互转入口与 AI 批量更新入口一并消失
     physicalModuleOn() {
-      const mods =
-        (this.$store.state.sys && this.$store.state.sys.modules) || {};
+      const mods = (this.$store.state.sys && this.$store.state.sys.modules) || {};
       return mods.physical !== false;
     },
     aiModuleOn() {
-      const mods =
-        (this.$store.state.sys && this.$store.state.sys.modules) || {};
+      const mods = (this.$store.state.sys && this.$store.state.sys.modules) || {};
       return mods.ai !== false;
     },
     sharedReadingModuleOn() {
-      const mods =
-        (this.$store.state.sys && this.$store.state.sys.modules) || {};
+      const mods = (this.$store.state.sys && this.$store.state.sys.modules) || {};
       return mods.shared_reading !== false;
     },
     totalPages() {
@@ -1218,10 +1067,7 @@ export default {
       return Math.ceil(this.total / itemsPerPage) || 1;
     },
     auto_fill_mins: function () {
-      const selectedCount =
-        this.books_selected.length > 0
-          ? this.books_selected.length
-          : this.total;
+      const selectedCount = this.books_selected.length > 0 ? this.books_selected.length : this.total;
       if (selectedCount > 0) {
         return Math.floor(selectedCount / 60) + 1;
       }
@@ -1231,9 +1077,7 @@ export default {
       if (!this.progress.count_total) {
         return 0;
       }
-      const pct = Math.round(
-        (this.progress.count_processed / this.progress.count_total) * 100,
-      );
+      const pct = Math.round((this.progress.count_processed / this.progress.count_total) * 100);
       if (pct < 0) return 0;
       if (pct > 100) return 100;
       return pct;
@@ -1242,9 +1086,7 @@ export default {
       if (!this.ai_progress.count_total) {
         return 0;
       }
-      const pct = Math.round(
-        (this.ai_progress.count_processed / this.ai_progress.count_total) * 100,
-      );
+      const pct = Math.round((this.ai_progress.count_processed / this.ai_progress.count_total) * 100);
       if (pct < 0) return 0;
       if (pct > 100) return 100;
       return pct;
@@ -1466,10 +1308,7 @@ export default {
       const { sortBy, page, itemsPerPage } = this.options;
       const sortItem = Array.isArray(sortBy) ? sortBy[0] : sortBy;
       const sort = typeof sortItem === "string" ? sortItem : sortItem?.key;
-      const desc =
-        sortItem && typeof sortItem === "object"
-          ? sortItem.order === "desc"
-          : this.options.sortDesc;
+      const desc = sortItem && typeof sortItem === "object" ? sortItem.order === "desc" : this.options.sortDesc;
 
       var data = new URLSearchParams();
       if (page != undefined) {
@@ -1996,9 +1835,7 @@ export default {
 
     onRatingClick(event, item) {
       const icons = Array.prototype.slice.call(event.currentTarget.children);
-      const index = icons.findIndex(
-        (el) => el === event.target || el.contains(event.target),
-      );
+      const index = icons.findIndex((el) => el === event.target || el.contains(event.target));
       if (toStars(item.rating) !== 1 || index !== 0) return;
       event.stopPropagation();
       item.rating = 0;
@@ -2061,10 +1898,7 @@ export default {
             this.progress.count_failed = rsp.status.fail || 0;
             this.progress.count_skipped = rsp.status.skip || 0;
             this.progress.count_done = rsp.status.done || 0;
-            this.progress.count_processed =
-              (rsp.status.done || 0) +
-              (rsp.status.fail || 0) +
-              (rsp.status.skip || 0);
+            this.progress.count_processed = (rsp.status.done || 0) + (rsp.status.fail || 0) + (rsp.status.skip || 0);
             if (!rsp.status.running) {
               this.scraping = false;
               this.progress.count_total = 0;
@@ -2101,10 +1935,7 @@ export default {
             this.ai_progress.count_failed = rsp.status.fail || 0;
             this.ai_progress.count_skipped = rsp.status.skip || 0;
             this.ai_progress.count_done = rsp.status.done || 0;
-            this.ai_progress.count_processed =
-              (rsp.status.done || 0) +
-              (rsp.status.fail || 0) +
-              (rsp.status.skip || 0);
+            this.ai_progress.count_processed = (rsp.status.done || 0) + (rsp.status.fail || 0) + (rsp.status.skip || 0);
             if (!rsp.status.running) {
               this.ai_scraping = false;
               this.ai_progress.count_total = 0;
@@ -2155,9 +1986,7 @@ export default {
         const response = await this.$backend("/categories?simple=1");
         if (response.err === "ok") {
           const seen = new Set(navCategories);
-          const dbCategories = (response.categories || [])
-            .map((c) => c.name)
-            .filter((c) => c && !seen.has(c));
+          const dbCategories = (response.categories || []).map((c) => c.name).filter((c) => c && !seen.has(c));
           this.categories = [...navCategories, ...dbCategories];
         }
       } catch (error) {

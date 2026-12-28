@@ -145,6 +145,12 @@ class CatalogExtractService(AsyncService):
     def _store_catalog(cache, book_id, value):
         try:
             cache.set_field(CALIBRE_COLUMN_CATALOG, {book_id: value})
+            try:
+                from webserver.services.book_explore_index_service import BookExploreIndexService
+
+                BookExploreIndexService.get().enqueue_book(book_id)
+            except Exception:
+                logging.exception("[book_explore_index] enqueue after catalog failed book_id=%s", book_id)
             return True
         except Exception:
             if cache.has_id(book_id):

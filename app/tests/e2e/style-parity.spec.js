@@ -428,45 +428,42 @@ test("book detail action buttons keep solid primary styling", async ({ page }) =
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/book/12");
 
-    for (const label of ["有声书", "阅读", "文件处理", "管理"]) {
-        const button = page.locator(".v-toolbar .v-btn").filter({ hasText: label }).first();
-        await expect(button).toBeVisible();
-        await expect.poll(() => button.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(25, 118, 210)");
-        const metrics = await button.evaluate((el) => {
-            const style = getComputedStyle(el);
-            const icon = el.querySelector(".v-icon");
-            return {
-                color: style.color,
-                shadow: style.boxShadow,
-                height: el.getBoundingClientRect().height,
-                iconSize: icon ? getComputedStyle(icon).fontSize : null,
-            };
-        });
-        expect(metrics.color).toBe("rgb(255, 255, 255)");
-        expect(metrics.shadow).not.toBe("none");
-        expect(metrics.height).toBe(30);
-        if (label === "有声书" || label === "阅读") {
-            expect(parseFloat(metrics.iconSize)).toBeGreaterThanOrEqual(23.9);
-            expect(parseFloat(metrics.iconSize)).toBeLessThanOrEqual(24.1);
-        }
-    }
+    // 工具栏只保留返回导航，用户操作全部收进左列“使用”分组
+    await expect(page.locator(".v-toolbar .v-btn").filter({ hasText: "有声书" })).toHaveCount(0);
+
+    // 阅读为实心红色主操作；次级操作（AI 伴读）为描边
+    const readChip = page.locator(".book-usage-actions .read-action-group .v-chip").first();
+    await expect(readChip).toBeVisible();
+    await expect.poll(() => readChip.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(244, 67, 54)");
+    const readMetrics = await readChip.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return { color: style.color, shadow: style.boxShadow };
+    });
+    expect(readMetrics.color).toBe("rgb(255, 255, 255)");
+    // 扁平材质：无外投影（深色主题仅保留 1px 内描边）
+    expect(readMetrics.shadow).toMatch(/^(none|rgba\(255, 255, 255, 0\.16\) 0px 0px 0px 1px inset)$/);
+
+    // 使用功能在前，管理功能仅 owner 可见
+    const groupLabels = await page.locator(".book-action-group-label").allTextContents();
+    expect(groupLabels).toEqual(["使用", "管理"]);
+    await expect(page.locator(".book-manage-group")).toBeVisible();
 
     const layout = await page.evaluate(() => {
+        const main = document.querySelector(".book-detail-main");
+        const meta = document.querySelector(".book-detail-meta");
+        const read = main.querySelector(".read-action-group .v-chip");
         const toolbar = document.querySelector(".book-toolbar-row").closest(".v-toolbar");
-        const card = toolbar.parentElement;
         const content = toolbar.querySelector(".v-toolbar__content");
-        const buttons = Array.from(toolbar.querySelectorAll(".v-btn"));
-        const audio = buttons.find((el) => el.textContent.includes("有声书"));
-        const detailRow = Array.from(card.children).find((el) => el.classList.contains("v-row") && !el.classList.contains("book-toolbar-row"));
-        const infoTitle = detailRow.children[1].querySelector("p");
         return {
             contentPaddingRight: getComputedStyle(content).paddingRight,
-            firstButtonX: audio.getBoundingClientRect().x,
-            infoTitleX: infoTitle.getBoundingClientRect().x,
+            mainX: main.getBoundingClientRect().x,
+            metaX: meta.getBoundingClientRect().x,
+            readInMain: main.contains(read),
         };
     });
     expect(layout.contentPaddingRight).toBe("16px");
-    expect(Math.abs(layout.firstButtonX - layout.infoTitleX)).toBeLessThanOrEqual(1);
+    expect(layout.readInMain).toBe(true);
+    expect(layout.metaX).toBeGreaterThan(layout.mainX);
 });
 
 test("dialog toolbar keeps 42px height and old title metrics", async ({ page }) => {

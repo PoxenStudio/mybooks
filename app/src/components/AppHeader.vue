@@ -1778,6 +1778,7 @@ export default {
         ai_fill: this.$t("appHeader.taskTypeAIFill"),
         title_sort_update: this.$t("appHeader.taskTypeTitleSortUpdate"),
         metadata_update: this.$t("appHeader.taskTypeMetadataUpdate"),
+        book_explore_index: this.$t("appHeader.taskTypeBookExploreIndex"),
         cover_update: this.$t("appHeader.taskTypeCoverUpdate"),
         save_meta: this.$t("appHeader.taskTypeSaveMeta"),
         bulk_delete: this.$t("appHeader.taskTypeBulkDelete"),

@@ -274,6 +274,12 @@ class ScanService(AsyncService):
     static_is_importing = False
     static_import_id = 0
     static_import_files_cnt = 0
+    # 本轮导入任务去重后的文件总数（do_import_internal 回填）：进度条/后台任务的分母。
+    # 与 static_import_files_cnt（去重前，完成消息口径）分开，不能由 static_status_cnt 反推。
+    static_import_total_cnt = 0
+    # 本轮 Phase1 纯跳过（无 ScanFile 落库，如已导入未变化/重复/不支持格式，不进
+    # static_status_cnt）的文件数；import_progress 的 processed 需并入，否则固定分母不闭合。
+    static_import_skipped_cnt = 0
     static_import_user_id = 0  # 当前正在运行的导入任务的发起用户id，用于权限校验(取消等)
     static_status_cnt: dict[str, int] = {
         ScanFile.READY: 0,
@@ -321,6 +327,23 @@ class ScanService(AsyncService):
     @staticmethod
     def status_count():
         return dict(ScanService.static_status_cnt)
+
+    @staticmethod
+    def import_progress():
+        """导入进度快照：(status, processed, total)。
+
+        total 取本轮任务文件总数（do_import_internal 去重后回填的 static_import_total_cnt），
+        绝不能用 status 累加和反推：Phase1 扫描与 Phase2 导入流水线并行，READY 随发现文件
+        增长会让分母一路变大；且 Phase2 的非 IMPORTED/EXIST 终态（如 INVALID）同时留下
+        READY 与终态两条计数，反推还会多算。
+        processed = 已决出结果的文件数：static_status_cnt 的终态数（sum(status) - READY，
+        READY 仅 Phase1 计一次、Phase2 完成不回收）+ Phase1 纯跳过数（static_import_skipped_cnt，
+        无行落库不产生状态计数）。NEW（下轮重扫占位）按本轮已处理计入口径。
+        """
+        status = ScanService.status_count()
+        processed = sum(status.values()) - status.get(ScanFile.READY, 0)
+        processed += ScanService.static_import_skipped_cnt
+        return status, processed, ScanService.static_import_total_cnt
 
     @staticmethod
     def importing_id():
@@ -1240,6 +1263,10 @@ class ScanService(AsyncService):
                 self.add_msg(user_id=user_id, status="error", msg=_("已有批量删除任务正在运行，请稍后再试"))
                 return
             ScanService.static_is_importing = True
+        # 任务认领后立刻清掉上一轮进度（含空清单/收集文件期间），避免轮询读到陈旧计数
+        ScanService.static_import_total_cnt = 0
+        ScanService.static_import_skipped_cnt = 0
+        ScanService.static_status_cnt = {ScanFile.READY: 0}
 
         ScanService.invalid_folder.clear()
         ScanService.static_abort_flag = False
@@ -1763,14 +1790,11 @@ class ScanService(AsyncService):
                     importing_index += 1
                     logging.info("[IMPORT] [TASK:%d] Processing [%d]: %s", opts.task_id, importing_index, row.path)
                     if opts.task_id and importing_index % 10 == 0:
-                        status = ScanService.status_count()
-                        all_values_sum = sum(status.values())
-                        total_count = all_values_sum - status.get(ScanFile.IMPORTED, 0) - status.get(ScanFile.EXIST, 0)
-                        processed = all_values_sum - status.get(ScanFile.READY, 0)
+                        _status, processed, total_count = ScanService.import_progress()
                         try:
                             BackgroundService().update_progress(
                                 task_id=opts.task_id,
-                                progress=min(99, int(processed * 100 / total_count)),
+                                progress=min(99, int(processed * 100 / total_count)) if total_count else 0,
                                 progress_data={"stage": "importing", "total": total_count, "imported": processed}
                             )
                         except Exception as e:
@@ -1808,6 +1832,15 @@ class ScanService(AsyncService):
             try:
                 importing_session.commit()
                 logging.info("[IMPORT] Final commit completed")
+                if importing_imported:
+                    try:
+                        from webserver.services.book_explore_index_service import BookExploreIndexService
+
+                        index_service = BookExploreIndexService.get()
+                        for new_book_id in importing_imported:
+                            index_service.enqueue_book(new_book_id)
+                    except Exception:
+                        logging.exception("[book_explore_index] enqueue after import failed")
             except Exception as err:
                 logging.error("[IMPORT] Final commit error: %s", err)
                 try:
@@ -2112,6 +2145,8 @@ class ScanService(AsyncService):
         start_time = time.time()
         logging.info("[IMPORT] Start (Phase 1 + Phase 2 pipelined) for %d files, import_id=%d", total_count, import_id)
 
+        ScanService.static_import_total_cnt = total_count
+        ScanService.static_import_skipped_cnt = 0
         ScanService.static_status_cnt = {
             ScanFile.READY: 0
         }
@@ -2261,9 +2296,14 @@ class ScanService(AsyncService):
                 if ScanService.static_abort_flag:
                     logging.info("[IMPORT] Aborting import during scanning phase at index %d/%d", index, total_count)
                     break
+                staged_before = len(staged)
                 ctx, _state = self._scan_prepare(fpath, session, import_id, processed_paths, opts.force, staged=staged)
                 if ctx is None:
-                    # 终态（跳过或 PERMISSION 行已暂存），批提交水位照查
+                    # 终态（跳过或 NEW/PERMISSION 行已暂存），批提交水位照查。
+                    # 纯跳过（无 staged 行）不会进 static_status_cnt，单独计数并入 processed，
+                    # 否则固定分母在增量目录导入等场景永远追不上（如 99 本已导入 + 1 本新书）。
+                    if len(staged) == staged_before:
+                        ScanService.static_import_skipped_cnt += 1
                     _note_dir_complete(fpath)
                     if len(staged) >= PHASE1_BATCH_SIZE:
                         _commit_phase1_stage()
@@ -2357,7 +2397,11 @@ class ScanService(AsyncService):
                 BackgroundService().update_progress(
                     task_id=opts.task_id,
                     progress=100,
-                    progress_data={"stage": "completed", "total": queued_count, "imported": len(importing_imported)}
+                    progress_data={
+                        "stage": "completed",
+                        "total": total_count,
+                        "imported": len(importing_imported),
+                    }
                 )
             except Exception as e:
                 logging.error("[IMPORT] Failed to update final progress: %s", e)

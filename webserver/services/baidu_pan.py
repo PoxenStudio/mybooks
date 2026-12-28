@@ -1068,7 +1068,7 @@ class BaiduPanImportService(AsyncService):
                 stage="importing",
                 message=_("正在导入图书"),
                 import_total=len(downloaded),
-                percent=100,
+                percent=0,
             )
             timed_out = self._run_scan_import(user_id, import_id, downloaded, cloud_root, source_type, source, task_id)
             if BaiduPanImportService.static_cancel:

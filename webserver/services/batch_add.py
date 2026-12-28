@@ -274,6 +274,12 @@ class BatchAddService(AsyncService):
             item.book_count = 1
             self.session.add(item)
             self.session.commit()
+            try:
+                from webserver.services.book_explore_index_service import BookExploreIndexService
+
+                BookExploreIndexService.get().enqueue_book(book_id)
+            except Exception:
+                logging.exception("[book_explore_index] enqueue after batch add isbn failed book_id=%s", book_id)
 
             # 记录到ScanFile
             book_title = book_data.title if hasattr(book_data, 'title') else title
@@ -346,6 +352,12 @@ class BatchAddService(AsyncService):
             item.book_count = 1
             self.session.add(item)
             self.session.commit()
+            try:
+                from webserver.services.book_explore_index_service import BookExploreIndexService
+
+                BookExploreIndexService.get().enqueue_book(book_id)
+            except Exception:
+                logging.exception("[book_explore_index] enqueue after batch add meta failed book_id=%s", book_id)
 
             # 记录到ScanFile
             self._record_scan_file(csv_filename, isbn, title, author, ScanFile.IMPORTED, book_id)

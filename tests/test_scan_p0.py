@@ -170,6 +170,8 @@ class ScanP0TestBase(unittest.TestCase):
         ScanService.static_phase1_persist_failed = False
         ScanService.static_is_importing = False
         ScanService.static_import_user_id = 0
+        ScanService.static_import_total_cnt = 0
+        ScanService.static_import_skipped_cnt = 0
         self.session.remove()
         shutil.rmtree(self.tmpdir, ignore_errors=True)
 
@@ -1323,6 +1325,136 @@ class TestPutWork(ScanP0TestBase):
                 ScanService._put_work(q, live, "y", timeout=0.05)
         finally:
             ScanService.static_abort_flag = False
+
+
+class TestImportProgress(ScanP0TestBase):
+    """导入进度分母固定为任务文件总数：不随 Phase1 扫描推进增长，INVALID 不重复计数。"""
+
+    def setUp(self):
+        super().setUp()
+        self._prev_status_cnt = ScanService.static_status_cnt
+        self._prev_total_cnt = ScanService.static_import_total_cnt
+        self._prev_skipped_cnt = ScanService.static_import_skipped_cnt
+        self.addCleanup(setattr, ScanService, "static_status_cnt", self._prev_status_cnt)
+        self.addCleanup(setattr, ScanService, "static_import_total_cnt", self._prev_total_cnt)
+        self.addCleanup(setattr, ScanService, "static_import_skipped_cnt", self._prev_skipped_cnt)
+
+    def _restore_import_one_file(self):
+        if "_import_one_file" in self.svc.__dict__:
+            del self.svc._import_one_file
+
+    def test_progress_total_uses_task_total_not_status_sum(self):
+        from webserver.handlers.scan import Scanner
+
+        ScanService.static_import_total_cnt = 500
+        ScanService.static_import_skipped_cnt = 0
+        ScanService.static_status_cnt = {
+            ScanFile.READY: 300,   # Phase1 已发现但尚未导入完
+            ScanFile.IMPORTED: 150,
+            ScanFile.EXIST: 20,
+            ScanFile.INVALID: 5,
+            ScanFile.DROP: 3,
+        }
+        status, processed, total = ScanService.import_progress()
+        self.assertEqual(total, 500)
+        self.assertEqual(processed, 178)  # 150 + 20 + 5 + 3 个终态
+        self.assertEqual(status[ScanFile.READY], 300)
+
+        scanner = Scanner(None, lambda: self.session, session=self.session)
+        _, payload, _ = scanner.import_status()
+        self.assertEqual(payload["total"], 500)
+        self.assertEqual(payload["processed"], 178)
+
+    def test_task_total_deduped_and_invalid_counted_once(self):
+        files = [
+            self._touch("p1.txt", b"p1"),
+            self._touch("p2.txt", b"p2"),
+            self._touch("p3.txt", b"p3"),
+        ]
+        # 重复路径按 do_import_internal 入口去重，不增加任务总数
+        filelist = files + [files[0]]
+
+        def fake_import_one_file(row, session, staged_ops=None, opts=None):
+            status = ScanFile.INVALID if row.path == files[2] else ScanFile.IMPORTED
+            row.status = status
+            if staged_ops is not None:
+                staged_ops.append(("save_row", row))
+            return None, status
+
+        self.svc._import_one_file = fake_import_one_file
+        self.addCleanup(self._restore_import_one_file)
+        self.svc.do_import_internal(filelist, opts=ImportInternalOptions(user_id=9))
+
+        self.assertEqual(ScanService.static_import_total_cnt, 3)
+        _status, processed, total = ScanService.import_progress()
+        self.assertEqual(total, 3)
+        # 旧公式 total = sum(READY3 + IMPORTED2 + INVALID1) - IMPORTED2 = 4，且 processed 参考口径不齐
+        self.assertEqual(processed, 3)
+
+    def test_worker_progress_update_uses_task_total(self):
+        files = [self._touch("w%d.txt" % i, b"w-%d" % i) for i in range(12)]
+
+        def fake_import_one_file(row, session, staged_ops=None, opts=None):
+            row.status = ScanFile.IMPORTED
+            if staged_ops is not None:
+                staged_ops.append(("save_row", row))
+            return None, ScanFile.IMPORTED
+
+        self.svc._import_one_file = fake_import_one_file
+        self.addCleanup(self._restore_import_one_file)
+        bg = mock.MagicMock()
+        # 模拟 Phase1 未追平：status_count 只有一部分且含终态，旧公式会把分母反推成 10-5=5
+        with mock.patch.object(scan_service, "BackgroundService", return_value=bg):
+            with mock.patch.object(
+                ScanService, "status_count",
+                return_value={ScanFile.READY: 5, ScanFile.IMPORTED: 5},
+            ):
+                self.svc.do_import_internal(files, opts=ImportInternalOptions(user_id=9, task_id=77))
+        importing_calls = [
+            c.kwargs for c in bg.update_progress.call_args_list
+            if c.kwargs.get("progress_data", {}).get("stage") == "importing"
+        ]
+        self.assertTrue(importing_calls)
+        for call in importing_calls:
+            self.assertEqual(call["progress_data"]["total"], 12)
+            self.assertEqual(call["progress_data"]["imported"], 5)
+            self.assertEqual(call["progress"], int(5 * 100 / 12))
+
+    def test_skipped_imported_path_counts_as_processed(self):
+        # 增量目录导入时同目录已导入的旧书在 Phase1 纯跳过（无 ScanFile 落库、不进
+        # static_status_cnt），固定分母要计入 processed，否则进度卡在 1/2 永不闭合。
+        old = self._touch("old.epub", b"old-book")
+        row = ScanFile(old, "sha256:old", 1)
+        row.status = ScanFile.IMPORTED
+        row.book_id = 7
+        self.session.add(row)
+        self.session.commit()
+        self.svc.db = FakeCalibreDB(existing={7})
+        new = self._touch("new.epub", b"new-book")
+
+        def fake_import_one_file(row, session, staged_ops=None, opts=None):
+            row.status = ScanFile.IMPORTED
+            if staged_ops is not None:
+                staged_ops.append(("save_row", row))
+            return None, ScanFile.IMPORTED
+
+        self.svc._import_one_file = fake_import_one_file
+        self.addCleanup(self._restore_import_one_file)
+        self.svc.do_import_internal([old, new], opts=ImportInternalOptions(user_id=9))
+
+        _status, processed, total = ScanService.import_progress()
+        self.assertEqual(total, 2)
+        self.assertEqual(processed, 2)
+        self.assertEqual(ScanService.static_import_skipped_cnt, 1)
+
+    def test_empty_task_resets_progress(self):
+        ScanService.static_import_total_cnt = 9
+        ScanService.static_import_skipped_cnt = 3
+        ScanService.static_status_cnt = {ScanFile.IMPORTED: 9}
+        self.svc.do_import_internal([], opts=ImportInternalOptions(user_id=9))
+        status, processed, total = ScanService.import_progress()
+        self.assertEqual((total, processed), (0, 0))
+        self.assertEqual(status.get(ScanFile.READY, 0), 0)
 
 
 class TestScanIgnoreDirsAndReplace(ScanP0TestBase):
