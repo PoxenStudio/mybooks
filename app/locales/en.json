@@ -1452,6 +1452,8 @@
     "mynexusCitation": "Citation",
     "mynexusChatEmpty": "Ask a question to start chatting about this book",
     "mynexusYou": "You",
+    "mynexusDownloadMarkdown": "Download Markdown",
+    "mynexusExportConversation": "Export Conversation",
     "aiUpdating": "AI is processing, please wait...",
     "resetInfo": "Reset information",
     "resetMeta": "Metadata (title, author, etc.)",
