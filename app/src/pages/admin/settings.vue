@@ -1104,6 +1104,7 @@
               <book-explore-index-status
                 ref="exploreIndexStatus"
                 :enabled="settings.ENABLE_BOOK_EXPLORE_INDEX === true"
+                :ensure-enabled="ensureExploreIndexEnabled"
                 @cleared="onExploreIndexCleared"
               ></book-explore-index-status>
             </template>
@@ -5491,6 +5492,7 @@ export default {
     saveSeq: 0,
     saving: false,
     saveQueued: false,
+    activeSavePromise: null,
     mailTestLoading: false,
     baiduPanTestLoading: false,
     passwordVisible: {},
@@ -6353,11 +6355,12 @@ export default {
       this.moduleDialog = false;
       this.saveSettings();
     },
-    saveSettings: function () {
+    saveSettings: function (saveOptions) {
+      const silent = !!(saveOptions && saveOptions.silent);
       if (this.saving) {
         // 保存期间的新修改不能静默丢弃：当前请求结束后用最新状态再保存一次。
         this.saveQueued = true;
-        return;
+        return this.activeSavePromise || Promise.resolve(false);
       }
       const ignoreProblems = this.scanIgnoreDirProblems;
       if (ignoreProblems.invalid.length > 0) {
@@ -6367,7 +6370,7 @@ export default {
             names: ignoreProblems.invalid.join("、"),
           }),
         );
-        return;
+        return Promise.resolve(false);
       }
       if (ignoreProblems.duplicates.length > 0) {
         this.$alert(
@@ -6376,7 +6379,7 @@ export default {
             names: ignoreProblems.duplicates.join("、"),
           }),
         );
-        return;
+        return Promise.resolve(false);
       }
       if (this.bookNavDuplicateNames.length > 0) {
         this.$alert(
@@ -6385,7 +6388,7 @@ export default {
             names: this.bookNavDuplicateNames.join("、"),
           }),
         );
-        return;
+        return Promise.resolve(false);
       }
       // 规范化只作用于提交副本：BOOK_NAV 的 parse→serialize 往返不恒等，
       // 若先改写 live settings，保存失败会留下用户没动过的假 diff 且无自愈出口
@@ -6442,18 +6445,18 @@ export default {
       };
       const saveSeq = ++this.saveSeq;
       this.saving = true;
-      this.$backend("/admin/settings", {
+      const request = this.$backend("/admin/settings", {
         method: "POST",
         body: JSON.stringify(payload),
       })
         .then((rsp) => {
           if (saveSeq !== this.saveSeq) {
             // 连续保存时旧响应不能覆盖后来请求的 live/snapshot。
-            return;
+            return false;
           }
           if (rsp.err != "ok") {
             this.$alert("error", rsp.msg || this.$t("settings.save_error"));
-            return;
+            return false;
           }
           // 服务端会按模块状态写入安全默认值 / 恢复主功能开关；把这些键同步回本地，
           // 否则同一页面再次保存会把关闭前的旧值写回去（尤其是关闭模块后重新开启）。
@@ -6582,21 +6585,39 @@ export default {
           this.dirtyJumpKey = "";
           this.forceLiteGroups = false;
           this.forceCacheSize = false;
-          this.$alert("success", rsp.msg || this.$t("settings.save_success"));
+          if (!silent) {
+            this.$alert("success", rsp.msg || this.$t("settings.save_success"));
+          }
           const exploreStatus = this.$refs.exploreIndexStatus;
           if (exploreStatus && exploreStatus.refresh) exploreStatus.refresh();
+          return true;
         })
         .catch((err) => {
           const text = typeof err === "string" ? err : err && err.message;
           this.$alert("error", text || this.$t("settings.save_error"));
+          return false;
         })
         .finally(() => {
+          if (this.activeSavePromise === request) {
+            this.activeSavePromise = null;
+          }
           this.saving = false;
           if (this.saveQueued) {
             this.saveQueued = false;
             this.$nextTick(() => this.saveSettings());
           }
         });
+      this.activeSavePromise = request;
+      return request;
+    },
+    async ensureExploreIndexEnabled() {
+      if (this.settings.ENABLE_BOOK_EXPLORE_INDEX !== true) return false;
+      while (this.saving && this.activeSavePromise) {
+        await this.activeSavePromise.catch(() => {});
+      }
+      if (this.snapshot && this.snapshot.ENABLE_BOOK_EXPLORE_INDEX === true) return true;
+      const saved = await this.saveSettings({ silent: true });
+      return saved === true && !!(this.snapshot && this.snapshot.ENABLE_BOOK_EXPLORE_INDEX === true);
     },
     restartServer: function () {
       this.restartConfirmDialog = false;

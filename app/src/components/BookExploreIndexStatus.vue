@@ -106,6 +106,7 @@ export default {
     name: "BookExploreIndexStatus",
     props: {
         enabled: { type: Boolean, default: false },
+        ensureEnabled: { type: Function, default: null },
     },
     emits: ["cleared"],
     data() {
@@ -283,6 +284,10 @@ export default {
             this.rebuildLoading = true;
             this.actionError = "";
             try {
+                if (this.ensureEnabled) {
+                    const ready = await this.ensureEnabled();
+                    if (!ready) return;
+                }
                 const rsp = await this.$backend("/admin/book-explore/index/rebuild", { method: "POST" });
                 if (rsp && rsp.err === "ok") {
                     this.$alert("success", this.$t("settings.book_explore_index_action_success"));
