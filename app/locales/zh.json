@@ -843,6 +843,8 @@
     "mynexusCitation": "引用",
     "mynexusChatEmpty": "提出问题，开始与这本书对话",
     "mynexusYou": "我",
+    "mynexusDownloadMarkdown": "下载 Markdown",
+    "mynexusExportConversation": "导出对话",
     "aiUpdating": "AI正在分析处理，请稍候...",
     "resetInfo": "重置信息",
     "resetMeta": "元信息（书名、作者等）",

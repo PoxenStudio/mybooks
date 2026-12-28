@@ -842,6 +842,8 @@
     "mynexusCitation": "引用",
     "mynexusChatEmpty": "提出問題，開始與這本書對話",
     "mynexusYou": "我",
+    "mynexusDownloadMarkdown": "下載 Markdown",
+    "mynexusExportConversation": "匯出對話",
     "aiUpdating": "AI 正在分析處理，請稍候...",
     "resetInfo": "重設資訊",
     "resetMeta": "元資訊（書名、作者等）",

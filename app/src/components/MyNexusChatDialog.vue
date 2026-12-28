@@ -11,6 +11,17 @@
     max-width="calc(100vw - 48px)"
     hide-footer-button
   >
+    <div v-if="hasExportableMessages" class="d-flex justify-end mb-2">
+      <v-btn
+        size="x-small"
+        variant="text"
+        :disabled="mynexusChatLoading"
+        @click="exportConversation"
+      >
+        <v-icon start size="16">mdi-download</v-icon>
+        {{ $t("book.mynexusExportConversation") }}
+      </v-btn>
+    </div>
     <div ref="mynexusChatMessages" class="mynexus-chat-messages">
       <div
         v-for="(message, index) in mynexusMessages"
@@ -56,6 +67,39 @@
           </summary>
           <div class="mynexus-chat-content mt-1">{{ citation.content }}</div>
         </details>
+        <div
+          v-if="
+            message.role !== 'user' &&
+            message.content &&
+            !(mynexusChatLoading && index === mynexusMessages.length - 1)
+          "
+          class="mynexus-chat-actions"
+        >
+          <v-btn
+            icon
+            size="x-small"
+            variant="text"
+            density="compact"
+            :aria-label="$t(copiedIndex === index ? 'common.copied' : 'common.copy')"
+            :title="$t(copiedIndex === index ? 'common.copied' : 'common.copy')"
+            @click="copyMessage(index, message.content)"
+          >
+            <v-icon size="14">
+              {{ copiedIndex === index ? "mdi-check" : "mdi-content-copy" }}
+            </v-icon>
+          </v-btn>
+          <v-btn
+            icon
+            size="x-small"
+            variant="text"
+            density="compact"
+            :aria-label="$t('book.mynexusDownloadMarkdown')"
+            :title="$t('book.mynexusDownloadMarkdown')"
+            @click="downloadMessage(index, message.content)"
+          >
+            <v-icon size="14">mdi-download</v-icon>
+          </v-btn>
+        </div>
       </div>
       <div v-if="mynexusChatError" class="text-error">
         {{ mynexusChatError }}
@@ -92,6 +136,7 @@
 </template>
 
 <script>
+import { copyText } from "~/utils/clipboard";
 import MyNexusMarkdown from "~/components/MyNexusMarkdown.vue";
 
 export default {
@@ -100,6 +145,17 @@ export default {
   props: {
     open: { type: Boolean, default: false },
     book: { type: Object, required: true },
+  },
+  computed: {
+    hasExportableMessages() {
+      return this.mynexusMessages.some(
+        (message, index) =>
+          !(
+            this.mynexusChatLoading &&
+            index === this.mynexusMessages.length - 1
+          ) && !!(message.content || "").trim(),
+      );
+    },
   },
   watch: {
     open(val) {
@@ -112,9 +168,93 @@ export default {
       mynexusChatError: "",
       mynexusQuestion: "",
       mynexusMessages: [],
+      copiedIndex: null,
+      copyTimer: null,
     };
   },
+  beforeUnmount() {
+    clearTimeout(this.copyTimer);
+  },
   methods: {
+    async copyMessage(index, content) {
+      if (!content) return;
+      const ok = await copyText(content);
+      if (!ok) return;
+      this.copiedIndex = index;
+      clearTimeout(this.copyTimer);
+      this.copyTimer = setTimeout(() => {
+        this.copiedIndex = null;
+      }, 1500);
+    },
+    safeFilename(filename) {
+      const raw = String(filename || "").trim();
+      const dot = raw.lastIndexOf(".");
+      const ext = dot > 0 ? raw.slice(dot) : "";
+      const base = dot > 0 ? raw.slice(0, dot) : raw;
+      const cleaned = base
+        .split("")
+        .filter((ch) => ch.charCodeAt(0) >= 0x20)
+        .join("")
+        .replace(/[<>:"/\\|?*]/g, "_")
+        .trim()
+        .replace(/[. ]+$/g, "");
+      const noLeadingDots = cleaned.replace(/^\.+/, "_");
+      const reserved = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(
+        noLeadingDots,
+      );
+      const safeBase = reserved ? `${noLeadingDots}_` : noLeadingDots;
+      const encoder = new TextEncoder();
+      const maxBaseBytes = Math.max(1, 200 - encoder.encode(ext).length);
+      let truncated = "";
+      let bytes = 0;
+      for (const ch of Array.from(safeBase || "ai-companion")) {
+        const size = encoder.encode(ch).length;
+        if (bytes + size > maxBaseBytes) break;
+        truncated += ch;
+        bytes += size;
+      }
+      return `${truncated || "ai-companion"}${ext}`;
+    },
+    downloadFile(filename, content) {
+      if (!content) return;
+      const blob = new Blob([content], {
+        type: "text/markdown;charset=utf-8",
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = this.safeFilename(filename);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
+    downloadMessage(index, content) {
+      if (!content) return;
+      const title = this.book?.title || "book";
+      const filename = `${title}-${this.$t("book.mynexusCompanion")}-${index + 1}.md`;
+      this.downloadFile(filename, content);
+    },
+    exportConversation() {
+      if (this.mynexusChatLoading) return;
+      const bookTitle = this.book?.title || "book";
+      const lines = [`# ${bookTitle}`, ""];
+      this.mynexusMessages.forEach((message) => {
+        const content = (message.content || "").trim();
+        if (!content) return;
+        const role =
+          message.role === "user"
+            ? this.$t("book.mynexusYou")
+            : this.$t("book.mynexusCompanion");
+        lines.push(`## ${role}`, "", content, "");
+      });
+      if (lines.length <= 2) return;
+      const markdown = `${lines.join("\n").trimEnd()}\n`;
+      this.downloadFile(
+        `${bookTitle}-${this.$t("book.mynexusCompanion")}.md`,
+        markdown,
+      );
+    },
     async loadSession() {
       this.mynexusChatError = "";
       try {
@@ -244,6 +384,16 @@ export default {
 .mynexus-chat-content {
   line-height: 1.6;
   overflow-wrap: anywhere;
+  user-select: text;
+}
+.mynexus-chat-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  margin-top: 4px;
+  margin-right: -6px;
+  margin-bottom: -4px;
 }
 .thinking-dots {
   display: inline-flex;
