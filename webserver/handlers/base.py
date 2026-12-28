@@ -2630,15 +2630,6 @@ class BaseHandler(web.RequestHandler):
             BaseHandler._stats_cache.put(stats_key, version, stats)
         return self._sys_info_with(stats)
 
-
-class ListHandler(BaseHandler):
-    def get_item_books(self, category, name, max_count=0, extra_ids=None):
-        item_id = self.calibre_db_cache.get_item_id(category, name)
-        ids = set(self.calibre_db.get_books_for_category(category, item_id)) if item_id else set()
-        if extra_ids:
-            ids |= set(extra_ids)
-        return self.load_books_by_ids(ids, max_count)
-
     def load_books_by_ids(self, ids, max_count=0):
         if not ids:
             return []
@@ -2693,6 +2684,15 @@ class ListHandler(BaseHandler):
             book.update(maps.get(book["id"], empty_item))
 
         return books
+
+
+class ListHandler(BaseHandler):
+    def get_item_books(self, category, name, max_count=0, extra_ids=None):
+        item_id = self.calibre_db_cache.get_item_id(category, name)
+        ids = set(self.calibre_db.get_books_for_category(category, item_id)) if item_id else set()
+        if extra_ids:
+            ids |= set(extra_ids)
+        return self.load_books_by_ids(ids, max_count)
 
     def do_sort(self, items, field, ascending):
         items.sort(key=lambda x: x[field], reverse=not ascending)

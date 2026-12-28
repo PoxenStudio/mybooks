@@ -3,16 +3,10 @@
     <v-col cols="12">
       <v-card>
         <v-toolbar color="primary" theme="dark">
-          <v-toolbar-title align-center>{{
-            $t("book.edit.title")
-          }}</v-toolbar-title>
+          <v-toolbar-title align-center>{{ $t("book.edit.title") }}</v-toolbar-title>
           <v-spacer></v-spacer>
-          <v-btn class="mr-2" variant="flat" color="red" @click="cancel_edit">{{
-            $t("book.edit.cancel")
-          }}</v-btn>
-          <v-btn variant="flat" color="green" @click="save_book">{{
-            $t("book.edit.save")
-          }}</v-btn>
+          <v-btn class="mr-2" variant="flat" color="red" @click="cancel_edit">{{ $t("book.edit.cancel") }}</v-btn>
+          <v-btn variant="flat" color="green" @click="save_book">{{ $t("book.edit.save") }}</v-btn>
         </v-toolbar>
         <v-card-text class="pa-0 pa-md-2">
           <v-form>
@@ -26,14 +20,11 @@
                   ></v-text-field>
                 </v-col>
                 <v-col class="py-4" cols="12" sm="6">
-                  <v-rating
+                  <AppRating
                     :label="$t('book.edit.fields.rating')"
                     v-model="ratingStars"
-                    color="yellow-accent-4"
-                    length="5"
-                    density="compact"
                     @click.capture="onRatingClick"
-                  ></v-rating>
+                  />
                 </v-col>
                 <v-col class="py-0" cols="12" sm="6">
                   <v-combobox
@@ -51,19 +42,10 @@
                   >
                     <template v-slot:no-data>
                       <v-list-item>
-                        <span v-if="!author_input">{{
-                          $t("book.edit.fields.authors.noData")
-                        }}</span>
+                        <span v-if="!author_input">{{ $t("book.edit.fields.authors.noData") }}</span>
                         <div v-else>
-                          <span class="text-body-1">{{
-                            $t("book.edit.fields.authors.add")
-                          }}</span>
-                          <v-chip
-                            color="green-lighten-3"
-                            label
-                            size="small"
-                            rounded
-                          >
+                          <span class="text-body-1">{{ $t("book.edit.fields.authors.add") }}</span>
+                          <v-chip color="green-lighten-3" label size="small" rounded>
                             {{ author_input }}
                           </v-chip>
                         </div>
@@ -71,12 +53,7 @@
                     </template>
                     <!-- author chip & close -->
                     <template v-slot:chip="{ props, item }">
-                      <v-chip
-                        v-bind="props"
-                        color="green-lighten-3"
-                        label
-                        size="small"
-                      >
+                      <v-chip v-bind="props" color="green-lighten-3" label size="small">
                         {{ item }}
                       </v-chip>
                     </template>
@@ -97,31 +74,15 @@
                   >
                     <template v-slot:no-data>
                       <v-list-item>
-                        <span v-if="!translator_input">{{
-                          $t("book.edit.fields.authors.noData")
-                        }}</span>
+                        <span v-if="!translator_input">{{ $t("book.edit.fields.authors.noData") }}</span>
                         <div v-else>
-                          <span class="text-body-1">{{
-                            $t("book.edit.fields.authors.add")
-                          }}</span>
-                          <v-chip
-                            color="green-lighten-3"
-                            label
-                            size="small"
-                            rounded
-                          >
-                            {{ translator_input }}</v-chip
-                          >
+                          <span class="text-body-1">{{ $t("book.edit.fields.authors.add") }}</span>
+                          <v-chip color="green-lighten-3" label size="small" rounded> {{ translator_input }}</v-chip>
                         </div>
                       </v-list-item>
                     </template>
                     <template v-slot:chip="{ props, item }">
-                      <v-chip
-                        v-bind="props"
-                        color="green-lighten-3"
-                        label
-                        size="small"
-                      >
+                      <v-chip v-bind="props" color="green-lighten-3" label size="small">
                         {{ item }}
                       </v-chip>
                     </template>
@@ -197,24 +158,29 @@
                     @paste="onIsbnPaste"
                   ></v-text-field>
                 </v-col>
-                <v-col
-                  class="py-0"
-                  cols="12"
-                  sm="4"
-                  v-if="physicalModuleOn && book.book_type === 1"
-                >
+                <v-col class="py-0" cols="12" sm="6">
+                  <v-combobox
+                    variant="underlined"
+                    :label="$t('book.edit.fields.category')"
+                    v-model="book.category"
+                    :items="categoryNames"
+                    :loading="categories_loading"
+                    :custom-filter="categoryFilter"
+                    hide-no-data
+                    item-title="text"
+                  ></v-combobox>
+                </v-col>
+                <v-col class="py-0" cols="12" sm="6" v-if="folderEnabled">
+                  <FolderEditor v-model="book.folder" variant="underlined" @valid-change="folderValid = $event" />
+                </v-col>
+                <v-col class="py-0" cols="12" sm="4" v-if="physicalModuleOn && book.book_type === 1">
                   <v-text-field
                     variant="underlined"
                     :label="$t('book.edit.fields.location')"
                     v-model="book.location"
                   ></v-text-field>
                 </v-col>
-                <v-col
-                  class="py-0"
-                  cols="12"
-                  sm="2"
-                  v-if="physicalModuleOn && book.book_type === 1"
-                >
+                <v-col class="py-0" cols="12" sm="2" v-if="physicalModuleOn && book.book_type === 1">
                   <v-text-field
                     variant="underlined"
                     :label="$t('book.edit.fields.book_count')"
@@ -245,19 +211,10 @@
                   >
                     <template v-slot:no-data>
                       <v-list-item>
-                        <span v-if="!tag_input">{{
-                          $t("book.edit.fields.tags.noData")
-                        }}</span>
+                        <span v-if="!tag_input">{{ $t("book.edit.fields.tags.noData") }}</span>
                         <div v-else>
-                          <span class="text-body-1">{{
-                            $t("book.edit.fields.tags.add")
-                          }}</span>
-                          <v-chip
-                            color="green-lighten-3"
-                            label
-                            size="small"
-                            rounded
-                          >
+                          <span class="text-body-1">{{ $t("book.edit.fields.tags.add") }}</span>
+                          <v-chip color="green-lighten-3" label size="small" rounded>
                             {{ tag_input }}
                           </v-chip>
                         </div>
@@ -265,12 +222,7 @@
                     </template>
                     <!-- tag chip & close -->
                     <template v-slot:chip="{ props, item }">
-                      <v-chip
-                        v-bind="props"
-                        color="green-lighten-3"
-                        label
-                        size="small"
-                      >
+                      <v-chip v-bind="props" color="green-lighten-3" label size="small">
                         {{ item }}
                       </v-chip>
                     </template>
@@ -281,12 +233,7 @@
                     variant="underlined"
                     :label="$t('book.edit.fields.ext_link')"
                     v-model="book.ext_link"
-                    :rules="[
-                      (v) =>
-                        !v ||
-                        /^https?:\/\/.+/.test(v) ||
-                        $t('book.edit.fields.ext_link_invalid'),
-                    ]"
+                    :rules="[(v) => !v || /^https?:\/\/.+/.test(v) || $t('book.edit.fields.ext_link_invalid')]"
                   ></v-text-field>
                 </v-col>
                 <v-col class="py-0" cols="12">
@@ -300,9 +247,7 @@
                 </v-col>
                 <v-divider></v-divider>
                 <v-col align="center" cols="12">
-                  <v-btn color="green" @click="save_book" class="text-white">{{
-                    $t("book.edit.save")
-                  }}</v-btn>
+                  <v-btn color="green" @click="save_book" class="text-white">{{ $t("book.edit.save") }}</v-btn>
                 </v-col>
               </v-row>
             </v-container>
@@ -329,7 +274,10 @@ export default {
   components: {},
   data: () => ({
     bookid: 0,
-    book: { id: 0, files: [], tags: [], pubdate: "" },
+    book: { id: 0, files: [], tags: [], pubdate: "", category: "", folder: "" },
+    categories: [],
+    categories_loading: false,
+    folderValid: true,
     author_input: null,
     tag_input: null,
     publisher_input: null,
@@ -371,6 +319,12 @@ export default {
     authorNames() {
       return this.authors_list.map((a) => a.name);
     },
+    categoryNames() {
+      return this.categories.map((c) => c.name);
+    },
+    folderEnabled() {
+      return !!this.$store.state.sys?.allow?.folder;
+    },
     ratingStars: {
       get() {
         return toStars(this.book.rating);
@@ -381,8 +335,7 @@ export default {
     },
     // 实体书模块关闭时不显示书架位置/册数（后端也会丢弃这几个字段）
     physicalModuleOn() {
-      const mods =
-        (this.$store.state.sys && this.$store.state.sys.modules) || {};
+      const mods = (this.$store.state.sys && this.$store.state.sys.modules) || {};
       return mods.physical !== false;
     },
   },
@@ -395,17 +348,18 @@ export default {
     },
   },
   async mounted() {
-    this.cameFromBookDetail =
-      sessionStorage.getItem("edit_cameFromDetail") === "1";
+    this.cameFromBookDetail = sessionStorage.getItem("edit_cameFromDetail") === "1";
     this.init();
     this.publishers_loading = true;
     this.series_loading = true;
     this.tags_loading = true;
+    this.categories_loading = true;
     try {
-      const [pubRsp, seriesRsp, tagRsp] = await Promise.all([
+      const [pubRsp, seriesRsp, tagRsp, categoryRsp] = await Promise.all([
         this.$backend("/publisher"),
         this.$backend("/series"),
         this.$backend("/tag"),
+        this.$backend("/categories?simple=1"),
         this.searchAuthors(""),
       ]);
       if (pubRsp && pubRsp.items) {
@@ -417,12 +371,16 @@ export default {
       if (tagRsp && tagRsp.items) {
         this.tags_list = tagRsp.items.slice(0, 100);
       }
+      if (categoryRsp && categoryRsp.err === "ok") {
+        this.categories = categoryRsp.categories || [];
+      }
     } catch (e) {
       // ignore
     } finally {
       this.publishers_loading = false;
       this.series_loading = false;
       this.tags_loading = false;
+      this.categories_loading = false;
     }
   },
   beforeRouteEnter(to, _from, next) {
@@ -438,9 +396,7 @@ export default {
   methods: {
     onRatingClick(event) {
       const icons = Array.prototype.slice.call(event.currentTarget.children);
-      const index = icons.findIndex(
-        (el) => el === event.target || el.contains(event.target),
-      );
+      const index = icons.findIndex((el) => el === event.target || el.contains(event.target));
       if (this.ratingStars !== 1 || index !== 0) return;
       event.stopPropagation();
       this.book.rating = 0;
@@ -457,26 +413,48 @@ export default {
       this.bookid = this.$route.params.bid;
       this.$backend("/book/" + this.bookid).then((rsp) => {
         this.book = rsp.book;
+        this.book.category = this.book.category || "";
+        this.book.folder = this.book.folder || "";
       });
       if (next) next();
     },
-    save_book() {
+    async save_book() {
+      if (this.folderEnabled && !this.folderValid) {
+        this.$alert("error", this.$t("folder.invalid"));
+        return;
+      }
       this.saving = true;
-      this.$backend("/book/" + this.book.id + "/edit", {
-        method: "POST",
-        body: JSON.stringify(this.book),
-      }).then((rsp) => {
-        if (rsp.err === "ok") {
-          this.$alert("success", this.$t("book.edit.saveSuccess"));
-          if (this.cameFromBookDetail) {
-            this.$router.back();
-          } else {
-            this.$router.push("/book/" + this.book.id);
-          }
-        } else {
+      try {
+        const rsp = await this.$backend("/book/" + this.book.id + "/edit", {
+          method: "POST",
+          body: JSON.stringify(this.book),
+        });
+        if (rsp.err !== "ok") {
           this.$alert("error", rsp.msg);
+          return;
         }
-      });
+        if (this.folderEnabled) {
+          const folderRsp = await this.$backend("/book/" + this.book.id + "/folder", {
+            method: "POST",
+            body: JSON.stringify({ folder: this.book.folder || "" }),
+          });
+          if (folderRsp.err !== "ok") {
+            this.$alert("error", folderRsp.msg || this.$t("folder.invalid"));
+            return;
+          }
+        }
+        this.$alert("success", this.$t("book.edit.saveSuccess"));
+        if (this.cameFromBookDetail) {
+          this.$router.back();
+        } else {
+          this.$router.push("/book/" + this.book.id);
+        }
+      } finally {
+        this.saving = false;
+      }
+    },
+    categoryFilter(item, queryText) {
+      return item.toLowerCase().includes(queryText.toLowerCase());
     },
     onIsbnPaste(event) {
       const clipboard = event.clipboardData || window.clipboardData;
@@ -516,13 +494,9 @@ export default {
     async searchAuthors(q) {
       this.authors_loading = true;
       try {
-        const rsp = await this.$backend(
-          "/authors/search?q=" + encodeURIComponent(q) + "&limit=100",
-        );
+        const rsp = await this.$backend("/authors/search?q=" + encodeURIComponent(q) + "&limit=100");
         if (rsp && rsp.err === "ok") {
-          this.authors_list = (rsp.authors || []).filter(
-            (a) => a !== "佚名" && a !== "Unknown",
-          );
+          this.authors_list = (rsp.authors || []).filter((a) => a !== "佚名" && a !== "Unknown");
         }
       } catch (e) {
         // ignore, 保留上一次的查询结果
@@ -546,9 +520,7 @@ export default {
       const parts = sanitized.split(".");
       const integerPart = parts[0] || "";
       const decimalPart = parts.slice(1).join("").slice(0, 2);
-      this.book.series_index = decimalPart
-        ? `${integerPart}.${decimalPart}`
-        : integerPart;
+      this.book.series_index = decimalPart ? `${integerPart}.${decimalPart}` : integerPart;
     },
     onSeriesIndexBlur() {
       const value = this.book.series_index;
@@ -612,24 +584,14 @@ export default {
 }
 
 .book-edit-page .v-input:not(.v-textarea) .v-field__outline::before {
-  border-bottom-color: color-mix(
-    in srgb,
-    var(--at-text-primary) 42%,
-    transparent
-  ) !important;
+  border-bottom-color: color-mix(in srgb, var(--at-text-primary) 42%, transparent) !important;
 }
 
-.book-edit-page
-  .v-input:not(.v-textarea)
-  .v-field--focused
-  .v-field__outline::after {
+.book-edit-page .v-input:not(.v-textarea) .v-field--focused .v-field__outline::after {
   border-bottom-color: var(--at-color-primary) !important;
 }
 
-.book-edit-page
-  .v-input:not(.v-textarea)
-  .v-field__outline
-  .v-field-label--floating {
+.book-edit-page .v-input:not(.v-textarea) .v-field__outline .v-field-label--floating {
   top: 0;
   transform: translateY(-12px);
   color: var(--at-text-secondary);
@@ -653,9 +615,5 @@ export default {
   top: 4px;
   color: var(--at-text-secondary);
   opacity: 1;
-}
-
-.book-edit-page .v-rating.v-theme--light .v-icon.mdi-star-outline {
-  color: #1976d2 !important;
 }
 </style>

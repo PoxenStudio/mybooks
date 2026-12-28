@@ -1100,6 +1100,14 @@
               </div>
             </template>
 
+            <template v-if="s.special === 'book_explore_index'">
+              <book-explore-index-status
+                ref="exploreIndexStatus"
+                :enabled="settings.ENABLE_BOOK_EXPLORE_INDEX === true"
+                @cleared="onExploreIndexCleared"
+              ></book-explore-index-status>
+            </template>
+
             <template v-if="s.special === 'stamp'">
               <div class="pl-6">
                 <div id="f-ENABLE_STAMP_FEATURE">
@@ -1337,6 +1345,7 @@
 <script>
 import SSLManager from "~/components/SSLManager.vue";
 import CoverBackgroundManager from "~/components/CoverBackgroundManager.vue";
+import BookExploreIndexStatus from "~/components/BookExploreIndexStatus.vue";
 import ReadingRangeDialog from "~/components/ReadingRangeDialog.vue";
 import BookNavEditor, { createCategory } from "~/components/BookNavEditor.vue";
 import ScanIgnoreDirsEditor, {
@@ -1459,6 +1468,14 @@ const SPECIAL_BLOCKS = [
     icon: "mdi-key",
     gid: "services",
     sid: "svc-bookbarn",
+  },
+  {
+    key: "ENABLE_BOOK_EXPLORE_INDEX",
+    label: "settings.enable_book_explore_index",
+    icon: "mdi-book-search-outline",
+    gid: "services",
+    sid: "svc-explore-index",
+    al: ["索引", "分词", "探索", "关键词", "目录", "简介"],
   },
   {
     key: "AI_ENABLED",
@@ -2218,6 +2235,12 @@ const SEARCH_ALIASES = {
     token: ["BOOKBARN_TOKEN", "AI_MCP_TOKEN"],
     令牌: ["BOOKBARN_TOKEN", "AI_MCP_TOKEN"],
     授权: ["BOOKBARN_TOKEN", "AI_MCP_TOKEN"],
+    索引: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    分词: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    探索: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    书籍探索: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    关键词: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    目录: ["ENABLE_BOOK_EXPLORE_INDEX"],
     ai: [
       "AI_ENABLED",
       "AI_DEEPSEEK_API_KEY",
@@ -2901,6 +2924,12 @@ const SEARCH_ALIASES = {
     token: ["BOOKBARN_TOKEN", "AI_MCP_TOKEN"],
     權杖: ["BOOKBARN_TOKEN", "AI_MCP_TOKEN"],
     授權: ["BOOKBARN_TOKEN", "AI_MCP_TOKEN"],
+    索引: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    分詞: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    探索: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    書籍探索: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    關鍵詞: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    目錄: ["ENABLE_BOOK_EXPLORE_INDEX"],
     ai: [
       "AI_ENABLED",
       "AI_DEEPSEEK_API_KEY",
@@ -3632,6 +3661,14 @@ const SEARCH_ALIASES = {
     bookbarn: ["ENABLE_BOOKBARN", "BOOKBARN_TOKEN"],
     token: ["BOOKBARN_TOKEN", "AI_MCP_TOKEN"],
     "auth token": ["BOOKBARN_TOKEN", "AI_MCP_TOKEN"],
+    index: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    indexing: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    tokenize: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    tokenizer: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    explore: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    keyword: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    keywords: ["ENABLE_BOOK_EXPLORE_INDEX"],
+    summary: ["ENABLE_BOOK_EXPLORE_INDEX"],
     ai: [
       "AI_ENABLED",
       "AI_DEEPSEEK_API_KEY",
@@ -3820,6 +3857,7 @@ function aliasScoresFor(token) {
 
 export default {
   components: {
+    "book-explore-index-status": BookExploreIndexStatus,
     "ssl-manager": SSLManager,
     "cover-background-manager": CoverBackgroundManager,
     "reading-range-dialog": ReadingRangeDialog,
@@ -4902,6 +4940,22 @@ export default {
             module: "ai",
           },
           {
+            id: "svc-explore-index",
+            icon: "mdi-book-search-outline",
+            title: "settings.book_explore_index_status_title",
+            special: "book_explore_index",
+            fields: [
+              {
+                icon: "mdi-book-search-outline",
+                key: "ENABLE_BOOK_EXPLORE_INDEX",
+                label: "settings.enable_book_explore_index",
+                type: "checkbox",
+                tips: "settings.enable_book_explore_index_hint",
+                al: ["索引", "分词", "探索", "关键词", "目录", "简介"],
+              },
+            ],
+          },
+          {
             id: "svc-bookbarn",
             icon: "mdi-key",
             title: "settings.book_barn_service",
@@ -5656,6 +5710,7 @@ export default {
         });
       });
       SPECIAL_BLOCKS.forEach((b) => {
+        if (idx.some((entry) => entry.key === b.key)) return;
         if (!this.moduleOn(b.module)) return;
         // 模块关闭时其所在区块可能不在 pathOf 里，别拼出 "undefined / ..."
         if (!pathOf[b.gid + "/" + b.sid]) return;
@@ -6528,6 +6583,8 @@ export default {
           this.forceLiteGroups = false;
           this.forceCacheSize = false;
           this.$alert("success", rsp.msg || this.$t("settings.save_success"));
+          const exploreStatus = this.$refs.exploreIndexStatus;
+          if (exploreStatus && exploreStatus.refresh) exploreStatus.refresh();
         })
         .catch((err) => {
           const text = typeof err === "string" ? err : err && err.message;
@@ -6768,6 +6825,10 @@ export default {
             this.$t("settings.ai_mcp_token_generate_failed"),
           );
         });
+    },
+    onExploreIndexCleared() {
+      this.settings.ENABLE_BOOK_EXPLORE_INDEX = false;
+      if (this.snapshot) this.snapshot.ENABLE_BOOK_EXPLORE_INDEX = false;
     },
     fetchTrashSize() {
       this.trashLoading = true;
@@ -7118,6 +7179,8 @@ export default {
 }
 .settings-group-bar .settings-search-expanded {
   flex: 0 1 260px;
+  width: 260px;
+  max-width: 100%;
   margin: 0;
 }
 .settings-search .v-field {

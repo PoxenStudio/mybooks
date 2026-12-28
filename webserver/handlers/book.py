@@ -1655,6 +1655,12 @@ class BookRefer(BaseHandler):
             self.calibre_db_cache.set_field(CALIBRE_COLUMN_TRANSLATORS, {book_id: translators})
         if reset_cover:
             self.calibre_db_cache.set_field(CALIBRE_COLUMN_DYNAMIC_COVER, {book_id: 1 if dynamic_cover else 0})
+        try:
+            from webserver.services.book_explore_index_service import BookExploreIndexService
+
+            BookExploreIndexService.get().enqueue_book(book_id)
+        except Exception:
+            logging.exception("[book_explore_index] enqueue after reset meta failed book_id=%s", book_id)
 
         return {"err": "ok", "book_id": book_id}
 
@@ -1866,6 +1872,12 @@ class BookRefer(BaseHandler):
         if _translators:
             translators = ",".join(_translators)
             self.calibre_db_cache.set_field(CALIBRE_COLUMN_TRANSLATORS, {book_id: translators})
+        try:
+            from webserver.services.book_explore_index_service import BookExploreIndexService
+
+            BookExploreIndexService.get().enqueue_book(book_id)
+        except Exception:
+            logging.exception("[book_explore_index] enqueue after refer fill failed book_id=%s", book_id)
         return {"err": "ok"}
 
 
@@ -2848,7 +2860,7 @@ class BookEdit(BaseHandler):
             self.calibre_db.set_tags(bid, [])
 
         if COLUMN_CATEGORY in data:
-            category = data[COLUMN_CATEGORY].strip()
+            category = (data[COLUMN_CATEGORY] or "").strip()
             if len(category) < 80:
                 if category == '清除' or category.lower() == 'clear':
                     category = ''
@@ -2893,6 +2905,13 @@ class BookEdit(BaseHandler):
         except Exception as e:
             result = False
             logging.error(f"[XXX]Failed to update metadata: {e} for bid: {bid}")
+        if result:
+            try:
+                from webserver.services.book_explore_index_service import BookExploreIndexService
+
+                BookExploreIndexService.get().enqueue_book(bid)
+            except Exception:
+                logging.exception("[book_explore_index] enqueue after edit failed bid=%s", bid)
         return result
 
     @js

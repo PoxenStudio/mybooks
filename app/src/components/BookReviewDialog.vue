@@ -12,12 +12,7 @@
     @confirm="submit"
   >
     <div class="text-center mb-2">
-      <v-rating
-        v-model="ratingStars"
-        color="yellow-accent-4"
-        length="5"
-        density="compact"
-      ></v-rating>
+      <AppRating v-model="ratingStars" />
     </div>
     <v-textarea
       v-model="comment"

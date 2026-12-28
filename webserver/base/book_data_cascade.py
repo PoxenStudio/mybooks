@@ -7,6 +7,7 @@
 """
 
 import datetime
+import logging
 
 from sqlalchemy import or_
 
@@ -60,6 +61,13 @@ def cascade_delete_book_data(db, book_id: int, commit: bool = True) -> None:
             row.book_count = max(0, (row.book_count or 0) - 1)
             row.update_time = now
         db.query(BookListBook).filter(BookListBook.book_id == book_id).delete(synchronize_session=False)
+
+    try:
+        from webserver.services.book_explore_index_service import BookExploreIndexService
+
+        BookExploreIndexService.get().remove_book(book_id, db=db)
+    except Exception as err:
+        logging.warning("[book_explore_index] cascade remove index failed book_id=%s: %s", book_id, err)
 
     if commit:
         db.commit()

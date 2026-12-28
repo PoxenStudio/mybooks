@@ -1832,6 +1832,15 @@ class ScanService(AsyncService):
             try:
                 importing_session.commit()
                 logging.info("[IMPORT] Final commit completed")
+                if importing_imported:
+                    try:
+                        from webserver.services.book_explore_index_service import BookExploreIndexService
+
+                        index_service = BookExploreIndexService.get()
+                        for new_book_id in importing_imported:
+                            index_service.enqueue_book(new_book_id)
+                    except Exception:
+                        logging.exception("[book_explore_index] enqueue after import failed")
             except Exception as err:
                 logging.error("[IMPORT] Final commit error: %s", err)
                 try:

@@ -139,6 +139,7 @@ test("switching to zh-TW loads locale lazily and falls back to Chinese for missi
         cover: "",
         state: { favorite: 0, wants: 0, read_state: 0 },
         mynexus_configured: false,
+        is_owner: true,
     };
     await mockApi(page, {
         "/api/book/12": { err: "ok", book },

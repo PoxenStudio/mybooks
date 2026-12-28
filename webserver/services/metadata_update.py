@@ -115,6 +115,12 @@ class MetaDataUpdateService(AsyncService):
             try:
                 mi = self.db.get_metadata(book_id, index_is_id=True)
                 self.db.set_metadata(book_id, mi, commit=True)
+                try:
+                    from webserver.services.book_explore_index_service import BookExploreIndexService
+
+                    BookExploreIndexService.get().enqueue_book(book_id)
+                except Exception:
+                    logging.exception("[book_explore_index] enqueue after metadata update failed book_id=%s", book_id)
                 self.count_done += 1
                 logging.debug("[MetaDataUpdate] Updated book id=%d (%d/%d)", book_id, index + 1, self.count_total)
             except Exception as e:

@@ -678,6 +678,12 @@ class AdminSettings(BaseHandler):
         args.setdefault(
             "EPUB_REVISION_ENABLED", CONF.get("EPUB_REVISION_ENABLED", False)
         )
+        args.setdefault(
+            "ENABLE_BOOK_EXPLORE_INDEX",
+            CONF.get("ENABLE_BOOK_EXPLORE_INDEX", False),
+        )
+        if "ENABLE_BOOK_EXPLORE_INDEX" in args:
+            args["ENABLE_BOOK_EXPLORE_INDEX"] = as_bool(args["ENABLE_BOOK_EXPLORE_INDEX"])
         # 首页书单推荐数量：旧版设置页不带该键时保留当前值；脏值/越界统一夹到 1..12。
         args.setdefault(
             "HOMEPAGE_BOOKLIST_COUNT",
@@ -911,6 +917,12 @@ class AdminSettings(BaseHandler):
                 result["rsp"] = {
                     "HOMEPAGE_BOOKLIST_COUNT": get_homepage_booklist_count(CONF)
                 }
+            try:
+                from webserver.services.book_explore_index_service import BookExploreIndexService
+
+                BookExploreIndexService.get().apply_settings()
+            except Exception:
+                logging.exception("Failed to apply book explore index settings")
         else:
             # save_extra_settings 在写盘前就更新了 CONF；写盘失败只回滚本 PR 新增的键，
             # 避免首页在重启前使用一个并未持久化的数量。

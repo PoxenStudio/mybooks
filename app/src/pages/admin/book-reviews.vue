@@ -23,24 +23,13 @@
       :items-per-page-options="[20, 50, 100]"
     >
       <template v-slot:item.status="{ item }">
-        <v-chip
-          size="small"
-          :color="statusColor(item.status)"
-          class="text-white"
-        >
+        <v-chip size="small" :color="statusColor(item.status)" class="text-white">
           {{ statusText(item.status) }}
         </v-chip>
       </template>
 
       <template v-slot:item.rating="{ item }">
-        <v-rating
-          :model-value="toStars(item.rating)"
-          length="5"
-          readonly
-          density="compact"
-          size="small"
-          color="yellow-accent-4"
-        ></v-rating>
+        <AppRating :model-value="toStars(item.rating)" readonly size="small" />
       </template>
 
       <template v-slot:item.comment="{ item }">
@@ -49,20 +38,10 @@
 
       <template v-slot:item.actions="{ item }">
         <template v-if="item.status === 'pending'">
-          <v-btn
-            size="small"
-            color="success"
-            class="text-white mr-2 mb-1"
-            @click="moderate(item, 'approve')"
-          >
+          <v-btn size="small" color="success" class="text-white mr-2 mb-1" @click="moderate(item, 'approve')">
             {{ $t("adminBookReviews.actionApprove") }}
           </v-btn>
-          <v-btn
-            size="small"
-            color="error"
-            class="text-white mb-1"
-            @click="moderate(item, 'hide')"
-          >
+          <v-btn size="small" color="error" class="text-white mb-1" @click="moderate(item, 'hide')">
             {{ $t("adminBookReviews.actionHide") }}
           </v-btn>
         </template>
@@ -75,13 +54,7 @@
         >
           {{ $t("adminBookReviews.actionHide") }}
         </v-btn>
-        <v-btn
-          v-else
-          size="small"
-          color="primary"
-          class="text-white mb-1"
-          @click="moderate(item, 'restore')"
-        >
+        <v-btn v-else size="small" color="primary" class="text-white mb-1" @click="moderate(item, 'restore')">
           {{ $t("adminBookReviews.actionRestore") }}
         </v-btn>
       </template>
@@ -171,10 +144,8 @@ export default {
   methods: {
     toStars,
     statusText(status) {
-      if (status === "pending")
-        return this.$t("adminBookReviews.statusPending");
-      if (status === "approved")
-        return this.$t("adminBookReviews.statusApproved");
+      if (status === "pending") return this.$t("adminBookReviews.statusPending");
+      if (status === "approved") return this.$t("adminBookReviews.statusApproved");
       if (status === "hidden") return this.$t("adminBookReviews.statusHidden");
       return status;
     },
@@ -192,9 +163,7 @@ export default {
       this.loading = true;
       const page = this.tableOptions.page || 1;
       const pageSize = this.tableOptions.itemsPerPage || 20;
-      const query =
-        `page=${page}&page_size=${pageSize}` +
-        (this.status ? `&status=${this.status}` : "");
+      const query = `page=${page}&page_size=${pageSize}` + (this.status ? `&status=${this.status}` : "");
       this.$backend(`/admin/book-reviews?${query}`)
         .then((rsp) => {
           if (rsp.err !== "ok") {

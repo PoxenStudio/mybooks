@@ -65,6 +65,22 @@ class TestAdminSettingsPost(unittest.TestCase):
         self.assertEqual("ok", rsp["err"])
         self.assertIs(True, saved["EPUB_REVISION_ENABLED"])
 
+    def test_book_explore_index_setting_saved_and_preserved(self):
+        rsp, saved = self.post({"ENABLE_BOOK_EXPLORE_INDEX": True})
+        self.assertEqual("ok", rsp["err"])
+        self.assertIs(True, saved["ENABLE_BOOK_EXPLORE_INDEX"])
+
+        rsp, saved = self.post({"ENABLE_BOOK_EXPLORE_INDEX": "false"})
+        self.assertEqual("ok", rsp["err"])
+        self.assertIs(False, saved["ENABLE_BOOK_EXPLORE_INDEX"])
+
+        with mock.patch.dict(
+            admin_module.CONF, {"ENABLE_BOOK_EXPLORE_INDEX": True}, clear=False
+        ):
+            rsp, saved = self.post({"site_title": "x"})
+        self.assertEqual("ok", rsp["err"])
+        self.assertIs(True, saved["ENABLE_BOOK_EXPLORE_INDEX"])
+
     def test_guest_download_quota_saved(self):
         rsp, saved = self.post({"ENABLE_GUEST_DOWNLOAD_QUOTA": True, "GUEST_DOWNLOAD_QUOTA": 3})
         self.assertEqual("ok", rsp["err"])
