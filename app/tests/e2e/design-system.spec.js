@@ -429,13 +429,12 @@ test("components adopt design sizing and surfaces", async ({ page }) => {
     const chipHeight = await page.locator(".v-chip.v-chip--size-default").first().evaluate((el) => Math.round(el.getBoundingClientRect().height));
     expect(chipHeight).toBe(30);
 
-    const actionButton = await page.getByRole("button", { name: "管理" }).first().evaluate((el) => {
-        const cs = getComputedStyle(el);
-        return { height: Math.round(el.getBoundingClientRect().height), padding: [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].join(" ") };
+    const actionButton = await page.locator(".book-actions-toggle").first().evaluate((el) => {
+        return { height: Math.round(el.getBoundingClientRect().height) };
     });
-    expect(actionButton).toEqual({ height: 30, padding: "0px 16px 0px 16px" });
+    expect(actionButton).toEqual({ height: 30 });
 
-    await page.locator(".v-toolbar .v-btn").filter({ hasText: "管理" }).first().click();
+    await page.locator(".book-manage-actions .v-chip").filter({ hasText: "管理" }).first().click();
     await page.locator(".v-overlay .v-list-item").filter({ hasText: "删除" }).first().click();
     const dialog = page.locator(".v-dialog .v-overlay__content > .v-card").first();
     await expect(dialog).toBeVisible();
