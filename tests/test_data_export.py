@@ -23,6 +23,7 @@ from webserver.base import data_export
 from webserver.handlers.admin import AdminDataExport, routes
 from webserver.models import (
     Authors,
+    BookAssociation,
     BookList,
     BookListBook,
     BookListLike,
@@ -168,6 +169,11 @@ class ExportTestBase(unittest.TestCase):
         )
         tz_patcher.start()
         self.addCleanup(tz_patcher.stop)
+        server_tz_patcher = mock.patch.object(
+            data_export, "_server_tzinfo", return_value=TZ_UTC8
+        )
+        server_tz_patcher.start()
+        self.addCleanup(server_tz_patcher.stop)
         self.tmpdir = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmpdir.cleanup)
         engine = create_engine("sqlite://")
@@ -311,6 +317,9 @@ class ExportTestBase(unittest.TestCase):
         paid.create_time = now
         self.session.add(paid)
         self.session.add(StickyItem(reader_id=1, item_type=0, value="作者A"))
+        self.session.add(BookAssociation(
+            link_id=1, book_id=100, related_book_id=101, category="续集", create_time=now,
+        ))
         log = ReaderLog(reader_id=1, action=ReaderLog.ACTION_LOGIN, operator_id=1, revision="v1")
         log.set_extra("ip", "1.2.3.4")
         self.session.add(log)
@@ -340,7 +349,7 @@ class TestDataTables(ExportTestBase):
                 "图书", "用户", "阅读状态", "阅读记录", "分格式阅读统计", "阅读时长补录",
                 "书评", "书单", "书单条目", "书单点赞", "缺书登记", "网站留言", "站内消息",
                 "书籍浏览记录", "分享链接", "作者信息", "阅读设备", "KOReader阅读进度",
-                "阅读器同步记录", "付费记录", "置顶项目", "读者日志",
+                "阅读器同步记录", "付费记录", "置顶项目", "关联书籍", "读者日志",
             ],
         )
 
@@ -519,11 +528,37 @@ class TestDataTables(ExportTestBase):
         sticky = self.row_dict("置顶项目", lambda r: r["内容"] == "作者A")
         self.assertEqual("作者", sticky["类型"])
 
+        assoc = self.row_dict("关联书籍", lambda r: r["书籍ID"] == 100)
+        self.assertEqual(1, assoc["链接ID"])
+        self.assertEqual("测试 <书> & 名", assoc["书名"])
+        self.assertEqual(101, assoc["关联书籍ID"])
+        self.assertEqual("第二本", assoc["关联书名"])
+        self.assertEqual("续集", assoc["分类"])
+        self.assertEqual("2026-06-01 12:00:00", assoc["创建时间"])
+
         log = self.row_dict("读者日志", lambda r: r["操作"] == "登录")
         self.assertEqual("alice", log["用户名"])
         self.assertEqual("alice", log["操作者"])
         self.assertEqual("v1", log["版本"])
         self.assertEqual({"ip": "1.2.3.4"}, json.loads(log["扩展信息"]))
+
+    def test_server_local_and_utc_columns_unify_to_site_timezone(self):
+        utc = datetime.timezone.utc
+        with mock.patch.object(data_export.site_time, "get_tzinfo", return_value=utc):
+            tables = data_export.collect_all_tables(self.session, self.calibre_data)
+        by_name = {table.name: table for table in tables}
+        user_header = by_name["用户"].headers
+        alice = next(
+            dict(zip(user_header, row)) for row in by_name["用户"].rows if row[0] == 1
+        )
+        self.assertEqual("2026-06-01 04:00:00", alice["注册时间"])
+        reading_header = by_name["阅读记录"].headers
+        reading = next(
+            dict(zip(reading_header, row))
+            for row in by_name["阅读记录"].rows
+            if row[0] == 1
+        )
+        self.assertEqual("2026-06-01 04:00:00", reading["开始时间"])
 
     def test_no_sensitive_values_leak(self):
         all_text = []
@@ -577,9 +612,25 @@ class TestHelpers(unittest.TestCase):
         self.assertEqual("'=SUM(A1)", data_export._csv_cell_text("=SUM(A1)"))
         self.assertEqual("-1.5", data_export._csv_cell_text(-1.5))
         self.assertEqual("xy", data_export._csv_cell_text("x\ud800y\uffff"))
+        long_value = "a" * (data_export.MAX_CELL_LENGTH + 100)
+        self.assertEqual(long_value, data_export._csv_cell_text(long_value))
         long_text = data_export._truncate_cell("a" * (data_export.MAX_CELL_LENGTH + 5))
         self.assertEqual(data_export.MAX_CELL_LENGTH, len(long_text))
         self.assertTrue(long_text.endswith("…"))
+
+    def test_local_naive_time_converted_to_site_timezone(self):
+        utc = datetime.timezone.utc
+        with mock.patch.object(data_export.site_time, "get_tzinfo", return_value=utc), \
+                mock.patch.object(data_export, "_server_tzinfo", return_value=TZ_UTC8):
+            naive = datetime.datetime(2026, 6, 1, 12, 0, 0)
+            self.assertEqual("2026-06-01 04:00:00", data_export._dt_text(naive))
+            self.assertEqual("2026-05-31", data_export._date_text(datetime.datetime(2026, 6, 1, 7, 0, 0)))
+            self.assertEqual(
+                "2026-06-01 04:00:00",
+                data_export._dt_text(datetime.datetime(2026, 6, 1, 4, 0, 0), utc_naive=True),
+            )
+            aware = datetime.datetime(2026, 6, 1, 4, 0, 0, tzinfo=TZ_UTC8)
+            self.assertEqual("2026-05-31 20:00:00", data_export._dt_text(aware))
 
     def test_device_mailbox_redaction_edges(self):
         device = SimpleNamespace(device_type="FTP", mailbox="{broken")
@@ -679,6 +730,18 @@ class TestXlsxWriter(ExportTestBase):
 
 
 class TestCsvWriter(unittest.TestCase):
+    def setUp(self):
+        tz_patcher = mock.patch.object(
+            data_export.site_time, "get_tzinfo", return_value=TZ_UTC8
+        )
+        tz_patcher.start()
+        self.addCleanup(tz_patcher.stop)
+        server_tz_patcher = mock.patch.object(
+            data_export, "_server_tzinfo", return_value=TZ_UTC8
+        )
+        server_tz_patcher.start()
+        self.addCleanup(server_tz_patcher.stop)
+
     def test_csv_zip_members_bom_and_formula_guard(self):
         tables = [
             data_export.ExportTable("测试", ["列一", "列二", "列三"], [
@@ -700,6 +763,16 @@ class TestCsvWriter(unittest.TestCase):
             self.assertEqual(["123", "-1.5", "多行\n文本"], rows[2])
             self.assertEqual(["是", "", "2026-01-02 03:04:05"], rows[3])
             self.assertEqual(["'  =1+1", "xy", "tail"], rows[4])
+
+    def test_csv_keeps_long_cells(self):
+        long_text = "长" * (data_export.MAX_CELL_LENGTH + 100)
+        content = data_export.build_csv_zip([
+            data_export.ExportTable("长文本", ["内容"], [[long_text]]),
+        ])
+        with zipfile.ZipFile(io.BytesIO(content)) as zf:
+            raw = zf.read("长文本.csv")
+        rows = list(csv.reader(io.StringIO(raw.decode("utf-8-sig"))))
+        self.assertEqual(long_text, rows[1][0])
 
 
 class FakeExportHandler:
@@ -796,6 +869,20 @@ class TestAdminDataExportHandler(ExportTestBase):
         asyncio.run(AdminDataExport.get(handler))
         self.assertEqual(500, handler.status)
         self.assertEqual("exception", handler.written["err"])
+
+    def test_concurrent_export_returns_busy_then_succeeds_after_release(self):
+        self.assertTrue(AdminDataExport._export_lock.acquire(blocking=False))
+        try:
+            handler = FakeExportHandler(self.session, self.calibre_data, fmt="xlsx")
+            asyncio.run(AdminDataExport.get(handler))
+            self.assertEqual(409, handler.status)
+            self.assertEqual("busy", handler.written["err"])
+        finally:
+            AdminDataExport._export_lock.release()
+        handler = FakeExportHandler(self.session, self.calibre_data, fmt="xlsx")
+        asyncio.run(AdminDataExport.get(handler))
+        self.assertIsNone(handler.status)
+        self.assertTrue(handler.finished)
 
     def test_route_registered(self):
         patterns = [pattern for pattern, _ in routes()]

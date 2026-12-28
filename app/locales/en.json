@@ -799,6 +799,7 @@
     "export_button": "Export data",
     "export_hint": "Generating the export may take a while for large libraries; please wait and avoid clicking repeatedly.",
     "export_failed": "Export failed. Please try again later or check the server log.",
+    "export_busy": "A data export is already in progress. Please try again later.",
     "search_placeholder": "Search settings",
     "search_results": "{n} settings found",
     "search_no_results": "No matching settings, try other keywords",

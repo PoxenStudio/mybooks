@@ -1107,6 +1107,7 @@
                   v-model="exportFormat"
                   :items="exportFormatItems"
                   :label="$t('settings.export_format')"
+                  :disabled="exporting"
                   item-title="text"
                   style="max-width: 260px"
                 ></v-select>
@@ -5992,30 +5993,39 @@ export default {
       this.exporting = true;
       this.exportError = "";
       let serverMsg = "";
+      // 请求发出前先固定格式，避免响应回来前用户切换下拉导致 Content-Type 校验对不上
+      const format = this.exportFormat === "csv" ? "csv" : "xlsx";
+      const fallbackExt = format === "csv" ? "zip" : "xlsx";
+      const expectedType =
+        format === "csv" ? "application/zip" : "spreadsheetml";
       try {
         const resp = await fetch(
-          "/api/admin/export?format=" + encodeURIComponent(this.exportFormat),
+          "/api/admin/export?format=" + encodeURIComponent(format),
           { credentials: "include" },
         );
         if (!resp.ok) {
+          if (resp.status === 401) {
+            if (this.$store && this.$store.commit) {
+              this.$store.commit("clear_user");
+            }
+            window.location.assign(
+              "/login/?next=" + encodeURIComponent(window.location.pathname),
+            );
+            return;
+          }
+          if (resp.status === 409) {
+            this.exportError = this.$t("settings.export_busy");
+            return;
+          }
           try {
             const data = await resp.json();
             serverMsg = (data && data.msg) || "";
           } catch (e) {
             serverMsg = "";
           }
-          if (resp.status === 401) {
-            window.location.assign(
-              "/login?next=" + encodeURIComponent(window.location.pathname),
-            );
-            return;
-          }
           throw new Error("export failed");
         }
         const contentType = resp.headers.get("Content-Type") || "";
-        const fallbackExt = this.exportFormat === "csv" ? "zip" : "xlsx";
-        const expectedType =
-          this.exportFormat === "csv" ? "application/zip" : "spreadsheetml";
         if (contentType.indexOf(expectedType) < 0) {
           throw new Error("unexpected content type: " + contentType);
         }

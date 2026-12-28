@@ -1181,6 +1181,7 @@
     "export_button": "匯出資料",
     "export_hint": "資料量較大時產生需要一些時間，請耐心等候，不要重複點擊。",
     "export_failed": "匯出失敗，請稍後重試或查看伺服器日誌。",
+    "export_busy": "已有資料匯出任務正在進行，請稍後再試。",
     "search_placeholder": "搜尋設定",
     "search_results": "找到 {n} 項設定",
     "search_no_results": "沒有符合的設定，試試其他關鍵字",

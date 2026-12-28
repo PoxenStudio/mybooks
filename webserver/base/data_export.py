@@ -13,6 +13,7 @@
 导出内容不含密码、盐、重置令牌、分享 token / 密码、FTP 密码等凭据；
 也不含系统内部/可重建表（扫描记录、邮件收书队列、已安装工具、MyNexus 缓存、
 访客下载去重、reader.extra 与孤立的 items 统计行）。
+时间统一换算到站点时区（UTC naive 列按 UTC，服务器本地 naive 列按进程本地时区）。
 """
 
 import csv
@@ -30,6 +31,7 @@ from html.parser import HTMLParser
 from webserver import site_time
 from webserver.models import (
     Authors,
+    BookAssociation,
     BookList,
     BookListBook,
     BookListLike,
@@ -153,13 +155,33 @@ def _yesno(value, empty=""):
     return "是" if value else "否"
 
 
+def _server_tzinfo():
+    """服务器本地时区。生产返回 None（按进程本地时区解释 naive 时刻），测试可注入固定时区。"""
+    return None
+
+
 def _site_dt(value):
+    """带 tzinfo 的时刻换算到站点时区。"""
     return value.astimezone(site_time.get_tzinfo())
+
+
+def _local_to_site(value):
+    """把 ``datetime.now()`` 写入的服务器本地 naive 时刻换算到站点时区。"""
+    tz = site_time.get_tzinfo()
+    server_tz = _server_tzinfo()
+    if server_tz is not None:
+        return value.replace(tzinfo=server_tz).astimezone(tz)
+    # 无 tzinfo 的 astimezone 按进程本地时区解释 naive 时刻（与 datetime.now() 同源）
+    return value.astimezone(tz)
 
 
 def _date_text(value):
     if isinstance(value, datetime.datetime):
-        return _site_dt(value).strftime("%Y-%m-%d")
+        if value.tzinfo is None:
+            value = _local_to_site(value)
+        else:
+            value = _site_dt(value)
+        return value.strftime("%Y-%m-%d")
     if isinstance(value, datetime.date):
         return value.strftime("%Y-%m-%d")
     if value is None:
@@ -174,14 +196,15 @@ def _dt_text(value, utc_naive=False):
     - utc_naive=True 用于库里以 ``utcnow()`` 写入的 naive UTC 列
       （readings.start_time/update_time、book_reading_stats.*_time、
       manual_reading_logs.create_time/update_time、koreader_position.update_time）；
-    - 其余 naive 时刻是 ``datetime.now()`` 写入的服务器本地时间，原样输出
-      （与现有管理页直接 strftime 的展示口径一致）。
+    - 其余 naive 时刻是 ``datetime.now()`` 写入的服务器本地时间，按进程本地时区换算到站点时区。
     """
     if isinstance(value, datetime.datetime):
         if value.tzinfo is not None:
             value = _site_dt(value)
         elif utc_naive:
             value = value.replace(tzinfo=datetime.timezone.utc).astimezone(site_time.get_tzinfo())
+        else:
+            value = _local_to_site(value)
         return value.strftime("%Y-%m-%d %H:%M:%S")
     return _date_text(value)
 
@@ -1084,6 +1107,24 @@ def _build_sticky_items_table(session, reader_names):
     return ExportTable("置顶项目", headers, rows)
 
 
+def _build_book_associations_table(session, book_titles):
+    headers = ["记录ID", "链接ID", "书籍ID", "书名", "关联书籍ID", "关联书名", "分类", "创建时间", "更新时间"]
+    rows = []
+    for row in session.query(BookAssociation).order_by(BookAssociation.id).all():
+        rows.append([
+            row.id,
+            row.link_id,
+            row.book_id,
+            _book_title(book_titles, row.book_id),
+            row.related_book_id,
+            _book_title(book_titles, row.related_book_id),
+            row.category or "",
+            _dt_text(row.create_time),
+            _dt_text(row.update_time),
+        ])
+    return ExportTable("关联书籍", headers, rows)
+
+
 def _build_reader_logs_table(session, reader_names):
     headers = ["日志ID", "用户ID", "用户名", "操作", "操作者ID", "操作者", "版本", "扩展信息", "创建时间"]
     rows = []
@@ -1134,6 +1175,7 @@ def collect_all_tables(session, calibre_data=None):
         _build_reading_records_table(session, reader_names, book_titles),
         _build_paid_books_table(session, reader_names, book_titles),
         _build_sticky_items_table(session, reader_names),
+        _build_book_associations_table(session, book_titles),
         _build_reader_logs_table(session, reader_names),
     ]
 
@@ -1449,7 +1491,8 @@ def _csv_cell_text(value):
     # 数字原样输出（负数不应被当作公式注入处理）
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         return str(value)
-    text = _truncate_cell(_sanitize_text(_scalar_text(value)))
+    # CSV 没有 Excel 的 32767 字符单格上限，不截断（长笔记/同步 payload 需完整保留）
+    text = _sanitize_text(_scalar_text(value))
     # 防 CSV 公式注入：Excel 会把 = + - @ 开头的文本单元格当公式执行（前导空白也一并处理）
     stripped = text.lstrip(" \t\r\n")
     if stripped and stripped[0] in _CSV_FORMULA_PREFIXES:

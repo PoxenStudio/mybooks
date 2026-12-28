@@ -1185,6 +1185,7 @@
     "export_button": "导出数据",
     "export_hint": "数据量较大时生成需要一些时间，请耐心等待，不要重复点击。",
     "export_failed": "导出失败，请稍后重试或查看服务器日志。",
+    "export_busy": "已有数据导出任务正在进行，请稍后再试。",
     "search_placeholder": "搜索设置",
     "search_results": "找到 {n} 项设置",
     "search_no_results": "没有匹配的设置，试试其他关键词",
