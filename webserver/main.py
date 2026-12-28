@@ -444,6 +444,15 @@ def make_app():
     upgrade_status = "" if is_upgrade else "no"
     logging.info(f"The installed version is {installed_version}, {upgrade_status} need to check or upgrade table structure.")
     need_sync_item_time = AsyncService().setup(book_db, ScopedSession, need_check_db=is_upgrade)
+    try:
+        with substep("book_explore_index"):
+            from webserver.services.book_explore_index_service import BookExploreIndexService
+
+            BookExploreIndexService.get().init_app(
+                ScopedSession, cache, db_lock=BaseHandler.db_lock
+            )
+    except Exception:
+        logging.exception("Failed to initialize book explore index service")
     if is_upgrade and CONF.get("installed", False):
         logging.info("Need to save the setting for initialized version")
         SettingsSaver().save_extra_settings(CONF)
@@ -462,12 +471,12 @@ def make_app():
     # WebDAV must come before files.routes() because files has a catch-all (r"/(.*)")
     # We need to get routes from handlers module without files, add webdav, then add files
     import importlib
-    names = ["assistant", "mcp", "admin", "barcode", "scan", "opds", "book", "mynexus", "book_review", "booklist", "share", "user", "meta", "audio", "toolbox", "sync", "tts", "folder", "reader_dict", "koreader", "cover_background", "epub_variant", "epub_revision", "epub_inplace"]
+    names = ["assistant", "mcp", "admin", "barcode", "scan", "opds", "book", "mynexus", "book_review", "book_explore", "booklist", "share", "user", "meta", "audio", "toolbox", "sync", "tts", "folder", "reader_dict", "koreader", "cover_background", "epub_variant", "epub_revision", "epub_inplace"]
     mods = {}
     for name in names:
         with substep("import_handler:" + name):
             mods[name] = importlib.import_module("webserver.handlers." + name)
-    assistant, mcp, admin, barcode, scan, opds, book, mynexus, book_review, booklist, share, user, meta, audio, toolbox, sync, tts, folder, reader_dict, koreader, cover_background, epub_variant, epub_revision, epub_inplace = (mods[n] for n in names)
+    assistant, mcp, admin, barcode, scan, opds, book, mynexus, book_review, book_explore, booklist, share, user, meta, audio, toolbox, sync, tts, folder, reader_dict, koreader, cover_background, epub_variant, epub_revision, epub_inplace = (mods[n] for n in names)
 
     app_routes = []
     app_routes += social_routes.SOCIAL_AUTH_ROUTES
@@ -490,6 +499,7 @@ def make_app():
     app_routes += book.routes()
     app_routes += mynexus.routes()
     app_routes += book_review.routes()
+    app_routes += book_explore.routes()
     app_routes += booklist.routes()
     app_routes += share.routes()
     app_routes += user.routes()

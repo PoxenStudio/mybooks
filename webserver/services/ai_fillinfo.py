@@ -130,6 +130,12 @@ class AIFillInfoService(AsyncService):
                 info.tags,
                 info.authors
             )
+            try:
+                from webserver.services.book_explore_index_service import BookExploreIndexService
+
+                BookExploreIndexService.get().enqueue_book(book_id)
+            except Exception:
+                logging.exception("[book_explore_index] enqueue after ai fill failed book_id=%s", book_id)
             return True
         except Exception as e:
             logging.error("[AIFill] Failed to write metadata for id=%d: %s", book_id, e)

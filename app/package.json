@@ -17,6 +17,7 @@
     "chart.js": "^3.9.1",
     "cropperjs": "^1.6.2",
     "dompurify": "^3.5.2",
+    "konva": "^10.14.0",
     "marked": "^4.3.0",
     "nuxt": "^4.7.1",
     "qrcode": "^1.5.4",

@@ -96,6 +96,8 @@
 
         <BookReferDialog v-model="dialog_refer" :book="book" />
 
+        <BookExploreWindow v-if="exploreOpen" :book="book" @close="closeExplore" />
+
         <v-card v-if="!dialog_refer" class="book-toolbar-card neu-card">
           <v-toolbar flat density="compact" class="book-detail-toolbar">
             <v-row class="book-toolbar-row align-center">
@@ -210,6 +212,10 @@
                       </v-tooltip>
                     </template>
                     <v-list min-width="220" density="compact">
+                      <v-list-item :to="'/book/' + book.id + '/edit'">
+                        <v-icon>mdi-application-cog</v-icon>
+                        {{ $t("book.editBookInfo") }}
+                      </v-list-item>
                       <v-list-item @click="dialog_refer = true">
                         <v-icon>mdi-apps</v-icon>
                         {{ $t("book.updateInfoFromInternet") }}
@@ -684,6 +690,19 @@
                           ></v-progress-circular>
                           <v-icon v-else start>mdi-forum-outline</v-icon>
                           {{ $t("book.mynexusCompanion") }}
+                        </v-chip>
+                        <v-chip
+                          ref="exploreEntry"
+                          rounded
+                          variant="outlined"
+                          color="primary"
+                          role="button"
+                          tabindex="0"
+                          :aria-label="$t('book.explore.entry')"
+                          @click="openExplore"
+                        >
+                          <v-icon start>mdi-graph-outline</v-icon>
+                          {{ $t("book.explore.entry") }}
                         </v-chip>
                       </div>
                       <div v-if="readBlocked" class="read-blocked-hint text-caption">
@@ -1181,7 +1200,7 @@ import EpubAnnotationMergeDialog from "~/components/EpubAnnotationMergeDialog.vu
 import EpubBottleDialog from "~/components/EpubBottleDialog.vue";
 import { languageOptions } from "~/utils/languageCodes";
 import { toStars } from "~/utils/rating";
-import { mergeProps } from "vue";
+import { defineAsyncComponent, mergeProps } from "vue";
 import bookReadFormatsMixin from "~/mixins/bookReadFormats";
 import bookReadingStateMixin from "~/mixins/bookReadingState";
 
@@ -1216,6 +1235,7 @@ export default {
     BookAssociationsDialog,
     EpubAnnotationMergeDialog,
     EpubBottleDialog,
+    BookExploreWindow: defineAsyncComponent(() => import("~/components/BookExploreWindow.vue")),
   },
   mixins: [bookReadFormatsMixin, bookReadingStateMixin],
   computed: {
@@ -1589,6 +1609,8 @@ export default {
     dialog_audiolist: false,
     dialog_refer: false,
     dialog_msg: false,
+    exploreOpen: false,
+    exploreScrollY: 0,
     // 发送到设备对话框
     dialog_send_to_device: false,
     sending_to_device: false,
@@ -1694,6 +1716,23 @@ export default {
   methods: {
     mergeActivatorProps(props, tooltipProps) {
       return mergeProps(props, tooltipProps);
+    },
+    openExplore() {
+      if (this.exploreOpen) {
+        this.closeExplore();
+        return;
+      }
+      this.exploreScrollY = typeof window !== "undefined" ? window.scrollY : 0;
+      this.exploreOpen = true;
+    },
+    closeExplore() {
+      this.exploreOpen = false;
+      this.$nextTick(() => {
+        if (typeof window !== "undefined") window.scrollTo(0, this.exploreScrollY || 0);
+        const entry = this.$refs.exploreEntry;
+        const el = entry && entry.$el ? entry.$el : entry;
+        if (el && typeof el.focus === "function") el.focus();
+      });
     },
     toStars,
     async loadMyNexusAnalysis() {
@@ -2827,6 +2866,9 @@ html[data-appearance-dark="1"] .book-toolbar-card.v-card.neu-card,
   display: flex;
   flex-direction: column;
   gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--at-border);
+  border-radius: var(--at-radius-control, 8px);
 }
 @media (max-width: 599px) {
   .book-detail-columns {
