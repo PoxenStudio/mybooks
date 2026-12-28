@@ -894,7 +894,7 @@
                       </span>
                       <template v-for="(file, index) in book.files.slice(0, 3)" :key="'file-size-' + index">
                         <v-chip rounded size="x-small" variant="flat" color="#0369a1" class="text-white format-chip">
-                          {{ file.format }}:{{
+                          {{ file.format }}: {{
                             file.size >= 1048576
                               ? parseInt(file.size / 1048576) + "MB"
                               : parseInt(file.size / 1024) + "KB"
