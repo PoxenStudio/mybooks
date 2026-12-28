@@ -140,6 +140,7 @@
                     <v-icon>mdi-download</v-icon>
                   </v-btn>
                   <v-btn
+                    v-if="book.is_owner"
                     icon
                     :to="'/book/' + book.id + '/edit'"
                     :aria-label="$t('common.edit')"
@@ -154,6 +155,7 @@
                 class="book-toolbar-right d-flex align-center ml-auto"
               >
                 <v-btn
+                  v-if="book.is_owner"
                   :size="tiny ? 'small' : 'default'"
                   variant="flat"
                   color="primary"
@@ -195,55 +197,7 @@
                     </span>
                   </template>
                 </v-btn>
-                <div class="d-inline-flex" :class="tiny ? 'mx-1' : 'mx-2'">
-                  <v-btn
-                    :size="tiny ? 'small' : 'default'"
-                    variant="flat"
-                    color="primary"
-                    class="d-flex d-sm-flex text-white"
-                    :class="{ 'read-btn-grouped': needsReadFormatChoice }"
-                    :disabled="readBlocked"
-                    :style="tiny ? { padding: '0px', margin: '0px !important' } : { margin: '0px' }"
-                    :href="readHref"
-                    target="_blank"
-                    @click="onReadClick($event, defaultReadFormat)"
-                  >
-                    <v-icon>mdi-book-open-blank-variant</v-icon>
-                    <span v-if="!tiny">{{ $t("book.read") }}</span>
-                  </v-btn>
-                  <v-menu v-if="needsReadFormatChoice" location="bottom start">
-                    <template v-slot:activator="{ props }">
-                      <v-btn
-                        :size="tiny ? 'small' : 'default'"
-                        variant="flat"
-                        color="primary"
-                        min-width="0"
-                        class="read-format-btn text-white"
-                        :disabled="readBlocked"
-                        :style="
-                          tiny
-                            ? { padding: '0px', margin: '0px !important' }
-                            : { padding: '0 6px', margin: '0px' }
-                        "
-                        v-bind="props"
-                      >
-                        <v-icon size="small">mdi-dots-vertical</v-icon>
-                      </v-btn>
-                    </template>
-                    <v-list density="compact">
-                      <v-list-item
-                        v-for="fmt in extraReadFormats"
-                        :key="fmt.key"
-                        :href="fmt.href"
-                        target="_blank"
-                        @click="onReadClick($event, fmt)"
-                      >
-                        <v-list-item-title>{{ fmt.label }}</v-list-item-title>
-                      </v-list-item>
-                    </v-list>
-                  </v-menu>
-                </div>
-                <template v-if="book.is_owner || canInlineEpub">
+                <template v-if="book.is_owner">
                   <v-menu>
                     <template v-slot:activator="{ props }">
                       <v-btn
@@ -548,7 +502,7 @@
               </div>
             </v-col>
             <v-col cols="12" sm="8">
-              <v-card-text>
+              <v-card-text class="pt-0">
                 <div>
                   <p class="text-h4 mb-0 book-title">
                     {{ book.title }}
@@ -840,9 +794,13 @@
                   :word-count-text="wordCountText"
                   ref="socialInfo"
                 ></book-social-info>
-                <div class="tag-chips book-meta-chips" style="margin-top: 5px">
+                <div
+                  class="tag-chips book-meta-chips book-chip-flat"
+                  style="margin-top: 5px"
+                >
                   <v-chip
                     v-if="book.languages"
+                    variant="flat"
                     rounded
                     size="small"
                     color="#006400"
@@ -854,6 +812,7 @@
                   </v-chip>
                   <v-chip
                     v-if="book.ext_link"
+                    variant="flat"
                     size="small"
                     color="indigo"
                     :href="book.ext_link"
@@ -865,6 +824,7 @@
                     {{ $t("book.ext_link") }}
                   </v-chip>
                   <v-chip
+                    variant="flat"
                     rounded
                     size="small"
                     color="indigo"
@@ -877,6 +837,7 @@
                     }})
                   </v-chip>
                   <v-chip
+                    variant="flat"
                     rounded
                     size="small"
                     color="indigo"
@@ -894,6 +855,7 @@
                     }}
                   </v-chip>
                   <v-chip
+                    variant="flat"
                     rounded
                     size="small"
                     color="grey-darken-2"
@@ -906,11 +868,12 @@
                 </div>
                 <div
                   v-if="book.category || displayTags.length > 0"
-                  class="tag-chips book-tags-row"
+                  class="tag-chips book-tags-row book-chip-flat"
                   style="margin-top: 5px"
                 >
                   <v-chip
                     v-if="book.category"
+                    variant="flat"
                     rounded
                     size="small"
                     color="green"
@@ -922,6 +885,7 @@
                   <v-chip
                     v-for="tag in displayTags"
                     :key="'tag-' + tag"
+                    variant="flat"
                     rounded
                     size="small"
                     color="grey-darken-2"
@@ -940,18 +904,51 @@
                   style="margin-top: 5px"
                 >
                   <div class="book-usage-actions">
-                    <v-chip
+                    <div
                       v-if="!readBlocked"
-                      rounded
-                      color="primary"
-                      class="text-white chip-my-2px"
-                      :href="readHref"
-                      target="_blank"
-                      @click="onReadClick($event, defaultReadFormat)"
+                      class="d-inline-flex align-center chip-my-2px read-action-group"
                     >
-                      <v-icon start>mdi-book-open-blank-variant</v-icon>
-                      {{ $t("book.read") }}
-                    </v-chip>
+                      <v-chip
+                        rounded
+                        color="primary"
+                        class="text-white"
+                        :class="{ 'read-chip-grouped': needsReadFormatChoice }"
+                        :href="readHref"
+                        target="_blank"
+                        @click="onReadClick($event, defaultReadFormat)"
+                      >
+                        <v-icon start>mdi-book-open-blank-variant</v-icon>
+                        {{ $t("book.read") }}
+                      </v-chip>
+                      <v-menu
+                        v-if="needsReadFormatChoice"
+                        location="bottom start"
+                      >
+                        <template v-slot:activator="{ props }">
+                          <v-chip
+                            rounded
+                            color="primary"
+                            class="text-white read-format-chip"
+                            role="button"
+                            tabindex="0"
+                            v-bind="props"
+                          >
+                            <v-icon>mdi-dots-vertical</v-icon>
+                          </v-chip>
+                        </template>
+                        <v-list density="compact">
+                          <v-list-item
+                            v-for="fmt in extraReadFormats"
+                            :key="fmt.key"
+                            :href="fmt.href"
+                            target="_blank"
+                            @click="onReadClick($event, fmt)"
+                          >
+                            <v-list-item-title>{{ fmt.label }}</v-list-item-title>
+                          </v-list-item>
+                        </v-list>
+                      </v-menu>
+                    </div>
                     <v-chip
                       v-if="hasDownloadableFiles"
                       rounded
@@ -3013,6 +3010,7 @@ export default {
 .v-application .book-title.text-h4 {
   font-weight: 400 !important;
   text-align: left;
+  margin-top: 0;
 }
 
 /* 分类下拉外层菜单的 .v-overlay__content 会渲染出一个无法使用的滚动条；
@@ -3191,6 +3189,22 @@ html[data-appearance-dark="1"] .book-toolbar-card.v-card.neu-card,
   margin: 1px 2px 3px 2px !important;
 }
 
+/* 书籍元信息 / 分类标签 chip：扁平样式，实色填充、无投影、无描边 */
+.book-chip-flat .v-chip.v-chip.v-chip {
+  box-shadow: none !important;
+  border: 0 !important;
+  transition: filter 160ms ease;
+}
+.book-chip-flat .v-chip.v-chip.v-chip.v-chip--link:hover {
+  filter: brightness(1.08);
+}
+
+/* 阅读按钮与其格式菜单拼接为一组，需抵消 .tag-chips a 的左右 2px 外边距 */
+.book-usage-actions .read-action-group > a,
+.book-usage-actions .read-action-group > .v-chip {
+  margin: 0 !important;
+}
+
 .book-usage-actions,
 .book-manage-actions {
   display: flex;
@@ -3199,7 +3213,22 @@ html[data-appearance-dark="1"] .book-toolbar-card.v-card.neu-card,
 }
 
 .book-usage-actions {
+  position: relative;
   margin-top: 12px;
+  padding-top: 14px;
+}
+
+/* 凹下的分隔线：浅色轨道 + 内阴影，随主题令牌自适应 */
+.book-usage-actions::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  border-radius: 999px;
+  background-color: var(--at-border);
+  box-shadow: var(--at-neu-shadow-inset-sm);
 }
 
 .book-actions-toggle {
@@ -3243,17 +3272,18 @@ h1.book-detail-title {
 }
 
 .v-application
-  .v-btn.read-btn-grouped.read-btn-grouped.read-btn-grouped.read-btn-grouped {
+  .v-chip.read-chip-grouped.read-chip-grouped.read-chip-grouped.read-chip-grouped {
   border-top-right-radius: 0 !important;
   border-bottom-right-radius: 0 !important;
 }
 
 .v-application
-  .v-btn.read-format-btn.read-format-btn.read-format-btn.read-format-btn {
+  .v-chip.read-format-chip.read-format-chip.read-format-chip.read-format-chip {
   border-top-left-radius: 0 !important;
   border-bottom-left-radius: 0 !important;
   border-left: 1px solid
     color-mix(in srgb, var(--at-color-on-primary) 30%, transparent);
+  padding-inline: 4px;
 }
 
 /* Dialog border styles */
