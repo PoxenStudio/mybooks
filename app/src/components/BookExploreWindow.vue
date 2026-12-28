@@ -110,13 +110,16 @@
         @hover="onHover"
         @background-dblclick="onFitLevel"
         @scale-change="onScaleChange"
+        @viewport-change="onViewportChange"
         @load-error="loadError = true"
       />
       <div v-if="loadError" class="explore-error" role="alert">
         <v-icon size="18">mdi-alert-circle-outline</v-icon>
         <span class="explore-error-text">{{ $t("book.explore.loadFailed") }}</span>
       </div>
-      <div v-if="currentColumnEmpty && !loadError" class="explore-empty-hint">{{ $t("book.explore.empty") }}</div>
+      <div v-if="currentColumnEmpty && !loadError" class="explore-empty-hint" :style="emptyStyle">
+        {{ $t("book.explore.empty") }}
+      </div>
       <div v-if="state.error" class="explore-error" role="alert">
         <v-icon size="18">mdi-alert-circle-outline</v-icon>
         <span class="explore-error-text">{{ state.error.message }}</span>
@@ -153,6 +156,7 @@
 <script>
 import BookExploreCanvas from "./book-explore/BookExploreCanvas.vue";
 import ExploreInfoPopover from "./book-explore/ExploreInfoPopover.vue";
+import { computeLayout } from "./book-explore/exploreLayout";
 import { useBookExplore } from "~/composables/useBookExplore";
 
 export default {
@@ -171,6 +175,7 @@ export default {
             tooltip: null,
             liveMessage: "",
             loadError: false,
+            canvasViewport: { scale: 1, tx: 0, ty: 0, width: 0, height: 0 },
         };
     },
     computed: {
@@ -226,6 +231,27 @@ export default {
             const col = this.state.columns.find((c) => c.level === this.state.currentLevel);
             if (!col) return false;
             return (col.nodes || []).length === 0 && !this.state.loadingKeys.length;
+        },
+        emptyStyle() {
+            if (!this.state || !this.currentColumnEmpty) return {};
+            const col = this.state.columns.find((c) => c.level === this.state.currentLevel);
+            const parentKey = col && col.parentKey;
+            if (!parentKey) return {};
+            const layout = computeLayout(this.state.columns);
+            const pos = layout.positions.get(parentKey);
+            if (!pos) return {};
+            const vp = this.canvasViewport;
+            const rawLeft = (pos.x + pos.w) * vp.scale + vp.tx + 12;
+            const left = vp.width ? Math.max(8, Math.min(rawLeft, vp.width - 120)) : rawLeft;
+            const top = (pos.y + pos.h / 2) * vp.scale + vp.ty;
+            const maxWidth = vp.width ? Math.max(120, vp.width - left - 16) : undefined;
+            return {
+                position: "absolute",
+                left: `${left}px`,
+                top: `${top}px`,
+                transform: "translateY(-50%)",
+                maxWidth: maxWidth ? `${maxWidth}px` : undefined,
+            };
         },
         infoStyle() {
             if (!this.state || !this.state.infoTarget) return {};
@@ -295,15 +321,13 @@ export default {
             if (payload.action === "info") {
                 this.explore.openInfo(node, { x: payload.clientX, y: payload.clientY });
             } else if (payload.action === "open") {
-                const bookId = node.bookId;
-                const newTab = payload.ctrlKey || payload.metaKey || payload.button === 1;
-                if (newTab) {
-                    window.open(`/book/${bookId}`, "_blank");
-                } else {
-                    this.$emit("close");
-                    this.$router.push(`/book/${bookId}`);
-                }
+                this.openBook(node.bookId);
             }
+        },
+        openBook(bookId) {
+            if (!bookId) return;
+            console.debug("[book_explore] open book in new window", { bookId });
+            window.open(`/book/${bookId}`, "_blank");
         },
         onHover(payload) {
             if (!payload || !payload.node) {
@@ -363,6 +387,9 @@ export default {
         },
         onScaleChange(value) {
             this.zoomDisplay = value;
+        },
+        onViewportChange(viewport) {
+            this.canvasViewport = viewport;
         },
         onRetry() {
             if (this.state.error && this.state.error.retryInit) this.explore.retryInitial();
@@ -600,15 +627,13 @@ export default {
 
 .explore-empty-hint {
     position: absolute;
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
     padding: 8px 14px;
     border-radius: var(--at-radius-control, 8px);
     background: var(--at-bg-elevated, #ffffff);
     border: 1px solid var(--at-border, #e5e3df);
     color: var(--at-text-secondary, #5d5b54);
     font-size: 13px;
+    line-height: 1.4;
     pointer-events: none;
 }
 

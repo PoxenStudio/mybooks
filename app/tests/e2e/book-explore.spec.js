@@ -129,30 +129,30 @@ function booksFor(bookId, dimension, value, start) {
                 total: 4,
                 has_more: true,
                 start: 0,
-                size: 12,
+                size: 10,
             };
         }
         return {
             books: [exploreSummary(27), exploreSummary(28)],
             total: 4,
             has_more: false,
-            start: 12,
-            size: 12,
+            start: 10,
+            size: 10,
         };
     }
     if (bookId === 12 && dimension === "publisher") {
-        return { books: [exploreSummary(15), exploreSummary(16)], total: 2, has_more: false, start: 0, size: 12 };
+        return { books: [exploreSummary(15), exploreSummary(16)], total: 2, has_more: false, start: 0, size: 10 };
     }
     if (bookId === 12 && dimension === "keyword" && value === "命运") {
-        return { books: [exploreSummary(15, { title: "命运" })], total: 1, has_more: false, start: 0, size: 12 };
+        return { books: [exploreSummary(15, { title: "命运" })], total: 1, has_more: false, start: 0, size: 10 };
     }
     if (bookId === 15 && dimension === "category") {
-        return { books: [exploreSummary(12, { title: "活着" }), exploreSummary(18)], total: 2, has_more: false, start: 0, size: 12 };
+        return { books: [exploreSummary(12, { title: "活着" }), exploreSummary(18)], total: 2, has_more: false, start: 0, size: 10 };
     }
     if (bookId === 15 && dimension === "tag") {
-        return { books: [exploreSummary(18)], total: 1, has_more: false, start: 0, size: 12 };
+        return { books: [exploreSummary(18)], total: 1, has_more: false, start: 0, size: 10 };
     }
-    return { books: [], total: 0, has_more: false, start, size: 12 };
+    return { books: [], total: 0, has_more: false, start, size: 10 };
 }
 
 function baseResponses() {
@@ -271,7 +271,7 @@ async function setup(page, options = {}) {
             const dimension = parsed.searchParams.get("dimension") || "";
             const value = parsed.searchParams.get("value") || "";
             const start = Number(parsed.searchParams.get("start") || 0);
-            const size = Number(parsed.searchParams.get("size") || 12);
+            const size = Number(parsed.searchParams.get("size") || 10);
             state.booksCalls.push({ bookId, dimension, value, start, size });
             state.booksActive++;
             state.maxBooksActive = Math.max(state.maxBooksActive, state.booksActive);
@@ -283,7 +283,8 @@ async function setup(page, options = {}) {
                         : state.booksDelay;
                 if (ms > 0) await new Promise((resolve) => setTimeout(resolve, ms));
             }
-            const data = booksFor(bookId, dimension, value, start);
+            const resolveBooks = options.booksFor || booksFor;
+            const data = resolveBooks(bookId, dimension, value, start, size);
             body = { err: "ok", dimension, value, ...data };
         } else if (pathname.match(/^\/api\/book\/(\d+)\/explore\/info$/)) {
             const bookId = Number(pathname.match(/^\/api\/book\/(\d+)/)[1]);
@@ -399,6 +400,25 @@ async function nodePoint(page, key, part = "center") {
 async function clickNode(page, key, part = "center", options = {}) {
     const point = await nodePoint(page, key, part);
     await page.mouse.click(point.x, point.y, options);
+}
+
+async function nodeBox(page, key) {
+    const canvas = page.locator(".explore-canvas");
+    const box = await canvas.boundingBox();
+    const rect = await canvas.evaluate((el, key) => {
+        const proxy = el.__vueParentComponent.proxy;
+        const rec = proxy._records.get(key);
+        if (!rec) return null;
+        const cam = proxy._camera;
+        return {
+            x: rec.group.x() * cam.scale + cam.tx,
+            y: rec.group.y() * cam.scale + cam.ty,
+            width: rec.w * cam.scale,
+            height: rec.h * cam.scale,
+        };
+    }, key);
+    if (!rect) throw new Error(`node not found: ${key}`);
+    return { x: box.x + rect.x, y: box.y + rect.y, width: rect.width, height: rect.height };
 }
 
 async function hoverNode(page, key, part = "center") {
@@ -576,9 +596,89 @@ test("画布可展开维度、加载更多、查看信息、跳转层级与打�
     await clickNode(page, "dim:author:余华@1");
     await expect(canvas).toHaveAttribute("data-level", "2", { timeout: 10000 });
     await page.waitForTimeout(320);
-    await clickNode(page, "book:15@2", "open");
-    await expect(page.locator(".explore-window")).toHaveCount(0);
-    await expect(page).toHaveURL(/\/book\/15$/);
+    const [opened] = await Promise.all([
+        page.context().waitForEvent("page"),
+        clickNode(page, "book:15@2", "open"),
+    ]);
+    await expect(opened).toHaveURL(/\/book\/15$/);
+    await opened.close();
+    await expect(page.locator(".explore-window")).toBeVisible();
+});
+
+test("维度下大量书籍每次加载 10 本，点击加载更多直到全部显示", async ({ page }) => {
+    const allBooks = Array.from({ length: 25 }, (_, i) => exploreSummary(100 + i));
+    const state = await setup(page, {
+        dimensionsByBook: {
+            12: [{ key: "author", label: "同作者", value: "余华" }],
+            15: DIMS_BOOK15,
+            18: DIMS_BOOK18,
+        },
+        booksFor: (bookId, dimension, value, start, size) => {
+            if (bookId === 12 && dimension === "author") {
+                const books = allBooks.slice(start, start + size);
+                return {
+                    books,
+                    total: allBooks.length,
+                    has_more: start + size < allBooks.length,
+                    start,
+                    size,
+                };
+            }
+            return { books: [], total: 0, has_more: false, start, size };
+        },
+    });
+    await page.setViewportSize({ width: 1440, height: 4200 });
+    const win = await openExplore(page);
+    const canvas = page.locator(".explore-canvas");
+    await clickNode(page, "dim:author:余华@1");
+    await expect(canvas).toHaveAttribute("data-level", "2", { timeout: 10000 });
+    await expect(canvas).toHaveAttribute("data-node-count", "13");
+    await page.waitForTimeout(350);
+    expect(await hasRecord(page, "book:100@2")).toBe(true);
+    expect(await hasRecord(page, "book:109@2")).toBe(true);
+    expect(await hasRecord(page, "book:110@2")).toBe(false);
+    expect(await hasRecord(page, "more:dim:author:余华@1@2")).toBe(true);
+
+    await clickNode(page, "more:dim:author:余华@1@2");
+    await expect(canvas).toHaveAttribute("data-node-count", "23", { timeout: 10000 });
+    expect(await hasRecord(page, "book:110@2")).toBe(true);
+    expect(await hasRecord(page, "book:119@2")).toBe(true);
+    expect(await hasRecord(page, "book:120@2")).toBe(false);
+    await win.getByRole("button", { name: "适应当前层" }).click();
+    await page.waitForTimeout(350);
+    await clickNode(page, "more:dim:author:余华@1@2");
+    await expect(canvas).toHaveAttribute("data-node-count", "27", { timeout: 10000 });
+    expect(await hasRecord(page, "book:124@2")).toBe(true);
+    expect(await hasRecord(page, "more:dim:author:余华@1@2")).toBe(false);
+    expect(state.booksCalls.map((call) => [call.start, call.size])).toEqual([
+        [0, 10],
+        [10, 10],
+        [20, 10],
+    ]);
+});
+
+test("空层提示显示在父节点右侧且不遮挡父节点", async ({ page }) => {
+    await setup(page, {
+        dimensionsByBook: {
+            12: [{ key: "tag", label: "同标签", value: "文学" }],
+            15: DIMS_BOOK15,
+            18: DIMS_BOOK18,
+        },
+    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const win = await openExplore(page);
+    const canvas = page.locator(".explore-canvas");
+    await clickNode(page, "dim:tag:文学@1");
+    await expect(canvas).toHaveAttribute("data-level", "2", { timeout: 10000 });
+    await page.waitForTimeout(350);
+    const hint = win.locator(".explore-empty-hint");
+    await expect(hint).toBeVisible();
+    await expect(hint).toContainText("该层没有可探索的内容");
+    const parent = await nodeBox(page, "dim:tag:文学@1");
+    const hintBox = await hint.boundingBox();
+    expect(hintBox.x).toBeGreaterThanOrEqual(parent.x + parent.width);
+    expect(hintBox.y).toBeGreaterThan(parent.y - 40);
+    expect(hintBox.y).toBeLessThan(parent.y + parent.height + 40);
 });
 
 test("打开书籍图标支持 Ctrl 点击在新标签页打开", async ({ page }) => {

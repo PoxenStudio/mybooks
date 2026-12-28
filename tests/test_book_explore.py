@@ -334,7 +334,7 @@ class TestKeywordRules(unittest.TestCase):
 
     def test_parse_books_args(self):
         self.assertEqual(
-            ("author", "余华", 0, 12),
+            ("author", "余华", 0, 10),
             BookExploreService.parse_books_args("author", "余华", "", ""),
         )
         for args in [

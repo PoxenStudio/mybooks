@@ -694,8 +694,7 @@
                         <v-chip
                           ref="exploreEntry"
                           rounded
-                          variant="outlined"
-                          color="primary"
+                          color="#035F91"
                           role="button"
                           tabindex="0"
                           :aria-label="$t('book.explore.entry')"

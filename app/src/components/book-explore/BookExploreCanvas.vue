@@ -46,7 +46,15 @@ export default {
         theme: { type: String, default: "light" },
         loadingKeys: { type: Array, default: () => [] },
     },
-    emits: ["node-click", "action-click", "hover", "background-dblclick", "scale-change", "load-error"],
+    emits: [
+        "node-click",
+        "action-click",
+        "hover",
+        "background-dblclick",
+        "scale-change",
+        "viewport-change",
+        "load-error",
+    ],
     data() {
         return {
             ready: false,
@@ -505,6 +513,13 @@ export default {
                 this.scaleDisplay = nextDisplay;
                 this.$emit("scale-change", nextDisplay);
             }
+            this.$emit("viewport-change", {
+                scale,
+                tx,
+                ty,
+                width: this._width,
+                height: this._height,
+            });
             this._updateCulling();
         },
         _updateCulling() {

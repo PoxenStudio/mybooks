@@ -1,7 +1,7 @@
 import { reactive, markRaw } from "vue";
 import { formatEta } from "~/utils/formatDuration";
 
-const PAGE_SIZE = 12;
+const PAGE_SIZE = 10;
 const MAX_TOTAL_NODES = 400;
 const MAX_EXPAND_CONCURRENCY = 3;
 const REQUEST_TIMEOUT = 10000;
