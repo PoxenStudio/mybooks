@@ -26,6 +26,16 @@ desktop/
 - 焦点在正文里时同样有效：`desktop/src/reader-init.js` 会注入到 EPUB 内容 iframe；
 - Windows 下由 Tauri/wry 转成原生无边框窗口，macOS/Linux 交给系统 WebView；静态导出的 MyReader 无需额外配置。
 
+## 下载
+
+书籍详情页（及阅读窗口等）触发的下载保持系统默认落盘位置，不弹另存为：
+
+- Windows：`%USERPROFILE%\Downloads\`
+- macOS：`~/Downloads/`
+- Linux：`$XDG_DOWNLOAD_DIR`（通常 `~/Downloads`；未配置 XDG user-dirs 时为进程当前目录）
+
+下载成功后在系统文件管理器中打开所在目录方便查看：Windows 用 `explorer /select` 选中文件，macOS 用 `open -R` 在 Finder 中显示，Linux 用 `xdg-open` 打开所在目录。
+
 ## 构建（Windows）
 
 在仓库根目录执行：

@@ -11,13 +11,14 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::fs;
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use tauri::menu::{CheckMenuItem, Menu, MenuItem};
@@ -616,6 +617,119 @@ fn is_preview_url(url: &Url) -> bool {
     local && is_preview_asset_path(url.path())
 }
 
+/// 下载完成后在系统文件管理器里展示的位置。
+#[derive(Debug, PartialEq, Eq)]
+enum RevealTarget {
+    File(PathBuf),
+    Dir(PathBuf),
+}
+
+/// 文件还在时选中文件本身；文件被移走/改名后回退到仍存在的父目录。
+fn reveal_target(path: &Path) -> Option<RevealTarget> {
+    if path.is_file() {
+        return Some(RevealTarget::File(path.to_path_buf()));
+    }
+    if path.is_dir() {
+        return Some(RevealTarget::Dir(path.to_path_buf()));
+    }
+    path.parent()
+        .filter(|dir| !dir.as_os_str().is_empty() && dir.is_dir())
+        .map(|dir| RevealTarget::Dir(dir.to_path_buf()))
+}
+
+#[cfg(target_os = "windows")]
+fn spawn_reveal(target: &RevealTarget) -> std::io::Result<()> {
+    use std::os::windows::process::CommandExt;
+    let mut cmd = Command::new("explorer.exe");
+    match target {
+        RevealTarget::File(path) => {
+            // explorer 用自己的命令行解析：必须原样拼出 /select,"<路径>"。
+            cmd.raw_arg(format!("/select,\"{}\"", path.display()));
+        }
+        RevealTarget::Dir(dir) => {
+            cmd.arg(dir);
+        }
+    }
+    cmd.spawn().map(|_| ())
+}
+
+#[cfg(target_os = "macos")]
+fn spawn_reveal(target: &RevealTarget) -> std::io::Result<()> {
+    let mut cmd = Command::new("open");
+    match target {
+        RevealTarget::File(path) => {
+            cmd.arg("-R").arg(path);
+        }
+        RevealTarget::Dir(dir) => {
+            cmd.arg(dir);
+        }
+    }
+    cmd.spawn().map(|_| ())
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+fn spawn_reveal(target: &RevealTarget) -> std::io::Result<()> {
+    // xdg-open 只能打开目录，不能在文件管理器里选中文件。
+    let dir = match target {
+        RevealTarget::Dir(dir) => dir,
+        RevealTarget::File(path) => path.parent().unwrap_or(path),
+    };
+    Command::new("xdg-open").arg(dir).spawn().map(|_| ())
+}
+
+/// 下载请求时的目标路径（URL → 落盘路径）。macOS 的 Finished 事件拿不到
+/// 保存路径（Tauri 平台限制），下载成功后用这里的记录打开所在目录。
+static DOWNLOAD_DESTINATIONS: OnceLock<Mutex<HashMap<String, PathBuf>>> = OnceLock::new();
+
+fn download_destinations() -> &'static Mutex<HashMap<String, PathBuf>> {
+    DOWNLOAD_DESTINATIONS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn remember_download_destination(url: &str, path: &Path) {
+    if let Ok(mut map) = download_destinations().lock() {
+        map.insert(url.to_string(), path.to_path_buf());
+    }
+}
+
+fn take_download_destination(url: &str) -> Option<PathBuf> {
+    download_destinations().lock().ok()?.remove(url)
+}
+
+fn reveal_downloaded_file(path: PathBuf) {
+    std::thread::spawn(move || {
+        let Some(target) = reveal_target(&path) else {
+            eprintln!("[download] 找不到下载文件或其目录: {}", path.display());
+            return;
+        };
+        if let Err(err) = spawn_reveal(&target) {
+            eprintln!("[download] 打开下载目录失败 ({}): {err}", path.display());
+        }
+    });
+}
+
+/// 桌面壳统一下载处理：保持 wry/WebView 默认落盘路径（系统下载目录），
+/// 下载成功后在资源管理器中打开文件所在目录方便查看。
+fn handle_download_event(event: tauri::webview::DownloadEvent<'_>) -> bool {
+    use tauri::webview::DownloadEvent;
+    match event {
+        DownloadEvent::Requested { url, destination } => {
+            remember_download_destination(url.as_str(), destination);
+            true
+        }
+        DownloadEvent::Finished { url, path, success } => {
+            let remembered = take_download_destination(url.as_str());
+            if success {
+                if let Some(saved) = path.or(remembered) {
+                    reveal_downloaded_file(saved);
+                }
+            }
+            true
+        }
+        // non_exhaustive：未来新增事件默认放行。
+        _ => true,
+    }
+}
+
 /// 主窗口只允许加载 Tauri 自身页面和当前后端的两个端口；其他 loopback 端口
 /// 交给系统浏览器，避免本地服务页面拿到主窗口的 remote ACL。
 fn is_allowed_main_url(app: &AppHandle, url: &Url) -> bool {
@@ -704,7 +818,8 @@ fn open_reader_window(app: &AppHandle, url: Url) {
             }
         }
         true
-    });
+    })
+    .on_download(|_webview, event| handle_download_event(event));
     #[cfg(windows)]
     {
         builder = builder.additional_browser_args(WEBVIEW_ARGS);
@@ -746,7 +861,8 @@ fn open_preview_window(app: &AppHandle, url: Url) {
             open_external_url(url.as_str());
         }
         false
-    });
+    })
+    .on_download(|_webview, event| handle_download_event(event));
     #[cfg(windows)]
     {
         builder = builder.additional_browser_args(WEBVIEW_ARGS);
@@ -1320,6 +1436,7 @@ fn main() {
                     }
                     true
                 })
+                .on_download(|_webview, event| handle_download_event(event))
                 .build()?;
             eprintln!("[setup] loading config");
             let loaded = match load_config(&handle) {
@@ -1530,5 +1647,39 @@ mod tests {
         assert!(!changed);
         assert!(!kept.lan);
         assert_eq!(kept.options_rev, CURRENT_OPTIONS_REV);
+    }
+
+    #[test]
+    fn reveal_target_prefers_file_then_parent_directory() {
+        let base = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("target")
+            .join(format!("reveal-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let file = base.join("book.epub");
+        std::fs::write(&file, b"epub").unwrap();
+
+        assert_eq!(
+            reveal_target(&file),
+            Some(RevealTarget::File(file.clone()))
+        );
+        // 下载文件被移走后回退到仍存在的下载目录
+        assert_eq!(
+            reveal_target(&base.join("missing.epub")),
+            Some(RevealTarget::Dir(base.clone()))
+        );
+        assert_eq!(reveal_target(&base), Some(RevealTarget::Dir(base.clone())));
+        assert_eq!(reveal_target(&base.join("gone").join("book.epub")), None);
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn download_destination_is_remembered_per_url() {
+        let url = "http://127.0.0.1:8080/api/book/987654.epub?dl=test";
+        let dest = PathBuf::from(r"C:\Users\test\Downloads\book.epub");
+        remember_download_destination(url, &dest);
+        assert_eq!(take_download_destination(url), Some(dest));
+        assert_eq!(take_download_destination(url), None);
     }
 }

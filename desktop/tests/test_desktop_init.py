@@ -38,6 +38,16 @@ class DesktopInitTest(unittest.TestCase):
         for needle in ("previewAssetPath", "/get/", "/read/", "window.open = function"):
             self.assertIn(needle, script)
 
+    def test_download_reveal_wiring(self):
+        source = MAIN_RS.read_text(encoding="utf-8")
+        self.assertIn("fn handle_download_event(", source)
+        self.assertIn("fn reveal_downloaded_file(", source)
+        self.assertIn("fn spawn_reveal(", source)
+        self.assertIn("fn reveal_target(", source)
+        wiring = ".on_download(|_webview, event| handle_download_event(event))"
+        # 主窗口、阅读窗口、预览窗口都挂统一下载完成回调
+        self.assertGreaterEqual(source.count(wiring), 3)
+
     def test_node_behavior(self):
         node = shutil.which("node")
         if not node:
