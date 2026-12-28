@@ -44,7 +44,7 @@ class DesktopInitTest(unittest.TestCase):
         self.assertIn("fn reveal_downloaded_file(", source)
         self.assertIn("fn spawn_reveal(", source)
         self.assertIn("fn reveal_target(", source)
-        wiring = ".on_download(|_webview, event| handle_download_event(event))"
+        wiring = ".on_download(|webview, event| handle_download_event(webview.label(), event))"
         # 主窗口、阅读窗口、预览窗口都挂统一下载完成回调
         self.assertGreaterEqual(source.count(wiring), 3)
 

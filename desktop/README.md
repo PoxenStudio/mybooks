@@ -30,9 +30,9 @@ desktop/
 
 书籍详情页（及阅读窗口等）触发的下载保持系统默认落盘位置，不弹另存为：
 
-- Windows：`%USERPROFILE%\Downloads\`
+- Windows：系统「下载」文件夹（通常 `%USERPROFILE%\Downloads`）
 - macOS：`~/Downloads/`
-- Linux：`$XDG_DOWNLOAD_DIR`（通常 `~/Downloads`；未配置 XDG user-dirs 时为进程当前目录）
+- Linux：XDG user-dirs 的下载目录（`~/.config/user-dirs.dirs`，通常 `~/Downloads`；未配置时为进程当前目录）
 
 下载成功后在系统文件管理器中打开所在目录方便查看：Windows 用 `explorer /select` 选中文件，macOS 用 `open -R` 在 Finder 中显示，Linux 用 `xdg-open` 打开所在目录。
 
