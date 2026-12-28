@@ -1100,6 +1100,35 @@
               </div>
             </template>
 
+            <template v-if="s.special === 'export'">
+              <div id="f-DATA_EXPORT" class="pl-6">
+                <p class="mb-3">{{ $t("settings.export_description") }}</p>
+                <v-select
+                  v-model="exportFormat"
+                  :items="exportFormatItems"
+                  :label="$t('settings.export_format')"
+                  :disabled="exporting"
+                  item-title="text"
+                  style="max-width: 260px"
+                ></v-select>
+                <v-btn
+                  color="primary"
+                  :loading="exporting"
+                  :disabled="exporting"
+                  @click="exportData"
+                >
+                  <v-icon start>mdi-download</v-icon
+                  >{{ $t("settings.export_button") }}
+                </v-btn>
+                <div v-if="exportError" class="text-error text-caption mt-2">
+                  {{ exportError }}
+                </div>
+                <div class="text-caption text-medium-emphasis mt-2">
+                  {{ $t("settings.export_hint") }}
+                </div>
+              </div>
+            </template>
+
             <template v-if="s.special === 'book_explore_index'">
               <book-explore-index-status
                 ref="exploreIndexStatus"
@@ -1624,6 +1653,26 @@ const SPECIAL_BLOCKS = [
     gid: "ops",
     sid: "ops-trash",
     al: ["回收站", "磁盘", "清理"],
+  },
+  {
+    key: "DATA_EXPORT",
+    label: "settings.export_button",
+    icon: "mdi-database-export-outline",
+    gid: "ops",
+    sid: "ops-export",
+    al: [
+      "导出",
+      "匯出",
+      "数据导出",
+      "資料匯出",
+      "excel",
+      "csv",
+      "xlsx",
+      "备份",
+      "備份",
+      "export",
+      "backup",
+    ],
   },
 ];
 
@@ -5331,6 +5380,12 @@ export default {
             title: "settings.trash_management",
             special: "trash",
           },
+          {
+            id: "ops-export",
+            icon: "mdi-database-export-outline",
+            title: "settings.sec_ops_export",
+            special: "export",
+          },
         ],
       },
     ];
@@ -5486,6 +5541,10 @@ export default {
     ],
     trashSizes: { trash: 0, upload: 0 },
     trashSizeTexts: { trash: "", upload: "" },
+    exportFormat: "xlsx",
+    exporting: false,
+    exportError: "",
+    exportRevokeTimer: null,
     trashLoading: false,
     trashConfirmDialog: false,
     saveConfirmDialog: false,
@@ -5899,6 +5958,12 @@ export default {
         ? this.$t("settings.default_read_range_whitelist", { list })
         : this.$t("settings.default_read_range_blacklist", { list });
     },
+    exportFormatItems() {
+      return [
+        { text: this.$t("settings.export_format_xlsx"), value: "xlsx" },
+        { text: this.$t("settings.export_format_csv"), value: "csv" },
+      ];
+    },
   },
   beforeRouteLeave(_to, _from, next) {
     if (this.dirtyCount > 0) {
@@ -5973,9 +6038,76 @@ export default {
         clearTimeout(this._jumpTimer);
         this._jumpTimer = null;
       }
+      if (this.exportRevokeTimer) {
+        clearTimeout(this.exportRevokeTimer);
+        this.exportRevokeTimer = null;
+      }
     }
   },
   methods: {
+    async exportData() {
+      if (this.exporting) return;
+      this.exporting = true;
+      this.exportError = "";
+      let serverMsg = "";
+      // 请求发出前先固定格式，避免响应回来前用户切换下拉导致 Content-Type 校验对不上
+      const format = this.exportFormat === "csv" ? "csv" : "xlsx";
+      const fallbackExt = format === "csv" ? "zip" : "xlsx";
+      const expectedType =
+        format === "csv" ? "application/zip" : "spreadsheetml";
+      try {
+        const resp = await fetch(
+          "/api/admin/export?format=" + encodeURIComponent(format),
+          { credentials: "include" },
+        );
+        if (!resp.ok) {
+          if (resp.status === 401) {
+            if (this.$store && this.$store.commit) {
+              this.$store.commit("clear_user");
+            }
+            window.location.assign(
+              "/login/?next=" + encodeURIComponent(window.location.pathname),
+            );
+            return;
+          }
+          if (resp.status === 409) {
+            this.exportError = this.$t("settings.export_busy");
+            return;
+          }
+          try {
+            const data = await resp.json();
+            serverMsg = (data && data.msg) || "";
+          } catch (e) {
+            serverMsg = "";
+          }
+          throw new Error("export failed");
+        }
+        const contentType = resp.headers.get("Content-Type") || "";
+        if (contentType.indexOf(expectedType) < 0) {
+          throw new Error("unexpected content type: " + contentType);
+        }
+        const blob = await resp.blob();
+        const disposition = resp.headers.get("Content-Disposition") || "";
+        const match = disposition.match(/filename="?([^";]+)"?/i);
+        const filename = match ? match[1] : "mybooks_export." + fallbackExt;
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        if (this.exportRevokeTimer) clearTimeout(this.exportRevokeTimer);
+        this.exportRevokeTimer = setTimeout(() => {
+          URL.revokeObjectURL(url);
+          this.exportRevokeTimer = null;
+        }, 10000);
+      } catch (e) {
+        this.exportError = serverMsg || this.$t("settings.export_failed");
+      } finally {
+        this.exporting = false;
+      }
+    },
     // 网站图标下拉的预览地址。favicon_0 表示「沿用当前图标」，要展示站点此刻真正
     // 生效的 /logo/favicon.ico（保存其它图标时它会被覆盖），因此带时间戳绕过缓存；
     // 其余选项展示随附的 favicon_N.ico / favicon_N.png。
