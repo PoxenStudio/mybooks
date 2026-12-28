@@ -208,6 +208,15 @@ export function fitLines(text, { fontSize, fontWeight = 400, fontFamily, maxWidt
     const kept = lines.slice(0, maxLines);
     if (lines.length > maxLines) {
         let last = kept[maxLines - 1] || "";
+        const rest = lines.slice(maxLines).join("");
+        const cjk = /[\u2E80-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF]/;
+        if (last && rest && !cjk.test(last.slice(-1)) && !cjk.test(rest.charAt(0))) {
+            last += " ";
+        }
+        for (const ch of rest) {
+            if (ctx.measureText(last + ch + "…").width > maxWidth) break;
+            last += ch;
+        }
         while (last.length && ctx.measureText(last + "…").width > maxWidth) last = last.slice(0, -1);
         kept[maxLines - 1] = last.trimEnd() + "…";
     }

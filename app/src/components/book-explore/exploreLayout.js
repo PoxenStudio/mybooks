@@ -1,6 +1,6 @@
 export const CARD_W = 132;
 export const CARD_H = 236;
-export const DIM_W = 176;
+export const DIM_W = 252;
 export const DIM_H = 44;
 export const PLACEHOLDER_H = 62;
 export const MORE_H = 48;
