@@ -43,6 +43,7 @@ from webserver import perf
 from webserver.models import Reader, Item, Authors, Reading, BookReview, Message
 from webserver.services.book_review_service import BookReviewService
 from webserver.base.formatter import SimpleBookFormatter
+from webserver.base import data_export
 from webserver.base import modules as feature_modules
 from webserver.base.setting_saver import (
     ADMIN_SETTING_KEYS,
@@ -2118,6 +2119,62 @@ class AdminSyslogDownload(BaseHandler):
         self.finish(content)
 
 
+class AdminDataExport(BaseHandler):
+    """设置 → 系统与性能 → 数据导出：导出书库与用户数据（xlsx / CSV zip）。"""
+
+    SUPPORTED_FORMATS = ("xlsx", "csv")
+
+    def _fail(self, status, err, msg):
+        self.set_status(status)
+        self.set_header("Content-Type", "application/json; charset=utf-8")
+        self.write({"err": err, "msg": msg})
+        self.finish()
+
+    async def get(self):
+        if not self.current_user:
+            self._fail(401, "user.need_login", _("请先登录"))
+            return
+        if not self.is_admin():
+            self._fail(403, "permission.not_admin", _("当前用户非管理员, 无权限操作"))
+            return
+
+        fmt = (self.get_argument("format", "xlsx") or "xlsx").strip().lower()
+        if fmt not in self.SUPPORTED_FORMATS:
+            self._fail(400, "params.error", _("不支持的导出格式"))
+            return
+
+        logging.info("Admin data export started: format=%s user=%s", fmt, getattr(self.current_user, "username", ""))
+        builder = data_export.build_xlsx if fmt == "xlsx" else data_export.build_csv_zip
+        try:
+            calibre_data = await self.run_calibre_read_async(
+                data_export.collect_calibre_books, self.calibre_db, self.calibre_db_cache
+            )
+            tables = await self.run_sqlite_async(
+                data_export.collect_all_tables, calibre_data
+            )
+            # 生成工作簿/压缩包是 CPU 密集的同步活，放工作线程，别冻住 ioloop
+            content = await utils.run_in_threadpool(builder, tables)
+            if fmt == "xlsx":
+                content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                ext = "xlsx"
+            else:
+                content_type = "application/zip"
+                ext = "zip"
+        except Exception:
+            logging.exception("Failed to export data")
+            self._fail(500, "exception", _("导出失败"))
+            return
+
+        stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+        filename = "mybooks_export_%s.%s" % (stamp, ext)
+        self.set_header("Content-Type", content_type)
+        self.set_header("Content-Disposition", 'attachment; filename="%s"' % filename)
+        self.set_header("Content-Length", str(len(content)))
+        self.set_header("Cache-Control", "no-store")
+        self.set_header("X-Content-Type-Options", "nosniff")
+        self.finish(content)
+
+
 class AdminResources(BaseHandler):
     _cache_data = None
     _cache_time = 0
@@ -2298,6 +2355,7 @@ def routes():
         (r"/api/admin/book/update_all_dynamic_cover", AdminUpdateDynamicCover),
         (r"/api/admin/book/reset_cover", AdminResetCover),
         (r"/api/admin/syslog/download", AdminSyslogDownload),
+        (r"/api/admin/export", AdminDataExport),
         (r"/api/admin/resources", AdminResources),
         (r"/api/admin/ai/test", AdminAITestConnection),
         (r"/api/sysinfo", AdminSysInfo),
