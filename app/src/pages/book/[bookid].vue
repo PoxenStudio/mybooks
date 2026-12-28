@@ -343,14 +343,7 @@
                   {{ book.title }}
                 </p>
                 <div v-if="book.rating" class="book-rating-row">
-                  <v-rating
-                    :model-value="toStars(book.rating)"
-                    color="yellow-accent-4"
-                    length="5"
-                    readonly
-                    density="compact"
-                    size="small"
-                  ></v-rating>
+                  <AppRating :model-value="toStars(book.rating)" readonly size="small" />
                 </div>
                 <div class="title-actions">
                   <v-icon
@@ -2629,7 +2622,7 @@ export default {
   left: 50%;
   transform: translate(-50%, -50%);
   z-index: 2;
-  width: 40%;
+  width: 20%;
   opacity: 0.8;
   pointer-events: none;
   line-height: 0;
