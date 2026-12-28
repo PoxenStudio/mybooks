@@ -638,7 +638,7 @@ fn reveal_target(path: &Path) -> Option<RevealTarget> {
 }
 
 #[cfg(target_os = "windows")]
-fn explorer_quoted_arg(path: &Path) -> std::io::Result<String> {
+fn explorer_path_text(path: &Path) -> std::io::Result<String> {
     let text = path.display().to_string();
     if text.contains('"') || text.contains('\r') || text.contains('\n') {
         return Err(std::io::Error::new(
@@ -646,7 +646,23 @@ fn explorer_quoted_arg(path: &Path) -> std::io::Result<String> {
             "路径包含无法安全传给 Explorer 的字符",
         ));
     }
-    Ok(format!("\"{text}\""))
+    Ok(text)
+}
+
+#[cfg(target_os = "windows")]
+fn explorer_quoted_arg(path: &Path) -> std::io::Result<String> {
+    Ok(format!("\"{}\"", explorer_path_text(path)?))
+}
+
+#[cfg(target_os = "windows")]
+fn explorer_dir_arg(path: &Path) -> std::io::Result<String> {
+    let text = explorer_path_text(path)?;
+    // 盘符根目录（C:\）放进引号会以 `\"` 结尾，Explorer 可能解析成转义引号；
+    // 它不含逗号/空格，直接传原文。其他目录去掉尾部反斜杠再引用。
+    if text.len() == 3 && text.ends_with(":\\") {
+        return Ok(text);
+    }
+    Ok(format!("\"{}\"", text.trim_end_matches('\\')))
 }
 
 #[cfg(target_os = "windows")]
@@ -660,7 +676,7 @@ fn spawn_reveal(target: &RevealTarget) -> std::io::Result<()> {
         }
         RevealTarget::Dir(dir) => {
             // 不带引号的目录路径会被 Explorer 在逗号/等号处拆分。
-            cmd.raw_arg(explorer_quoted_arg(dir)?);
+            cmd.raw_arg(explorer_dir_arg(dir)?);
         }
     }
     cmd.stdin(Stdio::null())
@@ -714,12 +730,14 @@ struct PendingDownload {
     at: Instant,
 }
 
-/// 按 URL 记录 Requested 的落盘路径，并在 Finished 时只消费发起窗口对应的记录。
+/// 按 URL 记录 Requested 的落盘路径，并在 Finished 时只消费一份对应记录。
 ///
 /// Linux 的 WebKitGTK 共享一个 WebContext：每个挂过 on_download 的 webview 都会在
-/// 同一 context 上追加下载回调，一次下载会收到 N 个 Finished（N = 当前打开的窗口
-/// 数）。按 Requested 时的窗口 label 匹配，只让发起窗口消费一次，避免重复打开文
-/// 件管理器。macOS 的 Finished 拿不到路径（平台限制），靠这里记录的 path 兜底。
+/// 同一 context 上追加下载回调。decide-destination 是 true-handled 信号，Requested
+/// 只由最先注册的窗口（main，隐藏到托盘时一直存在）收到；Finished 则会对每个仍
+/// 打开的窗口各触发一次。记录里保存窗口 label，Finished 只消费 label 匹配的记录，
+/// 让一次下载只打开一次文件管理器。macOS 的 Finished 拿不到路径（平台限制），靠
+/// 这里记录的 path 兜底。
 struct DownloadTracker {
     pending: HashMap<String, VecDeque<PendingDownload>>,
 }
@@ -751,7 +769,7 @@ impl DownloadTracker {
         });
     }
 
-    /// 返回本次 Finished 需要打开查看的路径；重复/非发起窗口的 Finished 返回 None。
+    /// 返回本次 Finished 需要打开查看的路径；重复/非匹配窗口的 Finished 返回 None。
     fn finished(
         &mut self,
         label: &str,
@@ -759,9 +777,41 @@ impl DownloadTracker {
         path: Option<PathBuf>,
         success: bool,
     ) -> Option<PathBuf> {
+        self.prune(Instant::now());
         let queue = self.pending.get_mut(url)?;
-        let index = queue.iter().position(|entry| entry.label == label)?;
-        let record = match queue.remove(index) {
+        let candidates: Vec<usize> = queue
+            .iter()
+            .enumerate()
+            .filter(|(_, entry)| entry.label == label)
+            .map(|(index, _)| index)
+            .collect();
+        if candidates.is_empty() {
+            return None;
+        }
+        let chosen = if let Some(event_path) = path.as_deref() {
+            candidates
+                .iter()
+                .copied()
+                .find(|&index| queue[index].path.as_path() == event_path)
+                .unwrap_or(candidates[0])
+        } else if candidates.len() == 1 {
+            candidates[0]
+        } else if success {
+            // macOS Finished 没有 path：同窗口同 URL 并发时优先挑已落盘的那笔。
+            candidates
+                .iter()
+                .copied()
+                .find(|&index| queue[index].path.is_file())
+                .unwrap_or(candidates[0])
+        } else {
+            // 失败事件不会生成文件：优先移除未落盘的记录，避免误删成功那笔。
+            candidates
+                .iter()
+                .copied()
+                .find(|&index| !queue[index].path.is_file())
+                .unwrap_or(candidates[0])
+        };
+        let record = match queue.remove(chosen) {
             Some(record) => record,
             None => return None,
         };
@@ -1807,7 +1857,7 @@ mod tests {
             tracker.finished("main", url, Some(second.clone()), true),
             Some(second.clone())
         );
-        // 不同窗口发起的同 URL 下载按窗口标签匹配，不会错拿别的窗口的队列项
+        // 不同窗口 label 的同 URL 下载按窗口标签匹配，不会错拿别的窗口的队列项
         tracker.requested("main", url, &first);
         tracker.requested("reader-1", url, &second);
         assert_eq!(
@@ -1822,5 +1872,63 @@ mod tests {
         tracker.requested("main", url, &second);
         assert_eq!(tracker.finished("main", url, None, false), None);
         assert_eq!(tracker.finished("main", url, Some(second), true), None);
+    }
+
+    #[test]
+    fn tracker_ignores_expired_records() {
+        let mut tracker = DownloadTracker::new();
+        let url = "http://127.0.0.1:8080/api/book/3.epub?dl=c";
+        let path = PathBuf::from(r"C:\Users\test\Downloads\book.epub");
+        tracker.requested("main", url, &path);
+        for entry in tracker.pending.get_mut(url).unwrap() {
+            entry.at = Instant::now() - PENDING_DOWNLOAD_TTL - Duration::from_secs(1);
+        }
+        assert_eq!(tracker.finished("main", url, Some(path), true), None);
+        assert!(tracker.pending.is_empty());
+    }
+
+    #[test]
+    fn tracker_macos_out_of_order_same_window_uses_landed_file() {
+        let exe_dir = std::env::current_exe()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .to_path_buf();
+        let guard = TempTestDir(exe_dir.join(format!(
+            "mybooks-tracker-test-{}",
+            std::process::id()
+        )));
+        let _ = std::fs::remove_dir_all(&guard.0);
+        std::fs::create_dir_all(&guard.0).unwrap();
+        let landed = guard.0.join("book (1).epub");
+        std::fs::write(&landed, b"epub").unwrap();
+        let missing = guard.0.join("book.epub");
+
+        let mut tracker = DownloadTracker::new();
+        let url = "http://127.0.0.1:8080/api/book/4.epub?dl=d";
+        tracker.requested("main", url, &missing);
+        tracker.requested("main", url, &landed);
+        // macOS Finished 恒无 path：先失败的那笔应消费未落盘记录，不误删成功记录
+        assert_eq!(tracker.finished("main", url, None, false), None);
+        assert_eq!(tracker.finished("main", url, None, true), Some(landed));
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn windows_explorer_args_quote_paths() {
+        assert_eq!(
+            explorer_quoted_arg(Path::new("C:\\Users\\a b\\book.epub")).unwrap(),
+            "\"C:\\Users\\a b\\book.epub\""
+        );
+        assert_eq!(explorer_dir_arg(Path::new("C:\\")).unwrap(), "C:\\");
+        assert_eq!(
+            explorer_dir_arg(Path::new("\\\\server\\share\\")).unwrap(),
+            "\"\\\\server\\share\""
+        );
+        assert_eq!(
+            explorer_dir_arg(Path::new("D:\\Books, 2026")).unwrap(),
+            "\"D:\\Books, 2026\""
+        );
+        assert!(explorer_dir_arg(Path::new("D:\\bad\"name")).is_err());
     }
 }

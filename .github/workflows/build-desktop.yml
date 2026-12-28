@@ -323,6 +323,11 @@ jobs:
           rustup default stable
           rustc -V
 
+      - name: Rust unit tests
+        working-directory: desktop/src-tauri
+        shell: bash
+        run: cargo test
+
       - name: Install Tauri CLI
         shell: bash
         run: |
