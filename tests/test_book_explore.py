@@ -239,8 +239,31 @@ class TestKeywordRules(unittest.TestCase):
         self.assertFalse(is_valid_keyword("故事"))
         self.assertFalse(is_valid_keyword("1"))
         self.assertFalse(is_valid_keyword("《" * 2))
+        for fmt in ("EPUB", "PDF", "AZW3", "MOBI", "AZW", "CBZ", "DOCX", "MARKDOWN"):
+            self.assertFalse(is_valid_keyword(fmt))
+            self.assertFalse(is_valid_keyword(fmt.lower()))
         self.assertTrue(is_valid_keyword("AI"))
         self.assertTrue(is_valid_keyword("活着"))
+
+    def test_extract_keywords_excludes_ad_boilerplate_and_formats(self):
+        from webserver.services.book_explore_service import strip_ad_text
+        ad = "EPUB由LPPHHCF整理制作，仅供个人阅读，勿作商业用途。"
+        book = make_book(
+            9098,
+            title="养老院护工日记",
+            authors=["真山刚"],
+            comments=f"<p>记录护工与老人的真实经历，关注养老院护理一线。</p><p>{ad}</p>",
+        )
+        keywords = BookExploreService.extract_keywords(book)
+        lowered = {item.lower() for item in keywords}
+        for blocked in ("epub", "pdf", "lpphhcf", "整理制作", "商业用途"):
+            self.assertNotIn(blocked, lowered)
+        self.assertIn("护工", keywords)
+        self.assertEqual("正常简介。", strip_ad_text(f"正常简介。{ad}"))
+
+    def test_tokenize_for_index_excludes_formats(self):
+        tokens = BookExploreService.tokenize_for_index("EPUB PDF AZW3 MOBI AZW CBZ DOCX MARKDOWN 命运")
+        self.assertEqual(["命运"], tokens)
 
     def test_extract_keywords_two_char_title_kept_and_dedup(self):
         book = make_book(
@@ -385,6 +408,25 @@ class TestExploreServiceQueries(unittest.TestCase):
         result = asyncio.run(BookExploreService.books(self.handler, 1, "author", "余华", 0, 1))
         self.assertEqual(2, result["total"])
         self.assertTrue(result["has_more"])
+        self.assertEqual([2], [b["id"] for b in result["books"]])
+
+    def test_explore_books_handler_exposes_card_loader(self):
+        from webserver.handlers.base import BaseHandler
+        self.assertIs(BookExploreBooks.load_books_by_ids, BaseHandler.load_books_by_ids)
+
+    def test_books_uses_real_handler_loader(self):
+        handler = self.handler
+        handler.load_books_by_ids = BookExploreBooks.load_books_by_ids.__get__(
+            handler, FakeHandler
+        )
+        handler.sql_rows["author"] = [(2,)]
+        result = asyncio.run(BookExploreService.books(handler, 1, "author", "余华", 0, 12))
+        self.assertEqual([2], [b["id"] for b in result["books"]])
+
+    def test_books_without_handler_loader_falls_back_to_raw_books(self):
+        self.handler.load_books_by_ids = None
+        self.handler.sql_rows["author"] = [(2,)]
+        result = asyncio.run(BookExploreService.books(self.handler, 1, "author", "余华", 0, 12))
         self.assertEqual([2], [b["id"] for b in result["books"]])
 
     def test_books_hide_all_returns_empty(self):

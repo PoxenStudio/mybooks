@@ -19,7 +19,7 @@ from webserver.base.query_cache import library_version
 from webserver.constants import CALIBRE_COLUMN_CATALOG
 from webserver.models import BookExploreIndexMeta
 from webserver.services.background_service import BackgroundService, BackgroundTask
-from webserver.services.book_explore_service import BookExploreService, html_to_text
+from webserver.services.book_explore_service import BookExploreService, html_to_text, strip_ad_text
 
 CONF = loader.get_settings()
 
@@ -1013,7 +1013,7 @@ class BookExploreIndexService:
 
         title_text = html_to_text(raw_book.get("title") or "")[:INDEX_TEXT_LIMIT]
         catalog_text = html_to_text(raw_book.get(CALIBRE_COLUMN_CATALOG) or "")[:INDEX_TEXT_LIMIT]
-        comments_text = html_to_text(raw_book.get("comments") or "")[:INDEX_TEXT_LIMIT]
+        comments_text = strip_ad_text(html_to_text(raw_book.get("comments") or ""))[:INDEX_TEXT_LIMIT]
         content_stamp = hashlib.sha1(
             (title_text + "\n" + catalog_text + "\n" + comments_text).encode("utf-8")
         ).hexdigest()

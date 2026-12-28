@@ -60,6 +60,9 @@ STOPWORDS = frozenset({
     "因为", "所以", "但是", "然而", "而且", "并且", "或者", "如果", "虽然", "还是",
     "可以", "能够", "进行", "成为", "作为", "其中", "包括", "主要", "生活", "世界",
 })
+FORMAT_KEYWORDS = frozenset({
+    "epub", "pdf", "azw3", "mobi", "azw", "cbz", "docx", "markdown",
+})
 EXTRACT_POS = ("n", "nr", "ns", "nt", "nz", "vn", "an", "eng", "l", "i")
 _TITLE_NOISE_PATTERNS = (
     re.compile(r"第\s*[0-9一二三四五六七八九十百千]+\s*版"),
@@ -73,6 +76,12 @@ _WS_RE = re.compile(r"\s+")
 _PUNCT_OR_DIGIT_RE = re.compile(r"^[\d\W_]+$", re.UNICODE)
 _CJK_OR_WORD_RE = re.compile(r"[A-Za-z0-9_]+|[\u4e00-\u9fff]{2,}")
 _TITLE_BRACKETS_RE = re.compile(r"[《》〈〉「」『』【】\[\]()（）\"'“”‘’：:]")
+_AD_BOILERPLATE_RE = re.compile(
+    r"(?:[A-Za-z0-9]+\s*)?由\s*[^，。！？\s]{1,32}?\s*(?:整理制作|整理|制作|录入|排版)"
+    r"[^。！？\n]{0,50}?(?:仅供个人阅读|仅供交流学习|勿作商业用途|禁止商业用途|请勿用于商业用途)"
+    r"[^。！？\n]*[。！!]?",
+    re.IGNORECASE,
+)
 
 _BOOK_IDS_CACHE = VersionedCache(ttl=30, max_items=256)
 _KEYWORD_RESULT_CACHE = VersionedCache(ttl=30, max_items=256)
@@ -111,13 +120,20 @@ def clean_title(value):
     return _normalize_ws(title)
 
 
+def strip_ad_text(value):
+    if not value:
+        return ""
+    return _normalize_ws(_AD_BOILERPLATE_RE.sub(" ", value))
+
+
 def is_valid_keyword(word):
     if not isinstance(word, str):
         return False
     word = word.strip()
     if len(word) < 2:
         return False
-    if word.lower() in STOPWORDS:
+    lowered = word.lower()
+    if lowered in STOPWORDS or lowered in FORMAT_KEYWORDS:
         return False
     if _PUNCT_OR_DIGIT_RE.match(word):
         return False
@@ -368,7 +384,7 @@ class BookExploreService:
             for word in tags:
                 add_title(word)
 
-        comment_text = html_to_text(book.get("comments") or "")[:KEYWORD_COMMENT_LIMIT]
+        comment_text = strip_ad_text(html_to_text(book.get("comments") or ""))[:KEYWORD_COMMENT_LIMIT]
         comment_terms = []
         if comment_text:
             try:
@@ -491,6 +507,12 @@ class BookExploreService:
             if callable(loader_fn):
                 rows = loader_fn(set(page_ids), max_count=0) or []
                 summaries = {row["id"]: row for row in rows if "id" in row}
+            else:
+                logging.debug(
+                    "[book_explore] books loader fallback handler=%s",
+                    type(handler).__name__,
+                )
+                summaries = await cls.load_raw_books(handler, page_ids)
         books = []
         for bid in page_ids:
             row = summaries.get(bid)
