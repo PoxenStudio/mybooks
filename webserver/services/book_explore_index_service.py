@@ -660,12 +660,28 @@ class BookExploreIndexService:
                 mapping[item.get("colnum")] = key
         return mapping
 
+    def _read_book_fields(self, book_id):
+        getter = getattr(self._library, "field_for", None)
+        if not callable(getter):
+            return None
+        fields = ("title", "comments", CALIBRE_COLUMN_CATALOG)
+        raw = {}
+        lock = self._db_lock
+        if lock is not None:
+            with lock:
+                for field in fields:
+                    raw[field] = getter(field, book_id)
+        else:
+            for field in fields:
+                raw[field] = getter(field, book_id)
+        return raw
+
     def _read_book_raw(self, book_id):
         if self._library is None:
             return None
         getter = getattr(self._library, "get_data_as_dict", None)
         if not callable(getter):
-            return None
+            return self._read_book_fields(book_id)
         lock = self._db_lock
         kwargs = calibre_fast.list_kwargs()
         if lock is not None:
@@ -820,11 +836,7 @@ class BookExploreIndexService:
                     processed += 1
                     processed_overall += 1
                     if not self._book_exists(book_id):
-                        self._cleanup_missing_book(session, book_id)
-                        self._record_success_locked(book_id)
-                        with self._lock:
-                            self._pending_count = max(0, self._pending_count - 1)
-                            self._touch_updated_locked()
+                        self._drop_missing_book(session, book_id)
                         continue
                     try:
                         outcome = self._index_one(
@@ -843,6 +855,9 @@ class BookExploreIndexService:
                         )
                         with self._lock:
                             self._record_failure_locked(book_id, err)
+                        continue
+                    if outcome == "missing":
+                        self._drop_missing_book(session, book_id)
                         continue
                     if outcome == "inserted":
                         new_meta_count += 1
@@ -904,13 +919,17 @@ class BookExploreIndexService:
             )
             task_id = task.id if task is not None else None
             if not self._book_exists(book_id):
-                self._cleanup_missing_book(session, book_id)
-                self._record_success_locked(book_id)
+                self._drop_missing_book(session, book_id)
                 if task_id:
                     BackgroundServiceInstance.complete_task(task_id)
                 continue
             try:
                 outcome = self._index_one(session, book_id, generation)
+                if outcome == "missing":
+                    self._drop_missing_book(session, book_id)
+                    if task_id:
+                        BackgroundServiceInstance.complete_task(task_id)
+                    continue
                 self._record_success_locked(book_id)
                 with self._lock:
                     if outcome == "inserted":
@@ -932,7 +951,7 @@ class BookExploreIndexService:
                     book_id, _sanitize_error(err),
                 )
                 with self._lock:
-                    self._record_failure_locked(book_id)
+                    self._record_failure_locked(book_id, err)
                 if task_id:
                     BackgroundServiceInstance.complete_task(task_id, error_message=_sanitize_error(err))
 
@@ -953,21 +972,41 @@ class BookExploreIndexService:
         except Exception:
             return str(book_id)
 
+    def _drop_missing_book(self, session, book_id):
+        had_meta = self._cleanup_missing_book(session, book_id)
+        self._record_success_locked(book_id)
+        with self._lock:
+            self._total = max(0, self._total - 1)
+            if had_meta:
+                self._indexed = max(0, self._indexed - 1)
+            self._pending_count = max(0, self._pending_count - 1)
+            self._touch_updated_locked()
+
     def _cleanup_missing_book(self, session, book_id):
         try:
+            had_meta = (
+                session.query(BookExploreIndexMeta)
+                .filter(BookExploreIndexMeta.book_id == book_id)
+                .count()
+                > 0
+            )
             session.query(BookExploreIndexMeta).filter(
                 BookExploreIndexMeta.book_id == book_id
             ).delete(synchronize_session=False)
             self._delete_fts_rows(session, [book_id])
             session.commit()
-            logging.info("[book_explore_index] cleaned missing book_id=%s", book_id)
+            logging.info("[book_explore_index] cleaned missing book_id=%s had_meta=%s", book_id, had_meta)
+            return had_meta
         except Exception as err:
             session.rollback()
             logging.warning("[book_explore_index] cleanup missing book_id=%s failed: %s", book_id, err)
+            return False
 
     def _index_one(self, session, book_id, generation, source_modified=None):
         raw_book = self._read_book_raw(book_id)
         if not raw_book:
+            if not self._book_exists(book_id):
+                return "missing"
             raise RuntimeError("book metadata unavailable")
         if not self._book_exists(book_id):
             return "missing"

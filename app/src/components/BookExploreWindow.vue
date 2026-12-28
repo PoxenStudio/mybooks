@@ -131,6 +131,8 @@
       :summary="state.infoTarget.summary"
       :loading="state.infoLoading"
       :error="state.infoError"
+      :error-message="state.infoErrorMessage"
+      :retryable="state.infoErrorRetryable"
       :style="infoStyle"
       @retry="explore.retryInfo()"
     />
@@ -328,6 +330,7 @@ export default {
             } else if (node.type === "more") {
                 lines.push(node.label);
             }
+            if (node.errorMessage) lines.push(node.errorMessage);
             this.tooltip = { lines, x, y };
         },
         isAdmin() {

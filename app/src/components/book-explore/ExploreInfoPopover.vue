@@ -10,13 +10,13 @@
     <div v-if="loading && !hasData" class="explore-info-state">
       {{ $t("book.explore.loading") }}
     </div>
-    <div v-else-if="error && !hasData" class="explore-info-state explore-info-state--error">
-      <span>{{ $t("book.explore.loadFailed") }}</span>
-      <button type="button" class="explore-info-retry" @click="$emit('retry')">
+    <div v-if="error" class="explore-info-state explore-info-state--error">
+      <span>{{ errorMessage || $t("book.explore.loadFailed") }}</span>
+      <button v-if="retryable" type="button" class="explore-info-retry" @click="$emit('retry')">
         {{ $t("book.explore.retry") }}
       </button>
     </div>
-    <template v-else>
+    <template v-if="hasData">
       <dl v-if="rows.length" class="explore-info-rows">
         <template v-for="row in rows" :key="row.key">
           <dt>{{ row.label }}</dt>
@@ -54,6 +54,8 @@ export default {
         summary: { type: Object, default: null },
         loading: { type: Boolean, default: false },
         error: { type: Boolean, default: false },
+        errorMessage: { type: String, default: "" },
+        retryable: { type: Boolean, default: true },
         style: { type: Object, default: () => ({}) },
     },
     emits: ["retry"],

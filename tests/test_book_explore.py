@@ -54,6 +54,7 @@ class FakeLibrary:
         self.books = books or {}
         self.fail_ids = set()
         self.read_delay = 0.0
+        self.delete_after_read_ids = set()
 
     def all_book_ids(self):
         return set(self.books.keys())
@@ -79,6 +80,9 @@ class FakeLibrary:
                 raise RuntimeError("read failed at /Users/secret/library/book.db locked")
             if bid in self.books:
                 result.append(dict(self.books[bid]))
+        for bid in ids or []:
+            if bid in self.delete_after_read_ids:
+                self.books.pop(bid, None)
         return result
 
     def field_for(self, field, book_id):
@@ -506,6 +510,72 @@ class TestIndexService(unittest.TestCase):
         self.assertEqual([2], [row[0] for row in match])
         self.assertEqual(version_before, harness.service.index_version)
 
+    def test_incremental_failure_keeps_worker_and_recovers(self):
+        harness = self.harness = IndexHarness({1: make_book(1), 2: make_book(2)})
+        CONF["ENABLE_BOOK_EXPLORE_INDEX"] = True
+        harness.init()
+        self.assertTrue(harness.wait_ready())
+        harness.library.fail_ids.add(2)
+        harness.service.enqueue_book(2)
+        self.assertTrue(
+            harness.wait_for(
+                lambda: harness.service.admin_status()["state"] == "retrying"
+                and harness.service.admin_status()["failed"] == 1,
+                timeout=5.0,
+            )
+        )
+        self.assertTrue(harness.service._worker is not None and harness.service._worker.is_alive())
+        status = harness.service.admin_status()
+        self.assertIn("read failed", status["last_error"])
+        self.assertNotIn("/Users/secret", status["last_error"])
+        harness.library.fail_ids.clear()
+        harness.service.enqueue_book(2)
+        self.assertTrue(
+            harness.wait_for(
+                lambda: harness.service.admin_status()["state"] == "ready"
+                and harness.service.admin_status()["failed"] == 0
+                and harness.service.admin_status()["pending"] == 0,
+                timeout=5.0,
+            )
+        )
+
+    def test_deletion_during_read_cleans_meta_and_fts(self):
+        harness = self.harness = IndexHarness({1: make_book(1), 2: make_book(2)})
+        CONF["ENABLE_BOOK_EXPLORE_INDEX"] = True
+        harness.init()
+        self.assertTrue(harness.wait_ready())
+        harness.library.books[2]["last_modified"] = datetime.datetime(2025, 2, 1)
+        harness.library.delete_after_read_ids.add(2)
+        with harness.service._lock:
+            harness.service._needs_reconcile = True
+            harness.service._cond.notify_all()
+        self.assertTrue(
+            harness.wait_for(
+                lambda: (
+                    lambda status: status["state"] == "ready"
+                    and status["pending"] == 0
+                    and status["total"] == 1
+                    and status["indexed"] == 1
+                )(harness.service.admin_status())
+                and harness.Session.query(BookExploreIndexMeta).filter_by(book_id=2).count() == 0,
+                timeout=5.0,
+            )
+        )
+        status = harness.service.admin_status()
+        self.assertEqual(1, status["total"])
+        self.assertEqual(1, status["indexed"])
+        meta_ids = [
+            row[0]
+            for row in harness.Session.query(BookExploreIndexMeta.book_id).order_by(
+                BookExploreIndexMeta.book_id
+            )
+        ]
+        self.assertEqual([1], meta_ids)
+        fts_ids = harness.Session.execute(
+            text("SELECT rowid FROM book_explore_fts ORDER BY rowid")
+        ).fetchall()
+        self.assertEqual([1], [row[0] for row in fts_ids])
+
     def test_remove_book_cleans_meta_and_fts(self):
         harness = self.harness = IndexHarness({1: make_book(1), 2: make_book(2)})
         CONF["ENABLE_BOOK_EXPLORE_INDEX"] = True
@@ -571,6 +641,23 @@ class TestIndexService(unittest.TestCase):
         status = harness.service.admin_status()
         self.assertEqual(0, status["failed"])
         self.assertEqual(2, status["indexed"])
+
+    def test_index_reads_fields_when_library_has_no_get_data_as_dict(self):
+        harness = self.harness = IndexHarness({1: make_book(1, **{"#catalog": "- 第一章 命运"})})
+        with mock.patch.object(FakeLibrary, "get_data_as_dict", None):
+            CONF["ENABLE_BOOK_EXPLORE_INDEX"] = True
+            harness.init()
+            self.assertTrue(harness.wait_ready())
+            status = harness.service.admin_status()
+        self.assertEqual(0, status["failed"])
+        self.assertEqual(1, status["indexed"])
+        rows = harness.Session.execute(
+            text("SELECT title, catalog, comments FROM book_explore_fts WHERE rowid = 1")
+        ).fetchall()
+        self.assertEqual(1, len(rows))
+        self.assertIn("活着", rows[0][0])
+        self.assertIn("命运", rows[0][1])
+        self.assertIn("命运", rows[0][2])
 
     def test_rebuild_idempotent_and_clear_disables(self):
         books = {1: make_book(1), 2: make_book(2)}

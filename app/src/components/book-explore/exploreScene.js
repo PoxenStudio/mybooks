@@ -89,6 +89,7 @@ export function readExplorePalette(theme) {
     const textMuted = read("--at-text-muted", dark ? "#8a8780" : "#a4a097");
     const primary = read("--at-color-primary", "#1976D2");
     const primaryText = read("--at-color-primary-text", primary);
+    const danger = read("--at-color-danger", dark ? "#ff6b6b" : "#e03131");
     const radiusCard = parsePx(read("--at-radius-card", read("--at-radius-lg", "12px")), 12);
     const radiusControl = parsePx(read("--at-radius-control", read("--at-radius-md", "8px")), 8);
     const fontFamily = getComputedStyle(document.body).fontFamily || "system-ui, sans-serif";
@@ -105,6 +106,7 @@ export function readExplorePalette(theme) {
         textMuted,
         primary,
         primaryText,
+        danger,
         dimBg: mixColor(primary, surface, 0.1),
         dimBorder: mixColor(primary, surface, 0.3),
         dimHoverBorder: mixColor(primary, surface, 0.75),
@@ -218,30 +220,66 @@ export function fitLines(text, { fontSize, fontWeight = 400, fontFamily, maxWidt
 export function createCoverStore(onLoad, { maxSize = 120, concurrency = 4 } = {}) {
     const cache = new Map();
     const queue = [];
+    const queued = new Set();
+    const activeImages = new Set();
     let active = 0;
+    let disposed = false;
+
+    function touch(url, rec) {
+        cache.delete(url);
+        cache.set(url, rec);
+    }
+
+    function evictOne() {
+        for (const [key, rec] of cache) {
+            if (rec.state === "loading") continue;
+            cache.delete(key);
+            return true;
+        }
+        return false;
+    }
 
     function pump() {
+        if (disposed) return;
         while (active < concurrency && queue.length) {
+            if (cache.size >= maxSize && !evictOne()) break;
             const url = queue.shift();
-            const rec = cache.get(url);
-            if (!rec || rec.state !== "loading") continue;
+            queued.delete(url);
+            if (cache.has(url)) continue;
+            cache.set(url, { state: "loading", img: null });
             active++;
             const img = new Image();
+            activeImages.add(img);
             img.decoding = "async";
             img.onload = () => {
                 active--;
+                activeImages.delete(img);
+                if (disposed) {
+                    pump();
+                    return;
+                }
                 const cur = cache.get(url);
                 if (cur) {
                     cur.state = "loaded";
                     cur.img = img;
+                    touch(url, cur);
                     if (onLoad) onLoad(url, img);
                 }
                 pump();
             };
             img.onerror = () => {
                 active--;
+                activeImages.delete(img);
+                if (disposed) {
+                    pump();
+                    return;
+                }
                 const cur = cache.get(url);
-                if (cur) cur.state = "error";
+                if (cur) {
+                    cur.state = "error";
+                    cur.img = null;
+                    touch(url, cur);
+                }
                 console.warn("[book_explore] cover load failed", url);
                 pump();
             };
@@ -250,28 +288,38 @@ export function createCoverStore(onLoad, { maxSize = 120, concurrency = 4 } = {}
     }
 
     function request(url) {
-        if (!url) return null;
+        if (!url || disposed) return null;
         if (cache.has(url)) {
             const rec = cache.get(url);
-            cache.delete(url);
-            cache.set(url, rec);
+            touch(url, rec);
             return rec.state === "loaded" ? rec.img : null;
         }
-        cache.set(url, { state: "loading", img: null });
-        if (cache.size > maxSize) {
-            for (const [key, rec] of cache) {
-                if (rec.state !== "loading") {
-                    cache.delete(key);
-                    if (cache.size <= maxSize) break;
-                }
-            }
-        }
+        if (queued.has(url)) return null;
+        queued.add(url);
         queue.push(url);
         pump();
         return null;
     }
 
-    return { request };
+    function size() {
+        return cache.size;
+    }
+
+    function dispose() {
+        disposed = true;
+        queue.length = 0;
+        queued.clear();
+        for (const img of activeImages) {
+            img.onload = null;
+            img.onerror = null;
+            img.src = "";
+        }
+        activeImages.clear();
+        active = 0;
+        cache.clear();
+    }
+
+    return { request, size, dispose };
 }
 
 function roundedRectPath(ctx, x, y, w, h, radii) {

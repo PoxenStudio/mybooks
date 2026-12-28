@@ -3,6 +3,7 @@ import { formatEta } from "~/utils/formatDuration";
 
 const PAGE_SIZE = 12;
 const MAX_TOTAL_NODES = 400;
+const MAX_EXPAND_CONCURRENCY = 3;
 const REQUEST_TIMEOUT = 10000;
 const POLL_ACTIVE_MS = 5000;
 const POLL_ERROR_MS = 15000;
@@ -50,6 +51,8 @@ export function useBookExplore({ book, t, backend, onCamera, onAnnounce }) {
         infoBook: null,
         infoLoading: false,
         infoError: false,
+        infoErrorMessage: "",
+        infoErrorRetryable: true,
         disposed: false,
     });
 
@@ -57,6 +60,8 @@ export function useBookExplore({ book, t, backend, onCamera, onAnnounce }) {
     const booksCache = new Map();
     const infoCache = new Map();
     const inflight = new Map();
+    const expandQueue = [];
+    let expandActive = 0;
     let navToken = 0;
     let pollTimer = 0;
     let pollBusy = false;
@@ -72,10 +77,73 @@ export function useBookExplore({ book, t, backend, onCamera, onAnnounce }) {
         console.debug("[book_explore]", ...args);
     }
 
+    function isBookInvalid(err) {
+        return !!(err && err.code === "params.book.invalid");
+    }
+
     function messageForError(err) {
+        if (isBookInvalid(err)) return translate("book.explore.bookDeleted");
         if (err && err.code === "explore.keyword_unavailable") return translate("book.explore.loadFailed");
         if (err && err.timeout) return translate("book.explore.loadFailed");
         return translate("book.explore.loadFailed");
+    }
+
+    function retryableForError(err) {
+        return !isBookInvalid(err);
+    }
+
+    function scheduleExpand(task) {
+        return new Promise((resolve, reject) => {
+            const run = async () => {
+                if (state.disposed) {
+                    reject(new Error("disposed"));
+                    return;
+                }
+                expandActive++;
+                try {
+                    resolve(await task());
+                } catch (err) {
+                    reject(err);
+                } finally {
+                    expandActive--;
+                    drainExpandQueue();
+                }
+            };
+            if (expandActive < MAX_EXPAND_CONCURRENCY) run();
+            else expandQueue.push({ run, reject });
+        });
+    }
+
+    function drainExpandQueue() {
+        while (!state.disposed && expandActive < MAX_EXPAND_CONCURRENCY && expandQueue.length) {
+            const item = expandQueue.shift();
+            item.run();
+        }
+    }
+
+    function cancelExpandQueue() {
+        while (expandQueue.length) {
+            const item = expandQueue.shift();
+            item.reject(new Error("disposed"));
+        }
+    }
+
+    function setNodeError(key, message, retryable = true) {
+        let changed = false;
+        const columns = state.columns.map((col) => {
+            const index = (col.nodes || []).findIndex((node) => node.key === key);
+            if (index < 0) return col;
+            changed = true;
+            const nodes = [...col.nodes];
+            nodes[index] = markRaw({
+                ...nodes[index],
+                error: !!message,
+                errorMessage: message || "",
+                errorRetryable: retryable,
+            });
+            return { ...col, nodes };
+        });
+        if (changed) state.columns = columns;
     }
 
     async function requestJson(url) {
@@ -414,7 +482,7 @@ export function useBookExplore({ book, t, backend, onCamera, onAnnounce }) {
         const key = `dimensions:${bookId}`;
         if (inflight.has(key)) return inflight.get(key);
         const promise = (async () => {
-            const res = await requestJson(`/book/${bookId}/explore/dimensions`);
+            const res = await scheduleExpand(() => requestJson(`/book/${bookId}/explore/dimensions`));
             const keywordStatus = normalizeKeywordStatus(res.keyword_status);
             const data = {
                 book: res.book,
@@ -443,7 +511,7 @@ export function useBookExplore({ book, t, backend, onCamera, onAnnounce }) {
             size: String(size),
         });
         const promise = (async () => {
-            const res = await requestJson(`/book/${bookId}/explore/books?${query.toString()}`);
+            const res = await scheduleExpand(() => requestJson(`/book/${bookId}/explore/books?${query.toString()}`));
             const data = {
                 books: res.books || [],
                 total: res.total || 0,
@@ -486,6 +554,7 @@ export function useBookExplore({ book, t, backend, onCamera, onAnnounce }) {
         const token = ++navToken;
         setLoading(parentKey, true);
         state.error = null;
+        setNodeError(parentKey, null);
         try {
             log("expand book", { bookId: node.bookId, level: targetLevel });
             const data = await fetchDimensions(node.bookId);
@@ -495,11 +564,13 @@ export function useBookExplore({ book, t, backend, onCamera, onAnnounce }) {
             const base = state.columns.slice(0, targetLevel);
             if (totalNodeCount(base) + nodes.length > MAX_TOTAL_NODES) {
                 console.warn("[book_explore] node limit exceeded", { level: targetLevel, limit: MAX_TOTAL_NODES });
+                const message = translate("book.explore.tooManyNodes");
                 state.error = {
                     nodeKey: parentKey,
-                    message: translate("book.explore.tooManyNodes"),
+                    message,
                     retry: false,
                 };
+                setNodeError(parentKey, message, false);
                 return;
             }
             state.columns = [...base, { level: targetLevel, parentKey, nodes }];
@@ -511,10 +582,10 @@ export function useBookExplore({ book, t, backend, onCamera, onAnnounce }) {
         } catch (err) {
             if (token !== navToken || state.disposed) return;
             console.warn("[book_explore] expand book failed", err);
-            state.error = {
-                nodeKey: parentKey,
-                message: messageForError(err),
-            };
+            const message = messageForError(err);
+            const retry = retryableForError(err);
+            state.error = { nodeKey: parentKey, message, retry };
+            setNodeError(parentKey, message, retry);
         } finally {
             setLoading(parentKey, false);
         }
@@ -528,6 +599,7 @@ export function useBookExplore({ book, t, backend, onCamera, onAnnounce }) {
         const token = ++navToken;
         setLoading(parentKey, true);
         state.error = null;
+        setNodeError(parentKey, null);
         try {
             log("expand dimension", { bookId, dimension: node.dimension, level: targetLevel });
             const data = await fetchBooks(bookId, node.dimension, node.value, 0, PAGE_SIZE);
@@ -550,11 +622,13 @@ export function useBookExplore({ book, t, backend, onCamera, onAnnounce }) {
             const base = state.columns.slice(0, targetLevel);
             if (totalNodeCount(base) + nodes.length > MAX_TOTAL_NODES) {
                 console.warn("[book_explore] node limit exceeded", { level: targetLevel, limit: MAX_TOTAL_NODES });
+                const message = translate("book.explore.tooManyNodes");
                 state.error = {
                     nodeKey: parentKey,
-                    message: translate("book.explore.tooManyNodes"),
+                    message,
                     retry: false,
                 };
+                setNodeError(parentKey, message, false);
                 return;
             }
             state.columns = [...base, { level: targetLevel, parentKey, nodes }];
@@ -564,10 +638,10 @@ export function useBookExplore({ book, t, backend, onCamera, onAnnounce }) {
         } catch (err) {
             if (token !== navToken || state.disposed) return;
             console.warn("[book_explore] expand dimension failed", err);
-            state.error = {
-                nodeKey: parentKey,
-                message: messageForError(err),
-            };
+            const message = messageForError(err);
+            const retry = retryableForError(err);
+            state.error = { nodeKey: parentKey, message, retry };
+            setNodeError(parentKey, message, retry);
         } finally {
             setLoading(parentKey, false);
         }
@@ -580,6 +654,7 @@ export function useBookExplore({ book, t, backend, onCamera, onAnnounce }) {
         const loadingKey = node.key;
         setLoading(loadingKey, true);
         state.error = null;
+        setNodeError(loadingKey, null);
         try {
             log("load more", { level, start: node.nextStart });
             const data = await fetchBooks(
@@ -619,18 +694,23 @@ export function useBookExplore({ book, t, backend, onCamera, onAnnounce }) {
             });
             if (totalNodeCount(columns) > MAX_TOTAL_NODES) {
                 console.warn("[book_explore] node limit exceeded", { level, limit: MAX_TOTAL_NODES });
+                const message = translate("book.explore.tooManyNodes");
                 state.error = {
                     nodeKey: loadingKey,
-                    message: translate("book.explore.tooManyNodes"),
+                    message,
                     retry: false,
                 };
+                setNodeError(loadingKey, message, false);
                 return;
             }
             state.columns = columns;
         } catch (err) {
             if (token !== navToken || state.disposed) return;
             console.warn("[book_explore] load more failed", err);
-            state.error = { nodeKey: loadingKey, message: messageForError(err) };
+            const message = messageForError(err);
+            const retry = retryableForError(err);
+            state.error = { nodeKey: loadingKey, message, retry };
+            setNodeError(loadingKey, message, retry);
         } finally {
             setLoading(loadingKey, false);
         }
@@ -641,6 +721,7 @@ export function useBookExplore({ book, t, backend, onCamera, onAnnounce }) {
         const found = findNode(nodeKey);
         if (!found) return;
         const { node, level, column } = found;
+        if (node.error && node.errorRetryable === false) return;
         if (level === state.currentLevel - 1) {
             const nextCol = state.columns.find((col) => col.level === state.currentLevel);
             if (nextCol && nextCol.parentKey === nodeKey) return;
@@ -661,7 +742,7 @@ export function useBookExplore({ book, t, backend, onCamera, onAnnounce }) {
 
     function retry() {
         const err = state.error;
-        if (!err || !err.nodeKey) return;
+        if (!err || !err.nodeKey || err.retry === false) return;
         const found = findNode(err.nodeKey);
         state.error = null;
         if (found) {
@@ -752,11 +833,23 @@ export function useBookExplore({ book, t, backend, onCamera, onAnnounce }) {
         } catch (err) {
             if (token !== navToken || state.disposed) return;
             console.warn("[book_explore] init failed", err);
-            state.error = {
-                nodeKey: rootNode.key,
-                message: messageForError(err),
-                retryInit: true,
-            };
+            const message = messageForError(err);
+            const retry = retryableForError(err);
+            if (retry) {
+                state.error = {
+                    nodeKey: rootNode.key,
+                    message,
+                    retryInit: true,
+                };
+            } else {
+                state.error = {
+                    nodeKey: rootNode.key,
+                    message,
+                    retryInit: false,
+                    retry: false,
+                };
+            }
+            setNodeError(rootNode.key, message, retry);
         }
     }
 
@@ -787,6 +880,8 @@ export function useBookExplore({ book, t, backend, onCamera, onAnnounce }) {
         };
         state.infoLoading = true;
         state.infoError = false;
+        state.infoErrorMessage = "";
+        state.infoErrorRetryable = true;
         const cached = infoCache.get(bookId);
         state.infoBook = cached || null;
         try {
@@ -799,13 +894,15 @@ export function useBookExplore({ book, t, backend, onCamera, onAnnounce }) {
             if (token !== infoToken) return;
             console.warn("[book_explore] load info failed", bookId, err);
             state.infoError = true;
+            state.infoErrorMessage = messageForError(err);
+            state.infoErrorRetryable = retryableForError(err);
         } finally {
             if (token === infoToken) state.infoLoading = false;
         }
     }
 
     function retryInfo() {
-        if (!state.infoTarget) return;
+        if (!state.infoTarget || state.infoErrorRetryable === false) return;
         const target = state.infoTarget;
         const node = {
             bookId: target.bookId,
@@ -824,6 +921,8 @@ export function useBookExplore({ book, t, backend, onCamera, onAnnounce }) {
         state.infoBook = null;
         state.infoLoading = false;
         state.infoError = false;
+        state.infoErrorMessage = "";
+        state.infoErrorRetryable = true;
     }
 
     function dispose() {
@@ -832,6 +931,7 @@ export function useBookExplore({ book, t, backend, onCamera, onAnnounce }) {
         infoToken++;
         stopPolling();
         unbindVisibility();
+        cancelExpandQueue();
     }
 
     return {

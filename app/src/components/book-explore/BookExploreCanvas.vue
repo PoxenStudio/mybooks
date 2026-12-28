@@ -5,6 +5,7 @@
     :data-level="currentLevel"
     :data-scale="scaleDisplay"
     :data-node-count="nodeCount"
+    :data-error-count="errorCount"
     :data-theme="theme"
     :data-placeholder-state="placeholderAttrs ? placeholderAttrs.state : undefined"
     :data-eta-seconds="placeholderAttrs ? placeholderAttrs.eta : undefined"
@@ -57,6 +58,13 @@ export default {
         nodeCount() {
             let total = 0;
             for (const col of this.columns) total += (col.nodes || []).length;
+            return total;
+        },
+        errorCount() {
+            let total = 0;
+            for (const col of this.columns) {
+                for (const node of col.nodes || []) if (node.error) total += 1;
+            }
             return total;
         },
     },
@@ -177,6 +185,10 @@ export default {
                 this._resizeObserver = null;
             }
             this._unbindPointerEvents();
+            if (this._coverStore) {
+                this._coverStore.dispose();
+                this._coverStore = null;
+            }
             if (this._stage) {
                 this._stage.destroy();
                 this._stage = null;
@@ -222,6 +234,12 @@ export default {
             for (const group of this._columnGroups.values()) group.destroy();
             this._columnGroups.clear();
             this._nodeTweens.clear();
+        },
+        _applyNodeErrorState(rec, node) {
+            if (!rec || !rec.bg) return;
+            const hasError = !!node.error;
+            rec.bg.stroke(hasError ? this._palette.danger : rec.baseStroke);
+            rec.bg.strokeWidth(hasError ? 2 : 1);
         },
         _baseStrokeFor(node, palette) {
             switch (node.type) {
@@ -303,6 +321,7 @@ export default {
                         }
                         if (rec.spinner) rec.spinner.group.visible(this._loadingSet.has(node.key));
                     }
+                    this._applyNodeErrorState(rec, node);
                 }
             }
             for (const [key, rec] of [...this._records]) {

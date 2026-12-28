@@ -7179,6 +7179,8 @@ export default {
 }
 .settings-group-bar .settings-search-expanded {
   flex: 0 1 260px;
+  width: 260px;
+  max-width: 100%;
   margin: 0;
 }
 .settings-search .v-field {

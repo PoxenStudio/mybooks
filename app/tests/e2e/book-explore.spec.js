@@ -194,7 +194,11 @@ async function setup(page, options = {}) {
         dimensionsCalls: [],
         dimensionsFail: options.dimensionsFail || null,
         dimensionsDelay: options.dimensionsDelay || null,
+        infoFail: options.infoFail || null,
         booksCalls: [],
+        booksActive: 0,
+        maxBooksActive: 0,
+        booksDelay: options.booksDelay || null,
         publicStatus:
             options.publicStatus ||
             { err: "ok", enabled: true, state: "ready", progress: 100, eta_seconds: 0, available: true },
@@ -228,6 +232,7 @@ async function setup(page, options = {}) {
         const pathname = parsed.pathname;
         const method = route.request().method();
         let body = null;
+        let releaseBooks = false;
         let dimMatch = pathname.match(/^\/api\/book\/(\d+)\/explore\/dimensions$/);
         if (dimMatch) {
             const bookId = Number(dimMatch[1]);
@@ -244,7 +249,9 @@ async function setup(page, options = {}) {
                     ? state.dimensionsFail(bookId, state)
                     : state.dimensionsFail;
             if (fail === "abort") return route.abort();
-            if (fail) {
+            if (fail === "invalid") {
+                body = { err: "params.book.invalid", msg: "mock invalid" };
+            } else if (fail) {
                 body = { err: "internal", msg: "mock failure" };
             } else {
                 const dims =
@@ -266,35 +273,49 @@ async function setup(page, options = {}) {
             const start = Number(parsed.searchParams.get("start") || 0);
             const size = Number(parsed.searchParams.get("size") || 12);
             state.booksCalls.push({ bookId, dimension, value, start, size });
+            state.booksActive++;
+            state.maxBooksActive = Math.max(state.maxBooksActive, state.booksActive);
+            releaseBooks = true;
+            if (state.booksDelay) {
+                const ms =
+                    typeof state.booksDelay === "function"
+                        ? state.booksDelay(bookId, state)
+                        : state.booksDelay;
+                if (ms > 0) await new Promise((resolve) => setTimeout(resolve, ms));
+            }
             const data = booksFor(bookId, dimension, value, start);
             body = { err: "ok", dimension, value, ...data };
         } else if (pathname.match(/^\/api\/book\/(\d+)\/explore\/info$/)) {
             const bookId = Number(pathname.match(/^\/api\/book\/(\d+)/)[1]);
-            body = {
-                err: "ok",
-                book: {
-                    id: bookId,
-                    title: bookId === 15 ? "许三观卖血记" : `探索书 ${bookId}`,
-                    author: "余华",
-                    authors: ["余华"],
-                    translators: ["译者甲"],
-                    publisher: "作家出版社",
-                    pubdate: "2004-01-01",
-                    category: "小说",
-                    tags: ["文学", "当代"],
-                    series: "",
-                    series_index: null,
-                    isbn: `9780000000${bookId}`,
-                    rating: 9.1,
-                    languages: "zh",
-                    comments: "这是一段简介文本。",
-                    thumb: "",
-                    files: [
-                        { format: "EPUB", size: 2048 },
-                        { format: "AZW3", size: 3145728 },
-                    ],
-                },
-            };
+            if (state.infoFail) {
+                body = { err: "params.book.invalid", msg: "mock invalid" };
+            } else {
+                body = {
+                    err: "ok",
+                    book: {
+                        id: bookId,
+                        title: bookId === 15 ? "许三观卖血记" : `探索书 ${bookId}`,
+                        author: "余华",
+                        authors: ["余华"],
+                        translators: ["译者甲"],
+                        publisher: "作家出版社",
+                        pubdate: "2004-01-01",
+                        category: "小说",
+                        tags: ["文学", "当代"],
+                        series: "",
+                        series_index: null,
+                        isbn: `9780000000${bookId}`,
+                        rating: 9.1,
+                        languages: "zh",
+                        comments: "这是一段简介文本。",
+                        thumb: "",
+                        files: [
+                            { format: "EPUB", size: 2048 },
+                            { format: "AZW3", size: 3145728 },
+                        ],
+                    },
+                };
+            }
         } else if (pathname === "/api/book-explore/index/status") {
             body = { err: "ok", ...state.publicStatus };
         } else if (pathname === "/api/admin/book-explore/index/status") {
@@ -324,11 +345,15 @@ async function setup(page, options = {}) {
         } else {
             body = base[pathname] || { err: "ok" };
         }
-        return route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify(body),
-        });
+        try {
+            return await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify(body),
+            });
+        } finally {
+            if (releaseBooks) state.booksActive--;
+        }
     });
     return state;
 }
@@ -644,6 +669,107 @@ test("异常：封面加载失败保留占位且画布不受影响", async ({ pa
     await expect(canvas).toHaveAttribute("data-level", "2");
     await expect(canvas).toHaveAttribute("data-node-count", "7");
     await expect(win.locator(".explore-error")).toHaveCount(0);
+});
+
+test("异常：已删除书籍节点显示错误态并提示", async ({ page }) => {
+    const state = await setup(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const win = await openExplore(page);
+    const canvas = page.locator(".explore-canvas");
+    await clickNode(page, "dim:author:余华@1");
+    await expect(canvas).toHaveAttribute("data-level", "2", { timeout: 10000 });
+    await page.waitForTimeout(320);
+    state.dimensionsFail = "invalid";
+    await clickNode(page, "book:15@2");
+    const err = win.locator(".explore-error");
+    await expect(err).toBeVisible();
+    await expect(err).toContainText("书籍已删除");
+    await expect(err.getByRole("button", { name: "重试" })).toHaveCount(0);
+    await expect(canvas).toHaveAttribute("data-error-count", "1");
+    await hoverNode(page, "book:15@2");
+    await expect(win.locator(".explore-tooltip")).toContainText("书籍已删除");
+    state.infoFail = true;
+    await clickNode(page, "book:15@2", "info");
+    await expect(win.locator(".explore-info-state--error")).toContainText("书籍已删除");
+    await expect(win.locator(".explore-info-retry")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(win.locator(".explore-info")).toHaveCount(0);
+    await clickNode(page, "book:15@2");
+    await expect(canvas).toHaveAttribute("data-level", "2");
+    state.infoFail = false;
+    state.dimensionsFail = false;
+    await clickNode(page, "book:16@2");
+    await expect(canvas).toHaveAttribute("data-level", "3", { timeout: 10000 });
+    await expect(win.locator(".explore-error")).toHaveCount(0);
+});
+
+test("异常：并发展开请求数量不超过 3", async ({ page }) => {
+    const dims = [...DIMS_BOOK12, { key: "tag", label: "同标签", value: "文学" }];
+    const state = await setup(page, {
+        dimensionsByBook: { 12: dims, 15: DIMS_BOOK15, 18: DIMS_BOOK18 },
+    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const win = await openExplore(page);
+    const canvas = page.locator(".explore-canvas");
+    state.booksDelay = 350;
+    for (const key of [
+        "dim:author:余华@1",
+        "dim:publisher:作家出版社@1",
+        "dim:keyword:命运@1",
+        "dim:tag:文学@1",
+    ]) {
+        await clickNode(page, key);
+    }
+    await expect.poll(() => state.booksCalls.length).toBe(4);
+    await expect(canvas).toHaveAttribute("data-level", "2", { timeout: 10000 });
+    expect(state.maxBooksActive).toBeLessThanOrEqual(3);
+    await expect(win.locator(".explore-error")).toHaveCount(0);
+});
+
+test("封面缓存严格限制 120 张并在释放时清空", async ({ page }) => {
+    await setup(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openExplore(page);
+    const result = await page.evaluate(async () => {
+        const el = document.querySelector(".explore-canvas");
+        const proxy = el.__vueParentComponent.proxy;
+        const store = proxy._coverStore;
+        if (!store || typeof store.size !== "function" || typeof store.dispose !== "function") {
+            throw new Error("cover store not available");
+        }
+        const OriginalImage = window.Image;
+        window.Image = class {
+            constructor() {
+                this._src = "";
+                this.onload = null;
+                this.onerror = null;
+                this.decoding = "";
+            }
+            set src(value) {
+                this._src = value;
+                if (value) {
+                    setTimeout(() => {
+                        if (this.onload) this.onload();
+                    }, 0);
+                }
+            }
+            get src() {
+                return this._src;
+            }
+        };
+        for (let i = 0; i < 200; i++) store.request(`/cover-fake/${i}`);
+        const during = store.size();
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        const afterLoad = store.size();
+        store.dispose();
+        const afterDispose = store.size();
+        window.Image = OriginalImage;
+        return { during, afterLoad, afterDispose };
+    });
+    expect(result.during).toBeLessThanOrEqual(120);
+    expect(result.afterLoad).toBeLessThanOrEqual(120);
+    expect(result.afterLoad).toBeGreaterThan(0);
+    expect(result.afterDispose).toBe(0);
 });
 
 test("滚轮缩放、拖拽平移、双击空白适应当前层", async ({ page }) => {

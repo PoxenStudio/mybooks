@@ -114,10 +114,6 @@
   content: "\F08C6";
 }
 
-.mdi-application-cog::before {
-  content: "\F0675";
-}
-
 .mdi-apps::before {
   content: "\F003B";
 }
@@ -660,6 +656,10 @@
 
 .mdi-file-document-remove-outline::before {
   content: "\F1AA0";
+}
+
+.mdi-file-edit::before {
+  content: "\F11E7";
 }
 
 .mdi-file-image::before {

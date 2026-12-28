@@ -96,7 +96,7 @@
 
         <BookReferDialog v-model="dialog_refer" :book="book" />
 
-        <BookExploreWindow v-if="exploreOpen" :book="book" @close="closeExplore" />
+        <BookExploreWindowAsync v-if="exploreOpen" :book="book" @close="closeExplore" />
 
         <v-card v-if="!dialog_refer" class="book-toolbar-card neu-card">
           <v-toolbar flat density="compact" class="book-detail-toolbar">
@@ -213,7 +213,7 @@
                     </template>
                     <v-list min-width="220" density="compact">
                       <v-list-item :to="'/book/' + book.id + '/edit'">
-                        <v-icon>mdi-application-cog</v-icon>
+                        <v-icon>mdi-file-edit</v-icon>
                         {{ $t("book.editBookInfo") }}
                       </v-list-item>
                       <v-list-item @click="dialog_refer = true">
@@ -540,7 +540,7 @@
                         <div class="read-action-group d-inline-flex align-center">
                           <v-chip
                             rounded
-                            color="red"
+                            color="#9b2423"
                             class="text-white"
                             :class="{
                               'read-chip-grouped': needsReadFormatChoice && !readBlocked,
@@ -567,7 +567,7 @@
                             <template v-slot:activator="{ props }">
                               <v-chip
                                 rounded
-                                color="red"
+                                color="#9b2423"
                                 class="text-white read-format-chip"
                                 role="button"
                                 tabindex="0"
@@ -720,12 +720,12 @@
                         <v-chip
                           rounded
                           variant="flat"
-                          color="primary"
+                          color="#0369A1"
                           class="text-white"
                           :to="'/book/' + book.id + '/edit'"
                           :aria-label="$t('common.edit')"
                         >
-                          <v-icon start>mdi-application-cog</v-icon>
+                          <v-icon start>mdi-file-edit</v-icon>
                           {{ $t("book.editBookInfo") }}
                         </v-chip>
                         <v-menu :close-on-content-click="false" v-model="categoryMenu" content-class="mt-category-menu">
@@ -894,16 +894,13 @@
                         {{ book.location || "*" }}
                       </span>
                       <template v-for="(file, index) in book.files.slice(0, 3)" :key="'file-size-' + index">
-                        <v-chip rounded size="x-small" variant="flat" color="cyan" class="text-white format-chip">
-                          {{ file.format }}
-                        </v-chip>
-                        <span class="text-medium-emphasis text-caption">
-                          {{
+                        <v-chip rounded size="x-small" variant="flat" color="#0369a1" class="text-white format-chip">
+                          {{ file.format }}:{{
                             file.size >= 1048576
                               ? parseInt(file.size / 1048576) + "MB"
                               : parseInt(file.size / 1024) + "KB"
                           }}
-                        </span>
+                        </v-chip>
                       </template>
                     </div>
                     <!-- 阅读信息：在读/收藏/推荐人数，三项都为 0 时组件本身不渲染 -->
@@ -914,15 +911,6 @@
                       :word-count-text="wordCountText"
                       ref="socialInfo"
                     ></book-social-info>
-                    <div class="book-chip-flat d-inline-flex">
-                      <v-chip rounded size="small" variant="flat" color="grey-darken-2" class="text-white">
-                        <v-avatar size="20" class="mr-1">
-                          <v-img v-if="collectorAvatar" :src="collectorAvatar" cover></v-img>
-                          <v-icon v-else size="18">mdi-account-circle</v-icon>
-                        </v-avatar>
-                        {{ collectorName }} @ {{ book.timestamp }}
-                      </v-chip>
-                    </div>
                     <div class="tag-chips book-meta-chips book-chip-flat" style="margin-top: 5px">
                       <v-chip
                         v-if="book.languages"
@@ -1000,11 +988,21 @@
                         variant="flat"
                         rounded
                         size="small"
-                        color="green-darken-3"
+                        color="#4a5d23"
                         class="text-white"
                       >
                         <v-icon>mdi-shape</v-icon>
                         {{ $t("book.category") }} : {{ book.category }}
+                      </v-chip><v-chip
+                        v-if="book.folder"
+                        variant="flat"
+                        rounded
+                        size="small"
+                        color="#0369a1"
+                        class="text-white"
+                      >
+                        <v-icon>mdi-shape</v-icon>
+                        {{ $t("book.folder") }} : {{ book.folder }}
                       </v-chip>
                       <v-chip
                         v-for="tag in displayTags"
@@ -1021,6 +1019,15 @@
                       >
                         <v-icon>mdi-tag</v-icon>
                         {{ tag }}
+                      </v-chip>
+                    </div>
+                    <div class="book-chip-flat d-inline-flex">
+                      <v-chip rounded size="small" variant="flat" color="grey-darken-2" class="text-white">
+                        <v-avatar size="20" class="mr-1">
+                          <v-img v-if="collectorAvatar" :src="collectorAvatar" cover></v-img>
+                          <v-icon v-else size="18">mdi-account-circle</v-icon>
+                        </v-avatar>
+                        {{ collectorName }} @ {{ book.timestamp }}
                       </v-chip>
                     </div>
                   </div>
@@ -1235,7 +1242,7 @@ export default {
     BookAssociationsDialog,
     EpubAnnotationMergeDialog,
     EpubBottleDialog,
-    BookExploreWindow: defineAsyncComponent(() => import("~/components/BookExploreWindow.vue")),
+    BookExploreWindowAsync: defineAsyncComponent(() => import("~/components/BookExploreWindow.vue")),
   },
   mixins: [bookReadFormatsMixin, bookReadingStateMixin],
   computed: {
