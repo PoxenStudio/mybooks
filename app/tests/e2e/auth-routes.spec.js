@@ -545,3 +545,51 @@ test("homepage title keeps the site title template", async ({ page }) => {
     await page.goto("/");
     await expect(page).toHaveTitle(/首页 \| Test/);
 });
+
+test("book edit page strips hyphens when pasting ISBN", async ({ page }) => {
+    await mockApi(page, makeSession({ isLogin: true }), {
+        "/api/book/12": {
+            err: "ok",
+            book: {
+                id: 12,
+                title: "ISBN Book",
+                authors: ["Test Author"],
+                translators: [],
+                series: "",
+                series_index: 0,
+                publisher: "",
+                pubdate: "2024-01-01",
+                languages: "",
+                isbn: "",
+                rating: 0,
+                tags: [],
+                ext_link: "",
+                comments: "",
+                files: [],
+                book_type: 0,
+            },
+        },
+        "/api/publisher": { err: "ok", items: [] },
+        "/api/series": { err: "ok", items: [] },
+        "/api/tag": { err: "ok", items: [] },
+        "/api/authors/search": { err: "ok", authors: [] },
+    });
+
+    await page.goto("/book/12/edit");
+    const isbnInput = page.locator(".book-edit-page .v-input", { hasText: /ISBN/ }).locator("input");
+    await expect(isbnInput).toBeVisible();
+
+    await isbnInput.evaluate((el) => {
+        const clipboard = new DataTransfer();
+        clipboard.setData("text/plain", "978-7-02-015233-4");
+        el.dispatchEvent(
+            new ClipboardEvent("paste", {
+                bubbles: true,
+                cancelable: true,
+                clipboardData: clipboard,
+            }),
+        );
+    });
+
+    await expect(isbnInput).toHaveValue("9787020152334");
+});
