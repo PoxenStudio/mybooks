@@ -194,6 +194,7 @@
                     variant="underlined"
                     :label="$t('book.edit.fields.isbn')"
                     v-model="book.isbn"
+                    @paste="onIsbnPaste"
                   ></v-text-field>
                 </v-col>
                 <v-col
@@ -474,6 +475,32 @@ export default {
           }
         } else {
           this.$alert("error", rsp.msg);
+        }
+      });
+    },
+    onIsbnPaste(event) {
+      const clipboard = event.clipboardData || window.clipboardData;
+      const text = clipboard ? clipboard.getData("text") : "";
+      const cleaned = text.replace(/[-－\s]/g, "");
+      if (cleaned === text) {
+        return;
+      }
+      event.preventDefault();
+      const input = event.target;
+      const current = String(this.book.isbn ?? "");
+      const start =
+        input && typeof input.selectionStart === "number"
+          ? input.selectionStart
+          : current.length;
+      const end =
+        input && typeof input.selectionEnd === "number"
+          ? input.selectionEnd
+          : current.length;
+      this.book.isbn = current.slice(0, start) + cleaned + current.slice(end);
+      this.$nextTick(() => {
+        if (input && typeof input.setSelectionRange === "function") {
+          const pos = start + cleaned.length;
+          input.setSelectionRange(pos, pos);
         }
       });
     },
