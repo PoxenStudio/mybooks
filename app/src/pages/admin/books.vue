@@ -431,7 +431,7 @@
           :dismiss-label="$t('admin.books.cancel')"
           @save="save(item, 'category')"
         >
-          <span v-if="item.category != null">{{ item.category || $t("admin.books.uncategorized") }}</span>
+          <span v-if="item.category != null">{{ item.category || "-" }}</span>
           <span v-else> - </span>
           <template v-slot:input="{ value, updateValue }">
             <div class="mt-4 text-h6">{{ $t("admin.books.editCategory") }}</div>

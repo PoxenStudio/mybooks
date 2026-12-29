@@ -113,15 +113,18 @@
                   v-if="
                     book.comments && shouldShowCommentTooltip(book.comments)
                   "
-                  v-html="book.comments"
                   class="comment-tooltip-activator"
                   tabindex="0"
                   @mouseenter="showTooltip($event, book.comments)"
                   @mouseleave="hideTooltip"
                   @focus="showTooltip($event, book.comments)"
                   @blur="hideTooltip"
-                ></div>
-                <div v-else-if="book.comments" v-html="book.comments"></div>
+                >
+                  {{ plainComment(book.comments) }}
+                </div>
+                <div v-else-if="book.comments">
+                  {{ plainComment(book.comments) }}
+                </div>
                 <div v-else>{{ $t("bookCards.browseDetails") }}</div>
               </div>
             </v-card-text>
@@ -230,9 +233,9 @@ export default {
     isSmallScreen() {
       return Boolean(this.$vuetify?.breakpoint?.smAndDown);
     },
-    buildCommentPreview(html) {
+    plainComment(html) {
       if (!html) return "";
-      let text = String(html)
+      return String(html)
         .replace(/<br\s*\/?\s*>/gi, " ")
         .replace(/<\/p>/gi, " ")
         .replace(/<[^>]+>/g, "")
@@ -242,6 +245,9 @@ export default {
         .replace(/&gt;/gi, ">")
         .replace(/\s+/g, " ")
         .trim();
+    },
+    buildCommentPreview(html) {
+      let text = this.plainComment(html);
 
       if (text.length > 200) {
         text = text.slice(0, 200) + "...";
@@ -249,12 +255,7 @@ export default {
       return text;
     },
     isLongComment(html) {
-      if (!html) return false;
-      let text = String(html)
-        .replace(/<[^>]+>/g, "")
-        .replace(/&nbsp;/gi, " ")
-        .trim();
-      return text.length > 80;
+      return this.plainComment(html).length > 80;
     },
     getOrCreateTooltipEl() {
       let el = document.getElementById("bc-global-tooltip");
