@@ -244,7 +244,7 @@
                     </v-checkbox>
                     <div
                       v-if="f.tips"
-                      class="text-caption text-medium-emphasis ml-8"
+                      class="text-caption text-medium-emphasis ml-8 mb-3"
                     >
                       {{ $t(f.tips) }}
                     </div>
@@ -268,7 +268,7 @@
                     </div>
                     <div
                       v-if="f.tips"
-                      class="text-caption text-medium-emphasis ml-8"
+                      class="text-caption text-medium-emphasis ml-8 mb-3"
                     >
                       {{ $t(f.tips) }}
                     </div>
@@ -643,7 +643,7 @@
                         ></v-text-field>
                         <div
                           v-if="f.tips"
-                          class="text-caption text-medium-emphasis ml-8"
+                          class="text-caption text-medium-emphasis ml-8 mb-3"
                         >
                           {{ $t(f.tips) }}
                         </div>
