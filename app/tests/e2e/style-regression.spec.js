@@ -447,6 +447,62 @@ test("admin settings standard inputs follow DESIGN.md outlined style", async ({ 
     });
 });
 
+test("admin settings field captions keep clear of following outlined labels", async ({ page }) => {
+    await mockApi(page, makeSession({ isAdmin: true }), {
+        "/api/admin/settings": {
+            err: "ok",
+            settings: {
+                site_theme: "light",
+                BOOK_NAV: "",
+                FRIENDS: [],
+                SOCIALS: [],
+                DEVICES: [],
+                READER_MYDICTS: [],
+                HOMEPAGE_CONFIG: {},
+                ENABLE_HOME_MOTION: true,
+                DEFAULT_PAGE_SIZE: 60,
+            },
+            sns: [],
+            module_switches: { off: {}, on: {} },
+        },
+        "/api/admin/thanks/notes": { err: "ok", content: "" },
+        "/api/categories": { err: "ok", categories: [] },
+    });
+    await page.addInitScript(() => {
+        localStorage.setItem(
+            "appearance_settings",
+            JSON.stringify({
+                v: 1,
+                darkMode: false,
+                accent: "#1976D2",
+                radius: "8px",
+                background: "default",
+                sidebarIconMode: "multi",
+                sidebarIconColor: null,
+            }),
+        );
+    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/admin/settings");
+
+    const caption = page.locator("#f-ENABLE_HOME_MOTION .text-caption");
+    const floatingLabel = page.locator("#f-DEFAULT_PAGE_SIZE .v-field-label--floating");
+    await expect(caption).toBeVisible();
+    await expect(floatingLabel).toBeVisible();
+    // outlined 字段的浮动标签会向上探出边框约 9px，提示文字必须留出间距，不能被压住
+    await expect
+        .poll(() =>
+            page.evaluate(() => {
+                const captionRect = document.querySelector("#f-ENABLE_HOME_MOTION .text-caption").getBoundingClientRect();
+                const labelRect = document
+                    .querySelector("#f-DEFAULT_PAGE_SIZE .v-field-label--floating")
+                    .getBoundingClientRect();
+                return Math.round((labelRect.top - captionRect.bottom) * 10) / 10;
+            }),
+        )
+        .toBeGreaterThanOrEqual(2);
+});
+
 test("admin search bar uses placeholder and keeps category text visible", async ({ page }) => {
     await mockApi(page, makeSession({ isAdmin: true }), {
         "/api/admin/book/list": { err: "ok", items: [], total: 0 },
