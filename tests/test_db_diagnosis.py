@@ -50,6 +50,41 @@ class DbDiagTest(unittest.TestCase):
         self.assertFalse(db_diagnosis._is_lock_error(sqlite3.OperationalError("no such table: foo")))
         self.assertFalse(db_diagnosis._is_lock_error(None))
 
+    def test_is_io_error(self):
+        self.assertTrue(db_diagnosis._is_io_error(sqlite3.OperationalError("disk I/O error")))
+        self.assertTrue(db_diagnosis._is_io_error(Exception("(sqlite3.OperationalError) database disk image is malformed")))
+        self.assertFalse(db_diagnosis._is_io_error(sqlite3.OperationalError("database is locked")))
+        self.assertFalse(db_diagnosis._is_io_error(None))
+
+    def test_dump_io_error_reports_prefix_and_owner(self):
+        with self.assertLogs(level="ERROR") as captured:
+            db_diagnosis._dump(self.engine, "TestThread", "SELECT 1", "()", 1.0, kind="io")
+        output = "\n".join(captured.output)
+        self.assertIn("[DB-IO] SQLite I/O error, connection invalidated", output)
+        self.assertIn("uid=", output)
+
+    def test_io_error_invalidates_connection(self):
+        db_diagnosis.install(self.engine)
+        handler = list(self.engine.dialect.dispatch.handle_error)[0]
+
+        class FakeContext:
+            original_exception = sqlite3.OperationalError("disk I/O error")
+            statement = "SELECT 1"
+            parameters = ()
+            is_disconnect = False
+
+        io_ctx = FakeContext()
+        handler(io_ctx)
+        self.assertTrue(io_ctx.is_disconnect)
+
+        other_ctx = FakeContext()
+        other_ctx.original_exception = sqlite3.OperationalError("no such table: foo")
+        handler(other_ctx)
+        self.assertFalse(other_ctx.is_disconnect)
+
+        import time
+        time.sleep(1.0)
+
     def test_probe_reports_holder(self):
         holder = sqlite3.connect(self.db_path, isolation_level=None, check_same_thread=False)
         holder.execute("BEGIN IMMEDIATE")

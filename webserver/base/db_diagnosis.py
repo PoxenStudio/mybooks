@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: UTF-8 -*-
-"""SQLite 写锁现场诊断
+"""SQLite 写锁与 I/O 错误现场诊断
 * 用一条独立短超时连接试 ``BEGIN IMMEDIATE``：成功说明此刻没人持写锁，失败
   说明确实有写者；试完立刻 ``ROLLBACK``，不改任何数据。
 * 采样 ``PRAGMA data_version`` 与 ``-wal`` 文件大小：有变化说明期间有别的
@@ -21,6 +21,11 @@ import time
 import traceback
 
 LOG_PREFIX = "[DB-LOCK]"
+IO_LOG_PREFIX = "[DB-IO]"
+IO_ERROR_MARKERS = (
+    "disk i/o error",
+    "database disk image is malformed",
+)
 
 # 探针连接的忙等上限：只想知道“现在有没有人持锁”，不想再等一轮 busy_timeout。
 PROBE_TIMEOUT_S = 0.2
@@ -50,7 +55,13 @@ def install(engine) -> None:
     @event.listens_for(engine, "handle_error")
     def _on_error(context):
         try:
-            if not _is_lock_error(getattr(context, "original_exception", None)):
+            exc = getattr(context, "original_exception", None)
+            if _is_io_error(exc):
+                context.is_disconnect = True
+                kind = "io"
+            elif _is_lock_error(exc):
+                kind = "lock"
+            else:
                 return
             started = getattr(_tl, "started_at", None)
             waited = (time.monotonic() - started) if started else None
@@ -62,6 +73,7 @@ def install(engine) -> None:
                     _shorten(getattr(context, "statement", "") or "", 400),
                     _shorten(repr(getattr(context, "parameters", "")), 400),
                     waited,
+                    kind,
                 ),
                 name="db-lock-diagnosis",
                 daemon=True,
@@ -77,12 +89,19 @@ def _is_lock_error(exc) -> bool:
     return "database is locked" in text or "database table is locked" in text
 
 
+def _is_io_error(exc) -> bool:
+    if exc is None:
+        return False
+    text = str(exc).lower()
+    return any(marker in text for marker in IO_ERROR_MARKERS)
+
+
 def _shorten(value, limit: int) -> str:
     text = str(value).replace("\n", " ")
     return text if len(text) <= limit else text[:limit] + "..."
 
 
-def _dump(engine, thread_name, statement, params, waited) -> None:
+def _dump(engine, thread_name, statement, params, waited, kind="lock") -> None:
     global _last_dump_at
     now = time.monotonic()
     with _state_lock:
@@ -91,18 +110,20 @@ def _dump(engine, thread_name, statement, params, waited) -> None:
             _last_dump_at = now
 
     db_path = _db_path(engine)
+    prefix = IO_LOG_PREFIX if kind == "io" else LOG_PREFIX
+    reason = "SQLite I/O error, connection invalidated" if kind == "io" else "database is locked"
     if throttled:
         logging.warning(
-            "%s database is locked again (thread=%s, db=%s) — full dump throttled",
-            LOG_PREFIX, thread_name, db_path,
+            "%s %s again (thread=%s, db=%s) — full dump throttled",
+            prefix, reason, thread_name, db_path,
         )
         return
 
     try:
         lines = _collect(engine, db_path, thread_name, statement, params, waited)
-        logging.error("%s database is locked — diagnostics\n%s", LOG_PREFIX, "\n".join(lines))
+        logging.error("%s %s — diagnostics\n%s", prefix, reason, "\n".join(lines))
     except Exception:
-        logging.warning("%s diagnostics failed", LOG_PREFIX, exc_info=True)
+        logging.warning("%s diagnostics failed", prefix, exc_info=True)
 
 
 def _collect(engine, db_path, thread_name, statement, params, waited) -> list:
@@ -153,8 +174,8 @@ def _file_info(db_path) -> list:
             out.append("files     : %-4s missing" % (suffix or "db"))
             continue
         out.append(
-            "files     : %-4s %12d bytes  mtime=%s" % (
-                suffix or "db", stat.st_size,
+            "files     : %-4s %12d bytes  uid=%s gid=%s  mtime=%s" % (
+                suffix or "db", stat.st_size, stat.st_uid, stat.st_gid,
                 time.strftime("%H:%M:%S", time.localtime(stat.st_mtime)),
             )
         )
