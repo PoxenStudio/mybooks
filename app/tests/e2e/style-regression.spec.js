@@ -789,7 +789,7 @@ test("admin books cover column keeps legacy size when the table is tight", async
     }
 });
 
-test("admin books mobile hides native mobile rows and keeps card list", async ({ page }) => {
+test("admin books mobile renders compact centered list", async ({ page }) => {
     const books = [1, 2, 3].map((id) => ({
         id,
         title: `Book ${id}`,
@@ -811,7 +811,7 @@ test("admin books mobile hides native mobile rows and keeps card list", async ({
         state: {},
     }));
     await mockApi(page, makeSession({ isAdmin: true }), {
-        "/api/admin/book/list": { err: "ok", items: books, total: books.length },
+        "/api/admin/book/list": { err: "ok", items: books, total: 1111 },
         "/api/admin/settings": { err: "ok", settings: {}, sns: [] },
         "/api/categories": { err: "ok", categories: [] },
         "/api/admin/book/fill": { err: "ok", status: { running: false } },
@@ -826,27 +826,133 @@ test("admin books mobile hides native mobile rows and keeps card list", async ({
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/admin/books");
 
-    const cards = page.locator(".admin-book-card");
-    await expect(cards).toHaveCount(3);
-    await expect(cards.first()).toBeVisible();
-
-    await expect.poll(() => page.evaluate(() => {
-        const isVisible = (el) => {
-            const rect = el.getBoundingClientRect();
-            const style = getComputedStyle(el);
-            return rect.width > 0 && rect.height > 0 && style.display !== "none" && style.visibility !== "hidden";
-        };
-        const firstCard = document.querySelector(".admin-book-card");
+    const rows = page.locator(".admin-books-table tbody tr.v-data-table__tr--mobile");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.first()).toBeVisible();
+    await expect(page.locator(".admin-book-card")).toHaveCount(0);
+    await expect(page.locator(".admin-books-table th.v-data-table-headers--mobile")).toBeHidden();
+    await expect(page.locator(".admin-books-top-footer")).toHaveCount(0);
+    await expect(page.locator(".admin-books-table .v-data-table-footer")).toHaveCount(1);
+    const topBar = page.locator(".admin-books-top-bar");
+    await expect(topBar).toBeVisible();
+    await expect(topBar.locator(".v-select")).toBeVisible();
+    await expect(topBar.locator(".page-jump-input")).toBeVisible();
+    const actionMetrics = await page.locator(".v-card-actions .v-btn--icon").first().evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        const icon = el.querySelector(".v-icon").getBoundingClientRect();
         return {
-            visibleMobileRows: [...document.querySelectorAll(".admin-books-table tbody tr.v-data-table__tr--mobile")].filter(isVisible).length,
-            visibleMobileHeaders: [...document.querySelectorAll(".admin-books-table th.v-data-table-headers--mobile")].filter(isVisible).length,
-            firstCardTop: firstCard ? firstCard.getBoundingClientRect().top : null,
+            width: rect.width,
+            height: rect.height,
+            iconWidth: icon.width,
+            iconHeight: icon.height,
+            offsetX: Math.abs(icon.x + icon.width / 2 - (rect.x + rect.width / 2)),
+            offsetY: Math.abs(icon.y + icon.height / 2 - (rect.y + rect.height / 2)),
         };
-    })).toMatchObject({
-        visibleMobileRows: 0,
-        visibleMobileHeaders: 0,
+    });
+    expect(actionMetrics.width).toBeGreaterThanOrEqual(44);
+    expect(actionMetrics.height).toBeGreaterThanOrEqual(44);
+    expect(actionMetrics.iconWidth).toBeCloseTo(24, 0);
+    expect(actionMetrics.iconHeight).toBeCloseTo(24, 0);
+    expect(actionMetrics.offsetX).toBeLessThan(1);
+    expect(actionMetrics.offsetY).toBeLessThan(1);
+
+    const metrics = await rows.first().evaluate((row) => {
+        const rowRect = row.getBoundingClientRect();
+        const imageCell = row.querySelector("td:has(.v-img)");
+        const image = row.querySelector(".v-img");
+        const selectCell = row.querySelector("td.v-data-table__td--select-row");
+        const title = row.querySelector(".v-data-table__td-title");
+        const visibleCells = [...row.children].filter((cell) => getComputedStyle(cell).display !== "none");
+        return {
+            rowWidth: rowRect.width,
+            rowTop: rowRect.top,
+            cellCenterOffsets: visibleCells.map((cell) => {
+                const rect = cell.getBoundingClientRect();
+                return Math.abs(rect.left + rect.width / 2 - (rowRect.left + rowRect.width / 2));
+            }),
+            selectVisible: selectCell ? getComputedStyle(selectCell).display !== "none" : false,
+            titleVisible: title ? getComputedStyle(title).display !== "none" : false,
+            imageCellHeight: imageCell ? imageCell.getBoundingClientRect().height : null,
+            image: image ? { width: image.getBoundingClientRect().width, height: image.getBoundingClientRect().height } : null,
+        };
     });
 
-    const firstCardTop = await cards.first().evaluate((el) => el.getBoundingClientRect().top);
-    expect(firstCardTop).toBeLessThan(700);
+    expect(metrics.rowTop).toBeLessThan(700);
+    expect(metrics.selectVisible).toBe(false);
+    expect(metrics.titleVisible).toBe(false);
+    for (const offset of metrics.cellCenterOffsets) {
+        expect(offset).toBeLessThan(1);
+    }
+    expect(metrics.imageCellHeight).toBeCloseTo(120, 0);
+    expect(metrics.image.width).toBeCloseTo(90, 0);
+    expect(metrics.image.height).toBeCloseTo(120, 0);
+
+    const footer = page.locator(".admin-books-table .v-data-table-footer").last();
+    await expect(footer.locator(".v-data-table-footer__info")).toBeHidden();
+    const footerMetrics = await footer.evaluate((el) => {
+        const total = el.querySelector(".d-flex.align-center > span");
+        const items = el.querySelector(".v-data-table-footer__items-per-page");
+        const pagination = el.querySelector(".v-data-table-footer__pagination");
+        const buttons = [...el.querySelectorAll(".v-pagination .v-btn")]
+            .filter((btn) => btn.getBoundingClientRect().width > 0)
+            .map((btn) => {
+                const rect = btn.getBoundingClientRect();
+                return { width: rect.width, height: rect.height };
+            });
+        return {
+            gap: pagination.getBoundingClientRect().left - items.getBoundingClientRect().right,
+            totalLines: total ? total.getClientRects().length : 0,
+            overflow: el.scrollWidth > el.clientWidth + 1,
+            buttons,
+        };
+    });
+    expect(footerMetrics.gap).toBeGreaterThanOrEqual(8);
+    expect(footerMetrics.totalLines).toBe(1);
+    expect(footerMetrics.overflow).toBe(false);
+    expect(footerMetrics.buttons.length).toBeGreaterThan(0);
+    for (const button of footerMetrics.buttons) {
+        expect(button.width).toBeGreaterThanOrEqual(44);
+        expect(button.height).toBeGreaterThanOrEqual(44);
+    }
+
+    await page.locator(".admin-books-table tbody tr.v-data-table__tr--mobile .book-edit-trigger").first().click();
+    const editDialog = page.getByRole("dialog");
+    await expect(editDialog).toBeVisible();
+    const dialogMetrics = await editDialog.evaluate((el) => {
+        const card = el.querySelector(".app-dialog-card");
+        const cardRect = card.getBoundingClientRect();
+        const textarea = card.querySelector("textarea");
+        return {
+            cardScrollWidth: card.scrollWidth,
+            cardClientWidth: card.clientWidth,
+            textareaRight: textarea ? textarea.getBoundingClientRect().right : 0,
+            cardRight: cardRect.right,
+        };
+    });
+    expect(dialogMetrics.cardScrollWidth).toBeLessThanOrEqual(dialogMetrics.cardClientWidth + 1);
+    expect(dialogMetrics.textareaRight).toBeLessThanOrEqual(dialogMetrics.cardRight + 1);
+    await editDialog.locator(".app-dialog-toolbar button").last().click();
+    await expect(editDialog).toBeHidden();
+
+    await page.setViewportSize({ width: 320, height: 844 });
+    const narrowMetrics = await page.locator(".admin-books-table .v-data-table-footer").evaluate((el) => {
+        const visible = (sel) => {
+            const node = el.querySelector(sel);
+            return node ? getComputedStyle(node).display !== "none" : false;
+        };
+        return {
+            overflow: el.scrollWidth > el.clientWidth + 1,
+            docOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+            firstVisible: visible(".v-pagination__first"),
+            lastVisible: visible(".v-pagination__last"),
+            prevVisible: visible(".v-pagination__prev"),
+            nextVisible: visible(".v-pagination__next"),
+        };
+    });
+    expect(narrowMetrics.overflow).toBe(false);
+    expect(narrowMetrics.docOverflow).toBe(false);
+    expect(narrowMetrics.firstVisible).toBe(false);
+    expect(narrowMetrics.lastVisible).toBe(false);
+    expect(narrowMetrics.prevVisible).toBe(true);
+    expect(narrowMetrics.nextVisible).toBe(true);
 });
