@@ -189,6 +189,19 @@ def _date_text(value):
     return str(value)
 
 
+def _calendar_date_text(value):
+    """纯日期语义的值（如 calibre 出版日期）：保留原日历日，不做时区换算。
+
+    calibre 7.6 返回的 pubdate 已经是服务器本地时区的 aware datetime，UI 直接
+    strftime("%Y-%m-%d")；再按 site_timezone 换算会让日期整体前后移一天。
+    """
+    if isinstance(value, (datetime.datetime, datetime.date)):
+        return value.strftime("%Y-%m-%d")
+    if value is None:
+        return ""
+    return str(value)
+
+
 def _dt_text(value, utc_naive=False):
     """统一输出到站点时区。
 
@@ -305,16 +318,21 @@ class _HtmlTextExtractor(HTMLParser):
         return "\n".join(line for line in lines if line).strip()
 
 
+_NON_TAG_LT_RE = re.compile(r"<(?!/?[a-zA-Z][^<>]*>|!--)")
+
+
 def html_to_text(value):
     """把简介 / 评论类 HTML 字段转成可读纯文本（保留段落换行）。
 
-    用 HTMLParser 而不是裸正则：正文里的字面量比较符（如 ``1 < 2 > 0``）不会被当成标签吞掉。
+    用 HTMLParser 而不是裸正则：正文里的字面量比较符（如 ``1 < 2 > 0``）不会被当成标签吞掉；
+    未闭合的 ``<letter``（如 ``x<y``）先转义成实体，避免被 HTMLParser 当成残缺标签丢掉后文。
     """
     if not value:
         return ""
     text = str(value)
     if "<" not in text and "&" not in text:
         return text
+    text = _NON_TAG_LT_RE.sub("&lt;", text)
     parser = _HtmlTextExtractor()
     try:
         parser.feed(text)
@@ -382,7 +400,7 @@ def _custom_cell(key, meta, row):
         if isinstance(value, str) and sep and sep in value:
             value = [part.strip() for part in value.split(sep) if part.strip()]
         if isinstance(value, (list, tuple, set)):
-            return ", ".join(str(v) for v in value)
+            return _join_text(value)
         return value
     if key == "#book_type":
         return BOOK_TYPE_LABELS.get(value, value)
@@ -466,7 +484,7 @@ def _book_base_row(row):
         series,
         series_index,
         row.get("publisher") or "",
-        _date_text(pubdate),
+        _calendar_date_text(pubdate),
         tags_text,
         languages_text,
         _number(row.get("rating")) if row.get("rating") is not None else "",

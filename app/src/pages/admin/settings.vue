@@ -5545,6 +5545,7 @@ export default {
     exporting: false,
     exportError: "",
     exportRevokeTimer: null,
+    exportObjectUrl: null,
     trashLoading: false,
     trashConfirmDialog: false,
     saveConfirmDialog: false,
@@ -6042,6 +6043,10 @@ export default {
         clearTimeout(this.exportRevokeTimer);
         this.exportRevokeTimer = null;
       }
+      if (this.exportObjectUrl) {
+        URL.revokeObjectURL(this.exportObjectUrl);
+        this.exportObjectUrl = null;
+      }
     }
   },
   methods: {
@@ -6066,7 +6071,10 @@ export default {
               this.$store.commit("clear_user");
             }
             window.location.assign(
-              "/login/?next=" + encodeURIComponent(window.location.pathname),
+              "/login/?next=" +
+                encodeURIComponent(
+                  window.location.pathname + window.location.search,
+                ),
             );
             return;
           }
@@ -6084,22 +6092,46 @@ export default {
         }
         const contentType = resp.headers.get("Content-Type") || "";
         if (contentType.indexOf(expectedType) < 0) {
+          // 默认 REQUIRE_LOGIN=True 时，未登录/会话过期由 BaseHandler.prepare
+          // 以 HTTP 200 + {"err":"user.need_login"} 拦截，不会走到 401 分支
+          let data = null;
+          try {
+            data = await resp.json();
+          } catch (e) {
+            data = null;
+          }
+          if (data && data.err === "user.need_login") {
+            if (this.$store && this.$store.commit) {
+              this.$store.commit("clear_user");
+            }
+            window.location.assign(
+              "/login/?next=" +
+                encodeURIComponent(
+                  window.location.pathname + window.location.search,
+                ),
+            );
+            return;
+          }
+          serverMsg = (data && data.msg) || "";
           throw new Error("unexpected content type: " + contentType);
         }
         const blob = await resp.blob();
         const disposition = resp.headers.get("Content-Disposition") || "";
         const match = disposition.match(/filename="?([^";]+)"?/i);
         const filename = match ? match[1] : "mybooks_export." + fallbackExt;
+        if (this.exportRevokeTimer) clearTimeout(this.exportRevokeTimer);
+        if (this.exportObjectUrl) URL.revokeObjectURL(this.exportObjectUrl);
         const url = URL.createObjectURL(blob);
+        this.exportObjectUrl = url;
         const link = document.createElement("a");
         link.href = url;
         link.download = filename;
         document.body.appendChild(link);
         link.click();
         link.remove();
-        if (this.exportRevokeTimer) clearTimeout(this.exportRevokeTimer);
         this.exportRevokeTimer = setTimeout(() => {
           URL.revokeObjectURL(url);
+          this.exportObjectUrl = null;
           this.exportRevokeTimer = null;
         }, 10000);
       } catch (e) {

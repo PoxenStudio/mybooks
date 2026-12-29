@@ -101,7 +101,7 @@ class FakeCalibreDB:
                 "series": "丛书一",
                 "series_index": 2.0,
                 "publisher": "出版社",
-                "pubdate": datetime.datetime(2020, 5, 1),
+                "pubdate": datetime.datetime(2020, 5, 1, 0, 0, tzinfo=TZ_UTC8),
                 "tags": ["奇幻", "冒险"],
                 "languages": "zho",
                 "rating": 8,
@@ -132,7 +132,7 @@ class FakeCalibreDB:
                 "series": None,
                 "series_index": 1.0,
                 "publisher": "",
-                "pubdate": datetime.datetime(101, 1, 1, 8, 0),
+                "pubdate": datetime.datetime(101, 1, 1, 8, 0, tzinfo=TZ_UTC8),
                 "tags": [],
                 "languages": "",
                 "rating": None,
@@ -413,6 +413,23 @@ class TestDataTables(ExportTestBase):
         self.assertEqual("", second["采集者"])
         self.assertEqual(0, second["访客计数"])
 
+    def test_pubdate_keeps_calendar_date_in_other_site_timezones(self):
+        """calibre 的 pubdate 已是本地 aware datetime，导出保留其日历日。"""
+        timezones = [
+            datetime.timezone.utc,
+            datetime.timezone(datetime.timedelta(hours=-5)),
+            datetime.timezone(datetime.timedelta(hours=9)),
+        ]
+        for tz in timezones:
+            with mock.patch.object(data_export.site_time, "get_tzinfo", return_value=tz):
+                tables = data_export.collect_all_tables(self.session, self.calibre_data)
+            books = next(table for table in tables if table.name == "图书")
+            rows = [dict(zip(books.headers, values)) for values in books.rows]
+            first = next(row for row in rows if row["书籍ID"] == 100)
+            second = next(row for row in rows if row["书籍ID"] == 101)
+            self.assertEqual("2020-05-01", first["出版日期"], tz)
+            self.assertEqual("", second["出版日期"], tz)
+
     def test_user_fields_and_no_secrets(self):
         row = self.row_dict("用户", lambda r: r["用户ID"] == 1)
         self.assertEqual("alice", row["用户名"])
@@ -595,6 +612,9 @@ class TestHelpers(unittest.TestCase):
     def test_html_to_text_keeps_literal_angles(self):
         self.assertEqual("第一段\n第二段 & 更多", data_export.html_to_text("<p>第一段</p><p>第二段 &amp; 更多</p>"))
         self.assertEqual("1 < 2 > 0", data_export.html_to_text("1 < 2 > 0"))
+        self.assertEqual("1 < 2 > 0", data_export.html_to_text("<p>1 < 2 &gt; 0</p>"))
+        self.assertEqual("x<y", data_export.html_to_text("x<y"))
+        self.assertEqual("a < b", data_export.html_to_text("a < b"))
         self.assertEqual("a\nb", data_export.html_to_text("a<br>b"))
         self.assertEqual("# 标题\n- 列表", data_export.html_to_text("# 标题\n- 列表"))
         self.assertEqual("", data_export.html_to_text(None))
@@ -631,6 +651,11 @@ class TestHelpers(unittest.TestCase):
             )
             aware = datetime.datetime(2026, 6, 1, 4, 0, 0, tzinfo=TZ_UTC8)
             self.assertEqual("2026-05-31 20:00:00", data_export._dt_text(aware))
+
+    def test_custom_multiple_column_uses_join_text(self):
+        meta = {"colnum": 9, "datatype": "text", "is_multiple": {"cache_to_list": "|"}}
+        self.assertEqual("B, A", data_export._custom_cell("#x", meta, {9: "B|A"}))
+        self.assertEqual("A, B", data_export._custom_cell("#x", meta, {9: {"B", "A"}}))
 
     def test_device_mailbox_redaction_edges(self):
         device = SimpleNamespace(device_type="FTP", mailbox="{broken")
