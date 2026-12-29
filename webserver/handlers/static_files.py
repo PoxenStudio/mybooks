@@ -740,12 +740,6 @@ class SpaStaticHandler(web.StaticFileHandler):
     def set_extra_headers(self, path):
         if path.startswith("_nuxt/"):
             self.set_header("Cache-Control", "public, max-age=31536000, immutable")
-        else:
-            # 带内容哈希的 _nuxt 资源可以长缓存；SPA HTML（含各路由 index.html）和
-            # 未带哈希的静态资源每次回源校验：桌面端 WebView2 升级后若复用旧 index.html，
-            # 会加载旧版前端 chunk，新功能不会显示在界面上。no-cache 仍可缓存，但必须
-            # 用 ETag/Last-Modified 重新验证（未变化时返回 304）。
-            self.set_header("Cache-Control", "no-cache")
 
 
 def routes():
