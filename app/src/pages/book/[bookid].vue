@@ -533,15 +533,12 @@
                       </template>
                     </div>
                     <div class="book-action-group book-chip-flat">
-                      <div class="book-action-group-label">
-                        {{ $t("book.usageActions") }}
-                      </div>
                       <div class="book-usage-actions">
                         <div class="read-action-group d-inline-flex align-center">
                           <v-chip
                             rounded
                             color="#9b2423"
-                            class="text-white"
+                            class="text-white read-chip-main"
                             :class="{
                               'read-chip-grouped': needsReadFormatChoice && !readBlocked,
                             }"
@@ -694,7 +691,8 @@
                         <v-chip
                           ref="exploreEntry"
                           rounded
-                          color="#035F91"
+                          color="primary"
+                          class="text-white"
                           role="button"
                           tabindex="0"
                           :aria-label="$t('book.explore.entry')"
@@ -712,14 +710,11 @@
                       </div>
                     </div>
                     <div v-if="book.is_owner" class="book-action-group book-manage-group book-chip-flat">
-                      <div class="book-action-group-label">
-                        {{ $t("book.manageActions") }}
-                      </div>
                       <div class="book-manage-actions">
                         <v-chip
                           rounded
                           variant="flat"
-                          color="#0369A1"
+                          color="#9b2423"
                           class="text-white"
                           :to="'/book/' + book.id + '/edit'"
                           :aria-label="$t('common.edit')"
@@ -973,7 +968,6 @@
                         v-if="book.isbn"
                         class="text-white"
                       >
-                        <v-icon>mdi-barcode</v-icon>
                         ISBN：{{ book.isbn }}
                       </v-chip>
                     </div>
@@ -2954,6 +2948,11 @@ html[data-appearance-dark="1"] .book-toolbar-card.v-card.neu-card,
 
 h1.book-detail-title {
   line-height: inherit;
+}
+
+.v-application .v-chip.read-chip-main.read-chip-main.read-chip-main.read-chip-main {
+  min-width: 120px;
+  justify-content: center;
 }
 
 .v-application .v-chip.read-chip-grouped.read-chip-grouped.read-chip-grouped.read-chip-grouped {
