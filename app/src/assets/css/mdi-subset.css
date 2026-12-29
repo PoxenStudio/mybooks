@@ -526,6 +526,10 @@
   content: "\F01BC";
 }
 
+.mdi-database-export-outline::before {
+  content: "\F162C";
+}
+
 .mdi-database-outline::before {
   content: "\F1632";
 }

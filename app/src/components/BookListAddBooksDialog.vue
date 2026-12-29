@@ -66,7 +66,6 @@
             </div>
             <div class="text-medium-emphasis text-caption">
               <span v-if="b.pubdate">{{ b.pubdate }}</span>
-              <span v-if="b.languages"> · {{ b.languages }}</span>
               <template
                 v-for="(f, idx) in (b.files || []).slice(0, 3)"
                 :key="idx"

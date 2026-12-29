@@ -10,6 +10,7 @@
     <template v-else-if="booklist">
       <v-card
         class="booklist-header-card mb-4"
+        :class="{ 'has-actions': booklist.is_owner }"
         :style="{ '--booklist-accent': borderColor }"
       >
         <v-card-text>
@@ -77,7 +78,9 @@
                       booklist.liked_by_me ? "mdi-heart" : "mdi-heart-outline"
                     }}</v-icon>{{ booklist.like_count }}
                 </span>
-                <span v-if="formatSizeText">{{ formatSizeText }}</span>
+                <span v-if="formatSizeText" class="booklist-format-size">{{
+                  formatSizeText
+                }}</span>
               </div>
             </div>
           </div>
@@ -410,7 +413,7 @@ import { BOOKLIST_COLORS } from "~/utils/booklistColors";
 import { siteBaseUrl } from "~/utils/siteUrl";
 
 function formatMb(bytes) {
-  const mb = Math.round(((Number(bytes) || 0) / 1048576) * 100) / 100;
+  const mb = Math.round(((Number(bytes) || 0) / 1048576) * 10) / 10;
   return mb + "MB";
 }
 
@@ -1223,6 +1226,12 @@ export default {
   position: absolute;
   right: 8px;
   bottom: 8px;
+}
+.booklist-header-card.has-actions .v-card-text {
+  padding-right: 84px;
+}
+.booklist-format-size {
+  overflow-wrap: anywhere;
 }
 .booklist-color-menu {
   max-width: 160px;
