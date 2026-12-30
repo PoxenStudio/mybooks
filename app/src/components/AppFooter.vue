@@ -41,7 +41,7 @@
             class="footer-link-btn"
             target="_blank"
             v-if="!hide_project_links"
-            href="https://mybooks.top"
+            href="/wap"
             >MyBooks</v-btn
           >
           <span v-if="!hide_project_links">|</span>

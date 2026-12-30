@@ -13,7 +13,7 @@
       }}
     </v-alert>
     <v-card
-      v-for="(cat, idx) in value"
+      v-for="(cat, idx) in modelValue"
       :key="cat.id"
       variant="outlined"
       class="mb-2 book-nav-card"
