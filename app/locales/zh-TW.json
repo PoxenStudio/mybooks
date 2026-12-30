@@ -2097,6 +2097,7 @@
       "dev": "開發者模式"
     },
     "status": {
+      "enabled": "已啟用",
       "disabled": "已停用",
       "error": "啟動失敗"
     },
@@ -2110,6 +2111,7 @@
     "cancel": "取消",
     "install": "安裝",
     "updateTool": "更新「{name}」",
+    "uninstalled": "已解除安裝，重新啟動後完全生效。",
     "uninstallConfirm": "確定要解除安裝「{name}」嗎？重啟後徹底生效，工具自身的資料不會被清除。",
     "storeTitle": "工具商店",
     "storeSubtitle": "從 MyBooks 網站取得可安裝的工具。工具的開發文件參考：<a href=\"https://mybookstop.github.io/docs/manual/tool-development\" target=\"_blank\" rel=\"noopener noreferrer\">開發 MyBooks 工具</a>",
@@ -2284,6 +2286,7 @@
   },
   "formatsPruning": {
     "title": "格式清理",
+    "description": "從有多種格式的書籍中刪除指定格式以節省空間。",
     "close": "關閉",
     "confirmTitle": "確認格式清理",
     "confirmDescription": "即將從擁有多種格式的書籍中移除 {format} 格式，此操作無法復原，是否繼續？",
@@ -2378,6 +2381,7 @@
   },
   "epubMerge": {
     "title": "EPUB合併",
+    "description": "將多本 EPUB 依指定順序合併為一本新書，預設保留原書。",
     "close": "關閉",
     "hint": "從書庫中選擇 2 本以上（最多 {max} 本）EPUB 書籍，按指定順序合併為一個合集；已合併過的合集會按內部子書自動展開（展開後總卷數不得超過 {maxExpanded}）。原書默認保留。",
     "searchPlaceholder": "搜尋書名",
@@ -2446,6 +2450,7 @@
   },
   "textProcessor": {
     "title": "文字處理工具",
+    "description": "將文字自動轉換為帶有段落、關鍵字醒目提示和書名號加粗的 HTML，支援即時預覽與程式碼匯出。",
     "close": "關閉",
     "processBtn": "處理",
     "copyHtmlBtn": "複製HTML",
