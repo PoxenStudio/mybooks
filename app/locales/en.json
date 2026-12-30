@@ -2104,6 +2104,7 @@
       "dev": "Dev mode"
     },
     "status": {
+      "enabled": "Enabled",
       "disabled": "Disabled",
       "error": "Failed to start"
     },
@@ -2117,6 +2118,7 @@
     "cancel": "Cancel",
     "install": "Install",
     "updateTool": "Update \"{name}\"",
+    "uninstalled": "Tool uninstalled. Restart the server to finish removing it.",
     "uninstallConfirm": "Uninstall \"{name}\"? Takes full effect after restart; the tool's own data is kept.",
     "storeTitle": "Tool Store",
     "storeSubtitle": "Fetch installable tools from the MyBooks website. For tool development docs, see <a href=\"https://mybookstop.github.io/docs/manual/tool-development\" target=\"_blank\" rel=\"noopener noreferrer\">Developing MyBooks Tools</a>",
@@ -2291,6 +2293,7 @@
   },
   "formatsPruning": {
     "title": "Formats Pruning",
+    "description": "Remove a selected format from books with multiple formats to free up space.",
     "close": "Close",
     "confirmTitle": "Confirm Formats Pruning",
     "confirmDescription": "About to remove the {format} format from books that have multiple formats. This action cannot be undone. Continue?",
@@ -2385,6 +2388,7 @@
   },
   "epubMerge": {
     "title": "EPUB Merge",
+    "description": "Merge EPUB books in the selected order into a new book. The original books are kept by default.",
     "close": "Close",
     "hint": "Pick 2 or more EPUB books (up to {max}) from the library and merge them into one collection in the specified order; existing collections are auto-expanded into their inner books (expanded total cannot exceed {maxExpanded}). Source books are kept by default.",
     "searchPlaceholder": "Search by title",
@@ -2453,6 +2457,7 @@
   },
   "textProcessor": {
     "title": "Text Processor",
+    "description": "Turn text into HTML with paragraphs, highlighted keywords and bold book titles. Preview and export the result.",
     "close": "Close",
     "processBtn": "Process",
     "copyHtmlBtn": "Copy HTML",
