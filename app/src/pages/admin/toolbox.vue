@@ -37,7 +37,7 @@
         <v-btn variant="text" @click="fetchAll" :loading="loading">
           <v-icon start>mdi-refresh</v-icon>{{ $t("toolbox.refresh") }}
         </v-btn>
-        <v-btn v-if="devMode" color="primary" @click="installDialog = true">
+        <v-btn v-if="devMode" color="primary" class="ml-2" @click="installDialog = true">
           <v-icon start>mdi-upload</v-icon>{{ $t("toolbox.installFromZip") }}
         </v-btn>
       </v-col>
@@ -266,6 +266,10 @@
         <div
           class="text-caption mt-1 store-subtitle"
           v-html="$t('toolbox.storeSubtitle')"
+        ></div>
+        <div
+          class="text-caption mt-1 store-subtitle"
+          v-html="$t('toolbox.storeRepoHint')"
         ></div>
       </v-col>
     </v-row>

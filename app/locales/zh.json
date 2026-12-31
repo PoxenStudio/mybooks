@@ -2488,6 +2488,7 @@
     "uninstallConfirm": "确定要卸载「{name}」吗？重启后彻底生效，工具自身的数据不会被清除。",
     "storeTitle": "工具商店",
     "storeSubtitle": "从MyBooks网站上获取可安装的工具。工具的开发文档参考：<a href=\"https://mybookstop.github.io/docs/manual/tool-development\" target=\"_blank\" rel=\"noopener noreferrer\">开发 MyBooks 工具</a>",
+    "storeRepoHint": "如果无法正常显示工具列表或者安装失败，可以手动访问 <a href=\"https://github.com/PoxenStudio/mybooks_tools\" target=\"_blank\" rel=\"noopener noreferrer\">MyBooks 工具仓库</a>。",
     "storeEmpty": "暂无可安装工具",
     "storeInstall": "安装",
     "storeUpdate": "更新",

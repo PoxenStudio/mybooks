@@ -2488,6 +2488,7 @@
     "uninstallConfirm": "Uninstall \"{name}\"? Takes full effect after restart; the tool's own data is kept.",
     "storeTitle": "Tool Store",
     "storeSubtitle": "Fetch installable tools from the MyBooks website. For tool development docs, see <a href=\"https://mybookstop.github.io/docs/manual/tool-development\" target=\"_blank\" rel=\"noopener noreferrer\">Developing MyBooks Tools</a>",
+    "storeRepoHint": "If the tool list fails to load or installation fails, you can visit the <a href=\"https://github.com/PoxenStudio/mybooks_tools\" target=\"_blank\" rel=\"noopener noreferrer\">MyBooks tools repository</a> manually.",
     "storeEmpty": "No installable tools yet",
     "storeInstall": "Install",
     "storeUpdate": "Update",
