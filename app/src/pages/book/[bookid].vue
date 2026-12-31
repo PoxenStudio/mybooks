@@ -343,7 +343,7 @@
                 </div>
               </div>
             </v-col>
-            <v-col cols="12" sm="8">
+            <v-col cols="12" sm="8" class="book-detail-info">
               <v-card-text class="pt-0 px-3 px-sm-4">
                 <p class="text-h4 mb-0 book-title">
                   {{ book.title }}
@@ -2731,6 +2731,23 @@ html[data-appearance-dark="1"] .book-toolbar-card.v-card.neu-card,
 }
 .book-detail-toolbar {
   background-color: transparent;
+}
+.book-detail-info {
+  position: relative;
+}
+.book-detail-info::after {
+  content: "";
+  position: absolute;
+  right: 0px;
+  bottom: -10px;
+  width: 96px;
+  height: 96px;
+  background-image: url("/static/images/book.svg");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  opacity: 0.08;
+  pointer-events: none;
 }
 .book-toolbar-row {
   --v-col-gap-x: 0px;
