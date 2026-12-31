@@ -31,8 +31,8 @@ OUTPUT_WIDTH, OUTPUT_HEIGHT = 256, 96
 
 _FONT_CACHE = {}
 _THEME_COLORS = {
-    "light": ((26, 26, 26, 255), (0, 0, 0, 46)),
-    "dark": ((237, 237, 237, 255), (255, 255, 255, 56)),
+    "light": ((26, 26, 26, 255), (0, 0, 0, 88)),
+    "dark": ((237, 237, 237, 255), (255, 255, 255, 104)),
 }
 
 
@@ -126,7 +126,7 @@ def _draw_interference(image, line_color):
         for x in range(0, width + 8, 8):
             y = y0 + amp * math.sin(math.tau * x / period + phase)
             points.append((x, y))
-        draw.line(points, fill=line_color, width=3)
+        draw.line(points, fill=line_color, width=4)
     arc_y = random.uniform(20, height - 20)
     draw.arc(
         (
@@ -138,7 +138,7 @@ def _draw_interference(image, line_color):
         random.uniform(0, 120),
         random.uniform(180, 360),
         fill=line_color,
-        width=2,
+        width=3,
     )
     for _ in range(110):
         x = random.randint(0, width - 1)

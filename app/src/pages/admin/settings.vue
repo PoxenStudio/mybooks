@@ -348,7 +348,7 @@
                     <v-textarea
                       v-model="settings.SITE_ANALYTICS.code"
                       variant="outlined"
-                      rows="4"
+                      rows="3"
                       spellcheck="false"
                       :disabled="!settings.SITE_ANALYTICS.enabled"
                       :label="$t('settings.site_analytics_code')"
@@ -364,6 +364,7 @@
                     v-model="settings[f.key]"
                     :key="f.key + '-textarea'"
                     :label="$t(f.label)"
+                    rows="3"
                   >
                     <template v-if="f.icon" v-slot:prepend>
                       <v-icon :color="f.color">{{ f.icon }}</v-icon>
@@ -891,8 +892,7 @@
                     :model-value="settings['AI_FILL_PROMPT'] || aiPromptDefault"
                     :disabled="!settings['AI_ENABLED']"
                     :label="$t('settings.ai_fill_prompt')"
-                    :rows="12"
-                    auto-grow
+                    :rows="3"
                     variant="outlined"
                     hide-details
                     :maxlength="20000"
