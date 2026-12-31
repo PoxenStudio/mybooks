@@ -1182,6 +1182,10 @@
   content: "\F0ECA";
 }
 
+.mdi-script-text-outline::before {
+  content: "\F0BC3";
+}
+
 .mdi-security::before {
   content: "\F0483";
 }

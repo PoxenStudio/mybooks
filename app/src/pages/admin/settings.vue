@@ -353,7 +353,11 @@
                       :disabled="!settings.SITE_ANALYTICS.enabled"
                       :label="$t('settings.site_analytics_code')"
                       :placeholder="$t('settings.site_analytics_placeholder')"
-                    ></v-textarea>
+                    >
+                      <template v-slot:prepend>
+                        <v-icon>mdi-script-text-outline</v-icon>
+                      </template>
+                    </v-textarea>
                     <div class="text-caption text-medium-emphasis">
                       {{ $t("settings.site_analytics_tips") }}
                     </div>
