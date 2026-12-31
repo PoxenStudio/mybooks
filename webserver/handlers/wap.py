@@ -11,11 +11,13 @@ Routes registered by routes() must be added to main.py BEFORE the static-files
 catch-all so they take precedence over the Vue SPA assets at /wap/*.
 """
 
+import logging
 import math
 from urllib.parse import quote_plus, unquote_plus, urlsplit
 
 from webserver.handlers.base import BaseHandler
 from webserver.base.auth_security import audit_auth, login_rate_limiter, verify_dummy_password
+from webserver.base import browser_fingerprint as fp_binding, captcha
 from webserver.models import Reader
 from webserver.wap.data_provider import WapDataProvider, PAGE_SIZE
 from webserver.wap.renderer import WapRenderer
@@ -30,6 +32,14 @@ _LOGIN_ERRORS = {
     "rate": "尝试次数过多，请5分钟后再试",
     "inactive": "账号未激活，请先激活后登录",
     "noperm": "账号暂无登录权限，请联系管理员",
+    "replaced": "账号已在其他设备登录，请重新登录",
+    "captcha": "验证码错误，请重试",
+    "captcha_required": "请填写验证码",
+    "captcha_invalid": "验证码错误，请重试",
+    "captcha_expired": "验证码已过期，请刷新后重试",
+    "captcha_unavailable": "验证码服务暂不可用，请稍后重试",
+    "main_site": "请使用主站登录",
+    "server": "登录失败，请稍后重试",
 }
 
 
@@ -81,7 +91,10 @@ class WapBaseHandler(BaseHandler):
         """
         if not self.current_user:
             next_url = quote_plus(self.request.uri)
-            self.redirect(f"/wap/login?next={next_url}")
+            if self.session_stale_reason():
+                self.redirect(f"/wap/login?err=replaced&next={next_url}")
+            else:
+                self.redirect(f"/wap/login?next={next_url}")
             return True
         return False
 
@@ -325,13 +338,42 @@ class WapWelcome(WapBaseHandler):
 class WapLogin(WapBaseHandler):
     """WAP login page – GET renders the form, POST processes credentials."""
 
+    def _captcha_context(self):
+        if not captcha.is_enabled():
+            return None
+        if captcha.provider_name() != "builtin":
+            return {"message": _LOGIN_ERRORS["main_site"]}
+        result = captcha.issue_with_limit(self, "wap_login", "light")
+        if result.get("err") != "ok":
+            err = result.get("err", "")
+            code = "rate" if err == "auth.rate_limited" else "captcha_unavailable"
+            logging.info(
+                "WAP_CAPTCHA_CONTEXT_UNAVAILABLE err=%s ip=%s",
+                err,
+                getattr(self.request, "remote_ip", ""),
+            )
+            return {"message": _LOGIN_ERRORS[code]}
+        logging.debug(
+            "WAP_CAPTCHA_CONTEXT_ISSUED id=%s ip=%s",
+            result.get("id", "")[:8],
+            getattr(self.request, "remote_ip", ""),
+        )
+        return {"id": result.get("id", ""), "image": result.get("image", "")}
+
     def get(self):
         if self.current_user:
             self.redirect(self._safe_next())
             return
         err_code = self.get_argument("err", "").strip()
+        if not err_code and self.session_stale_reason():
+            err_code = "replaced"
         error_msg = _LOGIN_ERRORS.get(err_code, "")
-        body = WapRenderer.render_login_form(error=error_msg, next_url=self._safe_next())
+        captcha_ctx = self._captcha_context()
+        if captcha_ctx and captcha_ctx.get("message"):
+            error_msg = captcha_ctx["message"]
+        body = WapRenderer.render_login_form(
+            error=error_msg, next_url=self._safe_next(), captcha=captcha_ctx
+        )
         self.write_page("登录", body)
 
     def post(self):
@@ -346,6 +388,25 @@ class WapLogin(WapBaseHandler):
             audit_auth("AUTH_RATE_LIMITED", "wap", username, ip, retry_after=decision.retry_after)
             self.redirect(f"/wap/login?err=rate&next={next_enc}")
             return
+        if captcha.is_enabled():
+            if captcha.provider_name() != "builtin":
+                audit_auth("CAPTCHA_FAILED", "captcha", username, ip, scene="wap_login", reason="external_unsupported")
+                self.redirect(f"/wap/login?err=main_site&next={next_enc}")
+                return
+            captcha_err = captcha.verify_request(self, "wap_login")
+            if captcha_err:
+                err_name = str(captcha_err.get("err") or "captcha.invalid")
+                if err_name == "auth.rate_limited":
+                    code = "rate"
+                elif err_name == "captcha.unavailable":
+                    code = "captcha_unavailable"
+                else:
+                    code = "captcha"
+                logging.info(
+                    "WAP_CAPTCHA_VERIFY_FAILED err=%s code=%s ip=%s", err_name, code, ip
+                )
+                self.redirect(f"/wap/login?err={code}&next={next_enc}")
+                return
         if not username or not password:
             self.redirect(f"/wap/login?err=invalid&next={next_enc}")
             return
@@ -374,7 +435,9 @@ class WapLogin(WapBaseHandler):
         if verified.needs_upgrade:
             user.upgrade_password(password)
         audit_auth("AUTH_LOGIN_SUCCESS", "wap", username, ip, user_id=user.id)
-        self.login_user(user)
+        if not self.establish_web_login(user, scope="wap"):
+            self.redirect(f"/wap/login?err=server&next={next_enc}")
+            return
         self.redirect(next_url)
 
     def _safe_next(self):
@@ -391,6 +454,8 @@ class WapLogout(WapBaseHandler):
         self.set_secure_cookie("admin_id", "")
         self.set_secure_cookie("admin_auth_version", "")
         self.clear_refresh_cookie()
+        fp_binding.clear_bind(self)
+        fp_binding.clear_sec_pass(self)
         self.redirect("/wap")
 
 

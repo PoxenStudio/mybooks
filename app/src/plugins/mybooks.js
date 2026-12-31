@@ -1,5 +1,6 @@
 import { defineNuxtPlugin, navigateTo, useRequestEvent, useRouter, useRuntimeConfig } from "#app";
 import { isLoginPublicPath } from "~/utils/loginPublicPaths";
+import { encodeNextB64 } from "~/utils/security";
 
 export default defineNuxtPlugin((nuxtApp) => {
     const router = useRouter();
@@ -53,6 +54,15 @@ export default defineNuxtPlugin((nuxtApp) => {
             });
         }
 
+        if (import.meta.client && typeof nuxtApp.$securityFp === "function") {
+            const securityFp = nuxtApp.$securityFp();
+            if (securityFp) {
+                args.headers = Object.assign({}, args.headers, {
+                    "X-MyBooks-FP": securityFp,
+                });
+            }
+        }
+
         const fullUrl = server + "/api" + url;
         const sessionEpoch = nuxtApp.$sessionEpoch ? nuxtApp.$sessionEpoch() : 0;
         const goStarting = () => {
@@ -92,6 +102,45 @@ export default defineNuxtPlugin((nuxtApp) => {
             throw new Error(msg);
         }
 
+        if (response.status === 403) {
+            let securityErr = null;
+            try {
+                securityErr = await response.clone().json();
+            } catch (error) {
+                securityErr = null;
+            }
+            const errCode = securityErr && securityErr.err;
+            if (errCode === "security.challenge") {
+                if (import.meta.client) {
+                    const route = requestRoute();
+                    if (!route.path.startsWith("/security/verify")) {
+                        const to =
+                            "/security/verify?next_b64=" + encodeNextB64(route.fullPath);
+                        void navigateTo(to, { redirectCode: 302 });
+                    }
+                    return new Promise(() => {});
+                }
+            } else if (errCode === "security.blocked") {
+                if (import.meta.client) {
+                    nuxtApp.$store.commit("clear_user");
+                    if (nuxtApp.$resetSession) {
+                        nuxtApp.$resetSession();
+                    }
+                }
+                const msg =
+                    (securityErr && securityErr.msg) ||
+                    "检测到异常访问，请稍后重试";
+                nuxtApp.$alert("error", msg);
+                throw new Error(msg);
+            } else if (errCode === "security.verify_unavailable") {
+                const msg =
+                    (securityErr && securityErr.msg) ||
+                    "人机验证未开启或暂不可用，暂时无法完成验证";
+                nuxtApp.$alert("error", msg);
+                throw new Error(msg);
+            }
+        }
+
         if (response.status !== 200) {
             const msg = "服务器异常，状态码: " + response.status + "\n请查阅服务器日志:\nmybooks.log";
             nuxtApp.$alert("error", msg);
@@ -128,8 +177,18 @@ export default defineNuxtPlugin((nuxtApp) => {
             if (nuxtApp.$resetSession) {
                 nuxtApp.$resetSession();
             }
-            if (!isLoginPublicPath(route.path)) {
-                const to = "/login/?next=" + encodeURIComponent(route.fullPath);
+            const staleReason = result.reason === "session_replaced";
+            const alreadyOnLogin = route.path.startsWith("/login");
+            const shouldRedirect = staleReason
+                ? !alreadyOnLogin
+                : !isLoginPublicPath(route.path);
+            if (shouldRedirect) {
+                const query = new URLSearchParams();
+                query.set("next", route.fullPath);
+                if (staleReason) {
+                    query.set("reason", "session_replaced");
+                }
+                const to = "/login/?" + query.toString();
                 void navigateTo(to, { redirectCode: 302 });
                 if (import.meta.client) {
                     setTimeout(() => {

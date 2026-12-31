@@ -52,6 +52,13 @@
               autocomplete="new-email"
               :rules="[rules.email]"
             ></v-text-field>
+            <captcha-field
+              ref="captcha"
+              v-model:captcha-data="captchaData"
+              scene="sign_up"
+              variant="outlined"
+              :error="captchaError"
+            ></captcha-field>
           </v-form>
           <div align="center">
             <v-btn size="large" rounded color="primary" @click="signup">{{
@@ -68,6 +75,7 @@
 
 <script>
 import { useHead } from "#app";
+import { errIsCaptcha } from "~/utils/security";
 export default {
   created() {
     useHead(() => {
@@ -85,6 +93,8 @@ export default {
     email: "",
     failmsg: "",
     validmsg: "",
+    captchaData: {},
+    captchaError: "",
     rules: {
       user: (v) => (20 >= v.length && v.length >= 3) || "3 ~ 20 字符",
       pass: (v) => (20 >= v.length && v.length >= 6) || "6 ~ 20 字符",
@@ -114,11 +124,23 @@ export default {
       data.append("password", this.password);
       data.append("nickname", this.nickname);
       data.append("email", this.email);
+      this.captchaError = "";
+      this.failmsg = "";
+      Object.entries(this.captchaData || {}).forEach(([key, value]) => {
+        data.append(key, value == null ? "" : String(value));
+      });
       this.$backend("/user/sign_up", {
         method: "POST",
         body: data,
       }).then((rsp) => {
         if (rsp.err != "ok") {
+          if (errIsCaptcha(rsp.err)) {
+            this.captchaError = rsp.msg || this.$t("captcha.invalid");
+            if (this.$refs.captcha) {
+              this.$refs.captcha.reset();
+            }
+            return;
+          }
           this.failmsg = rsp.msg;
         } else {
           this.$store.commit("navbar", true);

@@ -46,6 +46,14 @@
               :append-inner-icon="showPassword ? 'mdi-eye-off' : 'mdi-eye'"
               @click:append-inner="showPassword = !showPassword"
             ></v-text-field>
+            <captcha-field
+              ref="loginCaptcha"
+              v-model:captcha-data="loginCaptchaData"
+              scene="sign_in"
+              variant="underlined"
+              :error="loginCaptchaError"
+              :disabled="submitting"
+            ></captcha-field>
             <p class="text-right">
               <a @click="open_reset_form">
                 {{ $t("login.forgot_password") }}
@@ -116,6 +124,14 @@
                 type="password"
                 autocomplete="new-password"
               ></v-text-field>
+              <captcha-field
+                ref="resetConfirmCaptcha"
+                v-model:captcha-data="resetConfirmCaptchaData"
+                scene="reset_confirm"
+                variant="underlined"
+                :error="resetConfirmCaptchaError"
+                :disabled="submitting"
+              ></captcha-field>
             </template>
             <template v-else>
               <v-text-field
@@ -136,6 +152,14 @@
                 type="email"
                 autocomplete="email"
               ></v-text-field>
+              <captcha-field
+                ref="resetRequestCaptcha"
+                v-model:captcha-data="resetRequestCaptchaData"
+                scene="reset_request"
+                variant="underlined"
+                :error="resetRequestCaptchaError"
+                :disabled="submitting"
+              ></captcha-field>
             </template>
             <div align="center">
               <v-btn
@@ -170,6 +194,7 @@
 <script>
 import { useHead } from "#app";
 import { isLightBackground, resolveBrandColor } from "~/utils/appearance";
+import { errIsCaptcha } from "~/utils/security";
 import safeNext from "~/utils/safeNext";
 
 export default {
@@ -179,6 +204,12 @@ export default {
     email: "",
     newPassword: "",
     newPassword2: "",
+    loginCaptchaData: {},
+    resetRequestCaptchaData: {},
+    resetConfirmCaptchaData: {},
+    loginCaptchaError: "",
+    resetRequestCaptchaError: "",
+    resetConfirmCaptchaError: "",
     resetToken: "",
     show_login: true,
     showPassword: false,
@@ -214,6 +245,10 @@ export default {
     } else if (this.$route.query.reset === "success") {
       this.alert.type = "success";
       this.alert.msg = this.$t("login.reset_success");
+    }
+    if (this.$route.query.reason === "session_replaced") {
+      this.alert.type = "warning";
+      this.alert.msg = this.$t("login.session_replaced");
     }
 
     this.$store.commit("navbar", false);
@@ -253,6 +288,13 @@ export default {
       // 更新页面标题模板
       if (rsp.sys && rsp.sys.title) {
         this.$store.commit("sync_sys", rsp.sys);
+      }
+      if (
+        rsp.session_replaced &&
+        this.$route.query.reason !== "session_replaced"
+      ) {
+        this.alert.type = "warning";
+        this.alert.msg = this.$t("login.session_replaced");
       }
     });
   },
@@ -353,6 +395,11 @@ export default {
     needsFullLoad(target) {
       return /^\/(read|get|opds|books|podcast)(\/|$|\?)/.test(target);
     },
+    appendCaptcha(data, captchaData) {
+      Object.entries(captchaData || {}).forEach(([key, value]) => {
+        data.append(key, value == null ? "" : String(value));
+      });
+    },
     do_login: function () {
       this.syncAutofilledFields();
       // 防双击：两次 sign_in 会连着触发 resetSession/ensureSession/导航
@@ -360,9 +407,11 @@ export default {
         return;
       }
       this.submitting = true;
+      this.loginCaptchaError = "";
       var data = new URLSearchParams();
       data.append("username", this.username);
       data.append("password", this.password);
+      this.appendCaptcha(data, this.loginCaptchaData);
       this.$backend("/user/sign_in", {
         method: "POST",
         body: data,
@@ -370,6 +419,13 @@ export default {
         (rsp) => {
           if (rsp.err != "ok") {
             this.submitting = false;
+            if (errIsCaptcha(rsp.err)) {
+              this.loginCaptchaError = rsp.msg || this.$t("captcha.invalid");
+              if (this.$refs.loginCaptcha) {
+                this.$refs.loginCaptcha.reset();
+              }
+              return;
+            }
             this.alert.type = "error";
             this.alert.msg = rsp.msg;
             return;
@@ -448,15 +504,24 @@ export default {
       }
       this.submitting = true;
       this.alert.msg = "";
+      this.resetRequestCaptchaError = "";
       var data = new URLSearchParams();
       data.append("username", this.username);
       data.append("email", this.email);
+      this.appendCaptcha(data, this.resetRequestCaptchaData);
       this.$backend("/user/reset", {
         method: "POST",
         body: data,
       }).then(
         (rsp) => {
           this.submitting = false;
+          if (errIsCaptcha(rsp.err)) {
+            this.resetRequestCaptchaError = rsp.msg || this.$t("captcha.invalid");
+            if (this.$refs.resetRequestCaptcha) {
+              this.$refs.resetRequestCaptcha.reset();
+            }
+            return;
+          }
           this.alert.type = rsp.err == "ok" ? "success" : "error";
           this.alert.msg =
             rsp.err == "ok" ? this.$t("login.reset_email_sent") : rsp.msg;
@@ -480,10 +545,12 @@ export default {
       }
       this.submitting = true;
       this.alert.msg = "";
+      this.resetConfirmCaptchaError = "";
       var data = new URLSearchParams();
       data.append("token", this.resetToken);
       data.append("password", this.newPassword);
       data.append("password2", this.newPassword2);
+      this.appendCaptcha(data, this.resetConfirmCaptchaData);
       this.$backend("/user/reset/confirm", {
         method: "POST",
         body: data,
@@ -491,6 +558,14 @@ export default {
         (rsp) => {
           this.submitting = false;
           if (rsp.err !== "ok") {
+            if (errIsCaptcha(rsp.err)) {
+              this.resetConfirmCaptchaError =
+                rsp.msg || this.$t("captcha.invalid");
+              if (this.$refs.resetConfirmCaptcha) {
+                this.$refs.resetConfirmCaptcha.reset();
+              }
+              return;
+            }
             this.alert.type = "error";
             this.alert.msg = rsp.msg;
             return;

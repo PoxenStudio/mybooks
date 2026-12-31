@@ -31,6 +31,7 @@ from webserver.services.resource_service import ResourceService
 from webserver.services.save_meta_to_files import SaveMetaToFilesService
 from webserver.services.mail import MailService, format_mail_error
 from webserver.base.auth_security import audit_auth
+from webserver.base import browser_fingerprint as fp_binding
 from webserver.services.book_barn import BookBarnClient, BookBarnService
 from webserver.services.download_quota_service import (
     DownloadQuotaService,
@@ -66,6 +67,7 @@ from webserver.base.homepage import (
     normalize_homepage,
 )
 from webserver.base.sidebar import SIDEBAR_DEFAULT_ITEMS, SIDEBAR_ITEMS_MIGRATED_KEY, get_sidebar_items
+from webserver.base.site_analytics import normalize_site_analytics
 from webserver.base.trash_manager import TrashManager
 from webserver.version import VERSION
 from webserver.handlers.audio import AudioUtils
@@ -482,6 +484,22 @@ class AdminOwnerMode(BaseHandler):
                 return
             target = self.sqlite_session.get(Reader, int(user_id))
             if target and target.is_active() and target.can_login():
+                target_version = int(target.auth_version or 0)
+                if CONF.get("ENABLE_SINGLE_LOGIN", False):
+                    bumped = self.bump_auth_version(target)
+                    if bumped is None:
+                        self.redirect("/", 302)
+                        return
+                    target_version = bumped
+                    audit_auth(
+                        "AUTH_LOGIN_REPLACED",
+                        "owner",
+                        target.username,
+                        self.request.remote_ip,
+                        user_id=target.id,
+                        single_login=True,
+                        new_version=target_version,
+                    )
                 self.set_secure_cookie(
                     "admin_id", str(admin.id), httponly=True, samesite="Lax"
                 )
@@ -496,13 +514,21 @@ class AdminOwnerMode(BaseHandler):
                 )
                 self.set_secure_cookie(
                     "auth_version",
-                    str(int(target.auth_version or 0)),
+                    str(target_version),
                     httponly=True,
                     samesite="Lax",
                 )
                 self.set_secure_cookie(
                     "lt", str(int(time.time())), httponly=True, samesite="Lax"
                 )
+                try:
+                    self.clear_refresh_cookie()
+                except Exception:
+                    logging.warning("Clear refresh cookie in owner mode failed")
+                fp_binding.clear_bind(self)
+                fp_binding.clear_sec_pass(self)
+                if fp_binding.binding_enabled():
+                    fp_binding.write_bind(self, target, target_version, "", scope="owner")
         self.redirect("/", 302)
 
 
@@ -611,6 +637,7 @@ class AdminSettings(BaseHandler):
         # 陈旧缺项固化下来；标记已置位（管理员保存过设置页）则 stored 列表即权威，原样返回。
         # 只改返回给前端的副本，不回写 CONF，也不改写用户存的配置。
         settings["SIDEBAR_ITEMS"] = get_sidebar_items(CONF)
+        settings["SITE_ANALYTICS"] = normalize_site_analytics(settings.get("SITE_ANALYTICS"))
         # 与保存时的夹紧保持一致：auto.py 手改成越界/脏值时，设置页回显的也是真正生效的值，
         # 否则管理员看到 99 会以为已经存进去了（实际按 12 生效）。
         settings["HOMEPAGE_BOOKLIST_COUNT"] = get_homepage_booklist_count(CONF)
@@ -686,6 +713,36 @@ class AdminSettings(BaseHandler):
         )
         if "ENABLE_BOOK_EXPLORE_INDEX" in args:
             args["ENABLE_BOOK_EXPLORE_INDEX"] = as_bool(args["ENABLE_BOOK_EXPLORE_INDEX"])
+        args.setdefault("ENABLE_CAPTCHA", CONF.get("ENABLE_CAPTCHA", False))
+        args["ENABLE_CAPTCHA"] = as_bool(args["ENABLE_CAPTCHA"])
+        args.setdefault("CAPTCHA_PROVIDER", CONF.get("CAPTCHA_PROVIDER", "builtin"))
+        if args["CAPTCHA_PROVIDER"] not in ("builtin", "tencent", "geetest"):
+            return {"err": "params.invalid", "msg": _("验证码方案无效")}
+        for _captcha_key in (
+            "TENCENT_CAPTCHA_APP_ID",
+            "TENCENT_CAPTCHA_APP_SECRET_KEY",
+            "GEETEST_CAPTCHA_ID",
+            "GEETEST_CAPTCHA_KEY",
+        ):
+            args.setdefault(_captcha_key, CONF.get(_captcha_key, ""))
+            args[_captcha_key] = str(args[_captcha_key] or "").strip()
+        args.setdefault("ENABLE_ANTI_CRAWLER", CONF.get("ENABLE_ANTI_CRAWLER", False))
+        args["ENABLE_ANTI_CRAWLER"] = as_bool(args["ENABLE_ANTI_CRAWLER"])
+        args.setdefault("ANTI_CRAWLER_MODE", CONF.get("ANTI_CRAWLER_MODE", "monitor"))
+        if args["ANTI_CRAWLER_MODE"] not in ("monitor", "challenge", "block"):
+            return {"err": "params.invalid", "msg": _("反爬处置方式无效")}
+        args.setdefault("ANTI_CRAWLER_LEVEL", CONF.get("ANTI_CRAWLER_LEVEL", "standard"))
+        if args["ANTI_CRAWLER_LEVEL"] not in ("standard", "strict"):
+            return {"err": "params.invalid", "msg": _("反爬检测强度无效")}
+        args.setdefault(
+            "ANTI_CRAWLER_FINGERPRINT_BINDING",
+            CONF.get("ANTI_CRAWLER_FINGERPRINT_BINDING", True),
+        )
+        args["ANTI_CRAWLER_FINGERPRINT_BINDING"] = as_bool(
+            args["ANTI_CRAWLER_FINGERPRINT_BINDING"]
+        )
+        args.setdefault("ENABLE_SINGLE_LOGIN", CONF.get("ENABLE_SINGLE_LOGIN", False))
+        args["ENABLE_SINGLE_LOGIN"] = as_bool(args["ENABLE_SINGLE_LOGIN"])
         # 首页书单推荐数量：旧版设置页不带该键时保留当前值；脏值/越界统一夹到 1..12。
         args.setdefault(
             "HOMEPAGE_BOOKLIST_COUNT",
@@ -868,6 +925,11 @@ class AdminSettings(BaseHandler):
                 args["site_language"] = "auto"
         if "site_theme" in args and args.get("site_theme") not in ("light", "dark"):
             args["site_theme"] = "dark"
+        args.setdefault(
+            "SITE_ANALYTICS",
+            CONF.get("SITE_ANALYTICS", {"enabled": False, "code": ""}),
+        )
+        args["SITE_ANALYTICS"] = normalize_site_analytics(args["SITE_ANALYTICS"])
         # 系统时区：auto 或 IANA 时区名。只做形态校验、不查库——名字确实不存在时
         # webserver/site_time.py 会在运行时回退到站点语言默认并打 warning（精简镜像缺
         # tzdata 时合法名字也查不到，在这里拦会把对的也拒了）；这里挡的是空格、引号、
@@ -2148,7 +2210,10 @@ class AdminDataExport(BaseHandler):
 
     async def get(self):
         if not self.current_user:
-            self._fail(401, "user.need_login", _("请先登录"))
+            self.set_status(401)
+            self.set_header("Content-Type", "application/json; charset=utf-8")
+            self.write(self.need_login_payload())
+            self.finish()
             return
         if not self.is_admin():
             self._fail(403, "permission.not_admin", _("当前用户非管理员, 无权限操作"))

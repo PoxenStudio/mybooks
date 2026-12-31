@@ -740,6 +740,15 @@ class AuthorAvatarUploadHandler(BaseHandler):
 
 
 class SpaStaticHandler(web.StaticFileHandler):
+    async def get(self, path, include_body=True):
+        from webserver.base import anti_crawler
+
+        try:
+            anti_crawler.guard_html_request(self)
+        except web.Finish:
+            return
+        await super().get(path, include_body)
+
     def set_extra_headers(self, path):
         if path.startswith("_nuxt/"):
             self.set_header("Cache-Control", "public, max-age=31536000, immutable")

@@ -54,6 +54,10 @@
   content: "\F000B";
 }
 
+.mdi-account-lock-outline::before {
+  content: "\F115F";
+}
+
 .mdi-account-multiple-outline::before {
   content: "\F000F";
 }
@@ -506,6 +510,10 @@
   content: "\F0198";
 }
 
+.mdi-cookie-lock-outline::before {
+  content: "\F16E9";
+}
+
 .mdi-copyright::before {
   content: "\F05E6";
 }
@@ -768,6 +776,10 @@
 
 .mdi-function::before {
   content: "\F0295";
+}
+
+.mdi-gauge::before {
+  content: "\F029A";
 }
 
 .mdi-github::before {
@@ -1134,6 +1146,10 @@
   content: "\F06A9";
 }
 
+.mdi-robot-off-outline::before {
+  content: "\F167B";
+}
+
 .mdi-robot-outline::before {
   content: "\F167A";
 }
@@ -1174,6 +1190,14 @@
   content: "\F088F";
 }
 
+.mdi-shield-account-outline::before {
+  content: "\F0A12";
+}
+
+.mdi-shield-alert-outline::before {
+  content: "\F0ECD";
+}
+
 .mdi-shield-check::before {
   content: "\F0565";
 }
@@ -1184,6 +1208,10 @@
 
 .mdi-shield-key::before {
   content: "\F0BC4";
+}
+
+.mdi-shield-key-outline::before {
+  content: "\F0BC5";
 }
 
 .mdi-shuffle::before {

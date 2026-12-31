@@ -430,7 +430,7 @@ class MyNexusSessionHandler(feature_modules.ModuleGateMixin, BaseHandler):
     async def post(self, raw_id):
         if not self.current_user:
             self.set_status(401)
-            self.finish({"err": "user.need_login", "msg": _("请先登录")})
+            self.finish(self.need_login_payload())
             return
         ready = await self._ready_book(raw_id)
         if not ready:

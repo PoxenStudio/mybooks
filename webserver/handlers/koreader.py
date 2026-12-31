@@ -53,7 +53,7 @@ class KoreaderStates(BaseHandler):
 class KoreaderSearch(SearchBook):
     async def get(self):
         if not self.current_user:
-            self.write({"err": "user.need_login", "msg": _("请先登录")})
+            self.write(self.need_login_payload())
             return
         if not koreader_service.is_enabled():
             self.write(koreader_service.disabled_error())

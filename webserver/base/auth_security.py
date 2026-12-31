@@ -42,6 +42,8 @@ POLICIES = {
     "web": RateLimitPolicy(8, 30, 300, 300),
     "device": RateLimitPolicy(15, 100, 300, 120),
     "reset": RateLimitPolicy(5, 20, 900, 900),
+    "captcha": RateLimitPolicy(30, 30, 60, 60),
+    "probe": RateLimitPolicy(60, 60, 60, 60),
 }
 
 
@@ -124,7 +126,18 @@ def audit_auth(event, scope, username, ip, user_id=None, **fields):
     }
     details.update(fields)
     message = "AUTH_AUDIT " + " ".join("%s=%s" % (key, value) for key, value in details.items())
-    if event in ("AUTH_LOGIN_FAILED", "AUTH_RATE_LIMITED", "AUTH_RESET_MAIL_FAILED"):
+    if event in (
+        "AUTH_LOGIN_FAILED",
+        "AUTH_RATE_LIMITED",
+        "AUTH_RESET_MAIL_FAILED",
+        "CAPTCHA_FAILED",
+        "SECURITY_RISK_HIT",
+        "SECURITY_COOKIE_FP_MISMATCH",
+        "SECURITY_FP_BIND_MISSING",
+        "SECURITY_FP_MISSING",
+        "SECURITY_FP_UNBOUND",
+        "SECURITY_BLOCKED",
+    ):
         logging.warning(message)
     else:
         logging.info(message)
