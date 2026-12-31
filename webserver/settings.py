@@ -410,6 +410,7 @@ settings = {
     'ALLOW_REGISTER' : False,
     'HEADER': '',
     'FOOTER': '',
+    'SITE_ANALYTICS': {"enabled": False, "code": ""},
     'FOOTER_WATERMARK': 'PoxenStudio/MyBooks',
     'HIDE_PROJECT_LINKS': False,
     'SIDEBAR_ITEMS': [],                # 侧边栏显示的项目，空表示全部显示；仅含 "none" 表示全部隐藏

@@ -326,6 +326,38 @@
                     :key="f.key + '-auth'"
                     :settings="settings"
                   ></baidu-pan-auth>
+                  <div
+                    v-else-if="f.type === 'site_analytics'"
+                    :key="f.key + '-site_analytics'"
+                    class="mb-2"
+                  >
+                    <div class="d-flex align-center flex-wrap mb-1">
+                      <v-icon v-if="f.icon" :color="f.color" class="mr-2">{{
+                        f.icon
+                      }}</v-icon>
+                      <span class="text-body-1">{{ $t(f.label) }}</span>
+                      <v-spacer></v-spacer>
+                      <v-switch
+                        v-model="settings.SITE_ANALYTICS.enabled"
+                        color="primary"
+                        density="compact"
+                        hide-details
+                        :label="$t('settings.site_analytics_enabled')"
+                      ></v-switch>
+                    </div>
+                    <v-textarea
+                      v-model="settings.SITE_ANALYTICS.code"
+                      variant="outlined"
+                      rows="4"
+                      spellcheck="false"
+                      :disabled="!settings.SITE_ANALYTICS.enabled"
+                      :label="$t('settings.site_analytics_code')"
+                      :placeholder="$t('settings.site_analytics_placeholder')"
+                    ></v-textarea>
+                    <div class="text-caption text-medium-emphasis">
+                      {{ $t("settings.site_analytics_tips") }}
+                    </div>
+                  </div>
                   <v-textarea
                     variant="outlined"
                     v-else-if="f.type === 'textarea'"
@@ -1708,6 +1740,14 @@ function settingsValueForCompare(key, value) {
   });
 }
 
+function normalizeSiteAnalytics(value) {
+  const raw = value && typeof value === "object" ? value : {};
+  return {
+    enabled: !!raw.enabled,
+    code: typeof raw.code === "string" ? raw.code : "",
+  };
+}
+
 // 与后端 as_bool 同口径：旧 auto.py 可能把手填的 "false" 原样带到前端，
 // 测试连接时不能把它当成 true。
 function settingBool(value, fallback = true) {
@@ -1795,6 +1835,13 @@ const SEARCH_ALIASES = {
     底部: ["FOOTER"],
     版权: ["FOOTER"],
     水印: ["FOOTER_WATERMARK"],
+    自定义页面统计: ["SITE_ANALYTICS"],
+    页面统计: ["SITE_ANALYTICS"],
+    统计代码: ["SITE_ANALYTICS"],
+    网站统计: ["SITE_ANALYTICS"],
+    百度统计: ["SITE_ANALYTICS"],
+    analytics: ["SITE_ANALYTICS"],
+    "google analytics": ["SITE_ANALYTICS"],
     语言: ["site_language", "DEFAULT_LANGUAGE"],
     中文: ["site_language"],
     english: ["site_language"],
@@ -1873,7 +1920,7 @@ const SEARCH_ALIASES = {
     导航栏: ["SIDEBAR_ITEMS"],
     侧边导航: ["SIDEBAR_ITEMS"],
     首页显示: ["HOMEPAGE_CONFIG"],
-    统计: ["HOMEPAGE_CONFIG", "ALLOW_USER_DISABLE_STATISTIC"],
+    统计: ["HOMEPAGE_CONFIG", "ALLOW_USER_DISABLE_STATISTIC", "SITE_ANALYTICS"],
     banner: ["HOMEPAGE_CONFIG"],
     阅读统计: ["HOMEPAGE_CONFIG"],
     在读: ["HOMEPAGE_CONFIG"],
@@ -2484,6 +2531,13 @@ const SEARCH_ALIASES = {
     版權: ["FOOTER"],
     浮水印: ["FOOTER_WATERMARK"],
     水印: ["FOOTER_WATERMARK"],
+    自訂頁面統計: ["SITE_ANALYTICS"],
+    頁面統計: ["SITE_ANALYTICS"],
+    統計代碼: ["SITE_ANALYTICS"],
+    網站統計: ["SITE_ANALYTICS"],
+    百度統計: ["SITE_ANALYTICS"],
+    analytics: ["SITE_ANALYTICS"],
+    "google analytics": ["SITE_ANALYTICS"],
     預設連結: ["SITE_URL"],
     存取連結: ["SITE_URL"],
     分享連結: ["SITE_URL", "ENABLE_SHARE_LINK"],
@@ -2573,7 +2627,7 @@ const SEARCH_ALIASES = {
     側邊導覽: ["SIDEBAR_ITEMS"],
     首頁顯示: ["HOMEPAGE_CONFIG"],
     首頁模組: ["HOMEPAGE_CONFIG"],
-    統計: ["HOMEPAGE_CONFIG", "ALLOW_USER_DISABLE_STATISTIC"],
+    統計: ["HOMEPAGE_CONFIG", "ALLOW_USER_DISABLE_STATISTIC", "SITE_ANALYTICS"],
     banner: ["HOMEPAGE_CONFIG"],
     閱讀統計: ["HOMEPAGE_CONFIG"],
     在讀: ["HOMEPAGE_CONFIG"],
@@ -3203,6 +3257,11 @@ const SEARCH_ALIASES = {
     footer: ["FOOTER"],
     copyright: ["FOOTER"],
     watermark: ["FOOTER_WATERMARK"],
+    "custom page analytics": ["SITE_ANALYTICS"],
+    analytics: ["SITE_ANALYTICS"],
+    "statistics code": ["SITE_ANALYTICS"],
+    "google analytics": ["SITE_ANALYTICS"],
+    "baidu tongji": ["SITE_ANALYTICS"],
     language: ["site_language", "DEFAULT_LANGUAGE"],
     languages: ["site_language"],
     locale: ["site_language"],
@@ -3299,7 +3358,7 @@ const SEARCH_ALIASES = {
     "homepage display": ["HOMEPAGE_CONFIG"],
     widgets: ["HOMEPAGE_CONFIG"],
     stats: ["HOMEPAGE_CONFIG", "ALLOW_USER_DISABLE_STATISTIC"],
-    statistics: ["HOMEPAGE_CONFIG", "ALLOW_USER_DISABLE_STATISTIC"],
+    statistics: ["HOMEPAGE_CONFIG", "ALLOW_USER_DISABLE_STATISTIC", "SITE_ANALYTICS"],
     "reading stats": ["HOMEPAGE_CONFIG"],
     banner: ["HOMEPAGE_CONFIG"],
     "currently reading": ["HOMEPAGE_CONFIG"],
@@ -3373,7 +3432,7 @@ const SEARCH_ALIASES = {
     privacy: ["ALLOW_USER_DISABLE_STATISTIC"],
     "opt out": ["ALLOW_USER_DISABLE_STATISTIC"],
     telemetry: ["ALLOW_USER_DISABLE_STATISTIC"],
-    tracking: ["ALLOW_USER_DISABLE_STATISTIC"],
+    tracking: ["ALLOW_USER_DISABLE_STATISTIC", "SITE_ANALYTICS"],
     notes: ["ENABLE_SHARED_NOTES"],
     highlight: ["ENABLE_SHARED_NOTES"],
     highlights: ["ENABLE_SHARED_NOTES"],
@@ -4077,6 +4136,12 @@ export default {
                 key: "FOOTER",
                 label: "settings.site_footer",
                 type: "textarea",
+              },
+              {
+                icon: "mdi-chart-line",
+                key: "SITE_ANALYTICS",
+                label: "settings.site_analytics",
+                type: "site_analytics",
               },
               {
                 icon: "mdi-closed-caption-outline",
@@ -5627,6 +5692,9 @@ export default {
         this.settings["HOMEPAGE_CONFIG"] = normalizeHomepageConfig(
           this.settings["HOMEPAGE_CONFIG"],
         );
+        this.settings["SITE_ANALYTICS"] = normalizeSiteAnalytics(
+          this.settings["SITE_ANALYTICS"],
+        );
         if (this.settings["site_language"] === "") {
           this.settings["site_language"] = "auto";
         }
@@ -5718,7 +5786,7 @@ export default {
     metaSourceMenuOpen: false,
     sns: {},
     sns_items: [],
-    settings: {},
+    settings: { SITE_ANALYTICS: { enabled: false, code: "" } },
     aiPromptDefault: "",
     settingsLoaded: false,
     moduleDialog: false,

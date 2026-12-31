@@ -41,6 +41,7 @@ from webserver.base.formatter import BookFormatter
 from webserver.base.query_cache import VersionedCache, library_version
 from webserver.base.global_state import get_global_state
 from webserver.base.sidebar import get_sidebar_items
+from webserver.base.site_analytics import public_site_analytics
 from webserver.base import modules as feature_modules
 from webserver.services.resource_service import ResourceService
 from webserver.services.perf_monitor import PerfMonitor
@@ -2851,6 +2852,7 @@ class BaseHandler(web.RequestHandler):
                 "socials": socials,
                 "friends": self._build_friends_with_favicon(),
                 "footer": CONF["FOOTER"] if "FOOTER" in CONF else "",
+                "site_analytics": public_site_analytics(CONF.get("SITE_ANALYTICS")),
                 "footer_watermark": CONF.get("FOOTER_WATERMARK", ""),
                 "header": CONF["HEADER"] if "HEADER" in CONF else "",
                 "allow": self.allow_flags(),

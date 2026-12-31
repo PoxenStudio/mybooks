@@ -64,6 +64,7 @@ export default defineNuxtConfig({
         "~/plugins/store.js",
         "~/plugins/mybooks.js",
         "~/plugins/session.js",
+        { src: "~/plugins/siteAnalytics.client.js", mode: "client" },
         "~/plugins/load-plugins.js",
         "~/plugins/i18n.js",
         { src: "~/plugins/appearance.js", mode: "client" },

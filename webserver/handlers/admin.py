@@ -67,6 +67,7 @@ from webserver.base.homepage import (
     normalize_homepage,
 )
 from webserver.base.sidebar import SIDEBAR_DEFAULT_ITEMS, SIDEBAR_ITEMS_MIGRATED_KEY, get_sidebar_items
+from webserver.base.site_analytics import normalize_site_analytics
 from webserver.base.trash_manager import TrashManager
 from webserver.version import VERSION
 from webserver.handlers.audio import AudioUtils
@@ -636,6 +637,7 @@ class AdminSettings(BaseHandler):
         # 陈旧缺项固化下来；标记已置位（管理员保存过设置页）则 stored 列表即权威，原样返回。
         # 只改返回给前端的副本，不回写 CONF，也不改写用户存的配置。
         settings["SIDEBAR_ITEMS"] = get_sidebar_items(CONF)
+        settings["SITE_ANALYTICS"] = normalize_site_analytics(settings.get("SITE_ANALYTICS"))
         # 与保存时的夹紧保持一致：auto.py 手改成越界/脏值时，设置页回显的也是真正生效的值，
         # 否则管理员看到 99 会以为已经存进去了（实际按 12 生效）。
         settings["HOMEPAGE_BOOKLIST_COUNT"] = get_homepage_booklist_count(CONF)
@@ -923,6 +925,11 @@ class AdminSettings(BaseHandler):
                 args["site_language"] = "auto"
         if "site_theme" in args and args.get("site_theme") not in ("light", "dark"):
             args["site_theme"] = "dark"
+        args.setdefault(
+            "SITE_ANALYTICS",
+            CONF.get("SITE_ANALYTICS", {"enabled": False, "code": ""}),
+        )
+        args["SITE_ANALYTICS"] = normalize_site_analytics(args["SITE_ANALYTICS"])
         # 系统时区：auto 或 IANA 时区名。只做形态校验、不查库——名字确实不存在时
         # webserver/site_time.py 会在运行时回退到站点语言默认并打 warning（精简镜像缺
         # tzdata 时合法名字也查不到，在这里拦会把对的也拒了）；这里挡的是空格、引号、
