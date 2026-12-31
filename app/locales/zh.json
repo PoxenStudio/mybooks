@@ -2223,6 +2223,9 @@
     "author": "作者",
     "publishDate": "发布日期",
     "refresh": "刷新",
+    "search": "搜索工具",
+    "searchPlaceholder": "输入名称或简介",
+    "searchEmpty": "没有匹配的工具",
     "installFromZip": "上传工具包安装",
     "type": {
       "builtin": "内置",

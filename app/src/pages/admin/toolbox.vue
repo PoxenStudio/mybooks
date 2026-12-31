@@ -2,9 +2,35 @@
   <v-container fluid class="toolbox-page pa-4">
     <v-row class="mb-3" align="center">
       <v-col>
-        <span class="text-h5 font-weight-bold">{{
-          $t("toolbox.pageTitle")
-        }}</span>
+        <div class="d-flex align-center">
+          <span class="text-h5 font-weight-bold">{{
+            $t("toolbox.pageTitle")
+          }}</span>
+          <v-btn
+            icon
+            size="small"
+            class="ml-1"
+            :title="$t('toolbox.search')"
+            variant="text"
+            @click="toggleToolSearch"
+          >
+            <v-icon size="small">{{
+              toolSearchOpen ? "mdi-close" : "mdi-magnify"
+            }}</v-icon>
+          </v-btn>
+          <v-text-field
+            v-if="toolSearchOpen"
+            v-model="toolKeyword"
+            class="ml-2 tool-search-field"
+            density="compact"
+            variant="outlined"
+            hide-details
+            clearable
+            autofocus
+            prepend-inner-icon="mdi-magnify"
+            :placeholder="$t('toolbox.searchPlaceholder')"
+          ></v-text-field>
+        </div>
         <div class="text-caption mt-1">{{ $t("toolbox.pageSubtitle") }}</div>
       </v-col>
       <v-col cols="auto">
@@ -25,14 +51,20 @@
       <v-progress-circular indeterminate color="primary" size="48" />
     </v-row>
 
-    <v-row v-else-if="visibleTools.length === 0" justify="center" class="py-10">
+    <v-row
+      v-else-if="filteredTools.length === 0"
+      justify="center"
+      class="py-10"
+    >
       <v-col cols="auto" class="text-center text-medium-emphasis">{{
-        $t("toolbox.noTools")
+        visibleTools.length === 0
+          ? $t("toolbox.noTools")
+          : $t("toolbox.searchEmpty")
       }}</v-col>
     </v-row>
 
     <v-row v-else>
-      <v-col v-for="tool in sortedTools" :key="tool.id" cols="12" md="4">
+      <v-col v-for="tool in filteredTools" :key="tool.id" cols="12" md="4">
         <v-card
           class="tool-card pa-2 d-flex flex-column"
           :class="{ 'tool-card--error': tool.status === 'error' }"
@@ -191,20 +223,46 @@
          商店索引单独异步加载，不阻塞上面的工具列表渲染。 -->
     <v-row class="mt-6 mb-2" align="center">
       <v-col>
-        <span class="text-h6 font-weight-bold">{{
-          $t("toolbox.storeTitle")
-        }}</span>
-        <v-btn
-          icon
-          size="small"
-          class="ml-1"
-          :title="$t('toolbox.storeRefresh')"
-          :loading="storeLoading"
-          @click="fetchStore(true)"
-          variant="text"
-        >
-          <v-icon size="small">mdi-refresh</v-icon>
-        </v-btn>
+        <div class="d-flex align-center">
+          <span class="text-h6 font-weight-bold">{{
+            $t("toolbox.storeTitle")
+          }}</span>
+          <v-btn
+            icon
+            size="small"
+            class="ml-1"
+            :title="$t('toolbox.search')"
+            variant="text"
+            @click="toggleStoreSearch"
+          >
+            <v-icon size="small">{{
+              storeSearchOpen ? "mdi-close" : "mdi-magnify"
+            }}</v-icon>
+          </v-btn>
+          <v-btn
+            icon
+            size="small"
+            class="ml-1"
+            :title="$t('toolbox.storeRefresh')"
+            :loading="storeLoading"
+            @click="fetchStore(true)"
+            variant="text"
+          >
+            <v-icon size="small">mdi-refresh</v-icon>
+          </v-btn>
+          <v-text-field
+            v-if="storeSearchOpen"
+            v-model="storeKeyword"
+            class="ml-2 tool-search-field"
+            density="compact"
+            variant="outlined"
+            hide-details
+            clearable
+            autofocus
+            prepend-inner-icon="mdi-magnify"
+            :placeholder="$t('toolbox.searchPlaceholder')"
+          ></v-text-field>
+        </div>
         <div
           class="text-caption mt-1 store-subtitle"
           v-html="$t('toolbox.storeSubtitle')"
@@ -214,13 +272,24 @@
     <v-row v-if="storeLoading" justify="center" class="py-6">
       <v-progress-circular indeterminate color="primary" size="32" />
     </v-row>
-    <v-row v-else-if="storeTools.length === 0" justify="center" class="py-6">
+    <v-row
+      v-else-if="filteredStoreTools.length === 0"
+      justify="center"
+      class="py-6"
+    >
       <v-col cols="auto" class="text-center text-medium-emphasis">{{
-        $t("toolbox.storeEmpty")
+        storeTools.length === 0
+          ? $t("toolbox.storeEmpty")
+          : $t("toolbox.searchEmpty")
       }}</v-col>
     </v-row>
     <v-row v-else>
-      <v-col v-for="entry in storeTools" :key="entry.tool_id" cols="12" md="4">
+      <v-col
+        v-for="entry in filteredStoreTools"
+        :key="entry.tool_id"
+        cols="12"
+        md="4"
+      >
         <v-card
           class="store-card pa-2 fill-height"
           rounded="xl"
@@ -446,6 +515,10 @@ export default {
     errorDialog: false,
     errorTarget: null,
     pinnedIds: [],
+    toolSearchOpen: false,
+    toolKeyword: "",
+    storeSearchOpen: false,
+    storeKeyword: "",
   }),
   computed: {
     // 有声书模块关掉时，Mimo-TTS 这个「生成有声书」的工具也一并收起
@@ -471,6 +544,24 @@ export default {
       const restTools = this.visibleTools.filter((t) => !pinnedSet.has(t.id));
       return [...pinnedTools, ...restTools];
     },
+    filteredTools() {
+      const kw = this.toolKeyword.trim().toLowerCase();
+      if (!kw) return this.sortedTools;
+      return this.sortedTools.filter(
+        (t) =>
+          `${t.name || ""} ${t.description || ""}`.toLowerCase().includes(kw),
+      );
+    },
+    filteredStoreTools() {
+      const kw = this.storeKeyword.trim().toLowerCase();
+      if (!kw) return this.storeTools;
+      return this.storeTools.filter(
+        (e) =>
+          `${e.name || ""} ${e.description || ""}`
+            .toLowerCase()
+            .includes(kw),
+      );
+    },
   },
   created() {
     useHead(() => {
@@ -486,6 +577,14 @@ export default {
     this.fetchStore();
   },
   methods: {
+    toggleToolSearch() {
+      this.toolSearchOpen = !this.toolSearchOpen;
+      if (!this.toolSearchOpen) this.toolKeyword = "";
+    },
+    toggleStoreSearch() {
+      this.storeSearchOpen = !this.storeSearchOpen;
+      if (!this.storeSearchOpen) this.storeKeyword = "";
+    },
     isPinned(tool) {
       return this.pinnedIds.includes(tool.id);
     },
@@ -778,6 +877,9 @@ export default {
   font-size: 13px;
   max-height: 50vh;
   overflow-y: auto;
+}
+.tool-search-field {
+  max-width: 260px;
 }
 /* 简介固定为 3 行高度：文字不足时占位保持一致，超出时省略号截断 */
 .tool-desc {

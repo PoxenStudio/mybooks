@@ -2224,6 +2224,9 @@
     "author": "Author",
     "publishDate": "Publish Date",
     "refresh": "Refresh",
+    "search": "Search tools",
+    "searchPlaceholder": "Enter name or description",
+    "searchEmpty": "No matching tools",
     "installFromZip": "Upload zip/7z to install",
     "type": {
       "builtin": "Built-in",

@@ -2217,6 +2217,9 @@
     "author": "作者",
     "publishDate": "發布日期",
     "refresh": "重新整理",
+    "search": "搜尋工具",
+    "searchPlaceholder": "輸入名稱或簡介",
+    "searchEmpty": "沒有符合的工具",
     "installFromZip": "上傳 zip/7z 安裝",
     "type": {
       "builtin": "內建",
