@@ -874,8 +874,16 @@
   content: "\F02FC";
 }
 
+.mdi-information-outline::before {
+  content: "\F02FD";
+}
+
 .mdi-key::before {
   content: "\F0306";
+}
+
+.mdi-key-outline::before {
+  content: "\F0DD6";
 }
 
 .mdi-key-variant::before {
@@ -994,12 +1002,24 @@
   content: "\F06B9";
 }
 
+.mdi-note-text-outline::before {
+  content: "\F11D7";
+}
+
 .mdi-notebook::before {
   content: "\F082E";
 }
 
+.mdi-notebook-edit-outline::before {
+  content: "\F14E9";
+}
+
 .mdi-notebook-outline::before {
   content: "\F0EBF";
+}
+
+.mdi-notebook-plus-outline::before {
+  content: "\F1613";
 }
 
 .mdi-open-in-new::before {

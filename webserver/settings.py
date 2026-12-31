@@ -240,6 +240,7 @@ settings = {
     "ENABLE_WEBDAV_SERVICE": True,
     "WEBDAV_SYNC_FOLDER": False,
     "ENABLE_DATA_SYNC": True,
+    "ENABLE_WEREAD_IMPORT": True,
     "ENABLE_KOREADER_SERVICE": True,
     "MYREADER_SYNC_PATH": "/data/sync/",
     "ENABLE_BOOK_EXPLORE_INDEX": False,    # 启用书名、目录及简介索引（书籍探索关键词维度）

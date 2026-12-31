@@ -17,6 +17,8 @@ def routes():
     from . import toolbox
     from . import tts
     from . import koreader
+    from . import annotations
+    from . import weread
 
     routes = []
     routes += assistant.routes()
@@ -32,5 +34,7 @@ def routes():
     routes += toolbox.routes()
     routes += tts.routes()
     routes += koreader.routes()
+    routes += annotations.routes()
+    routes += weread.routes()
     routes += static_files.routes()
     return routes

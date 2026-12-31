@@ -42,7 +42,7 @@ from webserver.services.background_service import BackgroundService, BackgroundT
 from webserver.services.book_search import BookSearch
 from webserver.handlers.base import BaseHandler, auth, js, is_admin
 from webserver import perf
-from webserver.models import Reader, Item, Authors, Reading, BookReview, Message
+from webserver.models import Reader, Item, Authors, Reading, BookReview, Message, WereadConnection, WereadBookBinding
 from webserver.services.book_review_service import BookReviewService
 from webserver.base.formatter import SimpleBookFormatter
 from webserver.base import data_export
@@ -289,8 +289,20 @@ class AdminUsers(feature_modules.ModuleGateMixin, BaseHandler):
             if self.user_id() == user.id:
                 return {"err": "params.user.invalid", "msg": _("不允许删除自己")}
 
+            self.sqlite_session.query(WereadConnection).filter(
+                WereadConnection.reader_id == user.id
+            ).delete(synchronize_session=False)
+            self.sqlite_session.query(WereadBookBinding).filter(
+                WereadBookBinding.reader_id == user.id
+            ).delete(synchronize_session=False)
             self.sqlite_session.query(Reader).filter(Reader.id == user.id).delete()
             self.sqlite_session.commit()
+            try:
+                from webserver.services.weread import import_service as weread_import_service
+
+                weread_import_service.clear_user_sessions(user.id)
+            except Exception:
+                pass
             return {"err": "ok", "msg": _("删除成功")}
 
         if "read_limit" in data:

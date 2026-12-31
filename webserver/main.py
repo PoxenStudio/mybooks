@@ -513,6 +513,12 @@ def make_app():
     app_routes += audio.routes()
     app_routes += toolbox.routes()
     app_routes += sync.routes()
+    with substep("import_handler:annotations"):
+        from webserver.handlers import annotations as annotations_handler
+    app_routes += annotations_handler.routes()
+    with substep("import_handler:weread"):
+        from webserver.handlers import weread as weread_handler
+    app_routes += weread_handler.routes()
     app_routes += tts.routes()
     app_routes += folder.routes()
     app_routes += reader_dict.routes()

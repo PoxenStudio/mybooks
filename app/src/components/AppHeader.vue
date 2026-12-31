@@ -1095,6 +1095,7 @@ export default {
             this.isPathMatch("/favorites/") ||
             this.isPathMatch("/wants/") ||
             this.isPathMatch("/read-done/") ||
+            this.isPathMatch("/annotations") ||
             this.isPathMatch("/visits/"),
           color: "blue-darken-1",
           groups: [
@@ -1127,6 +1128,12 @@ export default {
               href: "/history",
               text: "appHeader.reading_history",
               color: "blue",
+            },
+            {
+              icon: "mdi-notebook-edit-outline",
+              href: "/annotations",
+              text: "appHeader.annotations",
+              color: "deep-purple",
             },
             {
               icon: "mdi-eye-outline",

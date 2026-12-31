@@ -914,6 +914,42 @@ def parse_book_id_from_reading_record_hash(book_hash):
 # 用户阅读器数据同步记录（books/configs/notes 三类），替代原先按
 # <MYREADER_SYNC_PATH>/<uid>/<book_hash>/{kind}.json 的文件存储方案。
 # 详见 plan/Social_Reading_Plan.md §5.2、§7，以及 webserver/services/sync_service.py。
+class WereadConnection(Base, SQLAlchemyMixin):
+    __tablename__ = "weread_connections"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    reader_id = Column(Integer, ForeignKey("readers.id"), nullable=False, unique=True)
+    key_ciphertext = Column(Text, nullable=False)
+    key_mask = Column(String(64), nullable=False, default="")
+    last_error_code = Column(String(32), nullable=True, default="")
+    connected_at = Column(DateTime, nullable=False, default=datetime.datetime.now)
+    last_verified_at = Column(DateTime, nullable=True)
+    create_time = Column(DateTime, nullable=False, default=datetime.datetime.now)
+    update_time = Column(DateTime, nullable=False, default=datetime.datetime.now)
+
+    reader = relationship(Reader)
+
+
+class WereadBookBinding(Base, SQLAlchemyMixin):
+    __tablename__ = "weread_book_bindings"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    reader_id = Column(Integer, ForeignKey("readers.id"), nullable=False)
+    weread_book_id = Column(String(64), nullable=False)
+    book_id = Column(Integer, nullable=False)
+    method = Column(String(32), nullable=False, default="manual")
+    weread_title = Column(String(256), nullable=True, default="")
+    create_time = Column(DateTime, nullable=False, default=datetime.datetime.now)
+    update_time = Column(DateTime, nullable=False, default=datetime.datetime.now)
+
+    reader = relationship(Reader)
+
+    __table_args__ = (
+        UniqueConstraint("reader_id", "weread_book_id", name="ux_weread_binding"),
+        Index("ix_weread_binding_reader", "reader_id"),
+    )
+
+
 class ReadingRecord(Base, SQLAlchemyMixin):
     __tablename__ = "reading_records"
 
@@ -1607,6 +1643,8 @@ def user_syncdb(engine):
 # （`docker/start.sh` 每次启动都会跑 --syncdb，但手工部署/测试环境不一定会），
 # 在正常的 make_app() 启动路径里也顺带补建一次，checkfirst=True 天然幂等。
 _NEW_TABLES_AUTO_ENSURE = (
+    WereadConnection,
+    WereadBookBinding,
     ReadingRecord,
     BookReview,
     InstalledTool,
