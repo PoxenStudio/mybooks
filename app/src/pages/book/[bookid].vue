@@ -715,12 +715,26 @@
                           rounded
                           variant="flat"
                           color="#9b2423"
-                          class="text-white"
+                          class="text-white book-edit-chip"
                           :to="'/book/' + book.id + '/edit'"
                           :aria-label="$t('common.edit')"
                         >
                           <v-icon start>mdi-file-edit</v-icon>
                           {{ $t("book.editBookInfo") }}
+                        </v-chip>
+                        <v-chip
+                          rounded
+                          color="blue-darken-2"
+                          class="text-white chip-my-2px"
+                          v-if="hasEBooks && audioModuleOn"
+                          role="button"
+                          tabindex="0"
+                          @click="switchAudioDialog"
+                          @keydown.enter.prevent="switchAudioDialog"
+                          @keydown.space.prevent="switchAudioDialog"
+                        >
+                          <v-icon start>mdi-playlist-music</v-icon>
+                          {{ $t("book.audioBookConversion") }}
                         </v-chip>
                         <v-menu :close-on-content-click="false" v-model="categoryMenu" content-class="mt-category-menu">
                           <template v-slot:activator="{ props }">
@@ -761,20 +775,47 @@
                             </v-autocomplete>
                           </v-card>
                         </v-menu>
-                        <v-chip
-                          rounded
-                          color="blue-darken-2"
-                          class="text-white chip-my-2px"
-                          v-if="hasEBooks && audioModuleOn"
-                          role="button"
-                          tabindex="0"
-                          @click="switchAudioDialog"
-                          @keydown.enter.prevent="switchAudioDialog"
-                          @keydown.space.prevent="switchAudioDialog"
+                        <v-menu
+                          v-if="folderEnabled"
+                          :close-on-content-click="false"
+                          v-model="folderMenu"
+                          @update:model-value="onFolderMenuToggle"
                         >
-                          <v-icon start>mdi-playlist-music</v-icon>
-                          {{ $t("book.audioBookConversion") }}
-                        </v-chip>
+                          <template v-slot:activator="{ props }">
+                            <v-chip
+                              rounded
+                              color="amber-darken-3"
+                              class="text-black"
+                              v-bind="props"
+                              role="button"
+                              tabindex="0"
+                            >
+                              <v-icon>mdi-folder-outline</v-icon>
+                              {{ $t("folder.label") }} :
+                              {{ book.folder || $t("folder.unset") }}
+                              <v-icon color="white" class="ml-1">mdi-pencil</v-icon>
+                            </v-chip>
+                          </template>
+                          <v-card class="pa-3" style="min-width: 300px; max-width: 420px">
+                            <FolderEditor
+                              v-if="folderMenu"
+                              v-model="folderDraft"
+                              density="compact"
+                              autofocus
+                              @valid-change="folderValid = $event"
+                            />
+                            <div class="d-flex justify-center mt-3">
+                              <v-btn
+                                color="primary"
+                                size="small"
+                                :disabled="!folderValid"
+                                :loading="folderSaving"
+                                @click="saveFolder"
+                                >{{ $t("folder.save") }}</v-btn
+                              >
+                            </div>
+                          </v-card>
+                        </v-menu>
                         <div v-if="hasSecondaryManageActions" class="book-manage-actions">
                           <v-chip
                             v-if="aiModuleOn"
@@ -828,47 +869,6 @@
                             <v-icon start>mdi-cloud-outline</v-icon>
                             {{ $t("share.manageShare") }}
                           </v-chip>
-                          <v-menu
-                            v-if="folderEnabled"
-                            :close-on-content-click="false"
-                            v-model="folderMenu"
-                            @update:model-value="onFolderMenuToggle"
-                          >
-                            <template v-slot:activator="{ props }">
-                              <v-chip
-                                rounded
-                                color="amber-darken-3"
-                                class="text-black"
-                                v-bind="props"
-                                role="button"
-                                tabindex="0"
-                              >
-                                <v-icon>mdi-folder-outline</v-icon>
-                                {{ $t("folder.label") }} :
-                                {{ book.folder || $t("folder.unset") }}
-                                <v-icon color="white" class="ml-1">mdi-pencil</v-icon>
-                              </v-chip>
-                            </template>
-                            <v-card class="pa-3" style="min-width: 300px; max-width: 420px">
-                              <FolderEditor
-                                v-if="folderMenu"
-                                v-model="folderDraft"
-                                density="compact"
-                                autofocus
-                                @valid-change="folderValid = $event"
-                              />
-                              <div class="d-flex justify-center mt-3">
-                                <v-btn
-                                  color="primary"
-                                  size="small"
-                                  :disabled="!folderValid"
-                                  :loading="folderSaving"
-                                  @click="saveFolder"
-                                  >{{ $t("folder.save") }}</v-btn
-                                >
-                              </div>
-                            </v-card>
-                          </v-menu>
                         </div>
                       </div>
                     </div>
@@ -2951,6 +2951,11 @@ h1.book-detail-title {
 }
 
 .v-application .v-chip.read-chip-main.read-chip-main.read-chip-main.read-chip-main {
+  min-width: 120px;
+  justify-content: center;
+}
+
+.v-application .v-chip.book-edit-chip.book-edit-chip.book-edit-chip.book-edit-chip {
   min-width: 120px;
   justify-content: center;
 }

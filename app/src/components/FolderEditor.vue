@@ -72,6 +72,7 @@ export default {
       return this.parts.filter((p) => p).join(".");
     },
     isValid() {
+      if (!this.joined) return true;
       return this.parts.every(
         (p, idx) => p || (idx === this.parts.length - 1 && idx > 0),
       );

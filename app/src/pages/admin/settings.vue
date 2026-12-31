@@ -7509,6 +7509,10 @@ export default {
   align-items: center;
   justify-content: center;
 }
+.settings-savebar-actions .v-btn {
+  height: 36px !important;
+  min-height: 36px !important;
+}
 .settings-page-root {
   padding-bottom: 24px;
 }
