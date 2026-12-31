@@ -2779,7 +2779,7 @@ html[data-appearance-dark="1"] .book-toolbar-card.v-card.neu-card,
   }
   .book-toolbar-left {
     flex: 0 0 calc(25% - 18px);
-    max-width: 260px;
+    max-width: 340px;
     margin-inline: var(--book-cover-inline-margin);
     padding-inline-start: 4px;
   }
@@ -2879,7 +2879,7 @@ html[data-appearance-dark="1"] .book-toolbar-card.v-card.neu-card,
 }
 .book-detail-main {
   flex: 1 1 58%;
-  max-width: 450px;
+  max-width: 600px;
   min-width: 0;
 }
 .book-detail-meta {
@@ -3016,12 +3016,13 @@ h1.book-detail-title {
 }
 
 .book-cover-col {
-  max-width: 260px;
+  max-width: 340px;
   margin-inline: auto;
+  padding-inline-start: 10px;
 }
 @media (min-width: 960px) {
   .book-toolbar-card {
-    --book-cover-inline-margin: clamp(0px, calc((25% - 278px) / 2), 50px);
+    --book-cover-inline-margin: clamp(0px, calc((25% - 358px) / 2), 60px);
   }
   .book-cover-col {
     margin-inline: var(--book-cover-inline-margin);
