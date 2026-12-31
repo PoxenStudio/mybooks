@@ -185,7 +185,7 @@ test("403 security.challenge redirects to verify page with next_b64", async ({ p
     expect(state.signIn).toHaveLength(1);
 });
 
-test("403 security.blocked shows alert and verify_unavailable shows unavailable message", async ({ page }) => {
+test("403 security.blocked shows alert", async ({ page }) => {
     await mountApi(page, makeSession(), {
         signIn: { status: 403, body: { err: "security.blocked", msg: "检测到异常访问，请稍后重试" } },
     });
@@ -195,19 +195,6 @@ test("403 security.blocked shows alert and verify_unavailable shows unavailable 
     await page.locator(".captcha-input input").fill("ABCD");
     await page.locator('button[type="submit"]').click();
     await expect(page.getByText("检测到异常访问，请稍后重试")).toBeVisible();
-
-    await page.goto("/login/");
-    await mountApi(page, makeSession(), {
-        signIn: {
-            status: 403,
-            body: { err: "security.verify_unavailable", msg: "人机验证未开启或暂不可用，暂时无法完成验证" },
-        },
-    });
-    await page.locator('input[autocomplete="username"]').fill("alice");
-    await page.locator("#password").fill("secret123");
-    await page.locator(".captcha-input input").fill("ABCD");
-    await page.locator('button[type="submit"]').click();
-    await expect(page.getByText("人机验证未开启或暂不可用，暂时无法完成验证")).toBeVisible();
 });
 
 test("session_replaced public info redirects to login with reason and shows notice", async ({ page }) => {

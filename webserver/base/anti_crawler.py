@@ -697,13 +697,13 @@ def guard_api_request(handler):
             return False
         if not _challenge_available():
             logging.error("ANTI_CRAWLER challenge unavailable: captcha disabled or provider unavailable")
-            _audit_hit(handler, ip, fp, total, hits, "verify_unavailable")
+            _audit_hit(handler, ip, fp, total, hits, "blocked")
             if binding_issue:
                 fp_binding.clear_security_cookies(handler)
             _write_json(
                 handler,
                 403,
-                {"err": "security.verify_unavailable", "msg": _("人机验证未开启或暂不可用，暂时无法完成验证")},
+                {"err": "security.blocked", "msg": _("检测到异常访问，请稍后重试")},
             )
             raise web.Finish()
         _audit_hit(handler, ip, fp, total, hits, "challenge")
@@ -776,15 +776,10 @@ def guard_html_request(handler):
             return False
         if not _challenge_available():
             logging.error("ANTI_CRAWLER html challenge unavailable: captcha disabled or provider unavailable")
-            _audit_hit(handler, ip, fp, total, hits, "verify_unavailable")
+            _audit_hit(handler, ip, fp, total, hits, "blocked")
             if binding_issue:
                 fp_binding.clear_security_cookies(handler)
-            _write_html_page(
-                handler,
-                403,
-                _("访问受限"),
-                _("人机验证未开启或暂不可用，暂时无法完成验证"),
-            )
+            _write_html_page(handler, 403, _("访问受限"), _("检测到异常访问，请稍后重试"))
             raise web.Finish()
         _audit_hit(handler, ip, fp, total, hits, "challenge")
         uri = handler.request.uri if hasattr(handler.request, "uri") else path

@@ -132,12 +132,6 @@ export default defineNuxtPlugin((nuxtApp) => {
                     "检测到异常访问，请稍后重试";
                 nuxtApp.$alert("error", msg);
                 throw new Error(msg);
-            } else if (errCode === "security.verify_unavailable") {
-                const msg =
-                    (securityErr && securityErr.msg) ||
-                    "人机验证未开启或暂不可用，暂时无法完成验证";
-                nuxtApp.$alert("error", msg);
-                throw new Error(msg);
             }
         }
 

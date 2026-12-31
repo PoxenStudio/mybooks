@@ -752,6 +752,15 @@ class AdminSettings(BaseHandler):
         args.setdefault("ANTI_CRAWLER_MODE", CONF.get("ANTI_CRAWLER_MODE", "monitor"))
         if args["ANTI_CRAWLER_MODE"] not in ("monitor", "challenge", "block"):
             return {"err": "params.invalid", "msg": _("反爬处置方式无效")}
+        if (
+            args["ENABLE_ANTI_CRAWLER"]
+            and args["ANTI_CRAWLER_MODE"] == "challenge"
+            and not args["ENABLE_CAPTCHA"]
+        ):
+            return {
+                "err": "params.invalid",
+                "msg": _("反爬处置方式选择人机验证时，需要同时开启人机验证"),
+            }
         args.setdefault("ANTI_CRAWLER_LEVEL", CONF.get("ANTI_CRAWLER_LEVEL", "standard"))
         if args["ANTI_CRAWLER_LEVEL"] not in ("standard", "strict"):
             return {"err": "params.invalid", "msg": _("反爬检测强度无效")}

@@ -527,7 +527,9 @@ class GuardTest(unittest.TestCase):
         ):
             with self.assertRaises(web.Finish):
                 anti_crawler.guard_api_request(handler)
-        self.assertEqual(handler.written["err"], "security.verify_unavailable")
+        self.assertEqual(handler.status, 403)
+        self.assertEqual(handler.written["err"], "security.blocked")
+        self.assertIn("检测到异常访问，请稍后重试", handler.written["msg"])
 
     def test_html_exempt_and_block_or_challenge(self):
         exempt = GuardHandler(path="/login", headers=self._headless_headers())
@@ -560,6 +562,7 @@ class GuardTest(unittest.TestCase):
             with self.assertRaises(web.Finish):
                 anti_crawler.guard_html_request(unavailable)
         self.assertEqual(unavailable.status, 403)
+        self.assertIn("检测到异常访问，请稍后重试", unavailable.written)
 
 
 class ProbePayloadTest(unittest.TestCase):

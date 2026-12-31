@@ -667,7 +667,7 @@
   "账号已在其他设备登录或登录状态已失效，请重新登录": "Your account was signed in on another device or your session has expired. Please log in again.",
   "检测到异常访问，请完成人机验证": "Unusual access detected, please complete human verification",
   "检测到异常访问，请稍后重试": "Unusual access detected, please try again later",
-  "人机验证未开启或暂不可用，暂时无法完成验证": "Human verification is not enabled or unavailable, verification cannot be completed",
+  "反爬处置方式选择人机验证时，需要同时开启人机验证": "Human verification mode in anti-crawler requires human verification to be enabled",
   "访问受限": "Access restricted",
   "请求过于频繁，请稍后重试": "Too many requests, please try again later",
   "验证码方案无效": "Invalid captcha provider",
