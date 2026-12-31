@@ -9,6 +9,7 @@ export const LOGIN_PUBLIC_PATHS = [
     "/welcome",
     "/install",
     "/starting",
+    "/security/verify",
 ];
 export const SHARE_READER_PATH = /^\/book\/\d+\/readtxt\/?$/;
 

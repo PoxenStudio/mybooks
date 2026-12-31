@@ -210,7 +210,8 @@
     "reset_email_sent": "If the username and email match, a reset email has been sent. Complete the reset within 30 minutes.",
     "reset_request_failed": "The reset request failed. Please try again later.",
     "reset_link_invalid": "This reset link is invalid or expired. Please request a new one.",
-    "reset_success": "Your password has been reset. Sign in with your new password."
+    "reset_success": "Your password has been reset. Sign in with your new password.",
+    "session_replaced": "Your account was signed in on another device or your session has expired. Please log in again."
   },
   "logout": {
     "message": "You have logged out.",
@@ -1217,7 +1218,34 @@
     "reader_dict_test_failed": "Connection failed: {msg}",
     "reader_dict_test_not_mydict": "{msg}: this address has no MyDict query API (/api/v1/query). Make sure it is the MyDict server address (default port 8000), not MyBooks' own address. When MyBooks runs in Docker, localhost/127.0.0.1 is the MyBooks container itself — use http://host.docker.internal:8000, the host's LAN IP, or the container name on a shared Docker network (e.g. http://mydict:8000)",
     "reader_dict_test_unauthorized": "{msg}: the token is invalid or lacks query permission",
-    "reader_dict_test_summary": "Dictionary test finished: {ok} succeeded, {failed} failed (hover the icon in front of each URL for details)"
+    "reader_dict_test_summary": "Dictionary test finished: {ok} succeeded, {failed} failed (hover the icon in front of each URL for details)",
+    "sec_users_security": "Security protection",
+    "sec_users_security_desc": "Human verification, anti-crawler detection and single-session login for identifying automated access, cookie reuse across browsers and concurrent logins",
+    "enable_captcha": "Enable human verification",
+    "enable_captcha_tips": "When enabled, signing in, signing up, requesting or completing a password reset and WAP login require human verification; disabled keeps current behavior",
+    "captcha_provider": "Verification provider",
+    "captcha_provider_builtin": "Built-in image captcha",
+    "captcha_provider_tencent": "Tencent Cloud Captcha",
+    "captcha_provider_geetest": "GeeTest v4",
+    "tencent_captcha_app_id": "Tencent CaptchaAppId",
+    "tencent_captcha_app_secret_key": "Tencent AppSecretKey",
+    "geetest_captcha_id": "GeeTest Captcha ID",
+    "geetest_captcha_key": "GeeTest Captcha Key",
+    "captcha_external_tips": "External providers require browsers to reach the vendor domain and send verification data to the vendor. Incomplete keys save successfully but authentication fails closed.",
+    "enable_anti_crawler": "Enable anti-crawler detection",
+    "enable_anti_crawler_tips": "Identifies automated browsers, high-frequency requests and sequential crawling, and binds login cookies to a lightweight browser fingerprint",
+    "anti_crawler_mode": "Action",
+    "anti_crawler_mode_monitor": "Log only",
+    "anti_crawler_mode_challenge": "Human verification",
+    "anti_crawler_mode_block": "Block",
+    "anti_crawler_mode_tips": "Human verification mode requires human verification to be enabled; otherwise it behaves like Block.",
+    "anti_crawler_level": "Sensitivity",
+    "anti_crawler_level_standard": "Standard",
+    "anti_crawler_level_strict": "Strict",
+    "anti_crawler_fingerprint_binding": "Bind cookie to browser fingerprint",
+    "anti_crawler_fingerprint_binding_tips": "Detects when a login cookie is used in another browser or device. Browser upgrades may trigger re-verification; start with Log only mode to observe.",
+    "enable_single_login": "Allow one login per account",
+    "enable_single_login_tips": "When enabled, a new login for the same account invalidates older browser sessions and prompts old pages to log in again. Device protocols and API tokens are unaffected. Existing sessions are not kicked immediately; it takes effect from the next login."
   },
   "book": {
     "explore": {
@@ -1241,8 +1269,14 @@
         "keyword": "Keyword"
       },
       "keywordPlaceholder": {
-        "disabled": { "title": "Keyword · No tokenizer", "hint": "Indexing is disabled in settings" },
-        "idle": { "title": "Keyword · Preparing index", "hint": "Token index will start soon" },
+        "disabled": {
+          "title": "Keyword · No tokenizer",
+          "hint": "Indexing is disabled in settings"
+        },
+        "idle": {
+          "title": "Keyword · Preparing index",
+          "hint": "Token index will start soon"
+        },
         "building": {
           "title": "Keyword · Building index",
           "hint": "Indexed {indexed}/{total} ({progress}%)",
@@ -1253,7 +1287,10 @@
           "hint": "Indexed {indexed}/{total}, retrying failed items in background",
           "progressOnly": "Indexed {progress}%, retrying failed items in background"
         },
-        "error": { "title": "Keyword · Index unavailable", "hint": "Token index failed, unavailable for now" },
+        "error": {
+          "title": "Keyword · Index unavailable",
+          "hint": "Token index failed, unavailable for now"
+        },
         "eta": "Est. remaining {eta}",
         "estimating": "Estimating remaining time",
         "adminTip": "Enable it in System Settings → Services"
@@ -1269,7 +1306,10 @@
         "moreThanDays": "More than 7 days",
         "calculating": "Calculating"
       },
-      "action": { "info": "Basic info", "open": "Open book details" },
+      "action": {
+        "info": "Basic info",
+        "open": "Open book details"
+      },
       "info": {
         "publisher": "Publisher",
         "pubdate": "Published",
@@ -3047,5 +3087,26 @@
     "separateEmailHint": "When unchecked, books are grouped into emails and split automatically when over the attachment limit",
     "sendEmailSuccess": "Added booklist books to the send queue",
     "sendEmailSkipped": "Skipped books: {names}"
+  },
+  "captcha": {
+    "label": "Verification code",
+    "placeholder": "Enter the code",
+    "refresh": "Click to refresh captcha",
+    "hint": "Can't read it? Click the image to refresh",
+    "loading": "Loading",
+    "load_failed": "Failed to load captcha, click to retry",
+    "expired": "Captcha expired, please refresh and try again",
+    "invalid": "Incorrect captcha, please try again",
+    "required": "Please enter the captcha",
+    "unavailable": "Captcha service is unavailable, please try again later",
+    "verify_button": "Click to verify",
+    "verified": "Verified",
+    "verifying": "Verifying"
+  },
+  "security": {
+    "verify_title": "Security verification",
+    "verify_desc": "Complete the human verification below to continue.",
+    "verify_submit": "Verify and continue",
+    "verify_captcha_disabled": "Human verification is not enabled, so security verification cannot be completed. Please contact the administrator."
   }
 }

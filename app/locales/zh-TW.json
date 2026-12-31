@@ -209,7 +209,8 @@
     "reset_email_sent": "如果帳號和信箱符合，重設郵件已傳送。請在 30 分鐘內完成操作。",
     "reset_request_failed": "重設請求失敗，請稍後重試。",
     "reset_link_invalid": "重設連結無效或已過期，請重新申請。",
-    "reset_success": "密碼已重設，請使用新密碼登入。"
+    "reset_success": "密碼已重設，請使用新密碼登入。",
+    "session_replaced": "帳號已在其他裝置登入或登入狀態已失效，請重新登入"
   },
   "logout": {
     "message": "您已登出。",
@@ -622,8 +623,14 @@
         "keyword": "關鍵詞"
       },
       "keywordPlaceholder": {
-        "disabled": { "title": "關鍵詞 · 無分詞", "hint": "設定中索引未啟用" },
-        "idle": { "title": "關鍵詞 · 分詞索引準備中", "hint": "分詞索引即將開始建構" },
+        "disabled": {
+          "title": "關鍵詞 · 無分詞",
+          "hint": "設定中索引未啟用"
+        },
+        "idle": {
+          "title": "關鍵詞 · 分詞索引準備中",
+          "hint": "分詞索引即將開始建構"
+        },
         "building": {
           "title": "關鍵詞 · 分詞索引建構中",
           "hint": "已索引 {indexed}/{total}（{progress}%）",
@@ -634,7 +641,10 @@
           "hint": "已索引 {indexed}/{total}，存在失敗項，背景重試中",
           "progressOnly": "已索引 {progress}%，存在失敗項，背景重試中"
         },
-        "error": { "title": "關鍵詞 · 分詞索引不可用", "hint": "背景分詞索引異常，暫不可用" },
+        "error": {
+          "title": "關鍵詞 · 分詞索引不可用",
+          "hint": "背景分詞索引異常，暫不可用"
+        },
         "eta": "預計還需 {eta}",
         "estimating": "正在估算剩餘時間",
         "adminTip": "可在「系統設定 → 服務」啟用"
@@ -650,7 +660,10 @@
         "moreThanDays": "超過 7 天",
         "calculating": "計算中"
       },
-      "action": { "info": "基礎資訊", "open": "開啟書籍詳情" },
+      "action": {
+        "info": "基礎資訊",
+        "open": "開啟書籍詳情"
+      },
       "info": {
         "publisher": "出版社",
         "pubdate": "出版日期",
@@ -1685,7 +1698,34 @@
     "reader_dict_test_failed": "連線失敗：{msg}",
     "reader_dict_test_not_mydict": "{msg}，該網址沒有 MyDict 查詢介面（/api/v1/query），請確認填寫的是 MyDict 伺服器網址（預設連接埠 8000），而不是 MyBooks 自己的網址。MyBooks 在 Docker 中執行時，localhost/127.0.0.1 指向 MyBooks 容器本身，請改用 http://host.docker.internal:8000、主機區域網路 IP，或同一 Docker 網路中的容器名稱（如 http://mydict:8000）",
     "reader_dict_test_unauthorized": "{msg}，Token 無效或缺少查詢權限",
-    "reader_dict_test_summary": "詞典測試完成：成功 {ok} 個，失敗 {failed} 個（滑鼠停留在網址欄前的圖示上可檢視詳情）"
+    "reader_dict_test_summary": "詞典測試完成：成功 {ok} 個，失敗 {failed} 個（滑鼠停留在網址欄前的圖示上可檢視詳情）",
+    "sec_users_security": "安全防護",
+    "sec_users_security_desc": "人機驗證、反爬偵測與單帳號單會話，用於識別自動化存取、Cookie 跨瀏覽器複用和同一帳號多處登入",
+    "enable_captcha": "啟用人機驗證",
+    "enable_captcha_tips": "開啟後登入、註冊、找回密碼申請與設定新密碼和 WAP 登入需要完成人機驗證，關閉後保持原樣",
+    "captcha_provider": "驗證方式",
+    "captcha_provider_builtin": "內建圖形驗證碼",
+    "captcha_provider_tencent": "騰訊雲驗證碼",
+    "captcha_provider_geetest": "極驗 GeeTest v4",
+    "tencent_captcha_app_id": "騰訊雲 CaptchaAppId",
+    "tencent_captcha_app_secret_key": "騰訊雲 AppSecretKey",
+    "geetest_captcha_id": "極驗 Captcha ID",
+    "geetest_captcha_key": "極驗 Captcha Key",
+    "captcha_external_tips": "啟用外部方案需要瀏覽器能存取對應廠商網域，驗證資料會傳送到廠商；金鑰不完整時儲存成功但認證入口按失敗關閉處理。",
+    "enable_anti_crawler": "啟用反爬偵測",
+    "enable_anti_crawler_tips": "識別自動化瀏覽器、高頻請求與連續遍歷，並對登入 Cookie 與瀏覽器指紋做簡單綁定",
+    "anti_crawler_mode": "處置方式",
+    "anti_crawler_mode_monitor": "僅記錄，不攔截",
+    "anti_crawler_mode_challenge": "人機驗證",
+    "anti_crawler_mode_block": "直接攔截",
+    "anti_crawler_mode_tips": "選擇人機驗證時需要同時開啟人機驗證，否則會按直接攔截處理。",
+    "anti_crawler_level": "偵測強度",
+    "anti_crawler_level_standard": "標準",
+    "anti_crawler_level_strict": "嚴格",
+    "anti_crawler_fingerprint_binding": "Cookie 與瀏覽器指紋綁定",
+    "anti_crawler_fingerprint_binding_tips": "偵測同一份登入 Cookie 是否在其他瀏覽器或裝置使用；瀏覽器升級可能觸發重新驗證，建議先用僅記錄模式觀察",
+    "enable_single_login": "同一帳號只允許一處登入",
+    "enable_single_login_tips": "開啟後同一帳號的新登入會使舊瀏覽器會話失效，舊頁面提示重新登入；裝置協定和 API Token 不受影響；開啟瞬間不會立即踢掉現有會話，從下一次登入開始生效"
   },
   "user": {
     "avatar": "大頭貼",
@@ -2971,5 +3011,26 @@
     "taskNotFound": "任務已中斷或服務重啟",
     "runPartial": "批量完成：成功 {ok} 本，失敗 {fail} 本",
     "batchFail": "書籍 {id} 失敗：{err}"
+  },
+  "captcha": {
+    "label": "驗證碼",
+    "placeholder": "請輸入驗證碼",
+    "refresh": "點擊重新整理驗證碼",
+    "hint": "看不清？點擊圖片換一張",
+    "loading": "載入中",
+    "load_failed": "驗證碼載入失敗，點擊重試",
+    "expired": "驗證碼已過期，請重新整理後重試",
+    "invalid": "驗證碼錯誤，請重試",
+    "required": "請填寫驗證碼",
+    "unavailable": "驗證碼服務暫時無法使用，請稍後重試",
+    "verify_button": "點擊進行人機驗證",
+    "verified": "驗證通過",
+    "verifying": "驗證中"
+  },
+  "security": {
+    "verify_title": "安全驗證",
+    "verify_desc": "請完成下方人機驗證後繼續存取。",
+    "verify_submit": "驗證並繼續",
+    "verify_captcha_disabled": "目前未啟用人機驗證，無法完成安全驗證，請聯絡管理員。"
   }
 }

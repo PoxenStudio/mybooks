@@ -4856,7 +4856,7 @@ class BookRead(BaseHandler):
     async def post(self, bid):
         """检测目标阅读格式是否就绪，如未就绪则按需启动转换任务"""
         if not self.current_user and not BookAccessService.guest_read_allowed(self, bid):
-            return {"err": "user.need_login", "msg": _("请先登录")}
+            return self.need_login_payload()
 
         if self.current_user and not BookAccessService.share_read_granted(self, bid):
             if self.current_user.can_read():
@@ -4916,7 +4916,7 @@ class BookFilePath(BaseHandler):
     @js
     async def get(self, bid):
         if not self.current_user and not BookAccessService.guest_read_allowed(self, bid):
-            return {"err": "user.need_login", "msg": _("请先登录")}
+            return self.need_login_payload()
 
         if self.current_user and not BookAccessService.share_read_granted(self, bid):
             if self.current_user.can_read():
@@ -4955,7 +4955,7 @@ class TxtRead(BaseHandler):
         if not fpath:
             return {"err": "format error", "msg": _("非txt书籍")}
         if not self.current_user and not BookAccessService.guest_read_allowed(self, bid):
-            return {"err": "user.need_login", "msg": _("请先登录")}
+            return self.need_login_payload()
         if self.current_user and not BookAccessService.share_read_granted(self, bid):
             if self.current_user.can_read():
                 if not self.current_user.is_active():
@@ -4992,7 +4992,7 @@ class BookTxtParser(BaseHandler):
         if not fpath:
             return {"err": "format error", "msg": _("非text书籍")}
         if not self.current_user and not BookAccessService.guest_read_allowed(self, bid):
-            return {"err": "user.need_login", "msg": _("请先登录")}
+            return self.need_login_payload()
         if self.current_user and not BookAccessService.share_read_granted(self, bid):
             if self.current_user.can_read():
                 if not self.current_user.is_active():
@@ -5115,7 +5115,7 @@ class BookSendToDevice(BaseHandler):
         # 检查用户权限
         if not BookAccessService.guest_push_allowed():
             if not self.current_user:
-                return {"err": "user.need_login", "msg": _("请先登录")}
+                return self.need_login_payload()
             else:
                 if not self.current_user.can_push():
                     return {"err": "permission", "msg": _("无权操作")}
@@ -5370,7 +5370,7 @@ class BookSendToMail(BaseHandler):
 
         if not BookAccessService.guest_push_allowed():
             if not self.current_user:
-                return {"err": "user.need_login", "msg": _("请先登录")}
+                return self.need_login_payload()
             else:
                 if not self.current_user.can_push():
                     return {"err": "permission", "msg": _("无权限进行推送，请联系管理员检查权限")}

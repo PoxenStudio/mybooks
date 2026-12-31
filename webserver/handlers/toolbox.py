@@ -1245,7 +1245,7 @@ class AdminEpubBeautifyBgRaw(BaseHandler):
         # 手动鉴权（无 @js 时需显式 finish）
         if not self.current_user:
             self.set_status(401)
-            self.finish({"err": "user.need_login", "msg": _("请先登录")})
+            self.finish(self.need_login_payload())
             return
         if not self.admin_user:
             self.set_status(403)
@@ -1282,7 +1282,7 @@ class AdminEpubBeautifyTextureRaw(BaseHandler):
     def get(self):
         if not self.current_user:
             self.set_status(401)
-            self.finish({"err": "user.need_login", "msg": _("请先登录")})
+            self.finish(self.need_login_payload())
             return
         if not self.admin_user:
             self.set_status(403)

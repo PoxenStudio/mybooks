@@ -22,6 +22,8 @@ from jinja2 import Environment, FileSystemLoader
 from sqlalchemy import func as sql_func
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy import or_ as sql_or
+from sqlalchemy import text as sql_text
+from sqlalchemy.orm.attributes import set_committed_value
 from tornado import web
 from tornado.escape import utf8
 
@@ -45,6 +47,7 @@ from webserver.services.perf_monitor import PerfMonitor
 from webserver.services.book_access_service import BookAccessService
 from webserver.services.book_share_service import BookShareService
 from webserver.base.auth_security import audit_auth, login_rate_limiter, verify_dummy_password
+from webserver.base import anti_crawler, browser_fingerprint as fp_binding, captcha
 from webserver.models import Item, Message, Reader
 from webserver import constants
 from webserver.version import VERSION
@@ -101,6 +104,9 @@ LOGIN_GATE_ALLOW_EXACT = frozenset({
     "/api/user/reset/confirm",
     "/api/user/sign_out",
     "/api/user/refresh",
+    "/api/captcha/new",
+    "/api/security/probe",
+    "/api/security/verify",
     "/api/done",           # 社交登录 OAuth 回调（回调里才建立会话，必须先放行）
     "/api/access",
     "/api/admin/install",
@@ -379,10 +385,17 @@ def throttle(per_user=False, write=False):
     return decorator
 
 
+def _need_login_response(handler):
+    payload = getattr(handler, "need_login_payload", None)
+    if callable(payload):
+        return payload()
+    return {"err": "user.need_login", "msg": _("请先登录")}
+
+
 def auth(func):
     def do(self, *args, **kwargs):
         if not self.current_user:
-            return {"err": "user.need_login", "msg": _("请先登录")}
+            return _need_login_response(self)
         return func(self, *args, **kwargs)
 
     return do
@@ -391,7 +404,7 @@ def auth(func):
 def is_admin(func):
     def do(self, *args, **kwargs):
         if not self.current_user:
-            return {"err": "user.need_login", "msg": _("请先登录")}
+            return _need_login_response(self)
         if not self.is_admin():
             return {
                 "err": "permission.not_admin",
@@ -643,7 +656,8 @@ class BaseHandler(web.RequestHandler):
         if not user:
             return False
         self.mark_invited()
-        self.login_user(user)
+        self._device_auth = True
+        self.login_user(user, write_binding=False, scope="device")
         return True
 
     TOKEN_LOGIN_SAVE_INTERVAL = 300
@@ -677,9 +691,10 @@ class BaseHandler(web.RequestHandler):
         if not recent:
             BaseHandler._token_login_at[user.id] = now
         self._login_via_token = not cookie_uid
+        self._device_auth = True
         # token 身份不种 cookie（否则一次 curl 就能换到 7 天整站会话），
         # 但仍保留原有的"同一用户 5 分钟内只落一次库"的节流语义。
-        self.login_user(user, persist=not recent, set_cookie=False)
+        self.login_user(user, persist=not recent, set_cookie=False, write_binding=False, scope="device")
         # 让 Tornado 的缓存与本次身份一致（login_user 不会动 current_user）
         self.current_user = user
         return True
@@ -813,7 +828,7 @@ class BaseHandler(web.RequestHandler):
             self.set_status(401)
             raise web.Finish()
         if path.startswith("/api/"):
-            self.write({"err": "user.need_login", "msg": _("请先登录")})
+            self.write(self.need_login_payload())
             self.set_status(200)
             raise web.Finish()
         if path.startswith("/get/"):
@@ -827,7 +842,10 @@ class BaseHandler(web.RequestHandler):
         # path 上面已归一化尾斜杠：/wap/ 会变成 /wap，所以必须同时覆盖无斜杠入口，
         # 否则 WAP 首页会掉到下面的 /login/（Nuxt SPA 登录页，老设备跑不动）。
         if path == "/wap" or path.startswith("/wap/"):
-            self.redirect("/wap/login?next=" + quote(self.request.uri, safe=""))
+            if self.session_stale_reason():
+                self.redirect("/wap/login?err=replaced&next=" + quote(self.request.uri, safe=""))
+            else:
+                self.redirect("/wap/login?next=" + quote(self.request.uri, safe=""))
             raise web.Finish()
         # 用 /login/（带尾斜杠）而不是 /login：后者会先被 StaticFileHandler 301 到 /login/，
         # 那个 301 只带路径、会把 ?next= 丢掉，用户登录后回不到原页面。
@@ -886,6 +904,8 @@ class BaseHandler(web.RequestHandler):
         self.should_be_installed()
         self.should_be_invited()
         self.should_be_logged_in()
+        _ = self.current_user
+        anti_crawler.guard_api_request(self)
 
     def set_i18n(self):
         preferred = normalize_language(self.request.headers.get("X-MyBooks-Language", ""))
@@ -910,9 +930,16 @@ class BaseHandler(web.RequestHandler):
         self._cached_user_id = None
         self._cached_username = None
         self._login_via_token = False  # 身份是否来自 ?token=/X-MYBOOKS-TOKEN（见 should_be_logged_in）
+        self._device_auth = False
+        self._session_stale_checked = False
+        self._session_stale_reason = None
         self._request_start_time = None  # 用于性能分析
 
     def on_finish(self):
+        try:
+            anti_crawler.note_response_status(self, self.get_status())
+        except Exception:
+            logging.exception("Note response status for anti-crawler failed")
         # 性能分析：记录请求耗时
         from webserver.constants import ENABLE_PROFILE
 
@@ -1278,14 +1305,15 @@ class BaseHandler(web.RequestHandler):
             return True
         return self._share_granted_book_access(bid, permission)
 
-    def _refresh_token_value(self, user):
+    def _refresh_token_value(self, user, auth_version=None):
         fingerprint = hashlib.sha256(utf8(getattr(user, "password", "") or "")).hexdigest()[:16]
-        return "%d:%s:%s" % (user.id, int(getattr(user, "auth_version", 0) or 0), fingerprint)
+        version = getattr(user, "auth_version", 0) if auth_version is None else auth_version
+        return "%d:%s:%s" % (user.id, int(version or 0), fingerprint)
 
-    def set_refresh_cookie(self, user):
+    def set_refresh_cookie(self, user, auth_version=None):
         self.set_secure_cookie(
             REFRESH_COOKIE_NAME,
-            self._refresh_token_value(user),
+            self._refresh_token_value(user, auth_version),
             expires_days=COOKIE_REFRESH_EXPIRE_DAYS,
             httponly=True,
             samesite="Lax",
@@ -1322,49 +1350,286 @@ class BaseHandler(web.RequestHandler):
         user = self.user_from_refresh_cookie()
         if not user or not user.is_active() or not user.can_login():
             return None
+        if fp_binding.binding_enabled():
+            status, _bind = fp_binding.verify_binding(self, user, for_refresh=True)
+            if status != "ok":
+                fp_binding.audit_binding_status(
+                    status, self, user=user, path=self.request.path, for_refresh=True
+                )
+                weight = {
+                    "fp_mismatch": 40,
+                    "fp_missing": 20,
+                    "bind_missing": 20,
+                    "refresh_mismatch": 40,
+                }.get(status, 0)
+                if weight:
+                    try:
+                        anti_crawler.add_risk(
+                            self.request.remote_ip, fp_binding.request_fp(self), weight
+                        )
+                    except Exception:
+                        logging.exception("Record refresh binding risk failed")
+                logging.info(
+                    "REFRESH_SESSION rejected binding_status=%s user_id=%s",
+                    status,
+                    getattr(user, "id", ""),
+                )
+                fp_binding.clear_security_cookies(self)
+                return None
         # persist=False：续期不该被当作一次新登录写 access_time / login_ip。
-        self.login_user(user, persist=False)
+        try:
+            self.login_user(user, persist=False)
+        except Exception:
+            logging.exception("Refresh session cookie write failed user_id=%s", getattr(user, "id", ""))
+            self.clear_partial_session_cookies()
+            return None
         return user
 
-    def login_user(self, user, persist=True, set_cookie=True):
+    def login_user(
+        self,
+        user,
+        persist=True,
+        set_cookie=True,
+        new_version=None,
+        previous_uid=None,
+        write_binding=True,
+        scope="web",
+    ):
         # set_cookie=False 用于 ?token= 这类"凭据即身份"的场景：token 会出现在 RSS URL、
         # 日志、Referer 里，绝不能因为它给客户端种下 7 天有效的整站会话 cookie。
         if set_cookie:
-            try:
-                previous_uid = self.user_id()
-            except Exception:
-                previous_uid = None
+            version = (
+                int(new_version)
+                if new_version is not None
+                else int(getattr(user, "auth_version", 0) or 0)
+            )
+            if previous_uid is None:
+                try:
+                    previous_uid = self.user_id()
+                except Exception:
+                    previous_uid = None
             if previous_uid is None or str(previous_uid) != str(user.id):
                 # 切换到其他账号（或旧会话已失效）时清除管理员视角 Cookie，避免残留 admin_id 越权
                 for cookie_name in ("admin_id", "admin_auth_version"):
                     try:
                         self.clear_cookie(cookie_name)
                     except Exception:
-                        self.cookies_cache[cookie_name] = None
+                        cache = getattr(self, "cookies_cache", None)
+                        if cache is not None:
+                            cache[cookie_name] = None
                 self.admin_user = None
             self.set_secure_cookie("user_id", str(user.id), httponly=True, samesite="Lax")
             self.set_secure_cookie(
                 "auth_version",
-                str(int(getattr(user, "auth_version", 0) or 0)),
+                str(version),
                 httponly=True,
                 samesite="Lax",
             )
             self.set_secure_cookie("lt", str(int(time.time())), httponly=True, samesite="Lax")
-            self.set_refresh_cookie(user)
+            self.set_refresh_cookie(user, version)
+            if write_binding:
+                fp_binding.write_bind(
+                    self,
+                    user,
+                    version,
+                    self._refresh_token_value(user, version),
+                    scope=scope,
+                )
         if not persist:
             return
         logging.info(
             "LOGIN: %s - %d - %s" % (self.request.remote_ip, user.id, user.username)
         )
-        # 确保user对象在当前会话中，避免"already attached to session"错误
-        user = self.sqlite_session.merge(user)
-        user.access_time = datetime.datetime.now()
-        user.extra["login_ip"] = self.request.remote_ip
+        now = datetime.datetime.now()
+        extra = dict(getattr(user, "extra", None) or {})
+        extra["upload_history"] = []
+        extra["download_history"] = []
+        extra["login_ip"] = self.request.remote_ip
+        payload = json.dumps(extra)
+        if len(payload) > Reader.SQLITE_MAX_LENGTH:
+            shrink = min(Reader.OVERSIZE_SHRINK_RATE, Reader.SQLITE_MAX_LENGTH / len(payload))
+            for key, value in list(extra.items()):
+                if key.endswith("_history") and isinstance(value, list):
+                    extra[key] = value[: int(len(value) * shrink)]
         try:
-            user.save()
+            guid = str(getattr(user, "guid", "") or "").strip() or Reader.generate_guid()
+            with self.sqlite_session.no_autoflush:
+                self.sqlite_session.execute(
+                    sql_text(
+                        "UPDATE readers SET access_time=:access_time, extra=:extra, guid=:guid "
+                        "WHERE id=:uid"
+                    ),
+                    {
+                        "access_time": now.strftime("%Y-%m-%d %H:%M:%S.%f"),
+                        "extra": json.dumps(extra),
+                        "guid": guid,
+                        "uid": int(user.id),
+                    },
+                )
+                self.sqlite_session.commit()
+            try:
+                set_committed_value(user, "access_time", now)
+            except Exception:
+                logging.debug("Skip attach access_time on user_id=%s", getattr(user, "id", ""))
+            logging.debug(
+                "LOGIN metadata persisted user_id=%s ip=%s", user.id, self.request.remote_ip
+            )
+            from webserver.services.reader_cache import ReaderStatsCache
+            ReaderStatsCache().set_allow_statistic(user.id, user.allow_statistic)
         except Exception as e:
+            try:
+                self.sqlite_session.rollback()
+            except Exception:
+                pass
             logging.error("Failed to save user login info: %s" % str(e))
-        pass
+
+    def bump_auth_version(self, user):
+        """单账号单会话：原子递增 auth_version 并返回本次登录使用的新版本。"""
+        try:
+            result = self.sqlite_session.execute(
+                sql_text(
+                    "UPDATE readers SET auth_version = COALESCE(auth_version, 0) + 1 "
+                    "WHERE id = :uid RETURNING auth_version"
+                ),
+                {"uid": int(user.id)},
+            )
+            new_version = result.scalar()
+            self.sqlite_session.commit()
+            if new_version is None:
+                raise RuntimeError("auth_version update returned no row")
+            new_version = int(new_version)
+            try:
+                set_committed_value(user, "auth_version", new_version)
+            except Exception:
+                logging.debug("Skip attach auth_version on user_id=%s", getattr(user, "id", ""))
+            logging.info(
+                "SINGLE_LOGIN auth_version bumped user_id=%s version=%s ip=%s",
+                user.id,
+                new_version,
+                self.request.remote_ip,
+            )
+            logging.debug(
+                "SINGLE_LOGIN version state user_id=%s version=%s dirty=%s",
+                user.id,
+                getattr(user, "auth_version", None),
+                bool(getattr(self.sqlite_session, "dirty", ())),
+            )
+            return new_version
+        except Exception:
+            try:
+                self.sqlite_session.rollback()
+            except Exception:
+                pass
+            logging.exception(
+                "SINGLE_LOGIN auth_version bump failed user_id=%s", getattr(user, "id", None)
+            )
+            return None
+
+    def clear_partial_session_cookies(self):
+        for cookie_name in (
+            "user_id",
+            "auth_version",
+            "lt",
+            REFRESH_COOKIE_NAME,
+            fp_binding.BIND_COOKIE,
+            fp_binding.SEC_PASS_COOKIE,
+        ):
+            try:
+                self.clear_cookie(cookie_name)
+            except Exception:
+                cache = getattr(self, "cookies_cache", None)
+                if cache is not None:
+                    cache[cookie_name] = None
+
+    def establish_web_login(self, user, persist=True, scope="web"):
+        """显式浏览器登录统一入口：单账号单会话开启时先递增版本再写 Cookie。"""
+        try:
+            previous_uid = self.user_id()
+        except Exception:
+            previous_uid = None
+        new_version = None
+        if CONF.get("ENABLE_SINGLE_LOGIN", False):
+            new_version = self.bump_auth_version(user)
+            if new_version is None:
+                return False
+            audit_auth(
+                "AUTH_LOGIN_REPLACED",
+                scope,
+                getattr(user, "username", ""),
+                self.request.remote_ip,
+                user_id=user.id,
+                single_login=True,
+                new_version=new_version,
+            )
+        try:
+            self.login_user(
+                user,
+                persist=persist,
+                set_cookie=True,
+                new_version=new_version,
+                previous_uid=previous_uid,
+                scope=scope,
+            )
+        except Exception:
+            logging.exception(
+                "Establish web login failed after version update user_id=%s",
+                getattr(user, "id", None),
+            )
+            self.clear_partial_session_cookies()
+            return False
+        return True
+
+    def session_stale_reason(self):
+        if getattr(self, "_session_stale_checked", False):
+            return self._session_stale_reason
+        self._session_stale_checked = True
+        self._session_stale_reason = None
+        if not CONF.get("ENABLE_SINGLE_LOGIN", False):
+            return None
+        uid_raw = self.get_secure_cookie("user_id")
+        version_raw = self.get_secure_cookie("auth_version")
+        if not uid_raw or not version_raw:
+            return None
+        try:
+            uid_text = uid_raw.decode("utf-8") if isinstance(uid_raw, bytes) else str(uid_raw)
+            ver_text = (
+                version_raw.decode("utf-8")
+                if isinstance(version_raw, bytes)
+                else str(version_raw)
+            )
+            uid = int(uid_text)
+            cookie_version = int(ver_text)
+        except (ValueError, TypeError, UnicodeDecodeError):
+            return None
+        session = getattr(self, "sqlite_session", None)
+        if session is None:
+            return None
+        try:
+            row = session.query(Reader.auth_version).filter(Reader.id == uid).first()
+        except Exception:
+            logging.exception("Query auth_version for stale session failed uid=%s", uid)
+            return None
+        if not row:
+            return None
+        current_version = int(row[0] or 0)
+        if cookie_version < current_version:
+            self._session_stale_reason = "session_replaced"
+            logging.info(
+                "STALE_SESSION detected uid=%s cookie_version=%s current_version=%s",
+                uid,
+                cookie_version,
+                current_version,
+            )
+        return self._session_stale_reason
+
+    def need_login_payload(self, msg=None):
+        reason = self.session_stale_reason()
+        text = msg or _("请先登录")
+        payload = {"err": "user.need_login", "msg": text}
+        if reason:
+            payload["msg"] = _("账号已在其他设备登录或登录状态已失效，请重新登录")
+            payload["reason"] = reason
+        return payload
 
     def add_msg(self, status, msg):
         Message.cleanup_messages(self.user_id(), msg)
@@ -2609,6 +2874,21 @@ class BaseHandler(web.RequestHandler):
                 "invited_enabled": self.need_invited(),
                 "showUserInfo": CONF.get("ENABLE_AUTHOR_INFO", False),
                 "mynexus_enabled": mynexus_enabled,
+                "security": {
+                    "captcha": {
+                        "enabled": bool(CONF.get("ENABLE_CAPTCHA", False)),
+                        "provider": str(CONF.get("CAPTCHA_PROVIDER", "builtin") or "builtin"),
+                    },
+                    "anti_crawler": {
+                        "enabled": bool(CONF.get("ENABLE_ANTI_CRAWLER", False)),
+                        "fingerprint_binding": bool(
+                            CONF.get("ANTI_CRAWLER_FINGERPRINT_BINDING", True)
+                        ),
+                    },
+                    "single_login": {
+                        "enabled": bool(CONF.get("ENABLE_SINGLE_LOGIN", False)),
+                    },
+                },
             }
         )
         return info

@@ -210,7 +210,8 @@
     "reset_email_sent": "如果账号和邮箱匹配，重置邮件已发送。请在 30 分钟内完成操作。",
     "reset_request_failed": "重置请求失败，请稍后重试。",
     "reset_link_invalid": "重置链接无效或已过期，请重新申请。",
-    "reset_success": "密码已重置，请使用新密码登录。"
+    "reset_success": "密码已重置，请使用新密码登录。",
+    "session_replaced": "账号已在其他设备登录或登录状态已失效，请重新登录"
   },
   "logout": {
     "message": "您已退出登录。",
@@ -502,7 +503,8 @@
     "baidu_pan_link": "分享链接",
     "baidu_pan_password": "提取码（需要时填写）",
     "baidu_pan_recursive": "遍历子目录",
-    "baidu_pan_warning": "较大的分享会逐个文件下载，可能耗时较久；建议在下方只勾选需要的目录或文件。",    "baidu_pan_check": "检查链接",
+    "baidu_pan_warning": "较大的分享会逐个文件下载，可能耗时较久；建议在下方只勾选需要的目录或文件。",
+    "baidu_pan_check": "检查链接",
     "baidu_pan_start": "开始导入",
     "baidu_pan_confirm_import": "导入",
     "baidu_pan_check_result": "可导入 {files} 个文件，共 {size}，已导入过 {skipped} 个",
@@ -622,8 +624,14 @@
         "keyword": "关键词"
       },
       "keywordPlaceholder": {
-        "disabled": { "title": "关键词 · 无分词", "hint": "设置中索引未启用" },
-        "idle": { "title": "关键词 · 分词索引准备中", "hint": "分词索引即将开始构建" },
+        "disabled": {
+          "title": "关键词 · 无分词",
+          "hint": "设置中索引未启用"
+        },
+        "idle": {
+          "title": "关键词 · 分词索引准备中",
+          "hint": "分词索引即将开始构建"
+        },
         "building": {
           "title": "关键词 · 分词索引构建中",
           "hint": "已索引 {indexed}/{total}（{progress}%）",
@@ -634,7 +642,10 @@
           "hint": "已索引 {indexed}/{total}，存在失败项，后台重试中",
           "progressOnly": "已索引 {progress}%，存在失败项，后台重试中"
         },
-        "error": { "title": "关键词 · 分词索引不可用", "hint": "后台分词索引异常，暂不可用" },
+        "error": {
+          "title": "关键词 · 分词索引不可用",
+          "hint": "后台分词索引异常，暂不可用"
+        },
         "eta": "预计还需 {eta}",
         "estimating": "正在估算剩余时间",
         "adminTip": "可在「系统设置 → 服务」启用"
@@ -650,7 +661,10 @@
         "moreThanDays": "超过 7 天",
         "calculating": "计算中"
       },
-      "action": { "info": "基础信息", "open": "打开书籍详情" },
+      "action": {
+        "info": "基础信息",
+        "open": "打开书籍详情"
+      },
       "info": {
         "publisher": "出版社",
         "pubdate": "出版日期",
@@ -1689,7 +1703,34 @@
     "reader_dict_test_failed": "连接失败：{msg}",
     "reader_dict_test_not_mydict": "{msg}，该地址没有 MyDict 查询接口（/api/v1/query），请确认填写的是 MyDict 服务器地址（默认端口 8000），而不是 MyBooks 自己的地址。MyBooks 在 Docker 中运行时，localhost/127.0.0.1 指向 MyBooks 容器本身，请改用 http://host.docker.internal:8000、宿主机局域网 IP，或同一 Docker 网络中的容器名（如 http://mydict:8000）",
     "reader_dict_test_unauthorized": "{msg}，Token 无效或缺少查询权限",
-    "reader_dict_test_summary": "词典测试完成：成功 {ok} 个，失败 {failed} 个（鼠标悬停在地址栏前的图标上可查看详情）"
+    "reader_dict_test_summary": "词典测试完成：成功 {ok} 个，失败 {failed} 个（鼠标悬停在地址栏前的图标上可查看详情）",
+    "sec_users_security": "安全防护",
+    "sec_users_security_desc": "人机验证、反爬检测与单账号单会话，用于识别自动化访问、Cookie 跨浏览器复用和同一账号多处登录",
+    "enable_captcha": "启用人机验证",
+    "enable_captcha_tips": "开启后登录、注册、找回密码申请与设置新密码和 WAP 登录需要完成人机验证，关闭后保持原样",
+    "captcha_provider": "验证方式",
+    "captcha_provider_builtin": "内置图形验证码",
+    "captcha_provider_tencent": "腾讯云验证码",
+    "captcha_provider_geetest": "极验 GeeTest v4",
+    "tencent_captcha_app_id": "腾讯云 CaptchaAppId",
+    "tencent_captcha_app_secret_key": "腾讯云 AppSecretKey",
+    "geetest_captcha_id": "极验 Captcha ID",
+    "geetest_captcha_key": "极验 Captcha Key",
+    "captcha_external_tips": "启用外部方案需要浏览器能访问对应厂商域名，验证数据会发送到厂商；密钥不完整时保存成功但认证入口按失败关闭处理。",
+    "enable_anti_crawler": "启用反爬检测",
+    "enable_anti_crawler_tips": "识别自动化浏览器、高频请求和连续遍历，并对登录 Cookie 与浏览器指纹做简单绑定",
+    "anti_crawler_mode": "处置方式",
+    "anti_crawler_mode_monitor": "仅记录，不拦截",
+    "anti_crawler_mode_challenge": "人机验证",
+    "anti_crawler_mode_block": "直接拦截",
+    "anti_crawler_mode_tips": "选择人机验证时需要同时开启人机验证，否则会按直接拦截处理。",
+    "anti_crawler_level": "检测强度",
+    "anti_crawler_level_standard": "标准",
+    "anti_crawler_level_strict": "严格",
+    "anti_crawler_fingerprint_binding": "Cookie 与浏览器指纹绑定",
+    "anti_crawler_fingerprint_binding_tips": "检测同一份登录 Cookie 是否在其他浏览器或设备使用；浏览器升级可能触发重新验证，建议先用仅记录模式观察",
+    "enable_single_login": "同一账号只允许一处登录",
+    "enable_single_login_tips": "开启后同一账号的新登录会使旧浏览器会话失效，旧页面提示重新登录；设备协议和 API Token 不受影响；开启瞬间不会立即踢掉现有会话，从下一次登录开始生效"
   },
   "user": {
     "avatar": "头像",
@@ -3046,5 +3087,26 @@
     "separateEmailHint": "不勾选时会将多本书合并发送，超过附件上限时自动拆分",
     "sendEmailSuccess": "已将书单书籍加入发送队列",
     "sendEmailSkipped": "以下书籍已跳过：{names}"
+  },
+  "captcha": {
+    "label": "验证码",
+    "placeholder": "请输入验证码",
+    "refresh": "点击刷新验证码",
+    "hint": "看不清？点击图片换一张",
+    "loading": "加载中",
+    "load_failed": "验证码加载失败，点击重试",
+    "expired": "验证码已过期，请刷新后重试",
+    "invalid": "验证码错误，请重试",
+    "required": "请填写验证码",
+    "unavailable": "验证码服务暂不可用，请稍后重试",
+    "verify_button": "点击进行人机验证",
+    "verified": "验证通过",
+    "verifying": "验证中"
+  },
+  "security": {
+    "verify_title": "安全验证",
+    "verify_desc": "请完成下方人机验证后继续访问。",
+    "verify_submit": "验证并继续",
+    "verify_captcha_disabled": "当前未开启人机验证，无法完成安全验证，请联系管理员。"
   }
 }

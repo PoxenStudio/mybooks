@@ -67,6 +67,7 @@ export default defineNuxtConfig({
         "~/plugins/load-plugins.js",
         "~/plugins/i18n.js",
         { src: "~/plugins/appearance.js", mode: "client" },
+        { src: "~/plugins/security.client.js", mode: "client" },
     ],
     modules: ["vuetify-nuxt-module"],
     vuetify: {

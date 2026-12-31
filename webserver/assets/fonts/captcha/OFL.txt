@@ -1,0 +1,21 @@
+Fonts in this directory are licensed under the SIL Open Font License, Version 1.1.
+
+Poppins-Regular.ttf, Poppins-Medium.ttf
+Source: https://github.com/itfoundry/Poppins
+Copyright 2014-2017 Indian Type Foundry (info@indiantypefoundry.com)
+
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+PERMISSION & CONDITIONS
+This license grants permission to use, study, modify and redistribute the
+fonts, provided that the fonts are not sold by themselves, modified versions
+use a different name, and this license and copyright notice accompany all
+copies. The full license text is available at
+https://openfontlicense.org/open-font-license-official-text/

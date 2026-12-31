@@ -296,12 +296,26 @@ class WapRenderer:
     # ------------------------------------------------------------------
 
     @classmethod
-    def render_login_form(cls, error="", next_url="/wap"):
+    def render_login_form(cls, error="", next_url="/wap", captcha=None):
         """Render the HTML login form."""
         error_html = (
             f'<div class="alert">{cls.esc(error)}</div>\n' if error else ""
         )
         next_val = cls.esc(next_url)
+        captcha_html = ""
+        if captcha and captcha.get("image"):
+            refresh_url = "/wap/login?" + urlencode({"next": next_url})
+            captcha_html = (
+                f'<input type="hidden" name="captcha_provider" value="builtin">\n'
+                f'<input type="hidden" name="captcha_id" value="{cls.esc(captcha.get("id", ""))}">\n'
+                f'<div class="form-row">\n'
+                f'<label for="wap-captcha">验证码</label>\n'
+                f'<img src="{cls.esc(captcha.get("image", ""))}" alt="" width="128" height="48">\n'
+                f'<input id="wap-captcha" type="text" name="captcha_code" maxlength="4" '
+                f'autocomplete="off" autocapitalize="characters">\n'
+                f'</div>\n'
+                f'<p><a href="{cls.esc(refresh_url)}">看不清？点击刷新验证码</a></p>\n'
+            )
         return (
             f'<div class="login-form">\n'
             f'<h2>登录</h2>\n'
@@ -316,6 +330,7 @@ class WapRenderer:
             f'<label for="wap-pass">密码</label>\n'
             f'<input id="wap-pass" type="password" name="password" autocomplete="current-password">\n'
             f'</div>\n'
+            f'{captcha_html}'
             f'<div class="form-actions">\n'
             f'<input type="submit" value="登录">\n'
             f'</div>\n'
