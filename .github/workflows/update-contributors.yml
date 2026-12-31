@@ -11,20 +11,32 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != refs/heads/* ]]; then
+            echo "Run this workflow on a branch so the image can be committed." >&2
+            exit 1
+          fi
+          git init -q .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth_header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git -c "http.https://github.com/.extraheader=$auth_header" fetch --depth 1 origin "$GITHUB_REF"
+          git checkout -q --detach FETCH_HEAD
 
       - name: Generate contributors image
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python .github/scripts/generate_contributors.py
+        run: python3 .github/scripts/generate_contributors.py
 
       - name: Commit updated image
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add document/images/contributors.svg
@@ -33,4 +45,5 @@ jobs:
             exit 0
           fi
           git commit -m "docs: update contributors image"
-          git push
+          auth_header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git -c "http.https://github.com/.extraheader=$auth_header" push origin "HEAD:$GITHUB_REF"
