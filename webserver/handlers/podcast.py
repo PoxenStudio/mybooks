@@ -153,11 +153,12 @@ class PodcastBaseHandler(BaseHandler):
         return
 
     def render_html_page(self, title, body_html, show_back=True):
+        safe_title = escape(str(title), quote=True)
         html = [
             "<!DOCTYPE html><html><head>",
             '<meta charset="utf-8">',
             '<meta name="viewport" content="width=device-width, initial-scale=1">',
-            f"<title>{title}</title>",
+            f"<title>{safe_title}</title>",
             "<style>body{font-family:system-ui,-apple-system,sans-serif;max-width:800px;",
             "margin:40px auto;padding:0 20px;background:#002133;color:#e0e0e0}",
             "body{background-image:url('data:image/svg+xml,"
@@ -178,7 +179,7 @@ class PodcastBaseHandler(BaseHandler):
             ".token-info{background:#2a2000;border:1px solid #5a4500;padding:12px;border-radius:8px;margin:16px 0}",
             ".book-meta{color:#8a9bb0; font-size:14px; margin-top:4px}",
             "</style></head><body>",
-            f"<h1>🎧 {title}</h1>",
+            f"<h1>🎧 {safe_title}</h1>",
         ]
         if show_back:
             back_url = self._get_full_site_url() + "/podcast"
@@ -228,15 +229,15 @@ stroke="#6ea8fe" stroke-width="1.5"></path></g></svg>
     def render_book_list(self, page_title, description, entries, token=None):
         html = []
         if description:
-            html.append(f"<p>{description}</p>")
+            html.append(f"<p>{escape(str(description), quote=True)}</p>")
 
         if not entries:
             html.append("<p>暂无有声书</p>")
         else:
             html.append("<ul>")
             for book in entries:
-                authors = ", ".join(book.get("authors", [])) or "未知作者"
-                book_title = book.get("title", "未知书名")
+                authors = escape(", ".join(book.get("authors", []) or []) or "未知作者", quote=True)
+                book_title = escape(str(book.get("title") or "未知书名"), quote=True)
                 feed_url = book.get("feed_url", "")
                 html.append("<li>")
                 html.append(
@@ -293,10 +294,11 @@ class PodcastIndex(PodcastBaseHandler):
                         html.append(f"<h2>{label}</h2>")
                         html.append("<ul>")
                         for book in entries:
-                            authors_str = (
-                                ", ".join(book.get("authors", [])) or "未知作者"
+                            authors_str = escape(
+                                ", ".join(book.get("authors", []) or []) or "未知作者",
+                                quote=True,
                             )
-                            book_title = book.get("title", "未知书名")
+                            book_title = escape(str(book.get("title") or "未知书名"), quote=True)
                             feed_url = book.get("feed_url", "")
                             html.append("<li>")
                             html.append(
@@ -321,7 +323,7 @@ class PodcastIndex(PodcastBaseHandler):
                 "<strong>📌 个人订阅</strong>：收藏、待读、在读、已读 等个人订阅需要在 &lt;<strong>我的设置</strong>&gt; 中生成 Podcast Token，"
             )
             html.append(
-                f"然后使用 <code>{site_url}/podcast/&lt;TOKEN&gt;/</code> 等地址访问。"
+                f"然后使用 <code>{escape(str(site_url), quote=True)}/podcast/&lt;TOKEN&gt;/</code> 等地址访问。"
             )
             html.append("</div>")
 
@@ -343,7 +345,9 @@ class PodcastIndex(PodcastBaseHandler):
                 url = f"{site_url}/podcast/category/{urllib.parse.quote(cat)}"
                 if token_to_use:
                     url += f"?token={token_to_use}"
-                html.append(f'<li><a href="{url}">{cat}</a> ({count}本)</li>')
+                html.append(
+                    f'<li><a href="{escape(url, quote=True)}">{escape(str(cat), quote=True)}</a> ({count}本)</li>'
+                )
             html.append("</ul></div>")
 
         if tags:
@@ -353,7 +357,9 @@ class PodcastIndex(PodcastBaseHandler):
                 url = f"{site_url}/podcast/tag/{urllib.parse.quote(tag)}"
                 if token_to_use:
                     url += f"?token={token_to_use}"
-                html.append(f'<li><a href="{url}">{tag}</a> ({count}本)</li>')
+                html.append(
+                    f'<li><a href="{escape(url, quote=True)}">{escape(str(tag), quote=True)}</a> ({count}本)</li>'
+                )
             html.append("</ul></div>")
 
         if authors:
@@ -363,7 +369,9 @@ class PodcastIndex(PodcastBaseHandler):
                 url = f"{site_url}/podcast/author/{urllib.parse.quote(author_name)}"
                 if token_to_use:
                     url += f"?token={token_to_use}"
-                html.append(f'<li><a href="{url}">{author_name}</a> ({count}本)</li>')
+                html.append(
+                    f'<li><a href="{escape(url, quote=True)}">{escape(str(author_name), quote=True)}</a> ({count}本)</li>'
+                )
             html.append("</ul></div>")
 
         title = f'{CONF.get("site_title", "MyBooks(PoxenStudio)")} Podcast'
@@ -601,8 +609,11 @@ class PodcastTokenIndex(PodcastBaseHandler):
                     html.append(f"<h2>{label}</h2>")
                     html.append("<ul>")
                     for book in entries:
-                        authors_str = ", ".join(book.get("authors", [])) or "未知作者"
-                        book_title = book.get("title", "未知书名")
+                        authors_str = escape(
+                            ", ".join(book.get("authors", []) or []) or "未知作者",
+                            quote=True,
+                        )
+                        book_title = escape(str(book.get("title") or "未知书名"), quote=True)
                         feed_url = book.get("feed_url", "")
                         if token:
                             feed_url = feed_url + f"?token={token}"
@@ -636,7 +647,9 @@ class PodcastTokenIndex(PodcastBaseHandler):
             for cat in sorted(categories.keys()):
                 count = len(categories[cat])
                 url = f"{site_url}/podcast/category/{urllib.parse.quote(cat)}?token={token}"
-                html.append(f'<li><a href="{url}">{cat}</a> ({count}本)</li>')
+                html.append(
+                    f'<li><a href="{escape(url, quote=True)}">{escape(str(cat), quote=True)}</a> ({count}本)</li>'
+                )
             html.append("</ul></div>")
 
         tags = provider.get_tags(hidden_ids=hidden_ids)
@@ -645,7 +658,9 @@ class PodcastTokenIndex(PodcastBaseHandler):
             for tag in sorted(tags.keys()):
                 count = len(tags[tag])
                 url = f"{site_url}/podcast/tag/{urllib.parse.quote(tag)}?token={token}"
-                html.append(f'<li><a href="{url}">{tag}</a> ({count}本)</li>')
+                html.append(
+                    f'<li><a href="{escape(url, quote=True)}">{escape(str(tag), quote=True)}</a> ({count}本)</li>'
+                )
             html.append("</ul></div>")
 
         authors = provider.get_authors(hidden_ids=hidden_ids)
@@ -654,7 +669,9 @@ class PodcastTokenIndex(PodcastBaseHandler):
             for author_name in sorted(authors.keys()):
                 count = len(authors[author_name])
                 url = f"{site_url}/podcast/author/{urllib.parse.quote(author_name)}?token={token}"
-                html.append(f'<li><a href="{url}">{author_name}</a> ({count}本)</li>')
+                html.append(
+                    f'<li><a href="{escape(url, quote=True)}">{escape(str(author_name), quote=True)}</a> ({count}本)</li>'
+                )
             html.append("</ul></div>")
 
         title = f"{self._get_site_title()} - {user.name} 的个人订阅"
@@ -735,12 +752,19 @@ class PodcastAudioFile(PodcastBaseHandler):
         # URL decode filename
         filename = urllib.parse.unquote(filename)
 
-        # Security check: no path traversal
-        if ".." in filename or "/" in filename:
+        if (
+            not filename
+            or ".." in filename
+            or "/" in filename
+            or "\\" in filename
+            or os.path.basename(filename) != filename
+        ):
             raise web.HTTPError(403, reason="Invalid filename")
 
-        audio_dir = os.path.join(AUDIO_OUTPUT_FOLDER, str(book_id))
-        file_path = os.path.join(audio_dir, filename)
+        audio_dir = os.path.realpath(os.path.join(AUDIO_OUTPUT_FOLDER, str(book_id)))
+        file_path = os.path.realpath(os.path.join(audio_dir, filename))
+        if os.path.dirname(file_path) != audio_dir:
+            raise web.HTTPError(403, reason="Invalid filename")
 
         if not os.path.exists(file_path):
             raise web.HTTPError(404, reason="Audio file not found")

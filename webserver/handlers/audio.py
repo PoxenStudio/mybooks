@@ -890,12 +890,19 @@ class AudioFile(ModuleGateMixin, BaseHandler):
                         # 如果无法解析序号，则不允许播放
                         raise web.HTTPError(403, "无效的音频文件格式")
 
-            # 安全检查: 确保文件名不包含路径遍历
-            if ".." in filename or "/" in filename:
+            if (
+                not filename
+                or ".." in filename
+                or "/" in filename
+                or "\\" in filename
+                or os.path.basename(filename) != filename
+            ):
                 raise web.HTTPError(403, "Invalid filename")
 
-            audio_dir = os.path.join(AUDIO_OUTPUT_FOLDER, str(book_id))
-            file_path = os.path.join(audio_dir, filename)
+            audio_dir = os.path.realpath(os.path.join(AUDIO_OUTPUT_FOLDER, str(book_id)))
+            file_path = os.path.realpath(os.path.join(audio_dir, filename))
+            if os.path.dirname(file_path) != audio_dir:
+                raise web.HTTPError(403, "Invalid filename")
             if not os.path.exists(file_path):
                 raise web.HTTPError(404, "Audio file not found")
 

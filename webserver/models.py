@@ -87,7 +87,7 @@ class Reader(Base, SQLAlchemyMixin):
     OVERSIZE_SHRINK_RATE = 0.8
     SQLITE_MAX_LENGTH = 32 * 1024.0
 
-    RE_EMAIL = r"[^@]+@[^@]+\.[^@]+"
+    RE_EMAIL = r"[^@]{1,64}@[^@]{1,187}\.[^@]{1,63}"
     RE_USERNAME = r"[a-z][a-z0-9_]*"
     RE_PASSWORD = r'[a-zA-Z0-9!@#$%^&*()_+\-=[\]{};\':",./<>?\|]*'
 

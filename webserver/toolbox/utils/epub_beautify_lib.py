@@ -62,11 +62,6 @@ _SIMPLE_DIV_RE = re.compile(
     r'<div\b([^>]*)>((?:(?!</?div)[\s\S])*?)</div>',
     re.DOTALL | re.IGNORECASE,
 )
-# 标签/注释（提取文本段用）
-_TAG_RE = re.compile(
-    r'(<(?:[^>"\']*|"[^"]*"|\'[^\']*\')*>|<!--[\s\S]*?-->)',
-    re.DOTALL,
-)
 # 从块文本里剥掉内联标签
 _INLINE_RE = re.compile(r'<[^>]+>')
 

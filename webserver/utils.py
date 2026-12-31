@@ -66,7 +66,7 @@ async def run_in_mail_threadpool(func, *args, **kwargs):
 
 
 # 匹配包含z-library的括号内容，例如 (z-library.sk, 1lib.sk, z-lib.sk)
-ZLIBRARY_PATTERN = re.compile(r'\([^)]*?(?:z-?lib(?:rary)?|1lib)[^)]*?\)', re.IGNORECASE)
+ZLIBRARY_PATTERN = re.compile(r'\([^)]{0,500}?(?:z-?lib(?:rary)?|1lib)[^)]{0,500}?\)', re.IGNORECASE)
 
 # 日文假名 Unicode 区间：平假名 U+3040-309F，片假名 U+30A0-30FF
 _KANA_PATTERN = re.compile(r'[぀-ヿ]')

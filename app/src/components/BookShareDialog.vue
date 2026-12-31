@@ -321,9 +321,16 @@ export default {
     },
     randomPassword() {
       const chars = "abcdefghjkmnpqrstuvwxyz23456789";
+      const limit = 256 - (256 % chars.length);
+      const buf = new Uint8Array(8);
       let result = "";
-      for (let i = 0; i < 8; i++)
-        result += chars[Math.floor(Math.random() * chars.length)];
+      while (result.length < 8) {
+        window.crypto.getRandomValues(buf);
+        for (const byte of buf) {
+          if (byte < limit) result += chars[byte % chars.length];
+          if (result.length === 8) break;
+        }
+      }
       this.form.password = result;
     },
     async submit() {

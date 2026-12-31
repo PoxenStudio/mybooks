@@ -393,14 +393,12 @@ export default {
       if (!html) return "";
       if (!/<[a-z][\s\S]*>/i.test(html)) return html;
 
-      let text = html
+      const withBreaks = html
         .replace(/<\/(p|div|h[1-6]|li|tr|blockquote)>/gi, "\n\n")
-        .replace(/<br\s*\/?>/gi, "\n")
-        .replace(/<[^>]+>/g, "");
+        .replace(/<br\s*\/?>/gi, "\n");
 
-      const div = document.createElement("div");
-      div.innerHTML = text;
-      text = div.textContent || div.innerText || "";
+      const doc = new DOMParser().parseFromString(withBreaks, "text/html");
+      const text = doc.body.textContent || "";
 
       return text
         .replace(/[ \t]+\n/g, "\n")

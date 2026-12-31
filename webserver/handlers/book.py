@@ -3466,7 +3466,7 @@ class SearchBook(ListHandler):
         # 去除字串中的括号及其内容，以免影响查询
         if not text:
             return text
-        text = re.sub(r"\([^)]*\)|（[^）]*）", " ", text)
+        text = re.sub(r"\([^)]{0,500}\)|（[^）]{0,500}）", " ", text)
         text = text.replace("(", " ").replace(")", " ")
         return text.strip()
 
@@ -5003,7 +5003,7 @@ class BookTxtParser(BaseHandler):
 
         # 若未解析则计算预计等待时间，至少2分钟
         wait = min(120, os.path.getsize(fpath) / (1024 * 1024) * 15)
-        ExtractService().parse_txt_content(bid, fpath)
+        ExtractService().parse_txt_content(book["id"], fpath)
         que_len = ExtractService().get_queue('parse_txt_content').qsize()
         return {
             "err": "ok",

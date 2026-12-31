@@ -566,6 +566,9 @@ class ToolIconHandler(BaseHandler):
     def get(self, tool_id):
         from webserver.toolbox import toolbox_manager
 
+        if not re.fullmatch(r"[a-z0-9_]+", tool_id or ""):
+            raise web.HTTPError(404, "Tool icon not found")
+
         icon_path = None
         # 动态/外部工具（source 为 store/dev）的图标固定放在包根目录下的 icon.png，
         # 见 document/Toolbox_Dynamic_Design.md 三、工具包结构。
@@ -751,7 +754,7 @@ class SpaStaticHandler(web.StaticFileHandler):
 def routes():
     static_config = {"path": CONF["html_path"], "default_filename": "index.html"}
     return [
-        (r"/get/tool/([^/]+)/icon", ToolIconHandler),
+        (r"/get/tool/([a-z0-9_]+)/icon", ToolIconHandler),
         (r"/get/tool/([a-z0-9_]+)/index\.html", ToolFrontendIndexHandler),
         (r"/get/tool/([a-z0-9_]+)/(.+)", ToolFrontendAssetHandler),
         (r"/get/progress/([0-9]+)", ProgressHandler),

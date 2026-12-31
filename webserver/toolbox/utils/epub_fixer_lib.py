@@ -865,7 +865,7 @@ def _rep_remove_unmanifested(state, findings):
 
 
 _RE_SCRIPT_BLOCK = re.compile(
-    r'<script\b[^>]*>.*?</script\s*>|<script\b[^>]*/>',
+    r'<script\b[^>]*>.*?</script\b[^>]*>|<script\b[^>]*/>',
     re.IGNORECASE | re.DOTALL)
 
 
