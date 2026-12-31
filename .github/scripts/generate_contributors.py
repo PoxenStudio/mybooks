@@ -16,6 +16,28 @@ CELL_SIZE = 72
 COLUMNS = 8
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / "document/images/contributors.svg"
+GRAPHQL_URL = "https://api.github.com/graphql"
+HISTORY_QUERY = """
+query($owner: String!, $name: String!, $since: GitTimestamp!, $first: Int!, $after: String) {
+  repository(owner: $owner, name: $name) {
+    defaultBranchRef {
+      target {
+        ... on Commit {
+          history(since: $since, first: $first, after: $after) {
+            pageInfo { hasNextPage endCursor }
+            nodes {
+              additions
+              deletions
+              parents(first: 1) { totalCount }
+              author { user { login avatarUrl } }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+"""
 
 
 def github_request(url, accept, token=None):
@@ -33,32 +55,73 @@ def github_request(url, accept, token=None):
         raise RuntimeError(f"GitHub API request failed ({error.code}): {url}") from error
 
 
+def github_graphql(query, variables, token):
+    if not token:
+        raise RuntimeError("GITHUB_TOKEN is required for GitHub GraphQL API")
+    request = Request(
+        GRAPHQL_URL,
+        data=json.dumps({"query": query, "variables": variables}).encode("utf-8"),
+        headers={
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+            "User-Agent": "MyBooks-contributors-image",
+            "Authorization": f"Bearer {token}",
+        },
+        method="POST",
+    )
+    try:
+        with urlopen(request, timeout=30) as response:
+            payload = json.load(response)
+    except HTTPError as error:
+        raise RuntimeError(f"GitHub GraphQL request failed ({error.code})") from error
+    if payload.get("errors"):
+        messages = "; ".join(str(item.get("message", "")) for item in payload["errors"])
+        raise RuntimeError(f"GitHub GraphQL request failed: {messages}")
+    return payload["data"]
+
+
 def fetch_contributors(repository):
-    contributors = {}
-    page = 1
+    owner, name = repository.split("/", 1)
     token = os.environ.get("GITHUB_TOKEN")
+    contributors = {}
+    after = None
     while True:
-        query = urlencode(
-            {"since": SINCE, "per_page": PAGE_SIZE, "page": page}
-        )
-        url = f"https://api.github.com/repos/{repository}/commits?{query}"
-        with github_request(
-            url, "application/vnd.github+json", token=token
-        ) as response:
-            commits = json.load(response)
-        if not commits:
+        variables = {
+            "owner": owner,
+            "name": name,
+            "since": SINCE,
+            "first": PAGE_SIZE,
+        }
+        if after:
+            variables["after"] = after
+        data = github_graphql(HISTORY_QUERY, variables, token)
+        repository_data = data.get("repository") or {}
+        branch = repository_data.get("defaultBranchRef") or {}
+        target = branch.get("target") or {}
+        history = target.get("history") or {}
+        for node in history.get("nodes") or []:
+            author = (node.get("author") or {}).get("user") or {}
+            login = author.get("login")
+            if not login:
+                continue
+            entry = contributors.setdefault(
+                login,
+                {
+                    "login": login,
+                    "avatar_url": author.get("avatarUrl") or "",
+                    "lines": 0,
+                },
+            )
+            parents = (node.get("parents") or {}).get("totalCount", 0) or 0
+            if parents <= 1:
+                entry["lines"] += int(node.get("additions") or 0) + int(node.get("deletions") or 0)
+        page_info = history.get("pageInfo") or {}
+        if not page_info.get("hasNextPage"):
             break
-        for commit in commits:
-            author = commit.get("author")
-            if author and author.get("login"):
-                contributors.setdefault(
-                    author["login"],
-                    {"login": author["login"], "avatar_url": author["avatar_url"]},
-                )
-        if len(commits) < PAGE_SIZE:
+        after = page_info.get("endCursor")
+        if not after:
             break
-        page += 1
-    return list(contributors.values())
+    return sorted(contributors.values(), key=lambda item: -item["lines"])
 
 
 def fetch_avatar(avatar_url):
