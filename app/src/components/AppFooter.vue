@@ -22,7 +22,7 @@
             target="_blank"
             v-if="!hide_project_links"
             href="https://github.com/PoxenStudio/mybooks"
-            >Project</v-btn
+            >MyBooks</v-btn
           >
           <span v-if="!hide_project_links">|</span>
           <v-btn
@@ -42,7 +42,7 @@
             target="_blank"
             v-if="!hide_project_links"
             href="/wap"
-            >MyBooks</v-btn
+            >WAP</v-btn
           >
           <span v-if="!hide_project_links">|</span>
           <v-btn

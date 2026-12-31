@@ -30,6 +30,23 @@ AUDIO_OUTPUT_FOLDER = CONF.get("audio_output_folder", "/data/books/audios/")
 _provider = None
 _HIDDEN_VIEWER_DEFAULT = object()
 
+PODCAST_WATERMARK_SVG = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="#6ea8fe" opacity="0.08">'
+    '<path d="M256,0C114.609,0,0,114.609,0,256s114.609,256,256,256s256-114.609,256-256S397.391,0,256,0z M256,472'
+    "c-119.297,0-216-96.703-216-216S136.703,40,256,40s216,96.703,216,216S375.297,472,256,472z\"/>"
+    '<path d="M230.406,256c0,14.141,11.453,25.594,25.594,25.594s25.594-11.453,25.594-25.594S270.141,230.406,256,230.406'
+    'S230.406,241.859,230.406,256z"/>'
+    '<path d="M281.922,299.922l14.172,21.297c21.953-13.516,36.703-37.547,36.703-65.219c0-42.406-34.375-76.797-76.797-76.797'
+    "c-42.406,0-76.797,34.391-76.797,76.797c0,27.672,14.75,51.703,36.688,65.219l14.203-21.297"
+    "C215.016,291,204.797,274.781,204.797,256c0-28.281,22.922-51.203,51.203-51.203s51.203,22.922,51.203,51.203"
+    'C307.203,274.781,296.969,291.031,281.922,299.922z"/>'
+    '<path d="M256,128c-70.688,0-128,57.312-128,128c0,45.422,23.828,85.094,59.5,107.797l14.188-21.297'
+    "c-28.797-18.125-48.094-49.953-48.094-86.5c0-56.547,45.859-102.406,102.406-102.406S358.406,199.453,358.406,256"
+    "c0,36.547-19.312,68.406-48.109,86.5l14.203,21.297C360.172,341.094,384,301.422,384,256C384,185.312,326.703,128,256,128z\"/>"
+    '<polygon points="208,384 304,384 256,304"/>'
+    "</svg>"
+)
+
 
 def _get_provider(handler):
     """Get or create the PodcastProvider instance."""
@@ -143,6 +160,10 @@ class PodcastBaseHandler(BaseHandler):
             f"<title>{title}</title>",
             "<style>body{font-family:system-ui,-apple-system,sans-serif;max-width:800px;",
             "margin:40px auto;padding:0 20px;background:#002133;color:#e0e0e0}",
+            "body{background-image:url('data:image/svg+xml,"
+            + urllib.parse.quote(PODCAST_WATERMARK_SVG)
+            + "');background-repeat:no-repeat;background-position:right bottom;"
+            "background-size:384px 384px;background-attachment:fixed}",
             "h1{color:#6ea8fe}h2{color:#a0b4c8;border-bottom:1px solid #2e3a4e;padding-bottom:8px}",
             "ul{list-style:none;padding:0}li{margin:8px 0; background:#16213e; padding: 12px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.4)}",
             "a{color:#6ea8fe;text-decoration:none}a:hover{text-decoration:underline}",

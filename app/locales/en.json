@@ -483,7 +483,7 @@
   },
   "imports": {
     "title": "Import Books",
-    "instructions": "Please place the books to be imported in the directory <strong>{scan_dir}</strong>. Supported formats are <strong>azw3/epub/mobi/pdf/txt</strong>.<br/>Audiobooks should be placed in <strong>{scan_dir}audiobooks/</strong>, with audio files in <strong>mp3</strong> format and cover images as <strong>cover.jpg</strong>.",
+    "instructions": "Please place the books to be imported in the directory <strong>{scan_dir}</strong>. Supported formats are <strong>azw3/epub/mobi/pdf/txt/cbz/fb2/djvu/docx</strong>.<br/>Audiobooks should be placed in <strong>{scan_dir}audiobooks/</strong>, with audio files in <strong>mp3</strong> format and cover images as <strong>cover.jpg</strong>.",
     "note": "<strong>Note:</strong> Do not delete successfully imported records to avoid re-importing the books.",
     "calibre": "Additionally, you can use the PC version of Calibre to manage books. However, please note: After using the PC version, you need to restart the Web version for it to take effect.",
     "refresh": "Refresh",
