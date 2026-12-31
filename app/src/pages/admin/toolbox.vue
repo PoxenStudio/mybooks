@@ -404,6 +404,25 @@
 import { useHead } from "#app";
 const PINNED_TOOLS_KEY = "toolbox_pinned_tools";
 
+// 仅翻译随应用发布的工具，保留外部工具及覆盖版本的清单文案。
+const BUILTIN_LABELS = new Map([
+  ['author_clean', ['authorClean.title', 'authorClean.description']],
+  ['bookbarn_acceptor', ['bookbarnAcceptor.title', 'bookbarnAcceptor.description']],
+  ['chinese_converter', ['chineseConverter.title', 'chineseConverter.hint']],
+  ['epub_beautify', ['epubBeautify.title', 'epubBeautify.hint']],
+  ['epub_fixer', ['epubFixer.title', 'epubFixer.hint']],
+  ['epub_merge', ['epubMerge.title', 'epubMerge.description']],
+  ['epub_split', ['epubSplit.title', 'epubSplit.hint']],
+  ['formats_pruning', ['formatsPruning.title', 'formatsPruning.description']],
+  ['merge_formats_tool', ['mergeFormats.title', 'mergeFormats.hint']],
+  ['mimo_tts', ['mimoTts.title', 'mimoTts.hint']],
+  ['rare_book_downloader', ['rareBookDownloader.title', 'rareBookDownloader.subtitle']],
+  ['review_book_language', ['reviewBookLanguage.title', 'reviewBookLanguage.description']],
+  ['text_processor', ['textProcessor.title', 'textProcessor.description']],
+  ['text_replace', ['textReplace.title', 'textReplace.hint']],
+  ['txt_encoding_fixer', ['txtEncodingFixer.title', 'txtEncodingFixer.hint']],
+]);
+
 export default {
   data: () => ({
     tools: [],
@@ -436,8 +455,13 @@ export default {
       return mods.audio !== false;
     },
     visibleTools() {
-      if (this.audioModuleOn) return this.tools;
-      return this.tools.filter((t) => t.id !== "mimo_tts");
+      const tools = this.audioModuleOn ? this.tools : this.tools.filter((t) => t.id !== 'mimo_tts');
+      return tools.map((tool) => {
+        const labels = BUILTIN_LABELS.get(tool.id);
+        if (!labels || tool.type !== 'builtin' || tool.source !== 'bundled') return tool;
+        const [title, description] = labels;
+        return { ...tool, name: this.$t(title), description: this.$t(description) };
+      });
     },
     sortedTools() {
       const pinnedSet = new Set(this.pinnedIds);
@@ -559,7 +583,7 @@ export default {
           this.$alert("error", rsp.msg || rsp.err);
           return;
         }
-        this.$alert("success", rsp.msg);
+        this.$alert('success', this.$t(action === 'enable' ? 'toolbox.status.enabled' : 'toolbox.status.disabled'));
         await this.fetchAll();
       } catch (e) {
         this.$alert("error", String(e));
@@ -584,7 +608,7 @@ export default {
           this.$alert("error", rsp.msg || rsp.err);
           return;
         }
-        this.$alert("success", rsp.msg);
+        this.$alert('success', this.$t('toolbox.uninstalled'));
         await this.fetchAll();
       } catch (e) {
         this.$alert("error", String(e));
@@ -673,7 +697,7 @@ export default {
           this.$alert("error", rsp.msg || rsp.err);
           return;
         }
-        this.$alert("success", rsp.msg);
+        this.$alert('success', this.$t('settings.restart_success'));
         this.restartDialog = false;
       } catch (e) {
         this.$alert("error", String(e));
