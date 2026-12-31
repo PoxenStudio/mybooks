@@ -726,6 +726,15 @@ class AdminSettings(BaseHandler):
         ):
             args.setdefault(_captcha_key, CONF.get(_captcha_key, ""))
             args[_captcha_key] = str(args[_captcha_key] or "").strip()
+        if args["ENABLE_CAPTCHA"]:
+            if args["CAPTCHA_PROVIDER"] == "tencent" and not (
+                args["TENCENT_CAPTCHA_APP_ID"] and args["TENCENT_CAPTCHA_APP_SECRET_KEY"]
+            ):
+                return {"err": "params.invalid", "msg": _("腾讯云验证码的 AppID 或密钥未填写")}
+            if args["CAPTCHA_PROVIDER"] == "geetest" and not (
+                args["GEETEST_CAPTCHA_ID"] and args["GEETEST_CAPTCHA_KEY"]
+            ):
+                return {"err": "params.invalid", "msg": _("极验验证码的 captchaId 或 captchaKey 未填写")}
         args.setdefault("ENABLE_ANTI_CRAWLER", CONF.get("ENABLE_ANTI_CRAWLER", False))
         args["ENABLE_ANTI_CRAWLER"] = as_bool(args["ENABLE_ANTI_CRAWLER"])
         args.setdefault("ANTI_CRAWLER_MODE", CONF.get("ANTI_CRAWLER_MODE", "monitor"))

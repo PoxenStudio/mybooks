@@ -8,7 +8,6 @@
     "adminUsername": "Administrator Name",
     "adminPassword": "Administrator Password",
     "adminEmail": "Administrator Email",
-    "privateLibraryMode": "Enable Private Library Mode",
     "accessCode": "Access Code",
     "accessCodeRule": "4 ~ 64 characters",
     "completeSetup": "Setup",

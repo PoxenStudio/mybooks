@@ -673,5 +673,7 @@
   "验证码方案无效": "Invalid captcha provider",
   "反爬处置方式无效": "Invalid anti-crawler mode",
   "反爬检测强度无效": "Invalid anti-crawler level",
+  "腾讯云验证码的 AppID 或密钥未填写": "Tencent captcha AppID or secret is missing",
+  "极验验证码的 captchaId 或 captchaKey 未填写": "GeeTest captchaId or captchaKey is missing",
   "当前验证方式需要在主站登录，请使用主站登录": "This captcha method requires the main site. Please sign in from the main site."
 }

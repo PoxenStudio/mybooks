@@ -9,6 +9,9 @@ from webserver.i18n import _
 
 
 class CaptchaNew(BaseHandler):
+    def should_be_invited(self):
+        pass
+
     def prepare(self):
         super().prepare()
         self.set_header("Cache-Control", "no-store")

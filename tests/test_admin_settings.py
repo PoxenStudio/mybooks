@@ -153,6 +153,49 @@ class TestAdminSettingsPost(unittest.TestCase):
         self.assertEqual("https://books.example.com", saved["SITE_URL"])
         self.assertEqual("https://books.example.com", rsp["rsp"]["SITE_URL"])
 
+    def test_captcha_external_provider_requires_keys(self):
+        rsp, saved = self.post(
+            {
+                "ENABLE_CAPTCHA": True,
+                "CAPTCHA_PROVIDER": "geetest",
+                "GEETEST_CAPTCHA_ID": "",
+                "GEETEST_CAPTCHA_KEY": "",
+            }
+        )
+        self.assertEqual("params.invalid", rsp["err"])
+        self.assertNotIn("ENABLE_CAPTCHA", saved)
+
+        rsp, saved = self.post(
+            {
+                "ENABLE_CAPTCHA": True,
+                "CAPTCHA_PROVIDER": "geetest",
+                "GEETEST_CAPTCHA_ID": "id",
+                "GEETEST_CAPTCHA_KEY": "key",
+            }
+        )
+        self.assertEqual("ok", rsp["err"])
+        self.assertEqual("id", saved["GEETEST_CAPTCHA_ID"])
+
+        rsp, _saved = self.post(
+            {
+                "ENABLE_CAPTCHA": True,
+                "CAPTCHA_PROVIDER": "tencent",
+                "TENCENT_CAPTCHA_APP_ID": "app",
+                "TENCENT_CAPTCHA_APP_SECRET_KEY": "",
+            }
+        )
+        self.assertEqual("params.invalid", rsp["err"])
+
+        rsp, _saved = self.post(
+            {
+                "ENABLE_CAPTCHA": False,
+                "CAPTCHA_PROVIDER": "geetest",
+                "GEETEST_CAPTCHA_ID": "",
+                "GEETEST_CAPTCHA_KEY": "",
+            }
+        )
+        self.assertEqual("ok", rsp["err"])
+
     def test_site_url_invalid_rejected(self):
         for bad in ("books.example.com", "ftp://books.example.com", "https://"):
             rsp, saved = self.post({"SITE_URL": bad})

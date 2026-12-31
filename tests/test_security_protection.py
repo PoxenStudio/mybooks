@@ -256,6 +256,47 @@ class CaptchaVerifyRequestTest(unittest.TestCase):
             self.assertNotIn("secret-key", json.dumps(result))
             self.assertNotIn("captcha_key", result["config"])
 
+    def test_external_provider_missing_keys_falls_back_to_builtin(self):
+        for provider in ("geetest", "tencent"):
+            with self.subTest(provider=provider):
+                settings = dict(
+                    ENABLE_CAPTCHA=True,
+                    CAPTCHA_PROVIDER=provider,
+                    GEETEST_CAPTCHA_ID="",
+                    GEETEST_CAPTCHA_KEY="",
+                    TENCENT_CAPTCHA_APP_ID="",
+                    TENCENT_CAPTCHA_APP_SECRET_KEY="",
+                )
+                with _dict_setting(**settings):
+                    with self.assertLogs(level="WARNING") as logs:
+                        self.assertTrue(captcha.startup_check())
+                        with mock.patch.object(builtin.secrets, "choice", side_effect=list("7K2D")):
+                            issued = captcha.issue("sign_in", "light")
+                    self.assertTrue(any("CAPTCHA_STARTUP" in line for line in logs.output))
+                    self.assertTrue(any("CAPTCHA_FALLBACK" in line for line in logs.output))
+                    self.assertEqual(issued["err"], "ok")
+                    self.assertEqual(issued["provider"], "builtin")
+                    self.assertTrue(captcha.provider_available())
+                    self.assertEqual(captcha.effective_provider(), "builtin")
+                    handler = ArgHandler(
+                        {
+                            "captcha_provider": "builtin",
+                            "captcha_id": issued["id"],
+                            "captcha_code": "7k2d",
+                        }
+                    )
+                    with mock.patch.object(captcha, "audit_auth"):
+                        self.assertIsNone(captcha.verify_request(handler, "sign_in"))
+
+    def test_external_provider_issue_error_falls_back_to_builtin(self):
+        with _dict_setting(ENABLE_CAPTCHA=True, CAPTCHA_PROVIDER="geetest"):
+            with _dict_setting(GEETEST_CAPTCHA_ID="id", GEETEST_CAPTCHA_KEY="key"):
+                with mock.patch.object(captcha.geetest, "issue_config", side_effect=RuntimeError("boom")):
+                    with mock.patch.object(builtin.secrets, "choice", side_effect=list("9ABC")):
+                        issued = captcha.issue("sign_in", "light")
+        self.assertEqual(issued["err"], "ok")
+        self.assertEqual(issued["provider"], "builtin")
+
 
 class BoundedStoreTest(unittest.TestCase):
     def test_ttl_and_capacity(self):

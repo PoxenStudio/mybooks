@@ -12,7 +12,7 @@ from webserver.i18n import _
 
 CONF = loader.get_settings()
 
-SCENES = ("sign_in", "sign_up", "reset_request", "reset_confirm", "wap_login", "security")
+SCENES = ("sign_in", "sign_up", "reset_request", "reset_confirm", "wap_login", "security", "access")
 PROVIDERS = ("builtin", "tencent", "geetest")
 THEMES = ("light", "dark")
 
@@ -36,6 +36,15 @@ def startup_check():
         logging.error("Captcha assets missing or unreadable: %s dir=%s", ",".join(missing), builtin.FONT_DIR)
         return False
     logging.info("Captcha assets ready dir=%s", builtin.FONT_DIR)
+    if is_enabled():
+        provider = provider_name()
+        if provider not in PROVIDERS:
+            logging.warning("CAPTCHA_STARTUP provider unknown provider=%s", provider)
+        elif provider != "builtin" and not _external_available(provider):
+            logging.warning(
+                "CAPTCHA_STARTUP provider unavailable provider=%s reason=config_missing fallback=builtin",
+                provider,
+            )
     return True
 
 
@@ -45,6 +54,23 @@ def is_enabled():
 
 def provider_name():
     return str(CONF.get("CAPTCHA_PROVIDER", "builtin") or "builtin").strip()
+
+
+def _external_available(provider):
+    if provider == "tencent":
+        return tencent.available()
+    if provider == "geetest":
+        return geetest.available()
+    return False
+
+
+def effective_provider():
+    provider = provider_name()
+    if provider == "builtin":
+        return "builtin"
+    if provider in ("tencent", "geetest"):
+        return provider if _external_available(provider) else "builtin"
+    return provider
 
 
 def error_payload(err, msg=None):
@@ -58,11 +84,18 @@ def provider_available():
     provider = provider_name()
     if provider == "builtin":
         return builtin.fonts_available()
-    if provider == "tencent":
-        return tencent.available()
-    if provider == "geetest":
-        return geetest.available()
+    if provider in ("tencent", "geetest"):
+        return _external_available(provider) or builtin.fonts_available()
     return False
+
+
+def _issue_builtin(scene, theme):
+    result = builtin.issue(scene, theme)
+    if result.get("err") != "ok":
+        logging.error("Builtin captcha issue failed scene=%s err=%s", scene, result.get("err"))
+        return error_payload(result.get("err", "captcha.unavailable"))
+    logging.info("CAPTCHA_ISSUED scene=%s provider=builtin id=%s", scene, result.get("id", "")[:8])
+    return result
 
 
 def issue(scene, theme="light"):
@@ -75,26 +108,23 @@ def issue(scene, theme="light"):
     if theme not in THEMES:
         theme = "light"
     if provider == "builtin":
-        result = builtin.issue(scene, theme)
-        if result.get("err") != "ok":
-            logging.error("Builtin captcha issue failed scene=%s err=%s", scene, result.get("err"))
-            return error_payload(result.get("err", "captcha.unavailable"))
-        logging.info("CAPTCHA_ISSUED scene=%s provider=builtin id=%s", scene, result.get("id", "")[:8])
-        return result
-    if provider == "tencent":
-        config = tencent.issue_config()
+        return _issue_builtin(scene, theme)
+    if provider in ("tencent", "geetest"):
+        module = tencent if provider == "tencent" else geetest
+        try:
+            config = module.issue_config()
+        except Exception:
+            logging.exception("Captcha issue config failed provider=%s", provider)
+            config = None
         if not config:
-            logging.error("Tencent captcha issue unavailable: config missing")
-            return error_payload("captcha.unavailable")
-        logging.info("CAPTCHA_ISSUED scene=%s provider=tencent", scene)
-        return {"err": "ok", "provider": "tencent", "config": config}
-    if provider == "geetest":
-        config = geetest.issue_config()
-        if not config:
-            logging.error("Geetest captcha issue unavailable: config missing")
-            return error_payload("captcha.unavailable")
-        logging.info("CAPTCHA_ISSUED scene=%s provider=geetest", scene)
-        return {"err": "ok", "provider": "geetest", "config": config}
+            logging.warning(
+                "CAPTCHA_FALLBACK scene=%s provider=%s reason=config_missing",
+                scene,
+                provider,
+            )
+            return _issue_builtin(scene, theme)
+        logging.info("CAPTCHA_ISSUED scene=%s provider=%s", scene, provider)
+        return {"err": "ok", "provider": provider, "config": config}
     logging.error("Unknown captcha provider configured: %s", provider)
     return error_payload("captcha.unavailable")
 
@@ -164,7 +194,11 @@ def verify_request(handler, scene):
         payload["retry_after"] = decision.retry_after
         return payload
     submitted = handler.get_argument("captcha_provider", "").strip()
-    if submitted != provider:
+    if submitted == "builtin":
+        active_provider = "builtin"
+    elif submitted == provider and provider in ("tencent", "geetest"):
+        active_provider = provider
+    else:
         logging.info(
             "Captcha provider mismatch scene=%s submitted=%s configured=%s",
             scene,
@@ -173,22 +207,22 @@ def verify_request(handler, scene):
         )
         return _fail("captcha.expired", handler, scene, provider, "provider_mismatch")
     try:
-        if provider == "builtin":
+        if active_provider == "builtin":
             challenge_id = handler.get_argument("captcha_id", "").strip()
             code = handler.get_argument("captcha_code", "").strip()
             if not challenge_id or not code:
                 err = "captcha.required"
             else:
                 err = builtin.verify(scene, challenge_id, code)
-        elif provider == "tencent":
+        elif active_provider == "tencent":
             err = tencent.verify(handler, ip)
         else:
             err = geetest.verify(handler, ip)
     except Exception:
-        logging.exception("Captcha verify error scene=%s provider=%s", scene, provider)
+        logging.exception("Captcha verify error scene=%s provider=%s", scene, active_provider)
         err = "captcha.unavailable"
     if err:
-        return _fail(err, handler, scene, provider, err.replace("captcha.", ""))
-    audit_auth("CAPTCHA_PASSED", "captcha", "", ip, scene=scene, provider=provider)
-    logging.info("CAPTCHA_PASSED scene=%s provider=%s ip=%s", scene, provider, ip)
+        return _fail(err, handler, scene, active_provider, err.replace("captcha.", ""))
+    audit_auth("CAPTCHA_PASSED", "captcha", "", ip, scene=scene, provider=active_provider)
+    logging.info("CAPTCHA_PASSED scene=%s provider=%s ip=%s", scene, active_provider, ip)
     return None

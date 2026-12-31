@@ -1157,16 +1157,29 @@ class AccessCode(BaseHandler):
 
     @js
     def get(self):
+        captcha_conf = {
+            "enabled": captcha.is_enabled(),
+            "provider": captcha.effective_provider(),
+        }
         if not self.need_invited():
-            return {"err": "free", "msg": _("无需访问码")}
+            return {"err": "free", "msg": _("无需访问码"), "captcha": captcha_conf}
         if self.invited_code_is_ok():
-            return {"err": "free", "msg": _("已输入访问码")}
-        return {"err": "ok", "msg": "", "welcome": CONF["INVITE_MESSAGE"]}
+            return {"err": "free", "msg": _("已输入访问码"), "captcha": captcha_conf}
+        return {"err": "ok", "msg": "", "welcome": CONF["INVITE_MESSAGE"], "captcha": captcha_conf}
 
     @js
     def post(self):
-        data = tornado.escape.json_decode(self.request.body)
-        code = data.get("invite_code", "").strip()
+        captcha_err = captcha.verify_request(self, "access")
+        if captcha_err:
+            return captcha_err
+        content_type = str(self.request.headers.get("Content-Type", "")).lower()
+        if content_type.startswith("application/json"):
+            data = tornado.escape.json_decode(self.request.body or b"{}")
+        else:
+            data = {"invite_code": self.get_argument("invite_code", "")}
+        if not isinstance(data, dict):
+            data = {}
+        code = str(data.get("invite_code", "") or "").strip()
         if not code or code != CONF.get("INVITE_CODE", ""):
             return {"err": "params.invalid", "msg": _("访问码无效")}
         self.mark_invited()

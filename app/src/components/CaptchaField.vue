@@ -104,6 +104,10 @@ export default {
       type: Object,
       default: () => ({}),
     },
+    captchaConfig: {
+      type: Object,
+      default: null,
+    },
   },
   emits: ["update:captchaData"],
   data: () => ({
@@ -123,18 +127,18 @@ export default {
     observer: null,
   }),
   computed: {
-    enabled() {
+    captchaConf() {
+      if (this.captchaConfig) return this.captchaConfig;
       const sys = this.$store && this.$store.state && this.$store.state.sys;
-      const conf = sys && sys.security && sys.security.captcha;
+      return (sys && sys.security && sys.security.captcha) || null;
+    },
+    enabled() {
+      const conf = this.captchaConf;
       if (!conf || !conf.enabled) return false;
       return !this.serverDisabled;
     },
     configuredProvider() {
-      const sys = this.$store && this.$store.state && this.$store.state.sys;
-      return (
-        (sys && sys.security && sys.security.captcha && sys.security.captcha.provider) ||
-        "builtin"
-      );
+      return (this.captchaConf && this.captchaConf.provider) || "builtin";
     },
   },
   watch: {

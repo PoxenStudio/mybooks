@@ -18,7 +18,7 @@ from webserver.base.captcha.store import challenge_store, ticket_store
 from webserver.handlers import security as security_module
 from webserver.handlers import user as user_module
 from webserver.handlers.security import SecurityVerify
-from webserver.handlers.user import SignIn, SignUp, UserReset, UserResetConfirm
+from webserver.handlers.user import AccessCode, SignIn, SignUp, UserReset, UserResetConfirm
 from webserver.handlers.wap import WapLogin
 
 
@@ -60,9 +60,11 @@ class FakeResponse:
 class ExternalCaptchaAcceptanceTest(unittest.TestCase):
     def setUp(self):
         ticket_store.clear()
+        challenge_store.clear()
 
     def tearDown(self):
         ticket_store.clear()
+        challenge_store.clear()
 
     def test_tencent_issue_config_and_verify_paths(self):
         secret = "tencent-secret"
@@ -118,8 +120,35 @@ class ExternalCaptchaAcceptanceTest(unittest.TestCase):
             self.assertEqual(tencent.verify(handler, "1.2.3.4"), "captcha.unavailable")
 
         with _dict_setting(**settings):
-            mismatch = ArgHandler({"captcha_provider": "builtin"})
+            mismatch = ArgHandler({"captcha_provider": "geetest"})
             self.assertEqual(captcha.verify_request(mismatch, "sign_in")["err"], "captcha.expired")
+
+    def test_external_provider_without_keys_falls_back_to_builtin(self):
+        with _dict_setting(
+            ENABLE_CAPTCHA=True,
+            CAPTCHA_PROVIDER="geetest",
+            GEETEST_CAPTCHA_ID="",
+            GEETEST_CAPTCHA_KEY="",
+        ):
+            self.assertTrue(captcha.provider_available())
+            self.assertEqual(captcha.effective_provider(), "builtin")
+            with mock.patch.object(builtin.secrets, "choice", side_effect=list("7K2D")):
+                issued = captcha.issue("sign_in", "light")
+            self.assertEqual(issued["err"], "ok")
+            self.assertEqual(issued["provider"], "builtin")
+            handler = ArgHandler(
+                {"captcha_provider": "builtin", "captcha_id": issued["id"], "captcha_code": "7k2d"}
+            )
+            with mock.patch.object(captcha, "audit_auth"):
+                self.assertIsNone(captcha.verify_request(handler, "sign_in"))
+
+        with _dict_setting(
+            ENABLE_CAPTCHA=True,
+            CAPTCHA_PROVIDER="geetest",
+            GEETEST_CAPTCHA_ID="geetest-id",
+            GEETEST_CAPTCHA_KEY="geetest-secret",
+        ):
+            self.assertEqual(captcha.effective_provider(), "geetest")
 
     def test_geetest_issue_config_and_verify_paths(self):
         secret = "geetest-secret"
@@ -363,6 +392,28 @@ class AuthEntryAcceptanceTest(unittest.TestCase):
                 handler.post()
         self.assertIn("err=captcha", handler.redirected)
         handler.sqlite_session.query.assert_not_called()
+
+    def test_access_captcha_failure_stops_before_invite_check(self):
+        handler = self._handler(AccessCode, {"invite_code": "open-sesame"})
+        handler.mark_invited = mock.Mock()
+        with _dict_setting(ENABLE_CAPTCHA=True, CAPTCHA_PROVIDER="builtin", INVITE_CODE="open-sesame"):
+            with mock.patch.object(
+                user_module.captcha, "verify_request", return_value={"err": "captcha.invalid"}
+            ) as verify:
+                result = _unwrap(AccessCode.post)(handler)
+        self.assertEqual(result["err"], "captcha.invalid")
+        verify.assert_called_once_with(handler, "access")
+        handler.mark_invited.assert_not_called()
+
+    def test_access_form_submit_with_captcha(self):
+        handler = self._handler(AccessCode, {"invite_code": "open-sesame"})
+        handler.request.headers = {"Content-Type": "application/x-www-form-urlencoded"}
+        handler.mark_invited = mock.Mock()
+        with _dict_setting(ENABLE_CAPTCHA=True, CAPTCHA_PROVIDER="builtin", INVITE_CODE="open-sesame"):
+            with mock.patch.object(user_module.captcha, "verify_request", return_value=None):
+                result = _unwrap(AccessCode.post)(handler)
+        self.assertEqual(result["err"], "ok")
+        handler.mark_invited.assert_called_once()
 
 
 if __name__ == "__main__":

@@ -341,7 +341,7 @@ class WapLogin(WapBaseHandler):
     def _captcha_context(self):
         if not captcha.is_enabled():
             return None
-        if captcha.provider_name() != "builtin":
+        if captcha.effective_provider() != "builtin":
             return {"message": _LOGIN_ERRORS["main_site"]}
         result = captcha.issue_with_limit(self, "wap_login", "light")
         if result.get("err") != "ok":
@@ -389,7 +389,7 @@ class WapLogin(WapBaseHandler):
             self.redirect(f"/wap/login?err=rate&next={next_enc}")
             return
         if captcha.is_enabled():
-            if captcha.provider_name() != "builtin":
+            if captcha.effective_provider() != "builtin":
                 audit_auth("CAPTCHA_FAILED", "captcha", username, ip, scene="wap_login", reason="external_unsupported")
                 self.redirect(f"/wap/login?err=main_site&next={next_enc}")
                 return
