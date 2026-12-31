@@ -29,6 +29,8 @@ class ImportAnchor(TypedDict, total=False):
     id: str  # externally-stable id from the source (e.g. WeChat Reading bookmarkId/reviewId)
     text: str  # highlighted/anchor text; omit/empty for chapter- or book-level notes (§4.5)
     chapterHint: str
+    contextAbstract: str
+    range: str
     note: str  # the user's own thought/comment text, if any
     color: str
     style: str
@@ -120,14 +122,18 @@ async def preview(
 
     resolved: List[ImportResultItem] = []
     if to_resolve:
-        cfi_anchors: List[CfiAnchor] = [
-            {
+        cfi_anchors: List[CfiAnchor] = []
+        for a in to_resolve:
+            item: CfiAnchor = {
                 "id": a["id"],
                 "text": a.get("text") or "",
                 "chapterHint": a.get("chapterHint") or "",
             }
-            for a in to_resolve
-        ]
+            if a.get("contextAbstract"):
+                item["contextAbstract"] = a["contextAbstract"]
+            if a.get("range") not in (None, ""):
+                item["range"] = a["range"]
+            cfi_anchors.append(item)
         try:
             resolved = await generate_cfis(
                 epub_path, cfi_anchors, on_ambiguous=on_ambiguous

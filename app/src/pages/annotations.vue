@@ -7,44 +7,56 @@
       </div>
     </header>
 
-    <div class="annotations-layout">
-      <AnnotationsBookList
-        class="layout-list"
-        :class="{ 'mobile-hidden': mobileDetail }"
-        :books="books"
-        :total="total"
-        :has-more="hasMore"
-        :loading="loading"
-        :error="listError"
-        :selected-hash="selectedHash"
-        @select="selectBook"
-        @load-more="loadMoreBooks"
-        @import="openImport"
-        @retry="retryBooks"
-      />
+    <AnnotationsBookList
+      :books="books"
+      :total="total"
+      :loading="loading"
+      :error="listError"
+      :selected-hash="notesDialog ? selectedHash : ''"
+      :query="query"
+      :page="page"
+      :page-size="pageSize"
+      :total-pages="totalPages"
+      @select="openBook"
+      @search="applySearch"
+      @page-change="changePage"
+      @import="openImport"
+      @retry="retryBooks"
+    />
 
-      <div class="layout-detail" :class="{ 'mobile-hidden': !mobileDetail }">
-        <AnnotationNotesPanel
-          :book="selectedBook"
-          :notes="notes"
-          :total="notesTotal"
-          :has-more="notesHasMore"
-          :loading="notesLoading"
-          :loading-more="notesLoadingMore"
-          :error="notesError"
-          :counts="counts"
-          :imported-count="importedCount"
-          :type-filter="typeFilter"
-          :exporting="exporting"
-          @filter="changeFilter"
-          @load-more="loadMoreNotes"
-          @export="exportNotes"
-          @clear="clearDialog = true"
-          @retry="retryNotes"
-          @back="mobileDetail = false"
-        />
-      </div>
-    </div>
+    <AppDialog
+      v-model="notesDialog"
+      type="action"
+      :title="$t('annotations.notes.dialogTitle')"
+      icon="mdi-note-text-outline"
+      max-width="920"
+      :persistent="false"
+      :dismiss-disabled="clearing"
+      hide-footer-button
+      scrollable
+      dismiss-icon
+    >
+      <AnnotationNotesPanel
+        :book="selectedBook"
+        :notes="notes"
+        :total="notesTotal"
+        :has-more="notesHasMore"
+        :loading="notesLoading"
+        :loading-more="notesLoadingMore"
+        :error="notesError"
+        :counts="counts"
+        :imported-count="importedCount"
+        :type-filter="typeFilter"
+        :exporting="exporting"
+        :show-back="false"
+        @filter="changeFilter"
+        @load-more="loadMoreNotes"
+        @export="exportNotes"
+        @clear="clearDialog = true"
+        @retry="retryNotes"
+        @back="notesDialog = false"
+      />
+    </AppDialog>
 
     <WereadImportDialog
       v-model="importDialog"
@@ -80,7 +92,7 @@ import AnnotationNotesPanel from "~/components/AnnotationNotesPanel.vue";
 import WereadImportDialog from "~/components/WereadImportDialog.vue";
 import { errorText } from "~/utils/wereadErrors";
 
-const BOOK_PAGE_SIZE = 100;
+const BOOK_PAGE_SIZE = 20;
 const NOTE_PAGE_SIZE = 200;
 
 export default {
@@ -95,9 +107,12 @@ export default {
     return {
       books: [],
       total: 0,
-      hasMore: false,
       loading: false,
       listError: "",
+      page: 1,
+      pageSize: BOOK_PAGE_SIZE,
+      query: "",
+      notesDialog: false,
       selectedHash: "",
       notesBook: null,
       notes: [],
@@ -113,55 +128,82 @@ export default {
       clearing: false,
       clearDialog: false,
       importDialog: false,
-      mobileDetail: false,
-      pendingSelectHash: "",
       booksSeq: 0,
       notesSeq: 0,
     };
   },
   computed: {
-    isMobile() {
-      return this.$vuetify?.display?.smAndDown || false;
-    },
     selectedBook() {
       if (this.notesBook && this.notesBook.book_hash === this.selectedHash) {
         return this.notesBook;
       }
       return this.books.find((book) => book.book_hash === this.selectedHash) || null;
     },
+    totalPages() {
+      return Math.max(1, Math.ceil(this.total / this.pageSize));
+    },
+  },
+  watch: {
+    notesDialog(value) {
+      if (!value) {
+        this.onNotesDialogClosed();
+      }
+    },
   },
   mounted() {
     useHead({ title: this.$t("annotations.pageTitle") });
-    this.loadBooks(true);
+    this.loadBooks(1);
   },
   methods: {
-    async loadBooks(reset, keepSelection = true) {
-      if (this.loading) return;
+    resetNotesState() {
+      this.typeFilter = "";
+      this.notes = [];
+      this.notesTotal = 0;
+      this.notesHasMore = false;
+      this.notesLoading = false;
+      this.notesLoadingMore = false;
+      this.notesError = "";
+      this.counts = { annotation: 0, excerpt: 0, bookmark: 0 };
+      this.importedCount = 0;
+    },
+    onNotesDialogClosed() {
+      this.notesSeq++;
+      this.selectedHash = "";
+      this.notesBook = null;
+      this.clearDialog = false;
+      this.resetNotesState();
+    },
+    async loadBooks(targetPage = 1, options = {}) {
       const seq = ++this.booksSeq;
+      const page = Math.max(1, Math.floor(Number(targetPage) || 1));
       this.loading = true;
-      if (reset) {
-        this.listError = "";
+      this.listError = "";
+      if (options.clear) {
+        this.books = [];
       }
-      const offset = reset ? 0 : this.books.length;
+      const params = new URLSearchParams();
+      params.set("limit", String(this.pageSize));
+      params.set("offset", String((page - 1) * this.pageSize));
+      if (this.query) {
+        params.set("query", this.query);
+      }
       try {
-        const rsp = await this.$backend(
-          `/user/annotations/books?limit=${BOOK_PAGE_SIZE}&offset=${offset}`
-        );
+        const rsp = await this.$backend(`/user/annotations/books?${params.toString()}`);
         if (seq !== this.booksSeq) return;
         if (rsp.err && rsp.err !== "ok") {
           this.listError = errorText(this, rsp);
           return;
         }
         const incoming = Array.isArray(rsp.books) ? rsp.books : [];
-        if (reset) {
-          this.books = incoming;
-        } else {
-          const known = new Set(this.books.map((book) => book.book_hash));
-          this.books = this.books.concat(incoming.filter((book) => !known.has(book.book_hash)));
+        const total = Number(rsp.total) || 0;
+        const lastPage = Math.max(1, Math.ceil(total / this.pageSize));
+        if (total > 0 && page > lastPage) {
+          this.loadBooks(lastPage);
+          return;
         }
-        this.total = rsp.total || this.books.length;
-        this.hasMore = !!rsp.has_more;
-        this.syncSelectedAfterBooks(reset, keepSelection);
+        this.books = incoming;
+        this.total = total;
+        this.page = total > 0 ? page : 1;
       } catch (err) {
         if (seq !== this.booksSeq) return;
         this.listError = errorText(this, { err: "exception", msg: err?.message });
@@ -171,69 +213,53 @@ export default {
         }
       }
     },
-    syncSelectedAfterBooks(reset, keepSelection) {
-      if (this.pendingSelectHash) {
-        const target = this.books.find((book) => book.book_hash === this.pendingSelectHash);
-        if (target) {
-          this.pendingSelectHash = "";
-          this.notesBook = null;
-          this.selectedHash = "";
-          this.selectBook(target, true);
-          return;
-        }
-        if (!reset) return;
-      }
-      if (!keepSelection || !this.selectedHash) {
-        if (this.isMobile) {
-          this.selectedHash = this.selectedHash && this.books.some((b) => b.book_hash === this.selectedHash) ? this.selectedHash : "";
-          return;
-        }
-        if (!this.books.length) {
-          this.selectedHash = "";
-          this.notesBook = null;
-          this.notes = [];
-          return;
-        }
-        if (!this.books.some((book) => book.book_hash === this.selectedHash)) {
-          this.selectBook(this.books[0], true);
-        }
+    retryBooks() {
+      this.loadBooks(this.page, { clear: !this.books.length });
+    },
+    changePage(target) {
+      if (this.loading) return;
+      const page = Math.min(Math.max(1, Math.floor(Number(target) || 1)), this.totalPages);
+      if (page === this.page) return;
+      this.loadBooks(page);
+    },
+    applySearch(value) {
+      const normalized = String(value || "").trim();
+      if (normalized === this.query) return;
+      this.query = normalized;
+      this.page = 1;
+      this.loadBooks(1, { clear: true });
+    },
+    openBook(book) {
+      if (!book || !book.book_hash) return;
+      this.selectedHash = book.book_hash;
+      this.notesBook = book;
+      this.notesDialog = true;
+      this.resetNotesState();
+      this.loadNotes(true);
+    },
+    async openBookByHash(bookHash, bookId = null) {
+      if (!bookHash) return;
+      const known = this.books.find((book) => book.book_hash === bookHash);
+      if (known) {
+        this.openBook(known);
         return;
       }
-      if (!this.books.some((book) => book.book_hash === this.selectedHash)) {
-        this.selectedHash = "";
-        this.notesBook = null;
-        this.notes = [];
-        this.mobileDetail = false;
-        if (!this.isMobile && this.books.length) {
-          this.selectBook(this.books[0], true);
-        }
-      }
-    },
-    retryBooks() {
-      this.loadBooks(true);
-    },
-    loadMoreBooks() {
-      if (this.hasMore && !this.loading) {
-        this.loadBooks(false);
-      }
-    },
-    selectBook(book, force = false) {
-      if (!book) return;
-      const changed = this.selectedHash !== book.book_hash;
-      this.selectedHash = book.book_hash;
+      this.selectedHash = bookHash;
       this.notesBook = null;
-      if (this.isMobile) {
-        this.mobileDetail = true;
+      this.resetNotesState();
+      await this.loadNotes(true);
+      if (this.selectedHash !== bookHash) return;
+      if (!this.notesBook) {
+        this.notesBook = {
+          book_hash: bookHash,
+          book_id: bookId || null,
+          title: "",
+          author: "",
+          cover: "",
+          format: "",
+        };
       }
-      if (!changed && !force) return;
-      this.typeFilter = "";
-      this.notes = [];
-      this.notesTotal = 0;
-      this.notesHasMore = false;
-      this.counts = { annotation: 0, excerpt: 0, bookmark: 0 };
-      this.importedCount = 0;
-      this.notesError = "";
-      this.loadNotes(true);
+      this.notesDialog = true;
     },
     async loadNotes(reset) {
       if (!this.selectedHash) return;
@@ -266,7 +292,9 @@ export default {
           const known = new Set(this.notes.map((note) => note.id));
           this.notes = this.notes.concat(incoming.filter((note) => !known.has(note.id)));
         }
-        this.notesBook = rsp.book ? { ...rsp.book, book_hash: bookHash } : null;
+        if (rsp.book) {
+          this.notesBook = { ...rsp.book, book_hash: bookHash };
+        }
         this.notesTotal = rsp.total || 0;
         this.notesHasMore = !!rsp.has_more;
         this.counts = rsp.counts || { annotation: 0, excerpt: 0, bookmark: 0 };
@@ -301,24 +329,24 @@ export default {
     },
     onImported(result) {
       if (!result || !result.book_hash) return;
-      this.pendingSelectHash = result.book_hash;
-      this.loadBooks(true, false);
+      this.page = 1;
+      this.loadBooks(1);
     },
     onViewImported(result) {
       if (result && result.book_hash) {
-        this.pendingSelectHash = result.book_hash;
-        this.mobileDetail = true;
-        this.loadBooks(true, false);
+        this.openBookByHash(result.book_hash, result.book_id);
       }
     },
     async exportNotes() {
-      if (!this.selectedBook || this.exporting) return;
+      const bookHash = this.selectedHash;
+      if (!bookHash || this.exporting) return;
+      const typeFilter = this.typeFilter;
       this.exporting = true;
       try {
         const params = new URLSearchParams();
-        params.set("book_hash", this.selectedHash);
+        params.set("book_hash", bookHash);
         params.set("format", "json");
-        if (this.typeFilter) params.set("type", this.typeFilter);
+        if (typeFilter) params.set("type", typeFilter);
         const response = await fetch(`/api/user/annotations/export?${params.toString()}`, {
           credentials: "include",
         });
@@ -341,7 +369,7 @@ export default {
         const blob = await response.blob();
         const filename = this.resolveFilename(
           response.headers.get("content-disposition"),
-          `annotations-${this.selectedHash}.json`
+          `annotations-${bookHash}.json`
         );
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
@@ -372,12 +400,18 @@ export default {
       return asciiMatch && asciiMatch[1] ? asciiMatch[1].trim() : fallback;
     },
     async doClear() {
-      if (this.clearing || !this.selectedHash) return;
+      const bookHash = this.selectedHash;
+      if (this.clearing || !bookHash) return;
+      const allNotes =
+        (this.counts.annotation || 0) +
+        (this.counts.excerpt || 0) +
+        (this.counts.bookmark || 0);
+      const removesAll = allNotes > 0 && this.importedCount >= allNotes;
       this.clearing = true;
       try {
         const rsp = await this.$backend("/user/weread/clear", {
           method: "POST",
-          body: JSON.stringify({ book_hash: this.selectedHash }),
+          body: JSON.stringify({ book_hash: bookHash }),
         });
         if (rsp.err && rsp.err !== "ok") {
           this.$alert("error", errorText(this, rsp));
@@ -385,12 +419,14 @@ export default {
         }
         this.clearDialog = false;
         this.$alert("success", this.$t("annotations.clear.success", { count: rsp.cleared || 0 }));
-        this.notes = [];
-        this.notesTotal = 0;
-        this.importedCount = 0;
-        this.notesHasMore = false;
-        this.loadBooks(true, true);
-        this.loadNotes(true);
+        if (removesAll) {
+          if (this.selectedHash === bookHash) {
+            this.notesDialog = false;
+          }
+        } else if (this.selectedHash === bookHash) {
+          await this.loadNotes(true);
+        }
+        this.loadBooks(this.page);
       } catch (err) {
         this.$alert("error", errorText(this, { err: "exception", msg: err?.message }));
       } finally {
@@ -432,18 +468,6 @@ export default {
   line-height: var(--at-line-normal);
 }
 
-.annotations-layout {
-  display: grid;
-  grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
-}
-
-.layout-list,
-.layout-detail {
-  min-width: 0;
-}
-
 .clear-desc {
   margin: 0;
   font-size: var(--at-font-sm);
@@ -452,14 +476,6 @@ export default {
 }
 
 @media (max-width: 960px) {
-  .annotations-layout {
-    display: block;
-  }
-
-  .mobile-hidden {
-    display: none;
-  }
-
   .page-title {
     font-size: var(--at-font-xl);
   }

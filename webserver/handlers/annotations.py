@@ -14,6 +14,7 @@ from webserver.i18n import _
 from webserver.services import annotation_notes_service as notes_service
 
 _BOOK_HASH_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,64}$")
+_QUERY_MAX_LENGTH = 100
 
 
 def _parse_int(value, default, minimum, maximum):
@@ -95,36 +96,51 @@ class AnnotationsBooksHandler(BaseHandler):
     async def get(self):
         limit = _parse_int(self.get_argument("limit", None), notes_service.BOOK_PAGE_DEFAULT, 1, notes_service.BOOK_PAGE_MAX)
         offset = _parse_int(self.get_argument("offset", None), 0, 0, 10_000_000)
+        query = (self.get_argument("query", "") or "").strip()
         if limit is None:
             return {"err": "params.invalid", "msg": _("非法的 limit 参数")}
         if offset is None:
             return {"err": "params.invalid", "msg": _("非法的 offset 参数")}
+        if len(query) > _QUERY_MAX_LENGTH:
+            return {"err": "params.invalid", "msg": _("非法的 query 参数")}
         uid = self.current_user.id
         try:
             grouped = notes_service.collect_notes(self.sqlite_session, uid)
             summaries = notes_service.build_book_summaries(grouped)
             sync_books = notes_service.sync_books_map(self.sqlite_session, uid)
-            total = len(summaries)
-            page = summaries[offset:offset + limit]
             library_ids = []
-            for summary in page:
-                book_id, _ = notes_service.parse_cloud_book_hash(summary["book_hash"])
+            for summary in summaries:
+                book_id = notes_service.parse_cloud_book_hash(summary["book_hash"])[0]
                 if book_id:
                     library_ids.append(book_id)
             library_books = await load_visible_library_books(self, library_ids)
             _apply_cover_urls(self, library_books)
             books = []
-            for summary in page:
-                parsed_id, _ = notes_service.parse_cloud_book_hash(summary["book_hash"])
-                books.append(
-                    notes_service.enrich_book_summary(
-                        summary,
-                        library_books.get(parsed_id) if parsed_id else None,
-                        sync_books.get(summary["book_hash"]),
-                    )
+            for summary in summaries:
+                parsed_id = notes_service.parse_cloud_book_hash(summary["book_hash"])[0]
+                book = notes_service.enrich_book_summary(
+                    summary,
+                    library_books.get(parsed_id) if parsed_id else None,
+                    sync_books.get(summary["book_hash"]),
                 )
-            logging.debug("[annotations] books uid=%s total=%d returned=%d", uid, total, len(books))
-            return {"err": "ok", "total": total, "has_more": offset + limit < total, "books": books}
+                if not str(book.get("title") or "").strip():
+                    continue
+                books.append(book)
+            if query:
+                needle = query.casefold()
+                books = [book for book in books if needle in str(book.get("title") or "").casefold()]
+            total = len(books)
+            page = books[offset:offset + limit]
+            logging.debug("[annotations] books uid=%s query=%r total=%d returned=%d", uid, query, total, len(page))
+            return {
+                "err": "ok",
+                "total": total,
+                "limit": limit,
+                "offset": offset,
+                "query": query,
+                "has_more": offset + limit < total,
+                "books": page,
+            }
         except Exception:
             logging.exception("[annotations] load books failed uid=%s", uid)
             return {"err": "failed", "msg": _("加载批注笔记失败")}

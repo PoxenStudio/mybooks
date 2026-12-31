@@ -496,6 +496,7 @@ def merge_book_notes(bookmark_data: Dict[str, Any], review_data: Dict[str, Any])
             "text": text,
             "createdAt": _timestamp_ms(raw.get("createTime") or raw.get("createdAt")),
             "color": _color_name(raw.get("colorStyle") or raw.get("color")),
+            "contextAbstract": "",
             "thoughts": [],
             "primary": False,
             "_order": order,
@@ -532,6 +533,7 @@ def merge_book_notes(bookmark_data: Dict[str, Any], review_data: Dict[str, Any])
         chapter_uid = review.get("chapterUid")
         chapter_key = "" if chapter_uid in (None, "") else str(chapter_uid)
         chapter_name = chapters.get(chapter_key) or review.get("chapterName") or ""
+        context_abstract = str(review.get("contextAbstract") or "")
         created_at = _timestamp_ms(review.get("createTime") or review.get("createdAt"))
         linked = None
         if abstract.strip():
@@ -551,6 +553,8 @@ def merge_book_notes(bookmark_data: Dict[str, Any], review_data: Dict[str, Any])
                 if len(unique_ids) == 1:
                     linked = matches[0]
         if linked is not None:
+            if context_abstract and not linked.get("contextAbstract"):
+                linked["contextAbstract"] = context_abstract
             if content.strip():
                 linked["thoughts"].append((created_at, content))
             continue
@@ -565,6 +569,8 @@ def merge_book_notes(bookmark_data: Dict[str, Any], review_data: Dict[str, Any])
                 "id": f"rv:{review_id}",
                 "text": abstract,
                 "chapterHint": str(chapter_name or ""),
+                "contextAbstract": context_abstract,
+                "range": review.get("range"),
                 "note": content,
                 "color": "yellow",
                 "style": "highlight",
@@ -583,6 +589,8 @@ def merge_book_notes(bookmark_data: Dict[str, Any], review_data: Dict[str, Any])
                 "id": f"bm:{entry['bookmarkId']}",
                 "text": entry["text"],
                 "chapterHint": chapters.get(entry["chapterUid"], ""),
+                "contextAbstract": entry.get("contextAbstract") or "",
+                "range": entry.get("range"),
                 "note": note,
                 "color": entry["color"],
                 "style": "highlight",

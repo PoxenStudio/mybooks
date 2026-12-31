@@ -1792,6 +1792,7 @@
     "books": {
       "title": "批註書籍",
       "total": "共 {total} 本書",
+      "filteredTotal": "篩選到 {total} 本書",
       "retry": "重試",
       "emptyTitle": "還沒有批註筆記",
       "emptyDesc": "在閱讀器裡新增批註後會自動出現在這裡；也可以從微信讀書匯入。",
@@ -1800,11 +1801,29 @@
       "stats": "批註 {annotation} · 摘錄 {excerpt} · 書籤 {bookmark}",
       "latestAt": "最近更新 {time}",
       "loadMore": "載入更多書籍",
+      "searchPlaceholder": "按書名篩選",
+      "filterEmptyTitle": "沒有符合的書籍",
+      "filterEmptyDesc": "換個書名關鍵詞試試，或清除篩選查看全部書籍。",
+      "clearFilter": "清除篩選",
+      "columns": {
+        "book": "書籍",
+        "stats": "批註統計",
+        "updated": "最近更新",
+        "actions": "操作"
+      },
+      "openBook": "檢視《{title}》的批註",
+      "viewNotes": "檢視批註",
+      "prevPage": "上一頁",
+      "nextPage": "下一頁",
+      "pageInputLabel": "頁碼",
+      "pageSummary": "第 {page} / {pages} 頁",
+      "jumpPage": "跳轉",
       "errorTitle": "載入批註書籍失敗"
     },
     "notes": {
       "noBookTitle": "選擇一本書檢視批註",
-      "noBookDesc": "從左側選擇一本書，檢視這本書下的批註、摘錄和想法。",
+      "noBookDesc": "點擊列表中的一本書，檢視這本書下的批註、摘錄和想法。",
+      "dialogTitle": "批註資訊",
       "backToList": "返回列表",
       "total": "共 {total} 條批註",
       "export": "匯出",

@@ -9,7 +9,7 @@
     <template v-else>
       <div class="notes-head">
         <div class="notes-head-main">
-          <button type="button" class="back-btn" @click="$emit('back')">
+          <button v-if="showBack" type="button" class="back-btn" @click="$emit('back')">
             <v-icon size="18">mdi-chevron-left</v-icon>
             <span>{{ $t("annotations.notes.backToList") }}</span>
           </button>
@@ -189,6 +189,7 @@ export default {
     importedCount: { type: Number, default: 0 },
     typeFilter: { type: String, default: "" },
     exporting: { type: Boolean, default: false },
+    showBack: { type: Boolean, default: true },
   },
   emits: ["filter", "load-more", "export", "clear", "retry", "back"],
   data() {
@@ -557,6 +558,11 @@ export default {
 
   .notes-head {
     flex-direction: column;
+  }
+
+  .notes-head-main {
+    flex: 0 1 auto;
+    width: 100%;
   }
 
   .notes-actions {

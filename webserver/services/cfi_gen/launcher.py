@@ -41,6 +41,8 @@ class CfiAnchor(TypedDict, total=False):
     id: str
     text: str  # omit/empty -> chapter-start fallback, see cfi_batch.mjs / plan §4.5
     chapterHint: str
+    contextAbstract: str
+    range: str
 
 
 class CfiResult(TypedDict, total=False):

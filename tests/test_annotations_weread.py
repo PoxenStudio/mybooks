@@ -197,6 +197,7 @@ class TestMergeBookNotes(unittest.TestCase):
                     "range": [1, 2],
                     "abstract": "一句话",
                     "content": "我的想法",
+                    "contextAbstract": "一句话前后文",
                     "createTime": 1700000002,
                 },
                 {"reviewId": "r2", "chapterUid": 2, "abstract": "", "content": "章节评论", "createTime": 1700000003},
@@ -214,6 +215,9 @@ class TestMergeBookNotes(unittest.TestCase):
         by_id = {anchor["id"]: anchor for anchor in merged["anchors"]}
         self.assertEqual(by_id["bm:b1"]["note"], "我的想法")
         self.assertEqual(by_id["bm:b1"]["chapterHint"], "第一章")
+        self.assertEqual(by_id["bm:b1"]["contextAbstract"], "一句话前后文")
+        self.assertEqual(by_id["bm:b1"]["range"], [1, 2])
+        self.assertEqual(by_id["bm:b2"]["contextAbstract"], "")
         self.assertEqual(by_id["bm:b1"]["color"], "red")
         self.assertEqual(by_id["bm:b1"]["createdAt"], 1700000000000)
 
@@ -254,6 +258,29 @@ class TestMergeBookNotes(unittest.TestCase):
         merged = import_service.merge_book_notes(bookmark_data, review_data)
         anchor = merged["anchors"][0]
         self.assertEqual(anchor["chapterHint"], "章节表标题")
+        self.assertEqual(anchor["contextAbstract"], "")
+        self.assertIsNone(anchor["range"])
+
+    def test_unlinked_review_keeps_context_and_range(self):
+        bookmark_data = {"chapters": [], "updated": []}
+        review_data = {
+            "reviews": [
+                {
+                    "reviewId": "r9",
+                    "chapterUid": 2,
+                    "range": "3511-3543",
+                    "abstract": "一句话",
+                    "contextAbstract": "一句话前后文",
+                    "content": "想法",
+                    "createTime": 10,
+                }
+            ]
+        }
+        merged = import_service.merge_book_notes(bookmark_data, review_data)
+        anchor = merged["anchors"][0]
+        self.assertEqual(anchor["id"], "rv:r9")
+        self.assertEqual(anchor["contextAbstract"], "一句话前后文")
+        self.assertEqual(anchor["range"], "3511-3543")
 
 
 class TestWereadGateway(unittest.TestCase):
@@ -445,6 +472,124 @@ class TestAnnotationsHandler(TestWithUserLogin):
         filtered = self.json("/api/user/annotations/notes?book_hash=cloud-1-epub&type=excerpt")
         self.assertEqual(filtered["total"], 1)
         self.assertEqual(filtered["notes"][0]["id"], "native-1")
+
+    def test_books_filter_untitled_and_search(self):
+        now = 1767323046000
+        self.db.add_all(
+            [
+                ReadingRecord(
+                    reader_id=1,
+                    book_id=-1496286458,
+                    book_hash="8466032ca60d79d750961efbdbc2942f",
+                    kind="notes",
+                    record_id="anomaly-local",
+                    uid=1,
+                    updated_at=now,
+                    deleted_at=None,
+                    payload={"id": "anomaly-local", "type": "excerpt", "text": "异常摘录", "createdAt": now},
+                ),
+                ReadingRecord(
+                    reader_id=1,
+                    book_id=999999,
+                    book_hash="cloud-999999-epub",
+                    kind="notes",
+                    record_id="anomaly-cloud",
+                    uid=1,
+                    updated_at=now,
+                    deleted_at=None,
+                    payload={"id": "anomaly-cloud", "type": "excerpt", "text": "异常云端摘录", "createdAt": now},
+                ),
+                ReadingRecord(
+                    reader_id=1,
+                    book_id=0,
+                    book_hash="local-abc",
+                    kind="books",
+                    record_id="local-abc",
+                    uid=1,
+                    updated_at=now,
+                    deleted_at=None,
+                    payload={"book_hash": "local-abc", "title": "本地有书名", "author": "本地作者", "updated_at": now},
+                ),
+                ReadingRecord(
+                    reader_id=1,
+                    book_id=0,
+                    book_hash="local-abc",
+                    kind="notes",
+                    record_id="local-note",
+                    uid=1,
+                    updated_at=now,
+                    deleted_at=None,
+                    payload={"id": "local-note", "type": "excerpt", "text": "本地摘录", "createdAt": now},
+                ),
+            ]
+        )
+        self.db.commit()
+
+        books = self.json("/api/user/annotations/books")
+        self.assertEqual(books["err"], "ok")
+        self.assertEqual(books["total"], 2)
+        hashes = {book["book_hash"] for book in books["books"]}
+        self.assertEqual(hashes, {"cloud-1-epub", "local-abc"})
+        local_book = next(book for book in books["books"] if book["book_hash"] == "local-abc")
+        self.assertEqual(local_book["title"], "本地有书名")
+        self.assertFalse(local_book["has_library_book"])
+
+        filtered = self.json("/api/user/annotations/books?query=百年")
+        self.assertEqual(filtered["total"], 1)
+        self.assertEqual(filtered["query"], "百年")
+        self.assertEqual(filtered["books"][0]["book_hash"], "cloud-1-epub")
+        none = self.json("/api/user/annotations/books?query=不存在的书")
+        self.assertEqual(none["total"], 0)
+        self.assertEqual(none["books"], [])
+        bad_query = self.json("/api/user/annotations/books?query=" + "a" * 101)
+        self.assertEqual(bad_query["err"], "params.invalid")
+
+    def test_books_pagination(self):
+        now = 1767323046100
+        self.db.add_all(
+            [
+                ReadingRecord(
+                    reader_id=1,
+                    book_id=0,
+                    book_hash="local-abc",
+                    kind="books",
+                    record_id="local-abc",
+                    uid=1,
+                    updated_at=now,
+                    deleted_at=None,
+                    payload={"book_hash": "local-abc", "title": "第二本书", "updated_at": now},
+                ),
+                ReadingRecord(
+                    reader_id=1,
+                    book_id=0,
+                    book_hash="local-abc",
+                    kind="notes",
+                    record_id="local-note",
+                    uid=1,
+                    updated_at=now,
+                    deleted_at=None,
+                    payload={"id": "local-note", "type": "excerpt", "text": "本地摘录", "createdAt": now},
+                ),
+            ]
+        )
+        self.db.commit()
+
+        first = self.json("/api/user/annotations/books?limit=1&offset=0")
+        self.assertEqual(first["total"], 2)
+        self.assertTrue(first["has_more"])
+        self.assertEqual(len(first["books"]), 1)
+        self.assertEqual(first["books"][0]["book_hash"], "local-abc")
+        second = self.json("/api/user/annotations/books?limit=1&offset=1")
+        self.assertEqual(second["total"], 2)
+        self.assertFalse(second["has_more"])
+        self.assertEqual(second["books"][0]["book_hash"], "cloud-1-epub")
+        filtered = self.json("/api/user/annotations/books?query=第二&limit=1&offset=0")
+        self.assertEqual(filtered["total"], 1)
+        self.assertEqual(filtered["books"][0]["book_hash"], "local-abc")
+        bad_limit = self.json("/api/user/annotations/books?limit=0")
+        self.assertEqual(bad_limit["err"], "params.invalid")
+        bad_offset = self.json("/api/user/annotations/books?offset=-1")
+        self.assertEqual(bad_offset["err"], "params.invalid")
 
     def test_export_json_and_errors(self):
         res = self.fetch("/api/user/annotations/export?book_hash=cloud-1-epub&format=json")

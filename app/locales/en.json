@@ -1798,6 +1798,7 @@
     "books": {
       "title": "Books with Notes",
       "total": "{total} books",
+      "filteredTotal": "{total} matching books",
       "retry": "Retry",
       "emptyTitle": "No annotations yet",
       "emptyDesc": "Notes you add in the reader will show up here. You can also import them from WeRead.",
@@ -1806,11 +1807,29 @@
       "stats": "Notes {annotation} · Highlights {excerpt} · Bookmarks {bookmark}",
       "latestAt": "Updated {time}",
       "loadMore": "Load more books",
+      "searchPlaceholder": "Filter by title",
+      "filterEmptyTitle": "No matching books",
+      "filterEmptyDesc": "Try another title or clear the filter to see all books.",
+      "clearFilter": "Clear filter",
+      "columns": {
+        "book": "Book",
+        "stats": "Notes",
+        "updated": "Updated",
+        "actions": "Actions"
+      },
+      "openBook": "View notes for {title}",
+      "viewNotes": "View notes",
+      "prevPage": "Previous",
+      "nextPage": "Next",
+      "pageInputLabel": "Page",
+      "pageSummary": "Page {page} of {pages}",
+      "jumpPage": "Go",
       "errorTitle": "Failed to load books with notes"
     },
     "notes": {
       "noBookTitle": "Select a book to view its notes",
-      "noBookDesc": "Choose a book on the left to see its notes, highlights, and thoughts.",
+      "noBookDesc": "Click a book in the list to see its notes, highlights, and thoughts.",
+      "dialogTitle": "Annotation details",
       "backToList": "Back to list",
       "total": "{total} notes",
       "export": "Export",

@@ -258,10 +258,13 @@ function normalizeWithMap(raw) {
   return { norm, normToRaw }
 }
 
-function parseSectionDoc(files, zipPath) {
-  const bytes = findZipEntry(files, zipPath)
-  if (!bytes) throw new Error(`spine item not found in zip: ${zipPath}`)
-  const text = strFromU8(bytes)
+function parseSectionDoc(files, zipPath, sourceText) {
+  let text = sourceText
+  if (text === undefined) {
+    const bytes = findZipEntry(files, zipPath)
+    if (!bytes) throw new Error(`spine item not found in zip: ${zipPath}`)
+    text = strFromU8(bytes)
+  }
   let doc = new DOMParser().parseFromString(text, 'application/xhtml+xml')
   if (doc.getElementsByTagName('parsererror').length) {
     // Malformed XHTML is common in the wild; fall back to lenient HTML
@@ -271,7 +274,7 @@ function parseSectionDoc(files, zipPath) {
   return doc
 }
 
-function buildSectionIndex(doc) {
+function buildSectionIndex(doc, source = '') {
   const root = doc.body ?? doc.documentElement
   const textNodes = []
   collectTextNodes(root, textNodes)
@@ -292,7 +295,7 @@ function buildSectionIndex(doc) {
     intervals.push({ start, end: raw.length, node })
   }
   const { norm, normToRaw } = normalizeWithMap(raw)
-  return { doc, intervals, raw, norm, normToRaw }
+  return { doc, source, intervals, raw, norm, normToRaw }
 }
 
 // `intervals` do NOT perfectly tile `raw` — inserted block-boundary spaces
@@ -337,10 +340,44 @@ function findOccurrencesInSection(sectionIndex, needle) {
     const rawEnd = normEnd < sectionIndex.normToRaw.length
       ? sectionIndex.normToRaw[normEnd]
       : sectionIndex.raw.length
-    occurrences.push({ rawStart, rawEnd })
+    occurrences.push({ normStart, normEnd, rawStart, rawEnd })
     from = at + 1 // allow overlapping matches; duplicates are rare and harmless (still counted for ambiguity)
   }
   return occurrences
+}
+
+function parseRangeStart(range) {
+  if (typeof range === 'number' && Number.isFinite(range)) return range
+  if (typeof range !== 'string') return null
+  const match = /^\s*(\d+)(?:\s*-\s*\d+)?\s*$/.exec(range)
+  if (!match) return null
+  return parseInt(match[1], 10)
+}
+
+function findSourceOffsets(source, text) {
+  const needle = String(text ?? '').trim()
+  if (!source || !needle) return []
+  const offsets = []
+  let from = 0
+  while (true) {
+    const at = source.indexOf(needle, from)
+    if (at === -1) break
+    offsets.push(at)
+    from = at + 1
+  }
+  return offsets
+}
+
+function contextMatchesOccurrence(sectionIndex, contextNeedle, occurrence) {
+  if (!contextNeedle) return false
+  let from = 0
+  while (true) {
+    const at = sectionIndex.norm.indexOf(contextNeedle, from)
+    if (at === -1) return false
+    const contextEnd = at + contextNeedle.length
+    if (at <= occurrence.normStart && contextEnd >= occurrence.normEnd) return true
+    from = at + 1
+  }
 }
 
 function buildCfiForOccurrence(sectionIndex, baseCfi, occurrence) {
@@ -423,8 +460,11 @@ async function main() {
     const item = pkg.spine[spineIndex]
     let result = null
     try {
-      const doc = parseSectionDoc(pkg.files, item.zipPath)
-      result = buildSectionIndex(doc)
+      const bytes = findZipEntry(pkg.files, item.zipPath)
+      if (!bytes) throw new Error(`spine item not found in zip: ${item.zipPath}`)
+      const source = strFromU8(bytes)
+      const doc = parseSectionDoc(pkg.files, item.zipPath, source)
+      result = buildSectionIndex(doc, source)
     } catch (e) {
       sectionParseErrors++
       result = null
@@ -449,10 +489,10 @@ async function main() {
     }
   }
   for (const anchor of anchors) {
-    const { id, text, chapterHint } = anchor
+    const { id, text, chapterHint, contextAbstract, range } = anchor
     try {
       if (text && text.trim()) {
-        results.push(resolveTextAnchor(id, text, pkg, getSectionIndex, onAmbiguous))
+        results.push(resolveTextAnchor(id, text, contextAbstract, range, pkg, getSectionIndex, onAmbiguous))
       } else {
         results.push(resolveChapterAnchor(id, chapterHint, pkg, getSectionIndex))
       }
@@ -562,38 +602,70 @@ function resolveXPointerRange(id, startXpointer, endXpointer, pkg) {
   return { id, status: 'ok', cfi, text: range.toString() }
 }
 
-function resolveTextAnchor(id, text, pkg, getSectionIndex, onAmbiguous) {
+function resolveTextAnchor(id, text, contextAbstract, range, pkg, getSectionIndex, onAmbiguous) {
   const needle = normalizeAnchorText(text)
   if (!needle) return { id, status: 'no_match' }
 
-  const allOccurrences = [] // { spineIndex, occurrence }
+  const allOccurrences = []
   for (const item of pkg.spine) {
     const sectionIndex = getSectionIndex(item.index)
     if (!sectionIndex) continue
-    for (const occurrence of findOccurrencesInSection(sectionIndex, needle)) {
-      allOccurrences.push({ spineIndex: item.index, occurrence })
-    }
+    const occurrences = findOccurrencesInSection(sectionIndex, needle)
+    const sourceOffsets = findSourceOffsets(sectionIndex.source, text)
+    occurrences.forEach((occurrence, index) => {
+      allOccurrences.push({
+        spineIndex: item.index,
+        sectionIndex,
+        occurrence,
+        sourceOffset: sourceOffsets.length === occurrences.length ? sourceOffsets[index] : null,
+      })
+    })
   }
 
   if (allOccurrences.length === 0) return { id, status: 'no_match' }
 
-  if (allOccurrences.length > 1 && onAmbiguous === 'error') {
-    return { id, status: 'ambiguous', matchCount: allOccurrences.length }
+  let candidates = allOccurrences
+  let contextFiltered = false
+  const contextNeedle = normalizeAnchorText(contextAbstract || '')
+  if (contextNeedle) {
+    const matched = allOccurrences.filter(item =>
+      contextMatchesOccurrence(item.sectionIndex, contextNeedle, item.occurrence)
+    )
+    if (matched.length > 0) {
+      candidates = matched
+      contextFiltered = matched.length < allOccurrences.length
+    }
   }
 
-  // Unique match, or first_match policy: first in spine order (allOccurrences
-  // is already built in spine order, and within a section indexOf scans
-  // left-to-right, so [0] is the correct "first" pick either way).
-  const picked = allOccurrences[0]
+  const rangeStart = parseRangeStart(range)
+  if (rangeStart !== null && candidates.length > 1) {
+    const hasSourceOffset = candidates.some(item => Number.isFinite(item.sourceOffset))
+    const distance = item => {
+      if (hasSourceOffset) {
+        return Number.isFinite(item.sourceOffset)
+          ? Math.abs(item.sourceOffset - rangeStart)
+          : Number.POSITIVE_INFINITY
+      }
+      return Math.abs(item.occurrence.rawStart - rangeStart)
+    }
+    candidates = [...candidates].sort((a, b) => distance(a) - distance(b))
+  }
+
+  if (candidates.length > 1 && onAmbiguous === 'error') {
+    return { id, status: 'ambiguous', matchCount: candidates.length }
+  }
+
+  const picked = candidates[0]
   const item = pkg.spine[picked.spineIndex]
-  const sectionIndex = getSectionIndex(picked.spineIndex)
-  const { fullCfi, docCfi, range } = buildCfiForOccurrence(sectionIndex, item.baseCfi, picked.occurrence)
-  const expectedText = range.toString()
+  const sectionIndex = picked.sectionIndex
+  const { fullCfi, docCfi, range: matchedRange } = buildCfiForOccurrence(sectionIndex, item.baseCfi, picked.occurrence)
+  const expectedText = matchedRange.toString()
   const verified = verifyDocCfiRoundTrip(sectionIndex, docCfi, expectedText)
   if (!verified) return { id, status: 'error', error: 'cfi round-trip verification failed' }
 
-  const result = { id, status: 'ok', cfi: fullCfi, matchCount: allOccurrences.length }
-  if (allOccurrences.length > 1) result.ambiguousResolution = 'first_match'
+  const result = { id, status: 'ok', cfi: fullCfi, matchCount: candidates.length }
+  if (contextFiltered) result.ambiguousResolution = 'context_abstract'
+  else if (candidates.length > 1) result.ambiguousResolution = 'first_match'
   return result
 }
 

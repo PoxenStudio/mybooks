@@ -1797,6 +1797,7 @@
     "books": {
       "title": "批注书籍",
       "total": "共 {total} 本书",
+      "filteredTotal": "筛选到 {total} 本书",
       "retry": "重试",
       "emptyTitle": "还没有批注笔记",
       "emptyDesc": "在阅读器里添加批注后会自动出现在这里；也可以从微信读书导入。",
@@ -1805,11 +1806,29 @@
       "stats": "批注 {annotation} · 摘录 {excerpt} · 书签 {bookmark}",
       "latestAt": "最近更新 {time}",
       "loadMore": "加载更多书籍",
+      "searchPlaceholder": "按书名筛选",
+      "filterEmptyTitle": "没有匹配的书籍",
+      "filterEmptyDesc": "换个书名关键词试试，或清除筛选查看全部书籍。",
+      "clearFilter": "清除筛选",
+      "columns": {
+        "book": "书籍",
+        "stats": "批注统计",
+        "updated": "最近更新",
+        "actions": "操作"
+      },
+      "openBook": "查看《{title}》的批注",
+      "viewNotes": "查看批注",
+      "prevPage": "上一页",
+      "nextPage": "下一页",
+      "pageInputLabel": "页码",
+      "pageSummary": "第 {page} / {pages} 页",
+      "jumpPage": "跳转",
       "errorTitle": "加载批注书籍失败"
     },
     "notes": {
       "noBookTitle": "选择一本书查看批注",
-      "noBookDesc": "从左侧选择一本书，查看这本书下的批注、摘录和想法。",
+      "noBookDesc": "点击列表中的一本书，查看这本书下的批注、摘录和想法。",
+      "dialogTitle": "批注信息",
       "backToList": "返回列表",
       "total": "共 {total} 条批注",
       "export": "导出",

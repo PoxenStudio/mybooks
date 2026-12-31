@@ -434,10 +434,10 @@
                 <div v-else-if="librarySearching && !libraryResults.length" class="empty-hint">
                   {{ $t("annotations.weread.librarySearching") }}
                 </div>
-                <div v-else-if="!libraryResults.length" class="empty-hint">
+                <div v-else-if="librarySearched && !libraryResults.length" class="empty-hint">
                   {{ $t("annotations.weread.libraryEmpty") }}
                 </div>
-                <div v-else class="candidate-list">
+                <div v-else-if="libraryResults.length" class="candidate-list">
                   <button
                     v-for="item in libraryResults"
                     :key="item.book_id"
@@ -591,6 +591,7 @@ export default {
       libraryQuery: "",
       libraryResults: [],
       librarySearching: false,
+      librarySearched: false,
       libraryError: "",
       matching: false,
       onAmbiguous: "error",
@@ -690,6 +691,7 @@ export default {
       this.librarySearchOpen = false;
       this.libraryQuery = "";
       this.libraryResults = [];
+      this.librarySearched = false;
       this.libraryError = "";
       this.preview = null;
       this.previewStale = false;
@@ -805,6 +807,7 @@ export default {
       this.selectedId = "";
       this.librarySearchOpen = false;
       this.libraryResults = [];
+      this.librarySearched = false;
       this.preview = null;
       this.previewStale = false;
       this.previewError = "";
@@ -873,6 +876,7 @@ export default {
       this.librarySearchOpen = false;
       this.libraryQuery = "";
       this.libraryResults = [];
+      this.librarySearched = false;
       this.libraryError = "";
       this.actionError = "";
     },
@@ -919,6 +923,7 @@ export default {
         book.match = rsp.match;
         this.librarySearchOpen = false;
         this.libraryResults = [];
+        this.librarySearched = false;
         this.preview = null;
         this.previewStale = false;
         this.previewError = "";
@@ -932,12 +937,12 @@ export default {
       if (this.busy) return;
       this.librarySearchOpen = !this.librarySearchOpen;
       this.libraryError = "";
-      if (this.librarySearchOpen) {
-        this.searchLibrary();
-      }
+      this.librarySearched = false;
+      this.libraryResults = [];
     },
     async searchLibrary() {
       if (this.busy) return;
+      this.librarySearched = true;
       this.librarySearching = true;
       this.libraryError = "";
       try {
