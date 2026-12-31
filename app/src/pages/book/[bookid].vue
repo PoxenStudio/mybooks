@@ -305,8 +305,8 @@
               </v-col>
             </v-row>
           </v-toolbar>
-          <v-row>
-            <v-col class="mx-auto" cols="8" sm="4">
+          <v-row id="book_info_area">
+            <v-col class="book-cover-col" cols="8" sm="3">
               <div style="position: relative; display: inline-block; width: 100%">
                 <v-img
                   class="book-img book-cover-img"
@@ -343,7 +343,7 @@
                 </div>
               </div>
             </v-col>
-            <v-col cols="12" sm="8" class="book-detail-info">
+            <v-col cols="12" sm="9" class="book-detail-info">
               <v-card-text class="pt-0 px-3 px-sm-4">
                 <p class="text-h4 mb-0 book-title">
                   {{ book.title }}
@@ -633,6 +633,7 @@
                             ({{ audios.count }})
                           </span>
                         </v-chip>
+                        <div class="book-action-break"></div>
                         <v-chip
                           v-if="hasCompatibleFormats"
                           rounded
@@ -722,20 +723,6 @@
                           <v-icon start>mdi-file-edit</v-icon>
                           {{ $t("book.editBookInfo") }}
                         </v-chip>
-                        <v-chip
-                          rounded
-                          color="blue-darken-2"
-                          class="text-white chip-my-2px"
-                          v-if="hasEBooks && audioModuleOn"
-                          role="button"
-                          tabindex="0"
-                          @click="switchAudioDialog"
-                          @keydown.enter.prevent="switchAudioDialog"
-                          @keydown.space.prevent="switchAudioDialog"
-                        >
-                          <v-icon start>mdi-playlist-music</v-icon>
-                          {{ $t("book.audioBookConversion") }}
-                        </v-chip>
                         <v-menu :close-on-content-click="false" v-model="categoryMenu" content-class="mt-category-menu">
                           <template v-slot:activator="{ props }">
                             <v-chip
@@ -816,6 +803,20 @@
                             </div>
                           </v-card>
                         </v-menu>
+                        <v-chip
+                          rounded
+                          color="blue-darken-2"
+                          class="text-white chip-my-2px"
+                          v-if="hasEBooks && audioModuleOn"
+                          role="button"
+                          tabindex="0"
+                          @click="switchAudioDialog"
+                          @keydown.enter.prevent="switchAudioDialog"
+                          @keydown.space.prevent="switchAudioDialog"
+                        >
+                          <v-icon start>mdi-playlist-music</v-icon>
+                          {{ $t("book.audioBookConversion") }}
+                        </v-chip>
                         <div v-if="hasSecondaryManageActions" class="book-manage-actions">
                           <v-chip
                             v-if="aiModuleOn"
@@ -2777,11 +2778,14 @@ html[data-appearance-dark="1"] .book-toolbar-card.v-card.neu-card,
     margin-inline: -16px;
   }
   .book-toolbar-left {
-    flex: 0 0 calc(33.3333% - 16px);
+    flex: 0 0 calc(25% - 18px);
+    max-width: 260px;
+    margin-inline: var(--book-cover-inline-margin);
     padding-inline-start: 4px;
   }
   .book-toolbar-right {
-    flex: 0 0 calc(66.6667% - 8px);
+    flex: 1 1 auto;
+    min-width: 0;
     padding-inline: 8px 16px;
   }
 }
@@ -2875,6 +2879,7 @@ html[data-appearance-dark="1"] .book-toolbar-card.v-card.neu-card,
 }
 .book-detail-main {
   flex: 1 1 58%;
+  max-width: 450px;
   min-width: 0;
 }
 .book-detail-meta {
@@ -2920,6 +2925,11 @@ html[data-appearance-dark="1"] .book-toolbar-card.v-card.neu-card,
 .book-manage-actions .v-chip {
   margin: 0 !important;
 }
+.book-action-break {
+  flex-basis: 100%;
+  height: 0;
+  margin-block: -4px;
+}
 
 .read-blocked-hint {
   display: flex;
@@ -2947,7 +2957,6 @@ html[data-appearance-dark="1"] .book-toolbar-card.v-card.neu-card,
 }
 
 .book-comments {
-  /*text-indent: 2em;*/
   overflow: hidden;
   display: -webkit-box;
   line-clamp: 3;
@@ -2967,11 +2976,7 @@ h1.book-detail-title {
   line-height: inherit;
 }
 
-.v-application .v-chip.read-chip-main.read-chip-main.read-chip-main.read-chip-main {
-  min-width: 120px;
-  justify-content: center;
-}
-
+.v-application .v-chip.read-chip-main.read-chip-main.read-chip-main.read-chip-main,
 .v-application .v-chip.book-edit-chip.book-edit-chip.book-edit-chip.book-edit-chip {
   min-width: 120px;
   justify-content: center;
@@ -3010,6 +3015,21 @@ h1.book-detail-title {
   font-weight: bold;
 }
 
+.book-cover-col {
+  max-width: 260px;
+  margin-inline: auto;
+}
+@media (min-width: 960px) {
+  .book-toolbar-card {
+    --book-cover-inline-margin: clamp(0px, calc((25% - 278px) / 2), 50px);
+  }
+  .book-cover-col {
+    margin-inline: var(--book-cover-inline-margin);
+  }
+  .book-detail-info {
+    flex-grow: 1;
+  }
+}
 .book-cover-img {
   border-radius: var(--at-radius-xs);
 }
