@@ -1,9 +1,9 @@
 <template>
   <v-container fluid class="toolbox-page pa-4">
     <v-row class="mb-3" align="center">
-      <v-col>
+      <v-col cols="12" sm>
         <div class="d-flex align-center">
-          <span class="text-h5 font-weight-bold">{{
+          <span class="text-h5 font-weight-bold text-no-wrap">{{
             $t("toolbox.pageTitle")
           }}</span>
           <v-btn
@@ -33,7 +33,7 @@
         </div>
         <div class="text-caption mt-1">{{ $t("toolbox.pageSubtitle") }}</div>
       </v-col>
-      <v-col cols="auto">
+      <v-col cols="12" sm="auto">
         <v-btn variant="text" @click="fetchAll" :loading="loading">
           <v-icon start>mdi-refresh</v-icon>{{ $t("toolbox.refresh") }}
         </v-btn>
