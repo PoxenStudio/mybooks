@@ -1,9 +1,6 @@
 """
 Toolbox 工具生命周期管理 —— toolbox_manager
 
-对应 document/Toolbox_Dynamic_Design.md 第三节。M1 阶段只实现"开发者模式"这一条安装/更新
-路径（本地 zip 上传，见 3.5 节），商店安装（3.4 节）留给 M5。
-
 术语：MyBooks 里统一用"工具"（tool）指代 Toolbox 里的功能单元，不用"插件"（plugin）这个
 词——`type=builtin` 是随仓库自带的工具，`type=tool` 是通过 zip 安装的非内置工具（无论
 来源是商店下载还是开发者模式本地上传）。
@@ -14,7 +11,7 @@ Toolbox 工具生命周期管理 —— toolbox_manager
     - `type=tool` 的工具：这就是它的全部代码所在。
     - `type=builtin` 的工具：目录不存在时用仓库自带实现（`webserver/toolbox/<tool_id>.py`，
       随 `ToolSet.collect_tools()` 静态注册）；目录存在时说明被"更新"过，动态加载目录里的
-      版本，优先于仓库自带实现（见 3.3 节"内置工具的更新机制"）。
+      版本，优先于仓库自带实现。
 - 动态 import（`importlib`）与 Tornado 路由挂载只在进程启动时的 `load_all()` 里发生一次，
   这是本文档确认的"重启生效"模型；`install_from_zip` / `enable_tool` / `disable_tool` /
   `uninstall_tool` 只改文件和 `InstalledTool` 记录，不做任何动态 import。
@@ -367,7 +364,7 @@ _package_cache: Dict[str, Optional[str]] = {}
 def _ensure_backend_package(tool_id: str, tool_dir: str) -> Optional[str]:
     """把工具的 backend/ 目录注册成一个真正的 Python package（sys.modules 里有对应条目、
     __path__ 指向 backend/），这样 backend/ 下多个文件之间才能用相对 import
-    （`from . import job_store` / `from .job_store import JobStore`）互相引用——3.1 节的
+    （`from . import job_store` / `from .job_store import JobStore`）互相引用——
     目录结构里 backend/ 本就带了 __init__.py，暗示了这个预期，但如果只用
     importlib.util.spec_from_file_location 单独加载 entry_backend 指向的那一个文件，
     Python 并不知道它属于哪个 package，相对 import 会直接报
@@ -436,7 +433,7 @@ def _load_tool_class(tool_id: str, tool_dir: str) -> Type[BaseTool]:
 
 
 def sync_builtin_records() -> None:
-    """确保 14 个内置工具在 InstalledTool 表里都有记录（首次启动时自动补，3.3.2 节）。"""
+    """确保 14 个内置工具在 InstalledTool 表里都有记录（首次启动时自动补）。"""
     ToolSet.collect_tools()
     now = datetime.datetime.now()
     for tool in ToolSet.all_tools():
@@ -565,7 +562,7 @@ def failed_tool_entry(record: InstalledTool) -> dict:
 
 
 def tool_state(tool_id: str) -> Optional[dict]:
-    """供 /api/toolbox/list 拼接 type/source/status/pending_restart 字段，见 3.3.1 节。
+    """供 /api/toolbox/list 拼接 type/source/status/pending_restart 字段。
 
     返回 None 表示这个 tool_id 已经没有 InstalledTool 记录——只会发生在"外部工具被卸载，
     但进程还没有重启、ToolSet 里的静态注册还没清掉"这个空档期，调用方（AdminToolList）应该
@@ -607,7 +604,7 @@ def _wrap_with_enabled_check(handler_cls, tool_id: str):
 
 def collect_tool_routes() -> List[tuple]:
     """从每个已加载工具的 manifest.json 里读取可选的 api_routes 声明，动态挂载路由。
-    只在 load_all() 之后调用一次（main.py 启动时的路由拼接阶段），见 3.6 节。"""
+    只在 load_all() 之后调用一次（main.py 启动时的路由拼接阶段）。"""
     routes = []
     for tool_id, _cls in _loaded_classes.items():
         tool_dir = _tool_dir(tool_id)
@@ -624,10 +621,7 @@ def collect_tool_routes() -> List[tuple]:
                 continue
             module_rel, handler_cls_name = handler_name.rsplit(".", 1)
             try:
-                # 复用 _import_backend_module() 的缓存：handler 常常和 entry_backend 同在
-                # 一个模块文件里（如 tool.DemoTool + tool.PingHandler），必须拿到同一个模块
-                # 对象、同一份类定义，否则 entry_backend 类上设置的 TOOL_SERVICE_TYPE 类
-                # 属性对 handler 里实例化出来的对象不可见（曾经真实触发过的 bug）。
+                # 复用 _import_backend_module() 的缓存
                 module = _import_backend_module(tool_id, tool_dir, module_rel)
                 handler_cls = getattr(module, handler_cls_name)
             except Exception as err:

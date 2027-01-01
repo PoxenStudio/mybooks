@@ -9,7 +9,7 @@
     <!-- Tab 1: Basic Info -->
     <v-window v-model="activeTab">
       <v-window-item>
-        <v-form ref="form" @submit.prevent="save" style="padding: 15px">
+        <v-form ref="form" @submit.prevent="save" class="form-wrapper">
           <v-row align="start">
             <!-- Avatar -->
             <v-col cols="3">
@@ -76,7 +76,7 @@
               }}</v-list-subheader>
             </v-col>
             <v-col cols="9">
-              <p class="pt-3 mb-0">{{ user.username }}</p>
+              <p class="field-text">{{ user.username }}</p>
             </v-col>
 
             <!-- Email -->
@@ -86,7 +86,7 @@
               }}</v-list-subheader>
             </v-col>
             <v-col cols="9">
-              <p class="pt-3 mb-0">
+              <p class="field-text">
                 {{ user.email }}
                 <a
                   href="#"
@@ -178,7 +178,6 @@
             <v-col cols="9">
               <v-text-field
                 v-model="user.nickname"
-                :label="$t('user.nickname')"
                 type="text"
                 autocomplete="new-nickname"
                 :rules="[rules.nick]"
@@ -200,7 +199,7 @@
                 readonly
                 variant="solo"
               >
-                <template v-slot:prepend>
+                <template v-slot:append>
                   <v-btn
                     color="primary"
                     size="small"
@@ -219,7 +218,7 @@
               }}</v-list-subheader>
             </v-col>
             <v-col cols="9" v-if="user.vipquota !== undefined">
-              <p class="pt-3 mb-0">{{ user.vipquota }}</p>
+              <p class="field-text">{{ user.vipquota }}</p>
             </v-col>
 
             <!-- VIP Expire -->
@@ -235,7 +234,7 @@
               cols="9"
               v-if="user.vip_expire && user.vip_expire.length > 0"
             >
-              <p class="pt-3 mb-0">{{ user.vip_expire }}</p>
+              <p class="field-text">{{ user.vip_expire }}</p>
             </v-col>
 
             <!-- Save Button -->
@@ -599,6 +598,17 @@ export default {
 </script>
 
 <style scoped>
+.form-wrapper {
+  padding: 15px;
+  max-width: 800px;
+}
+
+.field-text {
+  margin: 0;
+  min-height: 40px;
+  line-height: 40px;
+}
+
 .cropper-container {
   position: relative;
   min-height: 300px;

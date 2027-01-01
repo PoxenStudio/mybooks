@@ -193,6 +193,37 @@ class MyReaderSyncService:
     # ---------------------------------------------------------------- pull
 
     @classmethod
+    def effective_note_rows(cls, db, uid: int, book_hash: Optional[str] = None) -> List[Tuple[str, str, dict, int, Optional[int]]]:
+        query = db.query(ReadingRecord).filter(
+            ReadingRecord.reader_id == uid,
+            ReadingRecord.kind == ReadingRecord.KIND_NOTES,
+        )
+        if book_hash:
+            query = query.filter(ReadingRecord.book_hash == book_hash)
+        rows = {}
+        for row in query.all():
+            rows[(row.book_hash, row.record_id)] = (
+                row.book_hash,
+                row.record_id,
+                dict(row.payload or {}),
+                int(row.updated_at or 0),
+                row.deleted_at,
+            )
+        for record in cls._buffer._pending.values():
+            if record.reader_id != uid or record.kind != ReadingRecord.KIND_NOTES:
+                continue
+            if book_hash and record.book_hash != book_hash:
+                continue
+            rows[(record.book_hash, record.record_id)] = (
+                record.book_hash,
+                record.record_id,
+                dict(record.payload or {}),
+                int(record.updated_at or 0),
+                record.deleted_at,
+            )
+        return list(rows.values())
+
+    @classmethod
     def _effective_records(cls, db, uid, kind, book_hash=None) -> Dict[Tuple[str, str], dict]:
         """{(book_hash, record_id): payload} for `uid`'s own records, DB rows
         overlaid by any not-yet-flushed buffer entries (buffer wins)."""

@@ -31,6 +31,7 @@ from webserver.services.reading_history_service import ReadingHistoryService
 from webserver.services.sync_service import MyReaderSyncService
 from webserver.handlers.base import BaseHandler, auth, js
 from webserver.base.auth_security import audit_auth, login_rate_limiter, verify_dummy_password
+from webserver.base import browser_fingerprint as fp_binding, captcha
 from webserver.models import (
     Device,
     ExpectedItem,
@@ -181,7 +182,8 @@ class Done(BaseHandler):
             return
         if not user.can_login():
             raise web.HTTPError(403, log_message=_("无权登录"))
-        self.login_user(user)
+        if not self.establish_web_login(user, scope="social"):
+            raise web.HTTPError(500, log_message=_("登录失败，请稍后重试"))
         url = self.get_secure_cookie(COOKIE_REDIRECT)
         self.clear_cookie(COOKIE_REDIRECT)
         if not url:
@@ -218,6 +220,8 @@ class UserUpdate(BaseHandler):
                 return {"err": "params.password.invalid", "msg": _("密码无效")}
             user.set_secure_password(p1)
             self.clear_refresh_cookie()
+            fp_binding.clear_bind(self)
+            fp_binding.clear_sec_pass(self)
             audit_auth("AUTH_SESSION_REVOKED", "password_change", user.username, self.request.remote_ip, user_id=user.id)
 
         ke = data.get("kindle_email", "").strip()
@@ -417,6 +421,9 @@ class SignUp(BaseHandler):
             return feature_modules.module_disabled_error(feature_modules.MODULE_MULTIUSER)
         if not CONF.get("ALLOW_REGISTER", False):
             return {"err": "permission.denied", "msg": _("当前站点已关闭注册")}
+        captcha_err = captcha.verify_request(self, "sign_up")
+        if captcha_err:
+            return captcha_err
 
         email = self.get_argument("email", "").strip()
         nickname = self.get_argument("nickname", "").strip()
@@ -675,6 +682,9 @@ class SignIn(BaseHandler):
         if decision.blocked:
             audit_auth("AUTH_RATE_LIMITED", "web", username, ip, retry_after=decision.retry_after)
             return {"err": "auth.rate_limited", "msg": _("尝试次数过多，请5分钟后再试"), "retry_after": decision.retry_after}
+        captcha_err = captcha.verify_request(self, "sign_in")
+        if captcha_err:
+            return captcha_err
         if not username or not password:
             return {"err": "params.invalid", "msg": _("用户名或密码错误")}
         user = self.sqlite_session.query(Reader).filter(Reader.username == username).first()
@@ -703,7 +713,8 @@ class SignIn(BaseHandler):
             user.upgrade_password(password)
         audit_auth("AUTH_LOGIN_SUCCESS", "web", username, ip, user_id=user.id)
         logging.debug("PERM = %s", user.permission)
-        self.login_user(user)
+        if not self.establish_web_login(user, scope="web"):
+            return {"err": "server.error", "msg": _("登录失败，请稍后重试")}
         return {"err": "ok", "msg": _("ok")}
 
 
@@ -735,6 +746,9 @@ class UserReset(BaseHandler):
         limited = self._rate_limited(username)
         if limited:
             return limited
+        captcha_err = captcha.verify_request(self, "reset_request")
+        if captcha_err:
+            return captcha_err
         if not username or not email:
             return {"err": "params.invalid", "msg": _("请输入用户名和邮箱")}
         user = self.sqlite_session.query(Reader).filter(Reader.username == username, Reader.email == email).first()
@@ -817,6 +831,9 @@ class UserResetConfirm(BaseHandler):
             return {"err": "reset.token_invalid", "msg": _("重置链接无效或已过期")}
         if password != password2 or len(password) < 6 or len(password) > 20 or not re.match(Reader.RE_PASSWORD, password):
             return {"err": "params.password.invalid", "msg": _("两次输入的密码不一致或密码不符合规则")}
+        captcha_err = captcha.verify_request(self, "reset_confirm")
+        if captcha_err:
+            return captcha_err
         user = Reader.get_by_reset_token(token)
         if not user or not user.password_reset_valid(token):
             login_rate_limiter.record_failure("reset", "", ip)
@@ -831,6 +848,8 @@ class UserResetConfirm(BaseHandler):
         self.set_secure_cookie("lt", "")
         self.set_secure_cookie("admin_id", "")
         self.set_secure_cookie("admin_auth_version", "")
+        fp_binding.clear_bind(self)
+        fp_binding.clear_sec_pass(self)
         audit_auth("AUTH_RESET_SUCCEEDED", "reset", user.username, ip, user_id=user.id)
         return {"err": "ok", "msg": _("密码已重置，请使用新密码登录")}
 
@@ -844,6 +863,8 @@ class SignOut(BaseHandler):
         self.set_secure_cookie("admin_id", "")
         self.set_secure_cookie("admin_auth_version", "")
         self.clear_refresh_cookie()
+        fp_binding.clear_bind(self)
+        fp_binding.clear_sec_pass(self)
         return {"err": "ok", "msg": _("你已成功退出登录。")}
 
     @js
@@ -859,7 +880,7 @@ class RefreshSession(BaseHandler):
     def post(self):
         user = self.refresh_login_user()
         if not user:
-            return {"err": "user.need_login", "msg": _("登录已过期，请重新登录")}
+            return self.need_login_payload(_("登录已过期，请重新登录"))
         return {
             "err": "ok",
             "msg": _("ok"),
@@ -1080,6 +1101,8 @@ class UserInfo(BaseHandler):
             "sys": sys_info,
             "user": self.get_user_info(detail),
         }
+        if not (rsp.get("user") or {}).get("is_login") and self.session_stale_reason():
+            rsp["session_replaced"] = True
         return rsp
 
 
@@ -1097,7 +1120,7 @@ class WhoAmI(BaseHandler):
                     "is_guest": True,
                 }
             else:
-                return {"err": "user.need_login", "msg": _("请先登录")}
+                return self.need_login_payload()
         return {
             "err": "ok",
             "userId": user.id,
@@ -1134,16 +1157,29 @@ class AccessCode(BaseHandler):
 
     @js
     def get(self):
+        captcha_conf = {
+            "enabled": captcha.is_enabled(),
+            "provider": captcha.effective_provider(),
+        }
         if not self.need_invited():
-            return {"err": "free", "msg": _("无需访问码")}
+            return {"err": "free", "msg": _("无需访问码"), "captcha": captcha_conf}
         if self.invited_code_is_ok():
-            return {"err": "free", "msg": _("已输入访问码")}
-        return {"err": "ok", "msg": "", "welcome": CONF["INVITE_MESSAGE"]}
+            return {"err": "free", "msg": _("已输入访问码"), "captcha": captcha_conf}
+        return {"err": "ok", "msg": "", "welcome": CONF["INVITE_MESSAGE"], "captcha": captcha_conf}
 
     @js
     def post(self):
-        data = tornado.escape.json_decode(self.request.body)
-        code = data.get("invite_code", "").strip()
+        captcha_err = captcha.verify_request(self, "access")
+        if captcha_err:
+            return captcha_err
+        content_type = str(self.request.headers.get("Content-Type", "")).lower()
+        if content_type.startswith("application/json"):
+            data = tornado.escape.json_decode(self.request.body or b"{}")
+        else:
+            data = {"invite_code": self.get_argument("invite_code", "")}
+        if not isinstance(data, dict):
+            data = {}
+        code = str(data.get("invite_code", "") or "").strip()
         if not code or code != CONF.get("INVITE_CODE", ""):
             return {"err": "params.invalid", "msg": _("访问码无效")}
         self.mark_invited()

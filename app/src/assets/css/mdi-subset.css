@@ -54,6 +54,10 @@
   content: "\F000B";
 }
 
+.mdi-account-lock-outline::before {
+  content: "\F115F";
+}
+
 .mdi-account-multiple-outline::before {
   content: "\F000F";
 }
@@ -506,6 +510,10 @@
   content: "\F0198";
 }
 
+.mdi-cookie-lock-outline::before {
+  content: "\F16E9";
+}
+
 .mdi-copyright::before {
   content: "\F05E6";
 }
@@ -770,6 +778,10 @@
   content: "\F0295";
 }
 
+.mdi-gauge::before {
+  content: "\F029A";
+}
+
 .mdi-github::before {
   content: "\F02A4";
 }
@@ -862,8 +874,16 @@
   content: "\F02FC";
 }
 
+.mdi-information-outline::before {
+  content: "\F02FD";
+}
+
 .mdi-key::before {
   content: "\F0306";
+}
+
+.mdi-key-outline::before {
+  content: "\F0DD6";
 }
 
 .mdi-key-variant::before {
@@ -982,12 +1002,24 @@
   content: "\F06B9";
 }
 
+.mdi-note-text-outline::before {
+  content: "\F11D7";
+}
+
 .mdi-notebook::before {
   content: "\F082E";
 }
 
+.mdi-notebook-edit-outline::before {
+  content: "\F14E9";
+}
+
 .mdi-notebook-outline::before {
   content: "\F0EBF";
+}
+
+.mdi-notebook-plus-outline::before {
+  content: "\F1613";
 }
 
 .mdi-open-in-new::before {
@@ -1134,6 +1166,10 @@
   content: "\F06A9";
 }
 
+.mdi-robot-off-outline::before {
+  content: "\F167B";
+}
+
 .mdi-robot-outline::before {
   content: "\F167A";
 }
@@ -1144,6 +1180,10 @@
 
 .mdi-scatter-plot-outline::before {
   content: "\F0ECA";
+}
+
+.mdi-script-text-outline::before {
+  content: "\F0BC3";
 }
 
 .mdi-security::before {
@@ -1174,6 +1214,14 @@
   content: "\F088F";
 }
 
+.mdi-shield-account-outline::before {
+  content: "\F0A12";
+}
+
+.mdi-shield-alert-outline::before {
+  content: "\F0ECD";
+}
+
 .mdi-shield-check::before {
   content: "\F0565";
 }
@@ -1184,6 +1232,10 @@
 
 .mdi-shield-key::before {
   content: "\F0BC4";
+}
+
+.mdi-shield-key-outline::before {
+  content: "\F0BC5";
 }
 
 .mdi-shuffle::before {

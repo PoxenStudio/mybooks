@@ -326,12 +326,49 @@
                     :key="f.key + '-auth'"
                     :settings="settings"
                   ></baidu-pan-auth>
+                  <div
+                    v-else-if="f.type === 'site_analytics'"
+                    :key="f.key + '-site_analytics'"
+                    class="mb-2"
+                  >
+                    <div class="d-flex align-center flex-wrap mb-1">
+                      <v-icon v-if="f.icon" :color="f.color" class="mr-2">{{
+                        f.icon
+                      }}</v-icon>
+                      <span class="text-body-1">{{ $t(f.label) }}</span>
+                      <v-spacer></v-spacer>
+                      <v-switch
+                        v-model="settings.SITE_ANALYTICS.enabled"
+                        color="primary"
+                        density="compact"
+                        hide-details
+                        :label="$t('settings.site_analytics_enabled')"
+                      ></v-switch>
+                    </div>
+                    <v-textarea
+                      v-model="settings.SITE_ANALYTICS.code"
+                      variant="outlined"
+                      rows="3"
+                      spellcheck="false"
+                      :disabled="!settings.SITE_ANALYTICS.enabled"
+                      :label="$t('settings.site_analytics_code')"
+                      :placeholder="$t('settings.site_analytics_placeholder')"
+                    >
+                      <template v-slot:prepend>
+                        <v-icon>mdi-script-text-outline</v-icon>
+                      </template>
+                    </v-textarea>
+                    <div class="text-caption text-medium-emphasis">
+                      {{ $t("settings.site_analytics_tips") }}
+                    </div>
+                  </div>
                   <v-textarea
                     variant="outlined"
                     v-else-if="f.type === 'textarea'"
                     v-model="settings[f.key]"
                     :key="f.key + '-textarea'"
                     :label="$t(f.label)"
+                    rows="3"
                   >
                     <template v-if="f.icon" v-slot:prepend>
                       <v-icon :color="f.color">{{ f.icon }}</v-icon>
@@ -341,7 +378,7 @@
                     v-else-if="f.type === 'select'"
                     v-model="settings[f.key]"
                     :items="f.items"
-                    item-title="text"
+                    :item-title="fieldItemTitle"
                     :key="f.key + '-select'"
                     :label="$t(f.label)"
                     @update:model-value="onSelectChange(f, $event)"
@@ -354,14 +391,14 @@
                         <template v-if="item.icon" v-slot:prepend>
                           <v-icon :color="item.color">{{ item.icon }}</v-icon>
                         </template>
-                        <v-list-item-title>{{ item.text }}</v-list-item-title>
+                        <v-list-item-title>{{ fieldItemTitle(item) }}</v-list-item-title>
                       </v-list-item>
                     </template>
                     <template v-slot:selection="{ item }">
                       <v-icon v-if="item.icon" :color="item.color" start>{{
                         item.icon
                       }}</v-icon>
-                      {{ item.text }}
+                      {{ fieldItemTitle(item) }}
                     </template>
                   </v-select>
                   <v-select
@@ -544,6 +581,12 @@
                     "
                   >
                   </v-checkbox>
+                  <div
+                    v-if="grp.tips"
+                    class="text-caption text-medium-emphasis ml-8 mb-3"
+                  >
+                    {{ $t(grp.tips) }}
+                  </div>
                 </div>
                 <template
                   v-if="
@@ -631,7 +674,7 @@
                           :key="f.key + '-select'"
                           :label="$t(f.label)"
                           @update:model-value="onSelectChange(f, $event)"
-                          item-title="text"
+                          :item-title="fieldItemTitle"
                         ></v-select>
                         <v-text-field
                           v-else
@@ -853,8 +896,7 @@
                     :model-value="settings['AI_FILL_PROMPT'] || aiPromptDefault"
                     :disabled="!settings['AI_ENABLED']"
                     :label="$t('settings.ai_fill_prompt')"
-                    :rows="12"
-                    auto-grow
+                    :rows="3"
                     variant="outlined"
                     hide-details
                     :maxlength="20000"
@@ -1702,6 +1744,14 @@ function settingsValueForCompare(key, value) {
   });
 }
 
+function normalizeSiteAnalytics(value) {
+  const raw = value && typeof value === "object" ? value : {};
+  return {
+    enabled: !!raw.enabled,
+    code: typeof raw.code === "string" ? raw.code : "",
+  };
+}
+
 // 与后端 as_bool 同口径：旧 auto.py 可能把手填的 "false" 原样带到前端，
 // 测试连接时不能把它当成 true。
 function settingBool(value, fallback = true) {
@@ -1734,6 +1784,24 @@ const ANCHOR_ALIASES = {
 //   · 值只能写本页真实存在的设置项 key（见 groups / SPECIAL_BLOCKS），写错等于白写。
 const SEARCH_ALIASES = {
   zh: {
+    安全防护: ["ENABLE_CAPTCHA", "ENABLE_ANTI_CRAWLER", "ENABLE_SINGLE_LOGIN"],
+    人机验证: ["ENABLE_CAPTCHA"],
+    验证码: ["ENABLE_CAPTCHA", "CAPTCHA_PROVIDER"],
+    captcha: ["ENABLE_CAPTCHA", "CAPTCHA_PROVIDER"],
+    腾讯云: ["CAPTCHA_PROVIDER"],
+    极验: ["CAPTCHA_PROVIDER"],
+    geetest: ["CAPTCHA_PROVIDER"],
+    反爬: ["ENABLE_ANTI_CRAWLER"],
+    爬虫: ["ENABLE_ANTI_CRAWLER"],
+    自动化: ["ENABLE_ANTI_CRAWLER"],
+    playwright: ["ENABLE_ANTI_CRAWLER"],
+    puppeteer: ["ENABLE_ANTI_CRAWLER"],
+    指纹: ["ENABLE_ANTI_CRAWLER", "ANTI_CRAWLER_FINGERPRINT_BINDING"],
+    浏览器指纹: ["ANTI_CRAWLER_FINGERPRINT_BINDING"],
+    单设备登录: ["ENABLE_SINGLE_LOGIN"],
+    同一账号一处登录: ["ENABLE_SINGLE_LOGIN"],
+    踢下线: ["ENABLE_SINGLE_LOGIN"],
+    "session replaced": ["ENABLE_SINGLE_LOGIN"],
     // 站点与外观 · 站点标识
     站名: ["site_title"],
     站点名称: ["site_title"],
@@ -1771,6 +1839,13 @@ const SEARCH_ALIASES = {
     底部: ["FOOTER"],
     版权: ["FOOTER"],
     水印: ["FOOTER_WATERMARK"],
+    自定义页面统计: ["SITE_ANALYTICS"],
+    页面统计: ["SITE_ANALYTICS"],
+    统计代码: ["SITE_ANALYTICS"],
+    网站统计: ["SITE_ANALYTICS"],
+    百度统计: ["SITE_ANALYTICS"],
+    analytics: ["SITE_ANALYTICS"],
+    "google analytics": ["SITE_ANALYTICS"],
     语言: ["site_language", "DEFAULT_LANGUAGE"],
     中文: ["site_language"],
     english: ["site_language"],
@@ -1849,7 +1924,7 @@ const SEARCH_ALIASES = {
     导航栏: ["SIDEBAR_ITEMS"],
     侧边导航: ["SIDEBAR_ITEMS"],
     首页显示: ["HOMEPAGE_CONFIG"],
-    统计: ["HOMEPAGE_CONFIG", "ALLOW_USER_DISABLE_STATISTIC"],
+    统计: ["HOMEPAGE_CONFIG", "ALLOW_USER_DISABLE_STATISTIC", "SITE_ANALYTICS"],
     banner: ["HOMEPAGE_CONFIG"],
     阅读统计: ["HOMEPAGE_CONFIG"],
     在读: ["HOMEPAGE_CONFIG"],
@@ -2095,7 +2170,7 @@ const SEARCH_ALIASES = {
     微信: ["SOCIALS"],
     微博: ["SOCIALS"],
     github: ["SOCIALS"],
-    单点登录: ["SOCIALS"],
+    单点登录: ["SOCIALS", "ENABLE_SINGLE_LOGIN"],
     第三方登录: ["SOCIALS"],
     // 导入与存储 · 上传
     扫描: ["scan_upload_path", "PDF_TILE_WITH_FILE_NAME"],
@@ -2340,12 +2415,15 @@ const SEARCH_ALIASES = {
     加速: ["static_host", "PERFORMANCE_MODE"],
     静态: ["static_host"],
     静态资源: ["static_host"],
-    cookie: ["cookie_secret"],
+    cookie: ["cookie_secret", "ANTI_CRAWLER_FINGERPRINT_BINDING"],
     安全: [
       "cookie_secret",
       "INVITE_MODE",
       "ENABLE_OPDS_AUTH",
       "SSL",
+      "ENABLE_CAPTCHA",
+      "ENABLE_ANTI_CRAWLER",
+      "ENABLE_SINGLE_LOGIN",
       "AI_MCP_TOKEN",
     ],
     随机密钥: ["cookie_secret"],
@@ -2408,6 +2486,25 @@ const SEARCH_ALIASES = {
     垃圾桶: ["TRASH"],
   },
   "zh-TW": {
+    安全防護: ["ENABLE_CAPTCHA", "ENABLE_ANTI_CRAWLER", "ENABLE_SINGLE_LOGIN"],
+    人機驗證: ["ENABLE_CAPTCHA"],
+    驗證碼: ["ENABLE_CAPTCHA", "CAPTCHA_PROVIDER"],
+    captcha: ["ENABLE_CAPTCHA", "CAPTCHA_PROVIDER"],
+    騰訊雲: ["CAPTCHA_PROVIDER"],
+    極驗: ["CAPTCHA_PROVIDER"],
+    geetest: ["CAPTCHA_PROVIDER"],
+    反爬: ["ENABLE_ANTI_CRAWLER"],
+    爬蟲: ["ENABLE_ANTI_CRAWLER"],
+    自動化: ["ENABLE_ANTI_CRAWLER"],
+    playwright: ["ENABLE_ANTI_CRAWLER"],
+    puppeteer: ["ENABLE_ANTI_CRAWLER"],
+    指紋: ["ENABLE_ANTI_CRAWLER", "ANTI_CRAWLER_FINGERPRINT_BINDING"],
+    瀏覽器指紋: ["ANTI_CRAWLER_FINGERPRINT_BINDING"],
+    單點登入: ["ENABLE_SINGLE_LOGIN"],
+    單設備登入: ["ENABLE_SINGLE_LOGIN"],
+    同一帳號一處登入: ["ENABLE_SINGLE_LOGIN"],
+    踢下線: ["ENABLE_SINGLE_LOGIN"],
+    "session replaced": ["ENABLE_SINGLE_LOGIN"],
     // 網站與外觀 · 網站標識
     站名: ["site_title"],
     網站標題: ["site_title"],
@@ -2438,6 +2535,13 @@ const SEARCH_ALIASES = {
     版權: ["FOOTER"],
     浮水印: ["FOOTER_WATERMARK"],
     水印: ["FOOTER_WATERMARK"],
+    自訂頁面統計: ["SITE_ANALYTICS"],
+    頁面統計: ["SITE_ANALYTICS"],
+    統計代碼: ["SITE_ANALYTICS"],
+    網站統計: ["SITE_ANALYTICS"],
+    百度統計: ["SITE_ANALYTICS"],
+    analytics: ["SITE_ANALYTICS"],
+    "google analytics": ["SITE_ANALYTICS"],
     預設連結: ["SITE_URL"],
     存取連結: ["SITE_URL"],
     分享連結: ["SITE_URL", "ENABLE_SHARE_LINK"],
@@ -2527,7 +2631,7 @@ const SEARCH_ALIASES = {
     側邊導覽: ["SIDEBAR_ITEMS"],
     首頁顯示: ["HOMEPAGE_CONFIG"],
     首頁模組: ["HOMEPAGE_CONFIG"],
-    統計: ["HOMEPAGE_CONFIG", "ALLOW_USER_DISABLE_STATISTIC"],
+    統計: ["HOMEPAGE_CONFIG", "ALLOW_USER_DISABLE_STATISTIC", "SITE_ANALYTICS"],
     banner: ["HOMEPAGE_CONFIG"],
     閱讀統計: ["HOMEPAGE_CONFIG"],
     在讀: ["HOMEPAGE_CONFIG"],
@@ -3030,12 +3134,15 @@ const SEARCH_ALIASES = {
     加速: ["static_host", "PERFORMANCE_MODE"],
     靜態: ["static_host"],
     靜態資源: ["static_host"],
-    cookie: ["cookie_secret"],
+    cookie: ["cookie_secret", "ANTI_CRAWLER_FINGERPRINT_BINDING"],
     安全: [
       "cookie_secret",
       "INVITE_MODE",
       "ENABLE_OPDS_AUTH",
       "SSL",
+      "ENABLE_CAPTCHA",
+      "ENABLE_ANTI_CRAWLER",
+      "ENABLE_SINGLE_LOGIN",
       "AI_MCP_TOKEN",
     ],
     隨機金鑰: ["cookie_secret"],
@@ -3100,6 +3207,22 @@ const SEARCH_ALIASES = {
     刪除: ["TRASH", "REMOVE_IMPORTED_FILE", "NEW_USER_PERMISSION_DELETE"],
   },
   en: {
+    captcha: ["ENABLE_CAPTCHA", "CAPTCHA_PROVIDER"],
+    "human verification": ["ENABLE_CAPTCHA"],
+    tencent: ["CAPTCHA_PROVIDER"],
+    geetest: ["CAPTCHA_PROVIDER"],
+    "anti crawler": ["ENABLE_ANTI_CRAWLER"],
+    "anti-crawler": ["ENABLE_ANTI_CRAWLER"],
+    crawler: ["ENABLE_ANTI_CRAWLER"],
+    automation: ["ENABLE_ANTI_CRAWLER"],
+    playwright: ["ENABLE_ANTI_CRAWLER"],
+    puppeteer: ["ENABLE_ANTI_CRAWLER"],
+    fingerprint: ["ENABLE_ANTI_CRAWLER", "ANTI_CRAWLER_FINGERPRINT_BINDING"],
+    "browser fingerprint": ["ANTI_CRAWLER_FINGERPRINT_BINDING"],
+    "single login": ["ENABLE_SINGLE_LOGIN"],
+    "single session": ["ENABLE_SINGLE_LOGIN"],
+    "one session": ["ENABLE_SINGLE_LOGIN"],
+    "session replaced": ["ENABLE_SINGLE_LOGIN"],
     // Site & Appearance · site identity
     "site name": ["site_title"],
     "site title": ["site_title"],
@@ -3138,6 +3261,11 @@ const SEARCH_ALIASES = {
     footer: ["FOOTER"],
     copyright: ["FOOTER"],
     watermark: ["FOOTER_WATERMARK"],
+    "custom page analytics": ["SITE_ANALYTICS"],
+    analytics: ["SITE_ANALYTICS"],
+    "statistics code": ["SITE_ANALYTICS"],
+    "google analytics": ["SITE_ANALYTICS"],
+    "baidu tongji": ["SITE_ANALYTICS"],
     language: ["site_language", "DEFAULT_LANGUAGE"],
     languages: ["site_language"],
     locale: ["site_language"],
@@ -3234,7 +3362,7 @@ const SEARCH_ALIASES = {
     "homepage display": ["HOMEPAGE_CONFIG"],
     widgets: ["HOMEPAGE_CONFIG"],
     stats: ["HOMEPAGE_CONFIG", "ALLOW_USER_DISABLE_STATISTIC"],
-    statistics: ["HOMEPAGE_CONFIG", "ALLOW_USER_DISABLE_STATISTIC"],
+    statistics: ["HOMEPAGE_CONFIG", "ALLOW_USER_DISABLE_STATISTIC", "SITE_ANALYTICS"],
     "reading stats": ["HOMEPAGE_CONFIG"],
     banner: ["HOMEPAGE_CONFIG"],
     "currently reading": ["HOMEPAGE_CONFIG"],
@@ -3308,7 +3436,7 @@ const SEARCH_ALIASES = {
     privacy: ["ALLOW_USER_DISABLE_STATISTIC"],
     "opt out": ["ALLOW_USER_DISABLE_STATISTIC"],
     telemetry: ["ALLOW_USER_DISABLE_STATISTIC"],
-    tracking: ["ALLOW_USER_DISABLE_STATISTIC"],
+    tracking: ["ALLOW_USER_DISABLE_STATISTIC", "SITE_ANALYTICS"],
     notes: ["ENABLE_SHARED_NOTES"],
     highlight: ["ENABLE_SHARED_NOTES"],
     highlights: ["ENABLE_SHARED_NOTES"],
@@ -3766,9 +3894,17 @@ const SEARCH_ALIASES = {
     acceleration: ["static_host", "PERFORMANCE_MODE"],
     "static assets": ["static_host"],
     "static host": ["static_host"],
-    cookie: ["cookie_secret"],
+    cookie: ["cookie_secret", "ANTI_CRAWLER_FINGERPRINT_BINDING"],
     secret: ["cookie_secret", "AI_MCP_TOKEN", "BOOKBARN_TOKEN"],
-    security: ["cookie_secret", "INVITE_MODE", "ENABLE_OPDS_AUTH", "SSL"],
+    security: [
+      "cookie_secret",
+      "INVITE_MODE",
+      "ENABLE_OPDS_AUTH",
+      "SSL",
+      "ENABLE_CAPTCHA",
+      "ENABLE_ANTI_CRAWLER",
+      "ENABLE_SINGLE_LOGIN",
+    ],
     certificate: ["SSL", "static_host"],
     cert: ["SSL", "static_host"],
     https: ["SSL", "static_host"],
@@ -4004,6 +4140,12 @@ export default {
                 key: "FOOTER",
                 label: "settings.site_footer",
                 type: "textarea",
+              },
+              {
+                icon: "mdi-chart-line",
+                key: "SITE_ANALYTICS",
+                label: "settings.site_analytics",
+                type: "site_analytics",
               },
               {
                 icon: "mdi-closed-caption-outline",
@@ -4510,6 +4652,148 @@ export default {
                     type: "number",
                   },
                 ],
+              },
+            ],
+          },
+          {
+            id: "users-security",
+            icon: "mdi-shield-check-outline",
+            title: "settings.sec_users_security",
+            desc: "settings.sec_users_security_desc",
+            groups: [
+              {
+                icon: "mdi-shield-key-outline",
+                key: "ENABLE_CAPTCHA",
+                label: "settings.enable_captcha",
+                tips: "settings.enable_captcha_tips",
+                al: ["验证码", "人机验证", "captcha", "机器人"],
+                fields: [
+                  {
+                    icon: "mdi-shield-account-outline",
+                    key: "CAPTCHA_PROVIDER",
+                    label: "settings.captcha_provider",
+                    type: "select",
+                    al: ["腾讯云", "极验", "GeeTest", "验证码方案", "provider"],
+                    items: [
+                      {
+                        text: "settings.captcha_provider_builtin",
+                        value: "builtin",
+                      },
+                      {
+                        text: "settings.captcha_provider_tencent",
+                        value: "tencent",
+                      },
+                      {
+                        text: "settings.captcha_provider_geetest",
+                        value: "geetest",
+                      },
+                    ],
+                  },
+                  {
+                    icon: "mdi-key",
+                    key: "TENCENT_CAPTCHA_APP_ID",
+                    label: "settings.tencent_captcha_app_id",
+                    visibleWhen: { key: "CAPTCHA_PROVIDER", value: "tencent" },
+                    tips: "settings.captcha_external_tips",
+                  },
+                  {
+                    icon: "mdi-lock",
+                    key: "TENCENT_CAPTCHA_APP_SECRET_KEY",
+                    label: "settings.tencent_captcha_app_secret_key",
+                    type: "password",
+                    visibleWhen: { key: "CAPTCHA_PROVIDER", value: "tencent" },
+                  },
+                  {
+                    icon: "mdi-key",
+                    key: "GEETEST_CAPTCHA_ID",
+                    label: "settings.geetest_captcha_id",
+                    visibleWhen: { key: "CAPTCHA_PROVIDER", value: "geetest" },
+                    tips: "settings.captcha_external_tips",
+                  },
+                  {
+                    icon: "mdi-lock",
+                    key: "GEETEST_CAPTCHA_KEY",
+                    label: "settings.geetest_captcha_key",
+                    type: "password",
+                    visibleWhen: { key: "CAPTCHA_PROVIDER", value: "geetest" },
+                  },
+                ],
+              },
+              {
+                icon: "mdi-robot-off-outline",
+                key: "ENABLE_ANTI_CRAWLER",
+                label: "settings.enable_anti_crawler",
+                tips: "settings.enable_anti_crawler_tips",
+                al: [
+                  "反爬",
+                  "爬虫",
+                  "自动化",
+                  "Playwright",
+                  "Puppeteer",
+                  "指纹",
+                  "Cookie",
+                ],
+                fields: [
+                  {
+                    icon: "mdi-shield-alert-outline",
+                    key: "ANTI_CRAWLER_MODE",
+                    label: "settings.anti_crawler_mode",
+                    type: "select",
+                    tips: "settings.anti_crawler_mode_tips",
+                    items: [
+                      {
+                        text: "settings.anti_crawler_mode_monitor",
+                        value: "monitor",
+                      },
+                      {
+                        text: "settings.anti_crawler_mode_challenge",
+                        value: "challenge",
+                      },
+                      {
+                        text: "settings.anti_crawler_mode_block",
+                        value: "block",
+                      },
+                    ],
+                  },
+                  {
+                    icon: "mdi-gauge",
+                    key: "ANTI_CRAWLER_LEVEL",
+                    label: "settings.anti_crawler_level",
+                    type: "select",
+                    items: [
+                      {
+                        text: "settings.anti_crawler_level_standard",
+                        value: "standard",
+                      },
+                      {
+                        text: "settings.anti_crawler_level_strict",
+                        value: "strict",
+                      },
+                    ],
+                  },
+                  {
+                    icon: "mdi-cookie-lock-outline",
+                    key: "ANTI_CRAWLER_FINGERPRINT_BINDING",
+                    label: "settings.anti_crawler_fingerprint_binding",
+                    type: "checkbox",
+                    tips: "settings.anti_crawler_fingerprint_binding_tips",
+                  },
+                ],
+              },
+              {
+                icon: "mdi-account-lock-outline",
+                key: "ENABLE_SINGLE_LOGIN",
+                label: "settings.enable_single_login",
+                type: "checkbox",
+                tips: "settings.enable_single_login_tips",
+                al: [
+                  "同一账号只允许一处登录",
+                  "单点登录",
+                  "单设备登录",
+                  "踢下线",
+                  "session replaced",
+                ],
+                fields: [],
               },
             ],
           },
@@ -5412,6 +5696,9 @@ export default {
         this.settings["HOMEPAGE_CONFIG"] = normalizeHomepageConfig(
           this.settings["HOMEPAGE_CONFIG"],
         );
+        this.settings["SITE_ANALYTICS"] = normalizeSiteAnalytics(
+          this.settings["SITE_ANALYTICS"],
+        );
         if (this.settings["site_language"] === "") {
           this.settings["site_language"] = "auto";
         }
@@ -5503,7 +5790,7 @@ export default {
     metaSourceMenuOpen: false,
     sns: {},
     sns_items: [],
-    settings: {},
+    settings: { SITE_ANALYTICS: { enabled: false, code: "" } },
     aiPromptDefault: "",
     settingsLoaded: false,
     moduleDialog: false,
@@ -5751,6 +6038,7 @@ export default {
       this.visibleGroups.forEach((g) => {
         g.sections.forEach((s) => {
           (s.fields || []).forEach((f) => {
+            if (!this.fieldVisible(f)) return;
             push(f, g.id, s.id, "");
             // address_port 的端口是独立 v-model、独立 DOM 锚点（f-<portKey>）：
             // 只改端口时也要能被未保存列表定位，否则计数涨了但跳不过去。
@@ -5765,9 +6053,10 @@ export default {
           });
           (s.groups || []).forEach((grp) => {
             push(grp, g.id, s.id, "");
-            (grp.fields || []).forEach((f) =>
-              push(f, g.id, s.id, this.$t(grp.label), grp.key),
-            );
+            (grp.fields || []).forEach((f) => {
+              if (!this.fieldVisible(f)) return;
+              push(f, g.id, s.id, this.$t(grp.label), grp.key);
+            });
           });
         });
       });
@@ -6667,6 +6956,9 @@ export default {
               serverSettings["HOMEPAGE_BOOKLIST_COUNT"];
           }
           this.$store.commit("refresh_sys");
+          if (this.$refreshSession) {
+            void this.$refreshSession();
+          }
           // 服务端确认后才把规范化结果落到本地状态与 localStorage；
           // 请求期间的新编辑不覆盖，留给 saveQueued 的下一轮保存。
           if (
@@ -6936,12 +7228,29 @@ export default {
       if (action === "testBaiduPanLogin") return this.baiduPanTestLoading;
       return false;
     },
+    fieldItemTitle(item) {
+      const raw = item && item.raw ? item.raw : item;
+      const text = typeof raw === "string" ? raw : raw && raw.text;
+      if (typeof text !== "string") return "";
+      return text.startsWith("settings.") ? this.$t(text) : text;
+    },
     fieldVisible(f) {
-      return (
-        !f ||
-        !f.visibleWhen ||
-        !!(this.settings && this.settings[f.visibleWhen])
-      );
+      if (!f || !f.visibleWhen) return true;
+      const conditions = Array.isArray(f.visibleWhen)
+        ? f.visibleWhen
+        : [f.visibleWhen];
+      const settings = this.settings || {};
+      return conditions.every((condition) => {
+        if (typeof condition === "string") {
+          return !!settings[condition];
+        }
+        if (!condition || typeof condition !== "object") return false;
+        const current = settings[condition.key];
+        if (Array.isArray(condition.values)) {
+          return condition.values.includes(current);
+        }
+        return current === condition.value;
+      });
     },
     testBaiduPanLogin() {
       if (this.baiduPanTestLoading) {
@@ -7508,6 +7817,10 @@ export default {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+.settings-savebar-actions .v-btn {
+  height: 36px !important;
+  min-height: 36px !important;
 }
 .settings-page-root {
   padding-bottom: 24px;

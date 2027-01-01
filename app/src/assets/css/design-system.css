@@ -418,6 +418,12 @@ html[data-appearance-dark="1"],
     opacity: 1;
 }
 
+/* 未激活且有标题的字段应隐藏 placeholder，避免与浮动标题重叠 */
+:is(.v-application, .v-overlay-container) .v-text-field .v-field:not(.v-field--no-label, .v-field--active) input::placeholder,
+:is(.v-application, .v-overlay-container) .v-textarea .v-field:not(.v-field--no-label, .v-field--active) textarea::placeholder {
+    opacity: 0;
+}
+
 :is(.v-application, .v-overlay-container) .v-field--error:not(.v-field--disabled) .v-field__outline__start,
 :is(.v-application, .v-overlay-container) .v-field--error:not(.v-field--disabled) .v-field__outline__notch::before,
 :is(.v-application, .v-overlay-container) .v-field--error:not(.v-field--disabled) .v-field__outline__notch::after,

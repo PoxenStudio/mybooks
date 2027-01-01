@@ -2,10 +2,9 @@
 # -*- coding: UTF-8 -*-
 """mybooks.top 工具商店客户端 —— ToolboxStoreClient
 
-对应 document/Toolbox_Dynamic_Design.md 3.4 节。`mybooks.top/toolbox/` 是一个纯静态文件
-服务（结构见 `poxenstudio/toolbox_store` 仓库），没有走 3.4 节最初设想的动态 `/api/toolbox/*`
-接口 —— 商店索引就是一份托管的 `fulllist.json`（`{"tools": [...]}`），"检查更新"直接在这份
-索引里按 `tool_id` 比对 `latest_revision`，不需要单独的查询接口；下载就是普通的静态文件 GET。
+`mybooks.top/toolbox/` 是一个纯静态文件服务（结构见 `poxenstudio/toolbox_store` 仓库），"检查更新"直接在这份
+索引里按 `tool_id` 比对 `latest_revision`，不需要单独的查询接口；索引和文件默认从 mybooks.top
+获取，请求失败时回退到 jsDelivr 镜像。
 
 工具商店对所有部署始终开启，不再提供设置开关；旧配置里残留的
 `ENABLE_TOOLBOX_STORE=False` 会被忽略。
@@ -22,23 +21,28 @@ import requests
 from webserver.i18n import _
 from webserver.version import VERSION
 
-# 索引缓存 TTL（秒）：管理员打开 /admin/toolbox 时不必每次都请求外网，见 3.4 节。
+# 索引缓存 TTL（秒）：管理员打开 /admin/toolbox 时不必每次都请求外网
 INDEX_CACHE_TTL = 60 * 60
-
-# 商店索引里的 icon_url/download_url 必须落在这个域名下才可信——fulllist.json 来自外部
-# 服务，一旦被篡改（或未来商店索引其它来源）指向别的主机，图标/zip 下载就可能变成任意 URL，
-# 这里做一层白名单校验，拒绝跨域的下载/图标地址。
 ALLOWED_HOST = "mybooks.top"
+STORE_BASE_URL = "https://mybooks.top/toolbox/"
+MIRROR_BASE_URL = "https://gcore.jsdelivr.net/gh/PoxenStudio/mybooks_tools@main/"
+INDEX_FILENAME = "fulllist.json"
 
 
 def _is_allowed_url(url: str) -> bool:
-    if not url:
-        return False
-    try:
-        parsed = urlparse(url)
-    except ValueError:
-        return False
-    return parsed.scheme == "https" and (parsed.hostname or "").lower() == ALLOWED_HOST
+    return isinstance(url, str) and (url.startswith(STORE_BASE_URL) or url.startswith(MIRROR_BASE_URL))
+
+
+def _mirror_url(url: str) -> str:
+    if url.startswith(STORE_BASE_URL):
+        return MIRROR_BASE_URL + url[len(STORE_BASE_URL):]
+    return url
+
+
+def _store_url(url: str) -> str:
+    if isinstance(url, str) and url.startswith(MIRROR_BASE_URL):
+        return STORE_BASE_URL + url[len(MIRROR_BASE_URL):]
+    return url
 
 
 class ToolboxStoreError(Exception):
@@ -48,7 +52,9 @@ class ToolboxStoreError(Exception):
 class ToolboxStoreClient:
     # mybooks.top/toolbox/ 是静态文件服务，fulllist.json 就是完整商店索引，见
     # poxenstudio/toolbox_store 仓库的发布工具（生成 fulllist.json + logos/*.png）。
-    INDEX_URL = "https://mybooks.top/toolbox/fulllist.json"
+    INDEX_URL = STORE_BASE_URL + INDEX_FILENAME
+    MIRROR_INDEX_URL = MIRROR_BASE_URL + INDEX_FILENAME
+    INDEX_SOURCES = [INDEX_URL, MIRROR_INDEX_URL]
 
     def __init__(self):
         self.headers = {"MyBooks-Client": f"MyBooks/{VERSION}"}
@@ -56,68 +62,88 @@ class ToolboxStoreClient:
     def get_index(self) -> list:
         """返回商店当前可安装的全部工具列表（`fulllist.json` 的 `tools` 数组）。
 
-        条目的 `icon_url`/`download_url` 必须落在 `mybooks.top` 域名下，否则整条丢弃并记日志
-        （见模块顶部 `_is_allowed_url` 的说明）。
+        条目的 `icon_url`/`download_url` 必须是 `mybooks.top/toolbox/` 或 jsDelivr 镜像下的地址，
+        否则整条丢弃并记日志。
         """
-        try:
-            resp = requests.get(self.INDEX_URL, headers=self.headers, timeout=30, verify=True)
-            resp.raise_for_status()
-            tools = resp.json().get("tools", [])
-            if not isinstance(tools, list):
-                return []
-            result = []
-            for entry in tools:
-                if not isinstance(entry, dict):
-                    continue
-                if not _is_allowed_url(entry.get("download_url")) or not _is_allowed_url(entry.get("icon_url")):
-                    logging.warning(
-                        "[ToolboxStore] 忽略 tool_id=%s：icon_url/download_url 不在 %s 域名下",
-                        entry.get("tool_id"), ALLOWED_HOST,
-                    )
-                    continue
-                result.append(entry)
-            return result
-        except Exception as err:
-            logging.error("[ToolboxStore] get_index failed: %s", err)
-            return []
+        last_error = None
+        for url in self.INDEX_SOURCES:
+            try:
+                logging.debug("[ToolboxStore] requesting index from %s", url)
+                resp = requests.get(url, headers=self.headers, timeout=(5, 30), verify=True)
+                resp.raise_for_status()
+                payload = resp.json()
+                tools = payload.get("tools") if isinstance(payload, dict) else None
+                if not isinstance(tools, list):
+                    raise ValueError("invalid toolbox index format")
+                result = []
+                for entry in tools:
+                    if not isinstance(entry, dict):
+                        continue
+                    if not _is_allowed_url(entry.get("download_url")) or not _is_allowed_url(entry.get("icon_url")):
+                        logging.warning(
+                            "[ToolboxStore] 忽略 tool_id=%s：icon_url/download_url 不在 %s 域名下",
+                            entry.get("tool_id"), ALLOWED_HOST,
+                        )
+                        continue
+                    if url == self.MIRROR_INDEX_URL:
+                        entry = dict(entry)
+                        entry["icon_url"] = _mirror_url(entry["icon_url"])
+                        entry["download_url"] = _mirror_url(entry["download_url"])
+                    result.append(entry)
+                return result
+            except Exception as err:
+                last_error = err
+                logging.debug("[ToolboxStore] get_index failed from %s: %s", url, err)
+        logging.warning("[ToolboxStore] get_index failed from all sources: %s", last_error)
+        return []
 
     def download(self, download_url: str, expected_sha256: str) -> str:
-        """下载安装包（zip 或 7z，见 toolbox_manager._extract_archive）到本地临时文件并校验
-        sha256（**必须**校验，3.4 节），返回临时文件路径。
-
-        调用方负责在用完（无论成功还是失败）后删除返回的临时文件。
-        :raises ToolboxStoreError: 下载地址不在白名单域名下 / 下载失败 / sha256 校验不通过。
-        """
         if not expected_sha256:
             raise ToolboxStoreError(_("商店索引缺少 sha256 校验码，拒绝安装"))
-        if not _is_allowed_url(download_url):
+        store_url = _store_url(download_url)
+        if not _is_allowed_url(store_url):
             raise ToolboxStoreError(_("下载地址不在 %s 域名下，已拒绝") % ALLOWED_HOST)
 
-        # 后缀只是临时文件命名习惯，真正的格式判断在 toolbox_manager._extract_archive() 里
-        # 按文件头识别；这里尽量沿用 download_url 的后缀（.zip / .7z）方便排查问题时肉眼辨认。
-        suffix = os.path.splitext(urlparse(download_url).path)[1].lower()
+        suffix = os.path.splitext(urlparse(store_url).path)[1].lower()
         if suffix not in (".zip", ".7z"):
             suffix = ".zip"
+        mirror_url = _mirror_url(store_url)
+        if mirror_url == store_url:
+            urls = [store_url]
+        elif isinstance(download_url, str) and download_url.startswith(MIRROR_BASE_URL):
+            urls = [mirror_url, store_url]
+        else:
+            urls = [store_url, mirror_url]
         fd, path = tempfile.mkstemp(prefix="mybooks_tool_store_", suffix=suffix)
+        os.close(fd)
         try:
-            with os.fdopen(fd, "wb") as f:
-                with requests.get(
-                    download_url, headers=self.headers, timeout=60, stream=True, verify=True
-                ) as resp:
-                    resp.raise_for_status()
-                    for chunk in resp.iter_content(chunk_size=8192):
-                        if chunk:
-                            f.write(chunk)
+            last_error = None
+            for url in urls:
+                logging.debug("[ToolboxStore] downloading package from %s", url)
+                try:
+                    with open(path, "wb") as f:
+                        with requests.get(
+                            url, headers=self.headers, timeout=(5, 60), stream=True, verify=True
+                        ) as resp:
+                            resp.raise_for_status()
+                            for chunk in resp.iter_content(chunk_size=8192):
+                                if chunk:
+                                    f.write(chunk)
 
-            actual = _sha256_of(path)
-            if actual.lower() != expected_sha256.lower():
-                raise ToolboxStoreError(_("下载文件的 sha256 校验失败，已拒绝安装"))
-            return path
-        except ToolboxStoreError:
-            _remove_quietly(path)
-            raise
+                    actual = _sha256_of(path)
+                    if actual.lower() != expected_sha256.lower():
+                        raise ToolboxStoreError(_("下载文件的 sha256 校验失败，已拒绝安装"))
+                    return path
+                except Exception as err:
+                    last_error = err
+                    logging.debug("[ToolboxStore] download failed from %s: %s", url, err)
+
+            raise ToolboxStoreError(_("下载失败：%s") % last_error) from last_error
         except Exception as err:
             _remove_quietly(path)
+            logging.warning("[ToolboxStore] download failed: %s", err)
+            if isinstance(err, ToolboxStoreError):
+                raise
             raise ToolboxStoreError(_("下载失败：%s") % err) from err
 
 
@@ -136,10 +162,6 @@ def _remove_quietly(path: str) -> None:
     except OSError:
         pass
 
-
-# ---------------------------------------------------------------------------
-# 索引缓存（3.4 节：TTL 1 小时，避免每次打开 /admin/toolbox 都请求外网）
-# ---------------------------------------------------------------------------
 
 _index_cache = {"tools": [], "ts": 0.0}
 

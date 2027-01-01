@@ -12,6 +12,7 @@ DB session, so these can run (and did run, during development) even when
 the app-level test harness is unavailable.
 """
 
+import asyncio
 import unittest
 from unittest.mock import patch
 
@@ -71,6 +72,40 @@ class TestPartitionForDedup(unittest.TestCase):
         self.assertEqual(to_resolve, self.anchors)
         self.assertEqual(reused, [])
         mocked.assert_not_called()  # force must skip the lookup entirely, not just ignore its result
+
+
+class TestPreviewAnchorFields(unittest.TestCase):
+    def test_preview_passes_context_and_range_to_cfi_generator(self):
+        calls = []
+
+        async def fake_generate(epub_path, anchors, on_ambiguous="error"):
+            calls.append((epub_path, anchors, on_ambiguous))
+            return [
+                {"id": "a1", "status": "ok", "cfi": "epubcfi(X)", "matchCount": 1},
+                {"id": "a2", "status": "ok", "cfi": "epubcfi(Y)", "matchCount": 1},
+            ]
+
+        anchors = [
+            {
+                "id": "a1",
+                "text": "东北人",
+                "chapterHint": "第2章",
+                "contextAbstract": "气仙沼的人，乃至于全东北人修复一度重创的心灵所",
+                "range": "4207-4210",
+            },
+            {"id": "a2", "text": "另一句"},
+        ]
+        with patch.object(svc, "_load_existing_by_source_id", return_value={}), patch.object(
+            svc, "generate_cfis", side_effect=fake_generate
+        ):
+            results = asyncio.run(svc.preview(1, "cloud-1-epub", "/tmp/book.epub", anchors))
+
+        self.assertEqual(len(results), 2)
+        cfi_anchors = calls[0][1]
+        self.assertEqual(cfi_anchors[0]["contextAbstract"], anchors[0]["contextAbstract"])
+        self.assertEqual(cfi_anchors[0]["range"], "4207-4210")
+        self.assertNotIn("contextAbstract", cfi_anchors[1])
+        self.assertNotIn("range", cfi_anchors[1])
 
 
 class TestBuildNoteRecordsTimestamps(unittest.TestCase):

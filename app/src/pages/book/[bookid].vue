@@ -305,8 +305,8 @@
               </v-col>
             </v-row>
           </v-toolbar>
-          <v-row>
-            <v-col class="mx-auto" cols="8" sm="4">
+          <v-row id="book_info_area">
+            <v-col class="book-cover-col" cols="8" sm="3">
               <div style="position: relative; display: inline-block; width: 100%">
                 <v-img
                   class="book-img book-cover-img"
@@ -343,7 +343,7 @@
                 </div>
               </div>
             </v-col>
-            <v-col cols="12" sm="8">
+            <v-col cols="12" sm="9" class="book-detail-info">
               <v-card-text class="pt-0 px-3 px-sm-4">
                 <p class="text-h4 mb-0 book-title">
                   {{ book.title }}
@@ -633,6 +633,7 @@
                             ({{ audios.count }})
                           </span>
                         </v-chip>
+                        <div class="book-action-break"></div>
                         <v-chip
                           v-if="hasCompatibleFormats"
                           rounded
@@ -715,7 +716,7 @@
                           rounded
                           variant="flat"
                           color="#9b2423"
-                          class="text-white"
+                          class="text-white book-edit-chip"
                           :to="'/book/' + book.id + '/edit'"
                           :aria-label="$t('common.edit')"
                         >
@@ -759,6 +760,47 @@
                                 </v-list-item>
                               </template>
                             </v-autocomplete>
+                          </v-card>
+                        </v-menu>
+                        <v-menu
+                          v-if="folderEnabled"
+                          :close-on-content-click="false"
+                          v-model="folderMenu"
+                          @update:model-value="onFolderMenuToggle"
+                        >
+                          <template v-slot:activator="{ props }">
+                            <v-chip
+                              rounded
+                              color="amber-darken-3"
+                              class="text-black"
+                              v-bind="props"
+                              role="button"
+                              tabindex="0"
+                            >
+                              <v-icon>mdi-folder-outline</v-icon>
+                              {{ $t("folder.label") }} :
+                              {{ book.folder || $t("folder.unset") }}
+                              <v-icon color="white" class="ml-1">mdi-pencil</v-icon>
+                            </v-chip>
+                          </template>
+                          <v-card class="pa-3" style="min-width: 300px; max-width: 420px">
+                            <FolderEditor
+                              v-if="folderMenu"
+                              v-model="folderDraft"
+                              density="compact"
+                              autofocus
+                              @valid-change="folderValid = $event"
+                            />
+                            <div class="d-flex justify-center mt-3">
+                              <v-btn
+                                color="primary"
+                                size="small"
+                                :disabled="!folderValid"
+                                :loading="folderSaving"
+                                @click="saveFolder"
+                                >{{ $t("folder.save") }}</v-btn
+                              >
+                            </div>
                           </v-card>
                         </v-menu>
                         <v-chip
@@ -828,47 +870,6 @@
                             <v-icon start>mdi-cloud-outline</v-icon>
                             {{ $t("share.manageShare") }}
                           </v-chip>
-                          <v-menu
-                            v-if="folderEnabled"
-                            :close-on-content-click="false"
-                            v-model="folderMenu"
-                            @update:model-value="onFolderMenuToggle"
-                          >
-                            <template v-slot:activator="{ props }">
-                              <v-chip
-                                rounded
-                                color="amber-darken-3"
-                                class="text-black"
-                                v-bind="props"
-                                role="button"
-                                tabindex="0"
-                              >
-                                <v-icon>mdi-folder-outline</v-icon>
-                                {{ $t("folder.label") }} :
-                                {{ book.folder || $t("folder.unset") }}
-                                <v-icon color="white" class="ml-1">mdi-pencil</v-icon>
-                              </v-chip>
-                            </template>
-                            <v-card class="pa-3" style="min-width: 300px; max-width: 420px">
-                              <FolderEditor
-                                v-if="folderMenu"
-                                v-model="folderDraft"
-                                density="compact"
-                                autofocus
-                                @valid-change="folderValid = $event"
-                              />
-                              <div class="d-flex justify-center mt-3">
-                                <v-btn
-                                  color="primary"
-                                  size="small"
-                                  :disabled="!folderValid"
-                                  :loading="folderSaving"
-                                  @click="saveFolder"
-                                  >{{ $t("folder.save") }}</v-btn
-                                >
-                              </div>
-                            </v-card>
-                          </v-menu>
                         </div>
                       </div>
                     </div>
@@ -2732,6 +2733,23 @@ html[data-appearance-dark="1"] .book-toolbar-card.v-card.neu-card,
 .book-detail-toolbar {
   background-color: transparent;
 }
+.book-detail-info {
+  position: relative;
+}
+.book-detail-info::after {
+  content: "";
+  position: absolute;
+  right: 0px;
+  bottom: -10px;
+  width: 96px;
+  height: 96px;
+  background-image: url("/static/images/book.svg");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  opacity: 0.08;
+  pointer-events: none;
+}
 .book-toolbar-row {
   --v-col-gap-x: 0px;
   --v-col-gap-y: 0px;
@@ -2760,11 +2778,14 @@ html[data-appearance-dark="1"] .book-toolbar-card.v-card.neu-card,
     margin-inline: -16px;
   }
   .book-toolbar-left {
-    flex: 0 0 calc(33.3333% - 16px);
+    flex: 0 0 calc(25% - 18px);
+    max-width: 340px;
+    margin-inline: var(--book-cover-inline-margin);
     padding-inline-start: 4px;
   }
   .book-toolbar-right {
-    flex: 0 0 calc(66.6667% - 8px);
+    flex: 1 1 auto;
+    min-width: 0;
     padding-inline: 8px 16px;
   }
 }
@@ -2858,6 +2879,7 @@ html[data-appearance-dark="1"] .book-toolbar-card.v-card.neu-card,
 }
 .book-detail-main {
   flex: 1 1 58%;
+  max-width: 600px;
   min-width: 0;
 }
 .book-detail-meta {
@@ -2903,6 +2925,11 @@ html[data-appearance-dark="1"] .book-toolbar-card.v-card.neu-card,
 .book-manage-actions .v-chip {
   margin: 0 !important;
 }
+.book-action-break {
+  flex-basis: 100%;
+  height: 0;
+  margin-block: -4px;
+}
 
 .read-blocked-hint {
   display: flex;
@@ -2930,7 +2957,6 @@ html[data-appearance-dark="1"] .book-toolbar-card.v-card.neu-card,
 }
 
 .book-comments {
-  /*text-indent: 2em;*/
   overflow: hidden;
   display: -webkit-box;
   line-clamp: 3;
@@ -2950,7 +2976,8 @@ h1.book-detail-title {
   line-height: inherit;
 }
 
-.v-application .v-chip.read-chip-main.read-chip-main.read-chip-main.read-chip-main {
+.v-application .v-chip.read-chip-main.read-chip-main.read-chip-main.read-chip-main,
+.v-application .v-chip.book-edit-chip.book-edit-chip.book-edit-chip.book-edit-chip {
   min-width: 120px;
   justify-content: center;
 }
@@ -2988,6 +3015,22 @@ h1.book-detail-title {
   font-weight: bold;
 }
 
+.book-cover-col {
+  max-width: 340px;
+  margin-inline: auto;
+  padding-inline-start: 10px;
+}
+@media (min-width: 960px) {
+  .book-toolbar-card {
+    --book-cover-inline-margin: clamp(0px, calc((25% - 358px) / 2), 60px);
+  }
+  .book-cover-col {
+    margin-inline: var(--book-cover-inline-margin);
+  }
+  .book-detail-info {
+    flex-grow: 1;
+  }
+}
 .book-cover-img {
   border-radius: var(--at-radius-xs);
 }

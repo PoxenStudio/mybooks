@@ -503,10 +503,22 @@ def make_app():
     app_routes += booklist.routes()
     app_routes += share.routes()
     app_routes += user.routes()
+    with substep("import_handler:captcha"):
+        from webserver.handlers import captcha as captcha_handler
+    app_routes += captcha_handler.routes()
+    with substep("import_handler:security"):
+        from webserver.handlers import security as security_handler
+    app_routes += security_handler.routes()
     app_routes += meta.routes()
     app_routes += audio.routes()
     app_routes += toolbox.routes()
     app_routes += sync.routes()
+    with substep("import_handler:annotations"):
+        from webserver.handlers import annotations as annotations_handler
+    app_routes += annotations_handler.routes()
+    with substep("import_handler:weread"):
+        from webserver.handlers import weread as weread_handler
+    app_routes += weread_handler.routes()
     app_routes += tts.routes()
     app_routes += folder.routes()
     app_routes += reader_dict.routes()
@@ -534,6 +546,10 @@ def make_app():
     with substep("build_application"):
         app = web.Application(app_routes, **app_settings)
     app._engine = engine
+    with substep("captcha_assets"):
+        from webserver.base import captcha as captcha_service
+
+        captcha_service.startup_check()
 
     # Start background service
     with substep("bookbarn_daily"):

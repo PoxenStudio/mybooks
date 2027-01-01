@@ -102,6 +102,49 @@ class TestCfiBatchGenerator(unittest.TestCase):
         self.assertEqual(results[0]["matchCount"], 5)
         self.assertEqual(results[0]["ambiguousResolution"], "first_match")
 
+    def test_context_abstract_resolves_repeated_text(self):
+        anchors = [
+            {
+                "id": "e3",
+                "text": "凡人修仙之仙界篇",
+                "contextAbstract": "书评发至《凡人修仙之仙界篇》起点书评区",
+            }
+        ]
+        results = run(generate_cfis(NEW_EPUB, anchors))
+        self.assertEqual(results[0]["status"], "ok")
+        self.assertEqual(results[0]["matchCount"], 1)
+        self.assertEqual(results[0]["ambiguousResolution"], "context_abstract")
+
+    def test_unmatched_context_abstract_falls_back_to_ambiguous(self):
+        anchors = [
+            {
+                "id": "e4",
+                "text": "凡人修仙之仙界篇",
+                "contextAbstract": "完全不相关的上下文",
+            }
+        ]
+        results = run(generate_cfis(NEW_EPUB, anchors))
+        self.assertEqual(results[0]["status"], "ambiguous")
+        self.assertEqual(results[0]["matchCount"], 5)
+
+    def test_range_orders_candidates_when_policy_is_first_match(self):
+        ranges = ["1140-1150", "1280-1290", "2100-2110"]
+        results = [
+            run(
+                generate_cfis(
+                    NEW_EPUB,
+                    [{"id": "e5", "text": "凡人修仙之仙界篇", "range": value}],
+                    on_ambiguous="first_match",
+                )
+            )[0]
+            for value in ranges
+        ]
+        for result in results:
+            self.assertEqual(result["status"], "ok")
+            self.assertEqual(result["matchCount"], 5)
+            self.assertEqual(result["ambiguousResolution"], "first_match")
+        self.assertEqual(len({result["cfi"] for result in results}), 3)
+
     def test_missing_epub_raises_whole_book_error_not_no_match(self):
         anchors = [{"id": "d1", "text": "无所谓"}]
         with self.assertRaises(CfiBatchError):

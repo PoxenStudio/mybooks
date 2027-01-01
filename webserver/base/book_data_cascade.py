@@ -24,6 +24,7 @@ from webserver.models import (
     Reading,
     ReadingRecord,
     ReadingState,
+    WereadBookBinding,
 )
 from webserver.services.book_review_service import BookReviewService
 from webserver.services.book_share_service import BookShareService
@@ -43,6 +44,7 @@ def cascade_delete_book_data(db, book_id: int, commit: bool = True) -> None:
     db.query(Item).filter(Item.book_id == book_id).delete(synchronize_session=False)
     db.query(BookReview).filter(BookReview.book_id == book_id).delete(synchronize_session=False)
     db.query(ReadingRecord).filter(ReadingRecord.book_id == book_id).delete(synchronize_session=False)
+    db.query(WereadBookBinding).filter(WereadBookBinding.book_id == book_id).delete(synchronize_session=False)
     db.query(ReadingState).filter(ReadingState.book_id == book_id).delete(synchronize_session=False)
     db.query(ManualReadingLog).filter(ManualReadingLog.book_id == book_id).delete(synchronize_session=False)
     db.query(Reading).filter(Reading.book_id == book_id).delete(synchronize_session=False)

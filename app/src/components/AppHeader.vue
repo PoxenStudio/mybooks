@@ -1095,6 +1095,7 @@ export default {
             this.isPathMatch("/favorites/") ||
             this.isPathMatch("/wants/") ||
             this.isPathMatch("/read-done/") ||
+            this.isPathMatch("/annotations") ||
             this.isPathMatch("/visits/"),
           color: "blue-darken-1",
           groups: [
@@ -1127,6 +1128,12 @@ export default {
               href: "/history",
               text: "appHeader.reading_history",
               color: "blue",
+            },
+            {
+              icon: "mdi-notebook-edit-outline",
+              href: "/annotations",
+              text: "appHeader.annotations",
+              color: "deep-purple",
             },
             {
               icon: "mdi-eye-outline",
@@ -1628,23 +1635,16 @@ export default {
           searchText = this.searchCategory + ":" + searchText;
         }
 
-        if (
-          this.$route.path === "/search" &&
-          this.$route.query.name === searchText &&
-          !this.$route.query.start
-        ) {
-          return;
-        }
-
         // Save the selected category to localStorage
         if (process.client) {
           localStorage.setItem("searchCategory", this.searchCategory);
         }
 
+        const requestId = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
         this.$store.commit("search_loading", true);
         // 用回调而不是 .catch：旧 WebView / 老版 vue-router 的 push 返回 undefined
         this.$router.push(
-          "/search?name=" + searchText,
+          { path: "/search", query: { name: searchText, r: requestId } },
           () => this.$store.commit("search_loading", false),
           (error) => {
             this.$store.commit("search_loading", false);

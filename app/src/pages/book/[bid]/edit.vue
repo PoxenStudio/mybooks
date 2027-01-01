@@ -158,7 +158,7 @@
                     @paste="onIsbnPaste"
                   ></v-text-field>
                 </v-col>
-                <v-col class="py-0" cols="12" sm="6">
+                <v-col class="py-0" cols="12" sm="3">
                   <v-combobox
                     variant="underlined"
                     :label="$t('book.edit.fields.category')"
@@ -170,30 +170,7 @@
                     item-title="text"
                   ></v-combobox>
                 </v-col>
-                <v-col class="py-0" cols="12" sm="6" v-if="folderEnabled">
-                  <FolderEditor v-model="book.folder" variant="underlined" @valid-change="folderValid = $event" />
-                </v-col>
-                <v-col class="py-0" cols="12" sm="4" v-if="physicalModuleOn && book.book_type === 1">
-                  <v-text-field
-                    variant="underlined"
-                    :label="$t('book.edit.fields.location')"
-                    v-model="book.location"
-                  ></v-text-field>
-                </v-col>
-                <v-col class="py-0" cols="12" sm="2" v-if="physicalModuleOn && book.book_type === 1">
-                  <v-text-field
-                    variant="underlined"
-                    :label="$t('book.edit.fields.book_count')"
-                    :disabled="book.book_type != 1"
-                    v-model="book.book_count"
-                    type="text"
-                    inputmode="numeric"
-                    pattern="^\\d+$"
-                    @update:model-value="onSeriesIndexInput"
-                    @blur="onSeriesIndexBlur"
-                  ></v-text-field>
-                </v-col>
-                <v-col class="py-0" cols="12" sm="6">
+                <v-col class="py-0" cols="12" sm="9">
                   <!-- TAGS -->
                   <v-combobox
                     variant="underlined"
@@ -228,6 +205,29 @@
                     </template>
                   </v-combobox>
                 </v-col>
+                <v-col class="py-0" cols="12" sm="4" v-if="physicalModuleOn && book.book_type === 1">
+                  <v-text-field
+                    variant="underlined"
+                    :label="$t('book.edit.fields.location')"
+                    v-model="book.location"
+                  ></v-text-field>
+                </v-col>
+                <v-col class="py-0" cols="12" sm="2" v-if="physicalModuleOn && book.book_type === 1">
+                  <v-text-field
+                    variant="underlined"
+                    :label="$t('book.edit.fields.book_count')"
+                    :disabled="book.book_type != 1"
+                    v-model="book.book_count"
+                    type="text"
+                    inputmode="numeric"
+                    pattern="^\\d+$"
+                    @update:model-value="onSeriesIndexInput"
+                    @blur="onSeriesIndexBlur"
+                  ></v-text-field>
+                </v-col>
+                <v-col class="py-0" cols="12" sm="6" v-if="folderEnabled">
+                  <FolderEditor v-model="book.folder" variant="underlined" @valid-change="folderValid = $event" />
+                </v-col>
                 <v-col class="py-0" cols="12" sm="6">
                   <v-text-field
                     variant="underlined"
@@ -241,6 +241,7 @@
                     density="compact"
                     variant="outlined"
                     rows="15"
+                    style="padding-top: 6px"
                     :label="$t('book.edit.fields.comments')"
                     v-model="book.comments"
                   ></v-textarea>
@@ -432,16 +433,6 @@ export default {
         if (rsp.err !== "ok") {
           this.$alert("error", rsp.msg);
           return;
-        }
-        if (this.folderEnabled) {
-          const folderRsp = await this.$backend("/book/" + this.book.id + "/folder", {
-            method: "POST",
-            body: JSON.stringify({ folder: this.book.folder || "" }),
-          });
-          if (folderRsp.err !== "ok") {
-            this.$alert("error", folderRsp.msg || this.$t("folder.invalid"));
-            return;
-          }
         }
         this.$alert("success", this.$t("book.edit.saveSuccess"));
         if (this.cameFromBookDetail) {

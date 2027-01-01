@@ -97,6 +97,7 @@ export default {
     searchController: null,
     searchName: "", // 搜索关键词
     cachedSearchName: "", // 缓存的搜索关键词，用于判断是否需要重新查询
+    lastRequestId: "",
     resultTitle: "", // searchByTitle 返回结果中携带的标题，用于覆盖默认标题
   }),
   created() {
@@ -146,12 +147,17 @@ export default {
         this.total = 0;
         this.page_cnt = 0;
         this.cachedSearchName = "";
+        this.lastRequestId = "";
         this.resultTitle = "";
         return;
       }
 
+      const requestId = this.$route.query.r ? String(this.$route.query.r) : "";
+      const forceRefresh = !!requestId && requestId !== this.lastRequestId;
+      this.lastRequestId = requestId;
+
       // 如果搜索关键词变化了，清空缓存
-      if (this.searchName !== this.cachedSearchName) {
+      if (this.searchName !== this.cachedSearchName || forceRefresh) {
         this.abortSearch();
         this.books = [];
         this.allBooks = [];

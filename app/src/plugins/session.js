@@ -54,6 +54,21 @@ export default defineNuxtPlugin((nuxtApp) => {
         return null;
     };
 
+    const redirectIfSessionReplaced = (rsp) => {
+        if (!import.meta.client || !rsp || !rsp.session_replaced) {
+            return;
+        }
+        const route = router.currentRoute.value;
+        if (!route || route.path.startsWith("/login")) {
+            return;
+        }
+        nuxtApp.$store.commit("clear_user");
+        const to =
+            "/login/?reason=session_replaced&next=" +
+            encodeURIComponent(route.fullPath);
+        void navigateTo(to, { redirectCode: 302 });
+    };
+
     const redirectIfSessionRequiresLogin = (rsp) => {
         if (!import.meta.client || !rsp || !rsp.sys) {
             return;
@@ -112,6 +127,7 @@ export default defineNuxtPlugin((nuxtApp) => {
                         })).catch(() => {});
                     }
                     redirectIfSessionRequiresLogin(rsp);
+                    redirectIfSessionReplaced(rsp);
                 }
                 return rsp || {};
             })

@@ -366,8 +366,6 @@
         </div>
       </div>
     </template>
-
-    <!-- ═══════════ 阅读书目（默认折叠） ═══════════ -->
     <div class="walls-section">
       <div class="walls-toggle" @click="wallsOpen = !wallsOpen">
         <v-icon size="small">{{
@@ -389,6 +387,7 @@
             <v-col
               cols="4"
               sm="2"
+              xl="1"
               v-for="book in currentReadingBooks"
               :key="'reading-' + book.id"
             >
@@ -409,7 +408,6 @@
             </v-col>
           </v-row>
 
-          <!-- 本月读完书籍 -->
           <v-row v-if="monthReadDoneBooks && monthReadDoneBooks.length > 0">
             <v-col cols="12">
               <legend>{{ $t("history.monthReadDoneBooks") }}</legend>
@@ -418,6 +416,7 @@
             <v-col
               cols="4"
               sm="2"
+              xl="1"
               v-for="book in monthReadDoneBooks"
               :key="'done-' + book.id"
             >
@@ -465,6 +464,7 @@
             <v-col
               cols="4"
               sm="2"
+              xl="1"
               v-else
               v-for="book in item.books"
               :key="item.name + book.id"

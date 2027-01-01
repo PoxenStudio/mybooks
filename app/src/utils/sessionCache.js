@@ -22,6 +22,7 @@ const SYS_CACHE_FIELDS = [
     "sidebar_items",
     "theme",
     "footer",
+    "site_analytics",
     "footer_watermark",
     "header",
     "standalone",

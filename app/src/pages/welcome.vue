@@ -1,7 +1,7 @@
 <template>
   <v-row justify="center" class="fill-center">
-    <v-col xs="12" sm="8" md="4">
-      <v-card class="auth-card">
+    <v-col xs="12" sm="8">
+      <v-card class="auth-card welcome-card">
         <v-toolbar color="primary" theme="dark">
           <v-toolbar-title align-center>{{
             $t("welcome.enterPassword")
@@ -20,6 +20,14 @@
               :error-messages="msg"
               :loading="loading"
             ></v-text-field>
+            <captcha-field
+              ref="captcha"
+              v-model:captcha-data="captchaData"
+              :captcha-config="captcha"
+              scene="access"
+              variant="outlined"
+              :error="captchaError"
+            ></captcha-field>
           </v-form>
         </v-card-text>
 
@@ -39,6 +47,7 @@
 import { useNuxtApp, useHead } from "#app";
 import usePageAsyncData from "~/composables/usePageAsyncData";
 import safeNext from "~/utils/safeNext";
+import { errIsCaptcha } from "~/utils/security";
 
 export default {
   async setup() {
@@ -55,6 +64,8 @@ export default {
     msg: "",
     loading: false,
     invite_code: "",
+    captchaData: {},
+    captchaError: "",
   }),
   created() {
     useHead(() => ({
@@ -77,27 +88,66 @@ export default {
     }
   },
   methods: {
-    access_login: function () {
+    access_login() {
+      if (this.loading) {
+        return;
+      }
       this.loading = true;
+      this.is_err = false;
+      this.msg = "";
+      this.captchaError = "";
+      const data = new URLSearchParams();
+      data.append("invite_code", this.invite_code);
+      Object.entries(this.captchaData || {}).forEach(([key, value]) => {
+        data.append(key, value == null ? "" : String(value));
+      });
       this.$backend("/access", {
         method: "POST",
-        body: JSON.stringify({
-          invite_code: this.invite_code,
-        }),
-        headers: {
-          "Content-Type": "application/json",
+        body: data,
+      }).then(
+        (rsp) => {
+          this.loading = false;
+          if (rsp.err != "ok") {
+            if (errIsCaptcha(rsp.err)) {
+              this.captchaError = rsp.msg || this.$t("captcha.invalid");
+              if (this.$refs.captcha) {
+                this.$refs.captcha.reset();
+              }
+              return;
+            }
+            this.is_err = true;
+            this.msg = rsp.msg;
+          } else {
+            this.is_err = false;
+            location.reload();
+          }
         },
-      }).then((rsp) => {
-        this.loading = false;
-        if (rsp.err != "ok") {
+        () => {
+          this.loading = false;
           this.is_err = true;
-          this.msg = rsp.msg;
-        } else {
-          this.is_err = false;
-          location.reload();
-        }
-      });
+          this.msg = "请求失败，请稍后重试。";
+        },
+      );
     },
   },
 };
 </script>
+
+<style scoped>
+.welcome-card {
+  max-width: 480px;
+  width: calc(100% - 32px);
+  margin: 0 auto;
+}
+@media (max-width: 960px) {
+  .welcome-card {
+    max-width: 560px;
+  }
+}
+@media (max-width: 600px) {
+  .welcome-card {
+    max-width: 100%;
+    width: calc(100% - 16px);
+  }
+}
+</style>

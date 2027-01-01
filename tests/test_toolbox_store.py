@@ -44,6 +44,29 @@ class TestStoreEnabled(unittest.TestCase):
         self.assertEqual(ToolboxStoreClient().get_index(), [])
 
     @patch("requests.get")
+    def test_get_index_retries_mirror_after_store_error(self, mock_get):
+        mock_resp = MagicMock()
+        mock_resp.json.return_value = {"tools": [self.VALID_ENTRY]}
+        mock_get.side_effect = [Exception("store down"), mock_resp]
+
+        self.assertEqual(
+            ToolboxStoreClient().get_index(),
+            [
+                {
+                    **self.VALID_ENTRY,
+                    "icon_url": toolbox_store.MIRROR_BASE_URL + "logos/demo_tool.png",
+                    "download_url": toolbox_store.MIRROR_BASE_URL
+                    + "files/favorite/demo_tool-0.2.0.zip",
+                }
+            ],
+        )
+        self.assertEqual(
+            [call.args[0] for call in mock_get.call_args_list],
+            [ToolboxStoreClient.INDEX_URL, ToolboxStoreClient.MIRROR_INDEX_URL],
+        )
+        self.assertEqual(self.VALID_ENTRY["icon_url"], "https://mybooks.top/toolbox/logos/demo_tool.png")
+
+    @patch("requests.get")
     def test_get_index_drops_entries_with_untrusted_host(self, mock_get):
         untrusted = dict(self.VALID_ENTRY, download_url="https://evil.example.com/demo_tool.zip")
         mock_resp = MagicMock()
@@ -85,6 +108,100 @@ class TestStoreEnabled(unittest.TestCase):
         try:
             with open(path, "rb") as f:
                 self.assertEqual(f.read(), content)
+            self.assertEqual(
+                mock_get.call_args.args[0],
+                "https://mybooks.top/toolbox/files/favorite/demo.zip",
+            )
+        finally:
+            import os
+            if os.path.exists(path):
+                os.remove(path)
+
+    @patch("requests.get")
+    def test_download_retries_mirror_after_store_error(self, mock_get):
+        content = b"fallback zip bytes"
+        expected_sha256 = hashlib.sha256(content).hexdigest()
+        fallback_resp = MagicMock()
+        fallback_resp.iter_content.return_value = [content]
+        fallback_resp.__enter__.return_value = fallback_resp
+        fallback_resp.__exit__.return_value = False
+        mock_get.side_effect = [Exception("store down"), fallback_resp]
+
+        path = ToolboxStoreClient().download(
+            "https://mybooks.top/toolbox/files/favorite/demo.zip", expected_sha256
+        )
+        try:
+            with open(path, "rb") as f:
+                self.assertEqual(f.read(), content)
+            self.assertEqual(
+                [call.args[0] for call in mock_get.call_args_list],
+                [
+                    "https://mybooks.top/toolbox/files/favorite/demo.zip",
+                    toolbox_store.MIRROR_BASE_URL + "files/favorite/demo.zip",
+                ],
+            )
+        finally:
+            import os
+            if os.path.exists(path):
+                os.remove(path)
+
+    @patch("requests.get")
+    def test_download_accepts_mirrored_url_from_fallback_index(self, mock_get):
+        content = b"mirror zip bytes"
+        expected_sha256 = hashlib.sha256(content).hexdigest()
+        index_resp = MagicMock()
+        index_resp.json.return_value = {"tools": [self.VALID_ENTRY]}
+        pkg_resp = MagicMock()
+        pkg_resp.iter_content.return_value = [content]
+        pkg_resp.__enter__.return_value = pkg_resp
+        pkg_resp.__exit__.return_value = False
+        mock_get.side_effect = [Exception("store down"), index_resp, pkg_resp]
+
+        entry = ToolboxStoreClient().get_index()[0]
+        path = ToolboxStoreClient().download(entry["download_url"], expected_sha256)
+        try:
+            with open(path, "rb") as f:
+                self.assertEqual(f.read(), content)
+            self.assertEqual(
+                [call.args[0] for call in mock_get.call_args_list],
+                [
+                    ToolboxStoreClient.INDEX_URL,
+                    ToolboxStoreClient.MIRROR_INDEX_URL,
+                    toolbox_store.MIRROR_BASE_URL + "files/favorite/demo_tool-0.2.0.zip",
+                ],
+            )
+        finally:
+            import os
+            if os.path.exists(path):
+                os.remove(path)
+
+    @patch("requests.get")
+    def test_download_retries_mirror_after_store_checksum_mismatch(self, mock_get):
+        content = b"mirror zip bytes"
+        expected_sha256 = hashlib.sha256(content).hexdigest()
+        stale_resp = MagicMock()
+        stale_resp.iter_content.return_value = [b"stale zip bytes"]
+        stale_resp.__enter__.return_value = stale_resp
+        stale_resp.__exit__.return_value = False
+        fresh_resp = MagicMock()
+        fresh_resp.iter_content.return_value = [content]
+        fresh_resp.__enter__.return_value = fresh_resp
+        fresh_resp.__exit__.return_value = False
+        mock_get.side_effect = [stale_resp, fresh_resp]
+
+        path = ToolboxStoreClient().download(
+            "https://mybooks.top/toolbox/files/favorite/demo.zip", expected_sha256
+        )
+        try:
+            with open(path, "rb") as f:
+                self.assertEqual(f.read(), content)
+            self.assertEqual(
+                [call.args[0] for call in mock_get.call_args_list],
+                [
+                    "https://mybooks.top/toolbox/files/favorite/demo.zip",
+                    toolbox_store.MIRROR_BASE_URL + "files/favorite/demo.zip",
+                ],
+            )
         finally:
             import os
             if os.path.exists(path):
@@ -152,7 +269,8 @@ class TestStoreAlwaysEnabled(unittest.TestCase):
         had = "ENABLE_TOOLBOX_STORE" in CONF
         CONF["ENABLE_TOOLBOX_STORE"] = False
         try:
-            self.assertEqual(ToolboxStoreClient().get_index(), [TestStoreEnabled.VALID_ENTRY])
+            tools = ToolboxStoreClient().get_index()
+            self.assertEqual(tools[0]["icon_url"], "https://mybooks.top/toolbox/logos/demo_tool.png")
             mock_get.assert_called_once()
         finally:
             if had:

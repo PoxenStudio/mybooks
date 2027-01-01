@@ -1,0 +1,51 @@
+{
+  "synckey": 1798720003,
+  "updated": [
+    {
+      "bookId": "CB_0dn4R94QqE2E72g71F5Qb4vz",
+      "chapterIdx": 2,
+      "bookmarkId": "CB_0dn4R94QqE2E72g71F5Qb4vz_2_4207-4210",
+      "chapterUid": 2,
+      "colorStyle": 4,
+      "createTime": 1798720000,
+      "markText": "东北人",
+      "range": "4207-4210",
+      "type": 1
+    },
+    {
+      "bookId": "CB_0dn4R94QqE2E72g71F5Qb4vz",
+      "chapterIdx": 2,
+      "bookmarkId": "CB_0dn4R94QqE2E72g71F5Qb4vz_2_3255-3274",
+      "chapterUid": 2,
+      "colorStyle": 4,
+      "createTime": 1786512595,
+      "markText": "二〇一八年五月二十九日，气仙沼市南町。",
+      "range": "3255-3274",
+      "type": 1
+    }
+  ],
+  "removed": [],
+  "chapters": [
+    {
+      "title": "第2章",
+      "chapterUid": 2,
+      "chapterIdx": 2
+    }
+  ],
+  "book": {
+    "bookId": "CB_0dn4R94QqE2E72g71F5Qb4vz",
+    "version": 1163837557,
+    "format": "epub",
+    "soldout": 0,
+    "bookStatus": 1,
+    "cover": "https://res.weread.qq.com/wrepub/CB_EHX61X60B0Zk72G71CBxI5fF_parsecover",
+    "title": "界线游戏",
+    "author": "中山七里",
+    "coverBoxInfo": {
+      "colorsPure": [
+        "#93B0DA",
+        "#98B8DD"
+      ]
+    }
+  }
+}

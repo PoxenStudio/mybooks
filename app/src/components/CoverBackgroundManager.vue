@@ -38,7 +38,7 @@
 
     <v-row density="compact">
       <v-col cols="6" sm="4" md="3" lg="2">
-        <v-card variant="outlined">
+        <v-card variant="outlined" class="cover-bg-card">
           <v-img
             :src="defaultPreviewSrc"
             aspect-ratio="0.75"
@@ -71,7 +71,7 @@
         </v-card>
       </v-col>
       <v-col v-for="item in items" :key="item.id" cols="6" sm="4" md="3" lg="2">
-        <v-card variant="outlined">
+        <v-card variant="outlined" class="cover-bg-card">
           <v-img
             :src="item.url"
             aspect-ratio="0.75"
@@ -141,7 +141,7 @@
     <v-img
       v-if="previewSrc"
       :src="previewSrc"
-      max-width="240"
+      max-width="190"
       class="mt-2 cover-preview"
       cover
     ></v-img>
@@ -340,6 +340,10 @@ export default {
 </script>
 
 <style scoped>
+.cover-bg-card {
+  max-width: 190px;
+}
+
 .cover-preview {
   border: 1px solid var(--at-border);
 }
