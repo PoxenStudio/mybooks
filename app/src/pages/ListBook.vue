@@ -115,6 +115,10 @@
 <script>
 import { useHead } from "#app";
 import BookCards from "../components/BookCards.vue";
+import {
+  normalizeRoutePath,
+  normalizeRouteFullPath,
+} from "~/utils/routePath";
 
 const SELECTABLE_ACTIONS = {
   "/favorites": "favorite",
@@ -128,6 +132,9 @@ export default {
     BookCards,
   },
   computed: {
+    routePath() {
+      return normalizeRoutePath(this.$route.path);
+    },
     page_size() {
       if (process.client) {
         const stored = localStorage.getItem("defaultPageSize");
@@ -141,16 +148,16 @@ export default {
       return this.getPageTitle();
     },
     isVisitsPage() {
-      return this.$route.path === "/visits";
+      return this.routePath === "/visits";
     },
     isSelectablePage() {
       return Object.prototype.hasOwnProperty.call(
         SELECTABLE_ACTIONS,
-        this.$route.path,
+        this.routePath,
       );
     },
     confirmRemoveContent() {
-      const action = SELECTABLE_ACTIONS[this.$route.path];
+      const action = SELECTABLE_ACTIONS[this.routePath];
       const keys = {
         favorite: "listBook.confirmRemoveContentFavorites",
         wants: "listBook.confirmRemoveContentWants",
@@ -199,7 +206,7 @@ export default {
     getPageTitle() {
       let displayTitle = "";
 
-      switch (this.$route.path) {
+      switch (this.routePath) {
         case "/hot":
           displayTitle = this.$t("listBook.hotBooks");
           break;
@@ -263,7 +270,7 @@ export default {
               reading: this.$t("listBook.readingBooks", { name }),
               readDone: this.$t("listBook.readDoneBooks", { name }),
             };
-            var meta = this.$route.path.split("/")[1];
+            var meta = this.routePath.split("/")[1];
             if (titles[meta] !== undefined) {
               displayTitle = titles[meta];
             }
@@ -278,15 +285,15 @@ export default {
       return displayTitle;
     },
     checkIfAudioPage() {
-      this.isAudioPage = this.$route.path === "/audiobooks";
+      this.isAudioPage = this.routePath === "/audiobooks";
     },
     init(route, next) {
       this.inited = true;
       this.$store.commit("navbar", true);
 
-      this.isAudioPage = route.path === "/audiobooks";
+      this.isAudioPage = normalizeRoutePath(route.path) === "/audiobooks";
 
-      this.$backend(route.fullPath).then((rsp) => {
+      this.$backend(normalizeRouteFullPath(route.fullPath)).then((rsp) => {
         if (rsp.err != "ok") {
           this.alert("error", rsp.msg);
           return;
@@ -347,7 +354,7 @@ export default {
     },
     async removeSelected() {
       if (this.removing || this.selectedIds.length === 0) return;
-      const action = SELECTABLE_ACTIONS[this.$route.path];
+      const action = SELECTABLE_ACTIONS[this.routePath];
       if (!action) return;
       this.removing = true;
       try {
