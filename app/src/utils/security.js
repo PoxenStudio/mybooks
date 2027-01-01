@@ -42,18 +42,11 @@ function resolveTimezone() {
 
 export function computeFingerprint() {
     const nav = typeof navigator !== "undefined" ? navigator : {};
-    const scr = typeof screen !== "undefined" ? screen : {};
-    const dpr =
-        typeof window !== "undefined" && window.devicePixelRatio
-            ? Math.round(window.devicePixelRatio * 100) / 100
-            : 1;
     const features = {
         browser: browserFamily(nav.userAgent || ""),
         platform: nav.platform || "",
         language: nav.language || (nav.languages && nav.languages[0]) || "",
         timezone: resolveTimezone(),
-        screen: `${scr.width || 0}x${scr.height || 0}`,
-        dpr: dpr.toFixed(2),
     };
     return FP_VERSION + ":" + hash32(JSON.stringify(features));
 }
@@ -215,6 +208,17 @@ export async function fetchCaptchaChallenge(scene, theme, language = "") {
     });
     if (!response.ok) {
         return { err: "captcha.unavailable" };
+    }
+    return response.json();
+}
+
+export async function fetchSecurityConfig() {
+    const response = await fetch("/api/security/config", {
+        credentials: "include",
+        cache: "no-store",
+    });
+    if (!response.ok) {
+        return null;
     }
     return response.json();
 }

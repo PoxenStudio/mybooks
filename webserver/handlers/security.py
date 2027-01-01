@@ -154,6 +154,20 @@ class SecurityProbe(BaseHandler):
         self.write(payload)
 
 
+class SecurityConfig(BaseHandler):
+    def get(self):
+        self.set_header("Cache-Control", "no-store")
+        self.write(
+            {
+                "err": "ok",
+                "captcha": {
+                    "enabled": captcha.is_enabled(),
+                    "provider": captcha.provider_name(),
+                },
+            }
+        )
+
+
 class SecurityVerify(BaseHandler):
     def prepare(self):
         super().prepare()
@@ -190,6 +204,7 @@ class SecurityVerify(BaseHandler):
 
 def routes():
     return [
+        (r"/api/security/config", SecurityConfig),
         (r"/api/security/probe", SecurityProbe),
         (r"/api/security/verify", SecurityVerify),
     ]

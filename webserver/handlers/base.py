@@ -1578,6 +1578,14 @@ class BaseHandler(web.RequestHandler):
             )
             self.clear_partial_session_cookies()
             return False
+        if anti_crawler.enabled() and anti_crawler.mode() == "challenge":
+            try:
+                fp_binding.issue_sec_pass(self, user.id, "challenge")
+            except Exception:
+                logging.exception(
+                    "Issue sec_pass after login failed user_id=%s",
+                    getattr(user, "id", None),
+                )
         return True
 
     def session_stale_reason(self):

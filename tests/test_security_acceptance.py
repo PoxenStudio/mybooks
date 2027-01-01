@@ -304,6 +304,17 @@ class SecurityVerifyAcceptanceTest(unittest.TestCase):
         self.assertEqual(handler.written["err"], "captcha.invalid")
         issue.assert_not_called()
 
+    def test_config_reports_captcha_state(self):
+        handler = security_module.SecurityConfig.__new__(security_module.SecurityConfig)
+        handler.headers = {}
+        handler.set_header = lambda key, value: handler.headers.__setitem__(key, value)
+        handler.written = None
+        handler.write = lambda data: setattr(handler, "written", data)
+        with _dict_setting(ENABLE_CAPTCHA=True, CAPTCHA_PROVIDER="builtin"):
+            handler.get()
+        self.assertEqual(handler.written["captcha"], {"enabled": True, "provider": "builtin"})
+        self.assertEqual(handler.headers.get("Cache-Control"), "no-store")
+
     def test_verify_success_issues_sec_pass_and_sanitizes_next(self):
         valid_next = anti_crawler.encode_next_b64("/read/2?from=home")
         handler = self._handler({"next_b64": valid_next})

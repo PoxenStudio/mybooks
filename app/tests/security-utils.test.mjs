@@ -24,6 +24,15 @@ Object.defineProperty(globalThis, "screen", {
 const fp = mod.computeFingerprint();
 assert.match(fp, /^v1:[0-9a-f]{32}$/);
 assert.equal(fp, mod.computeFingerprint());
+Object.defineProperty(globalThis, "screen", {
+    value: { width: 412, height: 915 },
+    configurable: true,
+});
+Object.defineProperty(globalThis, "window", {
+    value: { devicePixelRatio: 3, location: { origin: "http://localhost" } },
+    configurable: true,
+});
+assert.equal(fp, mod.computeFingerprint());
 assert.equal(mod.isValidFp(fp), true);
 assert.equal(mod.isValidFp("v1:short"), false);
 assert.equal(mod.browserFamily("Mozilla/5.0 Firefox/120.0"), "firefox");

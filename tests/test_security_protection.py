@@ -472,6 +472,7 @@ class GuardTest(unittest.TestCase):
     def test_api_exemptions(self):
         for path in (
             "/api/captcha/new",
+            "/api/security/config",
             "/api/security/probe",
             "/api/user/sign_in",
             "/api/admin/settings",
@@ -716,6 +717,33 @@ class SingleLoginTest(unittest.TestCase):
             self.assertTrue(handler.establish_web_login(self.user))
         handler.bump_auth_version.assert_not_called()
         self.assertIsNone(handler.login_user.call_args.kwargs["new_version"])
+
+    def test_establish_web_login_issues_sec_pass_in_challenge_mode(self):
+        handler = BaseHandler.__new__(BaseHandler)
+        handler.request = SimpleNamespace(
+            remote_ip="1.1.1.1",
+            path="/api/user/sign_in",
+            headers={"X-MyBooks-FP": "v1:" + "a" * 32},
+        )
+        handler.user_id = lambda: None
+        handler.login_user = mock.Mock()
+        with _dict_setting(
+            ENABLE_ANTI_CRAWLER=True,
+            ANTI_CRAWLER_MODE="challenge",
+            ANTI_CRAWLER_FINGERPRINT_BINDING=True,
+        ):
+            with mock.patch.object(fp_binding, "issue_sec_pass") as issue:
+                self.assertTrue(handler.establish_web_login(self.user, scope="web"))
+        issue.assert_called_once_with(handler, self.user.id, "challenge")
+
+        with _dict_setting(
+            ENABLE_ANTI_CRAWLER=True,
+            ANTI_CRAWLER_MODE="monitor",
+            ANTI_CRAWLER_FINGERPRINT_BINDING=True,
+        ):
+            with mock.patch.object(fp_binding, "issue_sec_pass") as issue:
+                self.assertTrue(handler.establish_web_login(self.user, scope="web"))
+        issue.assert_not_called()
 
 
 class SettingsKeysTest(unittest.TestCase):

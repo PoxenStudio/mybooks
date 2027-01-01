@@ -24,6 +24,7 @@
             v-model:captcha-data="captchaData"
             scene="security"
             variant="outlined"
+            :captcha-config="captchaConfigResolved"
             :error="captchaError"
             :disabled="submitting"
           >
@@ -47,19 +48,25 @@
 
 <script>
 import { useHead } from "#app";
-import { decodeNextB64, safeNext } from "~/utils/security";
+import { decodeNextB64, fetchSecurityConfig, safeNext } from "~/utils/security";
 
 export default {
   data: () => ({
     captchaData: {},
+    captchaConfig: null,
     captchaError: "",
     errorMsg: "",
     submitting: false,
   }),
   computed: {
-    captchaEnabled() {
+    captchaConfigResolved() {
+      if (this.captchaConfig) return this.captchaConfig;
       const sys = this.$store && this.$store.state && this.$store.state.sys;
-      return !!(sys && sys.security && sys.security.captcha && sys.security.captcha.enabled);
+      return (sys && sys.security && sys.security.captcha) || null;
+    },
+    captchaEnabled() {
+      const conf = this.captchaConfigResolved;
+      return conf ? !!conf.enabled : true;
     },
   },
   created() {
@@ -67,8 +74,19 @@ export default {
       title: this.$t("security.verify_title"),
     }));
     this.$store.commit("navbar", false);
+    void this.loadCaptchaConfig();
   },
   methods: {
+    async loadCaptchaConfig() {
+      try {
+        const rsp = await fetchSecurityConfig();
+        if (rsp && rsp.err === "ok" && rsp.captcha) {
+          this.captchaConfig = rsp.captcha;
+        }
+      } catch (error) {
+        console.warn("Load security config failed:", error);
+      }
+    },
     fallbackNext() {
       return decodeNextB64(this.$route.query.next_b64) || "/";
     },
