@@ -116,12 +116,8 @@ export default {
     this.$store.commit("search_loading", false);
   },
   beforeRouteUpdate(to, from, next) {
-    // 先完成路由跳转，确保 this.$route 是最新的
     next();
-    // 在下一个 tick 中执行查询，确保路由已经更新
-    this.$nextTick(() => {
-      this.init();
-    });
+    this.init(to);
   },
   methods: {
     abortSearch() {
@@ -133,11 +129,11 @@ export default {
       }
     },
 
-    async init() {
+    async init(route = this.$route) {
       this.$store.commit("navbar", true);
 
       // 获取搜索关键词
-      this.searchName = this.$route.query.name || "";
+      this.searchName = route.query.name || "";
 
       if (!this.searchName) {
         this.abortSearch();
@@ -152,7 +148,7 @@ export default {
         return;
       }
 
-      const requestId = this.$route.query.r ? String(this.$route.query.r) : "";
+      const requestId = route.query.r ? String(route.query.r) : "";
       const forceRefresh = !!requestId && requestId !== this.lastRequestId;
       this.lastRequestId = requestId;
 
@@ -168,7 +164,7 @@ export default {
       }
 
       // 如果URL中有start参数且缓存有效，说明是翻页操作，直接从缓存的allBooks中获取数据
-      const start = parseInt(this.$route.query.start || 0);
+      const start = parseInt(route.query.start || 0);
       if (start > 0 && this.allBooks.length > 0) {
         this.updateBooksFromCache(start);
         this.$store.commit("search_loading", false);
