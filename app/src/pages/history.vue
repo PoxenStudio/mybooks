@@ -517,7 +517,7 @@ const CARDS_KEY = "mybooks_reading_dash_cards";
 // 阅读时长排行三档（对应后端 get_leaderboard 的返回键）
 const LEADERBOARD_TABS = ["week", "month", "all_time"];
 
-// Vuetify 2 的主题色存在 JS 里（ AppearanceMenu 的自定义主色也写回 currentTheme），
+// 主题主色（AppearanceMenu 的自定义主色也会写回 Vuetify 主题），
 // 转 rgba 方便做透明度变体；非法值原样返回兜底
 function hexToRgba(hex, alpha) {
   const raw = (hex || "#1976d2").trim();
@@ -609,7 +609,9 @@ export default {
           this.$vuetify.theme &&
           this.$vuetify.theme.currentTheme) ||
         {};
-      return theme.primary || "#1976d2";
+      // Vuetify 4 的主题把颜色收在 colors 下（Vuetify 2 才是顶层 primary），
+      // 只读 theme.primary 会永远落到兜底蓝，柱状图和本周时长进度条不跟主色
+      return (theme.colors && theme.colors.primary) || theme.primary || "#1976d2";
     },
     ghostColor() {
       return `color-mix(in srgb, var(--at-color-primary) ${this.isDark ? 28 : 10}%, transparent)`;
