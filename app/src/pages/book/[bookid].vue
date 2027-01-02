@@ -1124,7 +1124,7 @@
     <BookRelatedLists ref="relatedLists" :book="book" />
 
     <!-- AI更新加载浮层 -->
-    <v-overlay :model-value="ai_filling" z-index="9999">
+    <v-overlay :model-value="ai_filling" z-index="9999" class="align-center justify-center">
       <div class="text-center">
         <v-progress-circular indeterminate color="white" size="64"></v-progress-circular>
         <p class="mt-4 text-white text-h6">{{ $t("book.aiUpdating") }}</p>

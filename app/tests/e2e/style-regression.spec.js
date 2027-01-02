@@ -956,3 +956,72 @@ test("admin books mobile renders compact centered list", async ({ page }) => {
     expect(narrowMetrics.prevVisible).toBe(true);
     expect(narrowMetrics.nextVisible).toBe(true);
 });
+
+test("AI update overlay spinner stays centered on the book detail page", async ({ page }) => {
+    let releaseAifill;
+    const aifillPending = new Promise((resolve) => {
+        releaseAifill = resolve;
+    });
+    const book = {
+        id: 12,
+        title: "Book 12",
+        authors: ["Test Author"],
+        translators: [],
+        tags: [],
+        series: "",
+        languages: "zh",
+        publisher: "",
+        pubdate: "",
+        rating: 0,
+        comments: "<p>简介</p>",
+        files: [{ format: "EPUB", size: 2048 }],
+        category: "Cat1",
+        book_type: 0,
+        thumb: "",
+        img: "",
+        is_owner: true,
+        audios: { count: 0, files: [], status: "ok" },
+        state: { favorite: 0, wants: 0, read_state: 0 },
+        mynexus_configured: false,
+    };
+    await mockApi(page, makeSession({ isAdmin: true }), {
+        "/api/book/12": { err: "ok", book },
+        "/api/admin/settings": { err: "ok", settings: { BOOK_NAV: "", DEVICES: [] }, sns: [] },
+        "/api/categories": { err: "ok", categories: [] },
+        "/api/user/devices": { err: "ok", devices: [] },
+    });
+    await page.route("**/api/book/12/aifill", async (route) => {
+        await aifillPending;
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ err: "error", msg: "mock failure" }),
+        });
+    });
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/book/12");
+
+    const overlay = page.locator(".v-overlay:has(.v-progress-circular)");
+    try {
+        await page.getByText("AI更新信息", { exact: true }).click();
+        await expect(overlay).toBeVisible();
+
+        const metrics = await overlay.evaluate((el) => {
+            const content = el.querySelector(".v-overlay__content");
+            const contentRect = content.getBoundingClientRect();
+            const overlayRect = el.getBoundingClientRect();
+            return {
+                contentCenterX: contentRect.left + contentRect.width / 2,
+                contentCenterY: contentRect.top + contentRect.height / 2,
+                overlayCenterX: overlayRect.left + overlayRect.width / 2,
+                overlayCenterY: overlayRect.top + overlayRect.height / 2,
+            };
+        });
+        expect(metrics.contentCenterX).toBeCloseTo(metrics.overlayCenterX, 0);
+        expect(metrics.contentCenterY).toBeCloseTo(metrics.overlayCenterY, 0);
+    } finally {
+        releaseAifill();
+    }
+    await expect(overlay).toBeHidden();
+});
