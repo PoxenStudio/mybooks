@@ -84,16 +84,11 @@ if [ "x$permission" != "x$PUID:$PGID" ]; then
     echo "[MyBooks] permission updated!"
 fi
 
-# 设置系统文件的权限
+# 只修正挂载卷内的运行时目录属主。镜像层里的 /var/www/mybooks 代码与静态资源对其它用户可读，
+# 不再每次启动递归 chown，避免 overlayfs copy-up；其中 app/.env 由 Dockerfile 在构建期设为可写。
 chown -R mybooks:mybooks \
   /data/log/ \
-  /data/books/settings \
-  /root/.config/calibre \
-  /root/.npm \
-  /var/www/mybooks/app/.env \
-  /var/www/mybooks/app/dist \
-  /var/www/mybooks/webserver \
-  /var/www/mybooks/server.py
+  /data/books/settings
 
 echo "[MyBooks] Checked the permission"
 
