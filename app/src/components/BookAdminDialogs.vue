@@ -28,7 +28,7 @@
       :title="$t('book.deleteBook')"
       color="deep-orange"
       confirm-dark
-      width="500"
+      max-width="500"
       transition="dialog-bottom-transition"
       :confirm-text="$t('book.confirmDeleteBook')"
       :confirm-loading="deleting_book"
