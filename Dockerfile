@@ -121,7 +121,6 @@ RUN chmod 644 /etc/logrotate.d/mybooks-nginx && \
     calibredb add --library-path=/data/books/library/ -r docker/book/ && \
     python3 server.py --syncdb  && \
     python3 server.py --update-config  && \
-    chmod a+w app/.env && \
     find webserver -name "*.pyc" -type f -delete && \
     (python3 -m compileall -q -x "webserver/test/" webserver server.py || true) && \
     rm -rf app/src && \
