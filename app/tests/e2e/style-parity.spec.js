@@ -672,3 +672,72 @@ test("P-6 book detail cover keeps contain for tall, wide and square images", asy
         expect(style).toEqual({ objectFit: "contain", containClass: true });
     }
 });
+
+test("reading history dashboard follows custom accent color", async ({ page }) => {
+    const accent = "#00aa55";
+    const today = new Date();
+    const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - ((today.getDay() + 6) % 7));
+    const pad = (n) => String(n).padStart(2, "0");
+    const dayStr = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const days = Array.from({ length: 7 }, (_, i) => {
+        const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+        return { date: dayStr(d), reading_seconds: 600 };
+    });
+    await page.addInitScript((color) => {
+        localStorage.setItem("appearance_settings", JSON.stringify({ v: 1, darkMode: false, accent: color }));
+        window.__chartFillStyles = [];
+        const desc = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, "fillStyle");
+        Object.defineProperty(CanvasRenderingContext2D.prototype, "fillStyle", {
+            configurable: true,
+            get() {
+                return desc.get.call(this);
+            },
+            set(value) {
+                window.__chartFillStyles.push(String(value));
+                desc.set.call(this, value);
+            },
+        });
+    }, accent);
+    await mockApi(page, makeSession(), {
+        "/api/user/history": { err: "ok", books: [] },
+        "/api/reading/stats": { err: "ok", stats: {}, current_reading_books: [], month_read_done_books: [] },
+        "/api/user/reading_stats": {
+            err: "ok",
+            enabled: true,
+            first_reading_date: dayStr(monday),
+            total_days: 1,
+            total_books: 1,
+            totals: { total_reading_seconds: 3600, download_count: 1, push_count: 1 },
+            period: {
+                week_to_date_seconds: 1200,
+                prev_week_same_span_seconds: 600,
+                last7_seconds: 1200,
+                last30_seconds: 1200,
+            },
+            streak: { current: 1, best: 1 },
+            near_finish_books: [{ book_id: 1, title: "Test Book", progress_percent: 80 }],
+            near_finish_avg_percent: 80,
+        },
+        "/api/user/reading_leaderboard": { err: "ok", enabled: false },
+        "/api/user/reading_range": { err: "ok", enabled: true, days },
+    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/history");
+
+    const ratioFill = page.locator(".dash-card-weekDuration .ratio-bar-fill");
+    // 冷启动 dev server 首次编译 /history 依赖可能超过默认 10s 断言超时
+    await expect(ratioFill).toBeVisible({ timeout: 30000 });
+    await expect.poll(() => ratioFill.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(0, 170, 85)");
+
+    const nearFinishPercent = page.locator(".dash-card-nearFinish .near-finish-percent").first();
+    await expect(nearFinishPercent).toBeVisible();
+    await expect.poll(() => nearFinishPercent.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(0, 170, 85)");
+
+    await expect
+        .poll(() =>
+            page.evaluate(() =>
+                window.__chartFillStyles.some((value) => /^rgba\(0,\s*170,\s*85,\s*0\.75\)$/.test(value))
+            )
+        )
+        .toBe(true);
+});
